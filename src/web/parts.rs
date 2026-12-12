@@ -98,6 +98,16 @@ impl<'a> Parts<'a> {
         }
     }
 
+    /// The number of a file.
+    pub fn file(&self, name: &str) -> Option<usize> {
+        self.files.iter().position(|(n, _)| n == name)
+    }
+
+    /// What a file says.
+    pub fn items(&self, file: usize) -> Option<&[Item]> {
+        self.files.get(file).map(|(_, m)| m.items.as_slice())
+    }
+
     pub fn touch(&mut self, file: usize) -> &mut Module {
         self.touched.insert(file);
         &mut self.files[file].1

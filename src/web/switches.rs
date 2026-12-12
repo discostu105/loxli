@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::changes::{Group, Said};
+use super::finder;
 use super::guard::{self, Meant};
 use super::moods;
 use super::parts::{Parts, Site};
@@ -454,7 +455,8 @@ pub fn view(
     names: &HashMap<String, String>,
 ) -> Result<View> {
     let logic = Logic::parse(&doc.to_bytes())?;
-    let wires = logic.connections();
+    let wires = finder::wires(&logic);
+    let helper = finder::helper(&logic);
     let sites: Vec<Site> = match source {
         Some((ws, c)) => Parts::new(ws, c, &logic)?.sites(),
         None => Vec::new(),
@@ -467,7 +469,9 @@ pub fn view(
     };
     let mut targets: BTreeMap<String, Target> = BTreeMap::new();
     for b in logic.blocks.values() {
-        if let Some(kind) = kind_of(&b.typ) {
+        if let Some(kind) = kind_of(&b.typ)
+            && Some(&b.uuid) != helper.as_ref()
+        {
             targets.insert(
                 b.uuid.clone(),
                 Target {
@@ -588,7 +592,7 @@ pub fn view(
 /// Give a key exactly these things to do, in the source.
 pub fn edit(ws: &mut Workspace, c: &Compiled, key: &str, acts: &[Act]) -> Result<()> {
     let logic = Logic::parse(&c.doc.to_bytes())?;
-    let wires = logic.connections();
+    let wires = finder::wires(&logic);
     if !find_keys(&c.doc, &logic).iter().any(|k| k.uuid == key) {
         bail!("This is not a key of a switch");
     }
@@ -677,7 +681,7 @@ pub fn changes(
     names: &HashMap<String, String>,
     said: &mut Said,
 ) -> Vec<Group> {
-    let (old, new) = (before.connections(), after.connections());
+    let (old, new) = (finder::wires(before), finder::wires(after));
     let mut groups: Vec<Group> = Vec::new();
     let found = find_keys(&c.doc, after);
     let tiles: HashMap<(String, u32), (String, String)> = (found.iter())

@@ -41,6 +41,7 @@ them: to try a mood, or when somebody asks the assistant.
 | One password, inside the home network | It is for one household | Users and roles |
 | Records activity for 30 days | The Miniserver forgets its history when its program restarts | Asking the Miniserver only |
 | Finds a pressed key from what it switched | The stream reports the states of controls, not key presses. A control's history names the key | Watching the inputs, which only works for inputs shown in the app |
+| A key that switches nothing leads to a helper block, the key finder | Only lighting controllers, blinds and room controllers keep a history. A lighting controller without lamps is the smallest of them | Showing every free input in the app (hundreds on a real house); a push button as helper (no history) |
 | React pages compiled into the binary | One file to install | A separate web server |
 | English pages | The project is public | |
 
@@ -60,6 +61,9 @@ them: to try a mood, or when somebody asks the assistant.
   on the server; the place of the house never reaches the browser.
 - **A pressed key** (`pressed.rs`): the hub keeps the latest history entries and inputs that turned on. The page asks
   every second while it waits.
+- **The key finder** (`finder.rs`): a `LightController2` titled "Key finder" with two moods, so each pulse on
+  `NextMood` changes the mood and writes a history entry. The hub reads its history and keeps it out of the house's
+  controls and the activity. The switches view leaves out the wires to it.
 - **Trying moods** (`tryout.rs`): the server remembers what the lamps did and puts them back, even if the phone is gone.
   Set lamps mean that no mood is active. If one is, somebody chose it since, and the lamps stay.
 

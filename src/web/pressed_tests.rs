@@ -42,7 +42,10 @@ async fn the_key_that_switched_something_is_found() {
     let v = h.get("pressed").await;
     assert_eq!(
         v,
-        json!({"seq": 1, "keys": [], "others": [], "silent": silent})
+        json!({
+            "seq": 1, "keys": [], "others": [],
+            "silent": silent, "soon": 0, "finder": false, "project": true,
+        })
     );
 
     h.hears(&lamp, Some((Some(KEY1), "device")));
