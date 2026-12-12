@@ -11,7 +11,7 @@ export default defineConfig({
     modulePreload: false,
     cssCodeSplit: false,
     assetsInlineLimit: 0,
-    chunkSizeWarningLimit: 800,
+    chunkSizeWarningLimit: 850,
     rollupOptions: {
       output: {
         entryFileNames: 'app.js',

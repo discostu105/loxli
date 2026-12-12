@@ -23,6 +23,8 @@ mod custom_changes;
 mod energy;
 mod gitops;
 mod hardware;
+#[cfg(any(feature = "tui", feature = "web"))]
+mod health;
 mod inventory;
 mod livelearn;
 mod logic;

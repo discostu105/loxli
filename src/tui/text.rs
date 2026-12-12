@@ -6,54 +6,7 @@
 
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-/// Strip control characters and escape sequences; collapse newlines/tabs to spaces.
-pub fn clean(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut chars = s.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '\u{1b}' => {
-                // ESC: skip a CSI/OSC/other escape sequence
-                match chars.peek() {
-                    Some('[') => {
-                        chars.next();
-                        // CSI: parameters until a final byte in 0x40..=0x7e
-                        for n in chars.by_ref() {
-                            if ('\u{40}'..='\u{7e}').contains(&n) {
-                                break;
-                            }
-                        }
-                    }
-                    Some(']') | Some('P') | Some('_') | Some('^') => {
-                        chars.next();
-                        // OSC/DCS/APC/PM: until BEL or ST (ESC \)
-                        while let Some(n) = chars.next() {
-                            if n == '\u{7}' {
-                                break;
-                            }
-                            if n == '\u{1b}' {
-                                if chars.peek() == Some(&'\\') {
-                                    chars.next();
-                                }
-                                break;
-                            }
-                        }
-                    }
-                    Some(_) => {
-                        chars.next();
-                    }
-                    None => {}
-                }
-            }
-            '\n' | '\r' | '\t' => out.push(' '),
-            c if c.is_control() => {}
-            // C1 controls and bidi overrides are invisible-but-dangerous
-            '\u{80}'..='\u{9f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => {}
-            c => out.push(c),
-        }
-    }
-    out
-}
+pub use crate::util::clean;
 
 /// Display width in terminal cells.
 pub fn width(s: &str) -> usize {

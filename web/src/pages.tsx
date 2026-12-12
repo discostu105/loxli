@@ -20,6 +20,9 @@ import {
   type Why,
 } from './model'
 import { RoomDevices } from './devices'
+import { CurveSection } from './curve'
+import { EnergyNow } from './energy'
+import { useTick } from './system'
 import { Because, Effects, SwitchedBy, Unreachable, useWays } from './why'
 import { ChangedHere, SaveEvent, useSaves } from './history'
 import { timeline, type Happened } from './saves'
@@ -119,15 +122,45 @@ function lights(house: House, room: string): string {
   return on ? `${on} light${on > 1 ? 's' : ''} on` : 'Lights off'
 }
 
+/** What the Miniserver says is worth a look. */
+interface Attention {
+  errors: number
+  lastError: string | null
+  batteries: string[]
+  weak: string[]
+  cpu: number | null
+  heap: number | null
+  sdError: boolean
+  clock: number | null
+  program: string | null
+}
+
+function looks(a: Attention | undefined): { title: string; sub?: string }[] {
+  if (!a) return []
+  const list = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '')
+  const out: { title: string; sub?: string }[] = []
+  if (a.program) out.push({ title: `The program does not run: ${a.program}` })
+  if (a.errors) out.push({ title: a.errors === 1 ? '1 error in the log since yesterday' : `${a.errors} errors in the log since yesterday`, sub: a.lastError ?? undefined })
+  if (a.batteries.length) out.push({ title: a.batteries.length === 1 ? '1 battery is low' : `${a.batteries.length} batteries are low`, sub: list(a.batteries) })
+  if (a.weak.length) out.push({ title: a.weak.length === 1 ? '1 device has a weak radio signal' : `${a.weak.length} devices have a weak radio signal`, sub: list(a.weak) })
+  if (a.cpu) out.push({ title: `The Miniserver is busy: CPU ${Math.round(a.cpu)}%` })
+  if (a.heap) out.push({ title: `The Miniserver's memory is ${Math.round(a.heap)}% full` })
+  if (a.sdError) out.push({ title: 'The SD card reports errors' })
+  if (a.clock) out.push({ title: `The Miniserver's clock is ${Math.abs(Math.round(a.clock))} s ${a.clock > 0 ? 'ahead' : 'behind'}` })
+  return out
+}
+
 export function Home({ house }: Page) {
   const devices = useLoad<Device[]>('devices').data?.filter((d) => d.status !== 'ok')
+  const tick = useTick(120_000)
+  const system = looks(useLoad<Attention>('attention', tick).data)
   const found = alerts(house)
   const atlas = useAtlas()
   const name = new Map(house.rooms.map((r) => [r.uuid, r.name]))
   return (
     <>
       <h1>{house.name || 'Home'}</h1>
-      {found.length + (devices?.length ?? 0) > 0 && (
+      {found.length + (devices?.length ?? 0) + system.length > 0 && (
         <Section title="Worth a look">
           <div className="card look">
             {found.map((a) => (
@@ -150,9 +183,13 @@ export function Home({ house }: Page) {
                   .join(', ')}
               />
             )}
+            {system.map((l) => (
+              <Row key={l.title} to="/system" lead={<Icon name="look" />} title={l.title} sub={l.sub} />
+            ))}
           </div>
         </Section>
       )}
+      <EnergyNow />
       <Section title="Rooms">
         <div className="rooms">
           {rooms(house).map((r) => {
@@ -178,6 +215,7 @@ export function Home({ house }: Page) {
         <Row to="/switches" lead={<Icon name="switch" />} title="Wall switches" sub="What each key does" />
         <Row to="/automations" lead={<Icon name="clock" />} title="Automations" sub="What the house does by itself" />
         <Row to="/devices" lead={<Icon name="device" />} title="Devices" />
+        <Row to="/system" lead={<Icon name="health" />} title="System" sub="The Miniserver, its log and devices" />
         <Row to="/logic" lead={<Icon name="logic" />} title="Logic" sub="The pages of Loxone Config" />
         <Row to="/changes" lead={<Icon name="check" />} title="Changes" sub="What you changed, and undo" />
       </div>
@@ -285,6 +323,7 @@ export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: 
         </div>
       </div>
       <Unreachable why={why.data} />
+      {c.stats && <CurveSection uuid={uuid} format={c.format} />}
       {c.type === 'LightControllerV2' && <Moods light={c} online={house.online && !house.restarting} draft={draft} busy={busy} />}
       {c.type === 'Jalousie' && <Day uuid={uuid} draft={draft} busy={busy} edit={edit} />}
       {(c.type === 'LightControllerV2' || c.type === 'Jalousie') && <Settings uuid={uuid} blind={kind === 'blind'} draft={draft} busy={busy} />}

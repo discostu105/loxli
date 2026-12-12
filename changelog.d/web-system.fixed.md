@@ -1,0 +1,1 @@
+- **`loxli history --day`** works for controls with the older statistics, which keep a file per month

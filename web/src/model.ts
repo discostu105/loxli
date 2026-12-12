@@ -15,6 +15,8 @@ export interface Control extends Part {
   room?: string
   cat?: string
   history: boolean
+  /** It records its values */
+  stats?: boolean
   subs: Part[]
 }
 

@@ -11,8 +11,8 @@ use crate::commands::RunContext;
 use crate::commands::config_insight::ConfigSource;
 use crate::config::Config;
 use crate::inventory::{
-    LiveControl, Statistics as History, is_sensor_type, parse_changed, read_live, read_state,
-    read_statistics,
+    LiveControl, Statistics as History, is_sensor_type, parse_changed, read_day_or_month,
+    read_live, read_state, read_statistics,
 };
 use crate::util::{now_hms, xml_attr};
 use loxone_client::client::{Control, LoxClient};
@@ -1097,13 +1097,10 @@ pub fn cmd_history(
     let uuid = lox.resolve_with_room(&name_or_uuid, room.as_deref())?;
     let ctrl = lox.find_control(&uuid)?;
     let ctrl_json = lox.get_control_json(&ctrl.uuid).ok();
-    let h = read_statistics(
-        &lox,
-        &ctrl.uuid,
-        ctrl_json.as_ref(),
-        day.as_deref(),
-        month.as_deref(),
-    )?;
+    let h = match &ctrl_json {
+        Some(cj) => read_day_or_month(&lox, &ctrl.uuid, cj, day.as_deref(), month.as_deref())?,
+        None => read_statistics(&lox, &ctrl.uuid, None, day.as_deref(), month.as_deref())?,
+    };
     if h.entries.is_empty() {
         println!("No statistics data available for this period.");
     } else if ctx.json {

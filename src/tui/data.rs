@@ -3,63 +3,9 @@
 //! Live pollers and the demo backend both produce these, so screens don't care
 //! where the data came from.
 
-use super::text::clean;
-
-/// `/jdev/sys/*` diagnostics. `None` = not available on this Miniserver (Gen 2
-/// returns empty strings for several counters).
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Diag {
-    pub cpu: Option<f64>,
-    pub sps: Option<f64>,
-    pub heap_used_kb: Option<f64>,
-    pub heap_total_kb: Option<f64>,
-    pub tasks: Option<f64>,
-    pub ctx_switches: Option<f64>,
-    pub ints: Option<f64>,
-    pub comints: Option<f64>,
-    pub sd: Option<String>,
-    /// `/jdev/sps/status`, e.g. `Running 100/sec`
-    pub plc: Option<String>,
-    /// Miniserver clock minus the true time, in seconds
-    pub clock_drift: Option<f64>,
-}
-
-impl Diag {
-    pub fn heap_pct(&self) -> Option<f64> {
-        match (self.heap_used_kb, self.heap_total_kb) {
-            (Some(u), Some(t)) if t > 0.0 => Some(u / t * 100.0),
-            _ => None,
-        }
-    }
-    /// SD card test reports an error.
-    pub fn sd_error(&self) -> bool {
-        self.sd.as_deref().is_some_and(|s| {
-            let l = s.to_lowercase();
-            l.contains("error") && !l.contains("no error")
-        })
-    }
-    /// A number after `key` in the SD test, e.g. `Read:` in `Read: 7182kB/s`.
-    pub fn sd_num(&self, key: &str) -> Option<f64> {
-        let s = self.sd.as_deref()?;
-        let rest = s[s.find(key)? + key.len()..].trim_start();
-        let end = rest
-            .find(|c: char| !c.is_ascii_digit() && c != '.')
-            .unwrap_or(rest.len());
-        rest[..end].parse().ok()
-    }
-    /// PLC cycles per second from `Running 100/sec`.
-    pub fn plc_rate(&self) -> Option<f64> {
-        let s = self.plc.as_deref()?;
-        let n = s.split_whitespace().find_map(|w| w.strip_suffix("/sec"))?;
-        n.parse().ok()
-    }
-    /// PLC runs (anything but `Running …` is worth a look).
-    pub fn plc_running(&self) -> Option<bool> {
-        self.plc
-            .as_deref()
-            .map(|s| s.to_lowercase().starts_with("running"))
-    }
-}
+pub use crate::health::{
+    BusLan, Device, Diag, LogLevel, LogLine, is_error_counter, parse_log, parse_status_xml,
+};
 
 /// One diagnostics sample for the System graphs.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -117,32 +63,6 @@ impl NetSample {
     }
 }
 
-/// Seconds of the day from `HH:MM:SS`.
-pub fn parse_hms(v: &str) -> Option<f64> {
-    let mut it = v.trim().split(':').map(|p| p.parse::<f64>().ok());
-    Some(it.next()?? * 3600.0 + it.next()?? * 60.0 + it.next()??)
-}
-
-/// `+02:00:00` / `-05:30` → seconds east of UTC.
-pub fn parse_tz_offset(v: &str) -> Option<f64> {
-    let v = v.trim();
-    let (sign, rest) = match v.strip_prefix('-') {
-        Some(r) => (-1.0, r),
-        None => (1.0, v.trim_start_matches('+')),
-    };
-    let mut it = rest.split(':').map(|p| p.parse::<f64>().ok());
-    let h = it.next()??;
-    let m = it.next().flatten().unwrap_or(0.0);
-    Some(sign * (h * 3600.0 + m * 60.0))
-}
-
-/// Clock drift (s) of a Miniserver showing `ms_secs` (seconds of its local day)
-/// at unix time `now`, `tz` seconds east of UTC; wraps around midnight.
-pub fn clock_drift(ms_secs: f64, now: f64, tz: f64) -> f64 {
-    let local = (now + tz).rem_euclid(86_400.0);
-    (ms_secs - local + 43_200.0).rem_euclid(86_400.0) - 43_200.0
-}
-
 /// Static-ish Miniserver information (polled once per connection).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MsInfo {
@@ -160,112 +80,6 @@ pub struct MsInfo {
     pub sps_state: Option<i64>,
     /// Miniserver clock "YYYY-MM-DD HH:MM:SS"
     pub ms_time: Option<String>,
-}
-
-/// Cumulative CAN/LAN counters, in display order.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct BusLan {
-    pub counters: Vec<(String, Option<u64>)>,
-}
-
-/// Counters where any increase is a problem (errors, overruns, lost buffers).
-pub fn is_error_counter(name: &str) -> bool {
-    let l = name.to_lowercase();
-    [
-        "error",
-        "overrun",
-        "overflow",
-        "underrun",
-        "collision",
-        "exhausted",
-        "no buffer",
-    ]
-    .iter()
-    .any(|k| l.contains(k))
-}
-
-/// A Tree/Air/network device from `/data/status`.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Device {
-    pub name: String,
-    pub kind: String,
-    pub place: Option<String>,
-    pub online: bool,
-    /// Battery %, `None` = no battery (the Miniserver reports 127 for n/a)
-    pub battery: Option<u32>,
-    /// Air signal quality 0–4
-    pub signal: Option<u8>,
-    pub last_seen: Option<String>,
-    pub firmware: Option<String>,
-}
-
-impl Device {
-    /// Problem severity: 3 offline, 2 battery < 20 %, 1 weak signal, 0 fine.
-    pub fn problem(&self) -> u8 {
-        if !self.online {
-            3
-        } else if self.battery.is_some_and(|b| b < 20) {
-            2
-        } else if self.signal.is_some_and(|q| q <= 1) {
-            1
-        } else {
-            0
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum LogLevel {
-    Info,
-    Important,
-    Warning,
-    Error,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct LogLine {
-    pub time: String,
-    pub level: LogLevel,
-    pub text: String,
-}
-
-impl LogLine {
-    /// Parse `YYYY-MM-DD HH:MM:SS.mmm;message`.
-    pub fn parse(line: &str) -> Option<LogLine> {
-        let line = line.trim_start_matches('\u{feff}').trim_end();
-        if line.is_empty() {
-            return None;
-        }
-        let (time, text) = match line.split_once(';') {
-            Some((t, m)) if t.len() >= 19 && t.as_bytes()[4] == b'-' => (t.to_string(), m),
-            _ => (String::new(), line),
-        };
-        let lower = text.to_lowercase();
-        let level = if lower.starts_with("error") || lower.contains(" error ") {
-            LogLevel::Error
-        } else if lower.starts_with("warning") {
-            LogLevel::Warning
-        } else if lower.starts_with("important") {
-            LogLevel::Important
-        } else {
-            LogLevel::Info
-        };
-        Some(LogLine {
-            time,
-            level,
-            text: clean(text),
-        })
-    }
-}
-
-/// Parse the tail of `def.log` (bytes: UTF-8 with BOM and occasional garbage).
-pub fn parse_log(bytes: &[u8], keep: usize) -> Vec<LogLine> {
-    let text = String::from_utf8_lossy(bytes);
-    let lines: Vec<&str> = text.lines().collect();
-    lines[lines.len().saturating_sub(keep)..]
-        .iter()
-        .filter_map(|l| LogLine::parse(l))
-        .collect()
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -301,65 +115,6 @@ impl Series {
                 .collect(),
         }
     }
-}
-
-// ── Parsers for live responses ──────────────────────────────────────────────
-
-/// Parse `/data/status` into devices (Tree, Air, network, extensions).
-pub fn parse_status_xml(xml: &str) -> Vec<Device> {
-    use quick_xml::Reader;
-    use quick_xml::events::Event;
-    fn attr(e: &quick_xml::events::BytesStart, name: &str) -> Option<String> {
-        crate::xml::raw_attr(e, name)
-            .map(|v| clean(&v))
-            .filter(|s| !s.is_empty())
-    }
-    let mut out = Vec::new();
-    let mut reader = Reader::from_str(xml);
-    let mut buf = Vec::new();
-    loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Empty(ref e)) | Ok(Event::Start(ref e)) => {
-                let tag = crate::xml::tag(e);
-                let kind = match tag.as_str() {
-                    "Extension" | "GenericNetworkDevice" | "AirDevice" => {
-                        attr(e, "Type").unwrap_or_else(|| tag.clone())
-                    }
-                    "TreeDevice" => attr(e, "Type").unwrap_or_else(|| "Tree device".into()),
-                    "TreeBranch" => "Tree branch".into(),
-                    _ => {
-                        buf.clear();
-                        continue;
-                    }
-                };
-                if tag == "TreeBranch" {
-                    buf.clear();
-                    continue;
-                }
-                let online = attr(e, "Online").is_none_or(|o| o == "true");
-                let battery = attr(e, "Battery")
-                    .and_then(|b| b.parse::<u32>().ok())
-                    .filter(|b| *b <= 100);
-                let signal = attr(e, "QualityDev")
-                    .or_else(|| attr(e, "QualityExt"))
-                    .and_then(|q| q.parse::<u8>().ok());
-                out.push(Device {
-                    name: attr(e, "Name").unwrap_or_else(|| kind.clone()),
-                    kind,
-                    place: attr(e, "Place").or_else(|| attr(e, "Room")),
-                    online,
-                    battery,
-                    signal,
-                    last_seen: attr(e, "LastReceived"),
-                    firmware: attr(e, "Version"),
-                });
-            }
-            Ok(Event::Eof) | Err(_) => break,
-            _ => {}
-        }
-        buf.clear();
-    }
-    out
 }
 
 /// Parse a statistics file (`/dev/fsget//stats/<uuid>.<YYYYMM>`) into
@@ -410,6 +165,7 @@ pub fn quarter_hours(points: &[(i64, f64)], tz: i64, now_unix: i64) -> Vec<f64> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::health::{clock_drift, parse_hms, parse_tz_offset};
 
     #[test]
     fn diag_extras() {

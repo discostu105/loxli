@@ -19,7 +19,7 @@ use super::app::{
     App, ChartData, ChartKey, Commit, Conn, Effect, LogMsg, Msg, PollKind, Polled, Prefs, SnapDoc,
     ToastKind, WiringDoc,
 };
-use super::data::{self, BusLan, Diag, MsInfo, Series, SiteStatus};
+use super::data::{self, MsInfo, Series, SiteStatus};
 use super::demo;
 use super::model::{Cid, House, Role};
 use crate::config::{Config, GlobalConfig};
@@ -708,9 +708,9 @@ impl PollCtx {
 
 fn poll_live(client: &LoxClient, ctx: &PollCtx, kind: &PollKind) -> Result<Polled> {
     Ok(match kind {
-        PollKind::Diag => Polled::Diag(diag(client)?),
+        PollKind::Diag => Polled::Diag(crate::health::read_diag(client)?),
         PollKind::Info => Polled::Info(info(client, ctx)?),
-        PollKind::BusLan => Polled::BusLan(buslan(client)?),
+        PollKind::BusLan => Polled::BusLan(crate::health::read_buslan(client)?),
         PollKind::Devices => {
             Polled::Devices(data::parse_status_xml(&client.get_text("/data/status")?))
         }
@@ -746,76 +746,6 @@ fn poll_live(client: &LoxClient, ctx: &PollCtx, kind: &PollKind) -> Result<Polle
     })
 }
 
-fn diag(client: &LoxClient) -> Result<Diag> {
-    // CPU + heap are required; the rest is best effort (Gen 2 leaves some empty)
-    let d = client.diagnostics()?;
-    let heap = client.heap()?;
-    Ok(Diag {
-        cpu: d.cpu,
-        sps: d.sps,
-        heap_used_kb: heap.map(|h| h.used_kb),
-        heap_total_kb: heap.map(|h| h.total_kb),
-        tasks: d.tasks,
-        ctx_switches: d.context_switches,
-        ints: d.interrupts,
-        comints: d.comm_interrupts,
-        sd: sd_test(client),
-        plc: client
-            .value("/jdev/sps/status")
-            .ok()
-            .filter(|s| !s.is_empty()),
-        clock_drift: clock_drift(client),
-    })
-}
-
-/// Miniserver clock vs this machine's (NTP-synced) clock. The time zone
-/// offset is fetched once per Miniserver; the request's midpoint is "now".
-fn clock_drift(client: &LoxClient) -> Option<f64> {
-    static TZ: Mutex<Option<(String, f64)>> = Mutex::new(None);
-    let host = client.connection().host.clone();
-    let tz = {
-        let mut tz = TZ.lock().unwrap_or_else(|e| e.into_inner());
-        match tz.as_ref() {
-            Some((h, off)) if *h == host => *off,
-            _ => {
-                let off = data::parse_tz_offset(&client.value("/jdev/cfg/timezoneoffset").ok()?)?;
-                *tz = Some((host, off));
-                off
-            }
-        }
-    };
-    let unix = || {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs_f64())
-            .unwrap_or(0.0)
-    };
-    let t0 = unix();
-    let ms = data::parse_hms(&client.value("/jdev/sys/time").ok()?)?;
-    let t1 = unix();
-    // the Miniserver reports whole seconds: compare against the middle of that second
-    Some(data::clock_drift(ms + 0.5, (t0 + t1) / 2.0, tz))
-}
-
-/// `sdtest` exercises the SD card: run it at most every 10 minutes, not with
-/// every 2 s diagnostics poll.
-fn sd_test(client: &LoxClient) -> Option<String> {
-    static LAST: Mutex<Option<(Instant, Option<String>)>> = Mutex::new(None);
-    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((t, v)) = last.as_ref()
-        && t.elapsed() < Duration::from_secs(600)
-    {
-        return v.clone();
-    }
-    let v = client
-        .sdtest()
-        .ok()
-        .map(|sd| sd.raw)
-        .filter(|s| !s.is_empty());
-    *last = Some((Instant::now(), v.clone()));
-    v
-}
-
 fn info(client: &LoxClient, ctx: &PollCtx) -> Result<MsInfo> {
     let firmware = client.value("/jdev/cfg/version")?;
     let n = client.network();
@@ -837,43 +767,6 @@ fn info(client: &LoxClient, ctx: &PollCtx) -> Result<MsInfo> {
         sps_state: None,
         ms_time: None,
     })
-}
-
-/// The TUI's labels for `BusStats::counters` and `LanStats::counters`,
-/// in their order.
-const BUS_LABELS: [&str; 6] = [
-    "CAN sent",
-    "CAN received",
-    "CAN receive errors",
-    "CAN frame errors",
-    "CAN overruns",
-    "CAN parity errors",
-];
-const LAN_LABELS: [&str; 9] = [
-    "LAN tx packets",
-    "LAN tx errors",
-    "LAN tx collisions",
-    "LAN tx underruns",
-    "LAN rx packets",
-    "LAN rx overflows",
-    "LAN rx EOF",
-    "LAN exhausted",
-    "LAN no buffer",
-];
-
-fn buslan(client: &LoxClient) -> Result<BusLan> {
-    let bus = client.bus_stats().counters();
-    let lan = client.lan_stats().counters();
-    let counters: Vec<(String, Option<u64>)> = BUS_LABELS
-        .iter()
-        .zip(bus)
-        .chain(LAN_LABELS.iter().zip(lan))
-        .map(|(label, (_, v))| (label.to_string(), v))
-        .collect();
-    if counters.iter().all(|(_, v)| v.is_none()) {
-        bail!("no bus/LAN counters available");
-    }
-    Ok(BusLan { counters })
 }
 
 fn sites(ctx: &PollCtx) -> Vec<SiteStatus> {

@@ -74,11 +74,10 @@ change them here.
 
 1. **What looks wrong.** Home points out mistakes in the program: a key that does nothing, a blind that opens two
    minutes before it closes.
-2. **Curves.** Temperature, brightness and CO₂, for example to choose the brightness for motion.
-3. **Go back in time.** Watch the house as it was at 14:10. This needs recorded values, not only activity.
-4. **Suggestions.** A quiet list, such as "this motion sensor has not seen anything for 12 days". No notifications,
+2. **Go back in time.** Watch the house as it was at 14:10. This needs recorded values, not only activity.
+3. **Suggestions.** A quiet list, such as "this motion sensor has not seen anything for 12 days". No notifications,
    and no changes that nobody asked for. This needs a few weeks of recorded activity.
-5. **Other households.** Make a Lox Logic project from a Miniserver that has none, in the browser.
+4. **Other households.** Make a Lox Logic project from a Miniserver that has none, in the browser.
 
 Small things, whenever they fit:
 
@@ -88,4 +87,5 @@ Small things, whenever they fit:
 - On Logic: compare before and after with a slider, and change the values of a block
 - Logic and source next to each other on wide screens
 
-Not planned: several Miniservers, users and roles, energy dashboards, and a full replacement of the Loxone app.
+Not planned: several Miniservers, users and roles, energy dashboards (Home shows the energy now, nothing more),
+firmware updates and restarts, and a full replacement of the Loxone app.

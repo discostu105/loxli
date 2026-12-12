@@ -383,7 +383,7 @@ fn structure() -> Value {
     })
 }
 
-const MS_LOG: &str = "2026-12-12 10:00:00 Program started\n2026-12-12 10:05:00 Air device Bad is offline\n\n2026-12-12 10:06:00 Mail to someone@example.com failed\n";
+const MS_LOG: &str = "2026-12-12 10:00:00.120;Program started\n2026-12-12 10:05:00.000;Air device Bad is offline\n\n2026-12-12 10:06:00.500;Mail to someone@example.com failed\n";
 const MS_STATUS: &str = r#"<Status><Miniserver Type="2" Name="Loxone Miniserver" MAC="504F94000001" Version="16.1.11.6" Offline="false">
 <TreeBranch Name="Tree">
 <TreeDevice Name="Klima Bad" Place="Bad" Serial="B0000002" Version="16.1" Online="false"/>
@@ -1830,4 +1830,74 @@ async fn a_mood_can_be_tried_on_the_lamps() {
     assert_eq!(h.send("PUT", &path, levels(2700)).await.0, 410);
 
     assert_eq!(h.send("POST", "try/nothing", None).await.0, 422);
+}
+
+// ── The Miniserver's health ──────────────────────────────────────────────────
+
+#[tokio::test]
+async fn shows_how_the_miniserver_is() {
+    let h = start().await;
+    let s = h.get("system").await;
+    assert_eq!(s["firmware"], "16.1.11.6");
+    assert_eq!(s["program"], "running");
+    assert_eq!(s["diag"]["cpu"], 12.0);
+    assert_eq!(s["heap"], 25.0);
+    let bath = &s["devices"].as_array().unwrap()[0];
+    assert_eq!(bath["name"], "Klima Bad");
+    assert_eq!(bath["problem"], 3);
+
+    let log = h.get("system/log").await;
+    assert_eq!(log["read"], 3);
+    assert_eq!(
+        log["lines"][0]["text"],
+        "Mail to someone@example.com failed"
+    );
+    let found = h.get("system/log?find=OFFLINE").await;
+    assert_eq!(found["found"], 1);
+    assert_eq!(found["lines"][0]["time"], "2026-12-12 10:05:00.000");
+    assert_eq!(h.get("system/log?level=error").await["found"], 0);
+
+    let a = h.get("attention").await;
+    assert_eq!(a["errors"], 0);
+    assert_eq!(a["cpu"], Value::Null);
+    assert_eq!(a["sdError"], false);
+
+    // no meters in this house
+    let e = h.get("energy").await;
+    assert_eq!(e["flow"], Value::Null);
+    assert_eq!(e["top"], json!([]));
+}
+
+#[tokio::test]
+async fn shows_the_values_of_a_day() {
+    let mut st = structure();
+    st["controls"]["0b-1"] = json!({
+        "name": "Temperatur Bad", "type": "InfoOnlyAnalog", "room": "r1",
+        "states": {"value": "s9"},
+        "statisticV2": {"groups": [{"id": 1, "mode": 8, "dataPoints": [{"output": "value", "title": "Temperatur"}]}]},
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let file = project(dir.path(), SOURCE);
+    let h = house_at("127.0.0.1:0", Duration::ZERO, dir, file, Some(st), None).await;
+    let house = h.get("house").await;
+    let stats: Vec<&Value> = (house["controls"].as_array().unwrap().iter())
+        .filter(|c| c["stats"] == true)
+        .map(|c| &c["name"])
+        .collect();
+    assert_eq!(stats, [&json!("Temperatur Bad")]);
+
+    let c = h.get("curve/0b-1?day=2025-12-12").await;
+    assert_eq!(c["names"], json!(["Temperatur"]));
+    let values: Vec<&Value> = c["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| &p["v"][0])
+        .collect();
+    assert_eq!(values, [&json!(20.5), &json!(18.0), &json!(22.25)]);
+
+    let (status, _) = h.send("GET", &format!("curve/{LIGHT}"), None).await;
+    assert_eq!(status, 404);
+    let (status, e) = h.send("GET", "curve/0b-1?day=../../x", None).await;
+    assert_eq!(status, 422, "{e}");
 }
