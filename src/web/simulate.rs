@@ -278,9 +278,11 @@ impl<'a> Recorder<'a> {
             let Some(port) = &w.port[self.side] else {
                 continue;
             };
-            let v = sim.read(port);
+            let mut v = sim.read(port);
             let mut at = secs;
             if w.kind == Kind::Blind {
+                // whole percent: a blind that ran up is open, not at 0.001
+                v = (v * 100.0).round() / 100.0;
                 // a blind says where it is going when it gets there
                 if w.moving[self.side].iter().any(|p| sim.read(p) != 0.0) {
                     self.since[i].get_or_insert(secs);
@@ -335,7 +337,8 @@ fn stop(sim: &Simulator, port: &str) -> Option<Stop> {
 
 /// A stop in words.
 fn untold(w: &Watch, stop: &Stop) -> String {
-    let why = stop.why.trim_end_matches('.');
+    // the simulator writes for a terminal, with names of ports in backticks
+    let why = stop.why.trim_end_matches('.').replace('`', "");
     match &stop.by {
         Some((u, by)) if *u != w.uuid => format!(
             "{} depends on {by}, which is not simulated: {why}.",

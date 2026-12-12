@@ -1,6 +1,6 @@
 //! What a change does over a day, simulated.
 
-use super::tests::{EXTRA, House, LIGHT, build};
+use super::tests::{EXTRA, House, LIGHT, build, english};
 use super::*;
 
 async fn start() -> House {
@@ -115,5 +115,35 @@ async fn without_changes_there_is_nothing_to_simulate() {
     assert_eq!(
         (&d["cases"], &d["tried"], &d["unknown"]),
         (&json!([]), &json!([]), &json!([]))
+    );
+}
+
+#[tokio::test]
+async fn a_blind_says_when_it_opens_and_closes() {
+    let h = english::house("127.0.0.1:0", tempfile::tempdir().unwrap(), None).await;
+    let source = h.get("source").await;
+    let files = source["files"].as_array().unwrap();
+    let file = files.iter().find(|f| f["name"] == "blinds.loxl").unwrap();
+    let text = file["text"].as_str().unwrap();
+    let after = text.replace("At: 07:00", "At: 09:00");
+    let body = json!({"file": "blinds.loxl", "before": text, "after": after});
+    let (status, e) = h.send("PUT", "edit", Some(body)).await;
+    assert_eq!(status, 200, "{e}");
+    let d = h.get("draft/day").await;
+    let case = &d["cases"][0];
+    assert_eq!(case["title"], "Monday to Friday, with nobody home", "{d}");
+    let blind = &case["things"][0];
+    assert_eq!(blind["title"], "Blind South");
+    assert_eq!(
+        said(blind),
+        (
+            "opens at 07:00, closes at 21:30",
+            "opens at 09:00, closes at 21:30"
+        )
+    );
+    // closed is a full bar, until it starts to open
+    assert_eq!(
+        blind["now"]["spans"][0],
+        json!({"from": 0, "to": 32400, "level": 1.0})
     );
 }
