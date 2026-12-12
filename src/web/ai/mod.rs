@@ -6,6 +6,7 @@
 //! A run works on a copy of the draft. Only when it ends well and the result
 //! compiles does the copy become the draft.
 
+mod ask;
 pub mod llm;
 mod redact;
 mod speech;

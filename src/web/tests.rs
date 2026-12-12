@@ -383,6 +383,12 @@ fn structure() -> Value {
     })
 }
 
+const MS_LOG: &str = "2026-12-12 10:00:00 Program started\n2026-12-12 10:05:00 Air device Bad is offline\n\n2026-12-12 10:06:00 Mail to someone@example.com failed\n";
+const MS_STATUS: &str = r#"<Status><Miniserver Type="2" Name="Loxone Miniserver" MAC="504F94000001" Version="16.1.11.6" Offline="false">
+<TreeBranch Name="Tree">
+<TreeDevice Name="Klima Bad" Place="Bad" Serial="B0000002" Version="16.1" Online="false"/>
+</TreeBranch></Miniserver></Status>"#;
+
 /// A house with this project. `structure` is its `LoxAPP3.json`.
 async fn house_at(
     listen: &str,
@@ -416,13 +422,37 @@ async fn house_traced(
     let io = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let host = format!("http://{}", io.local_addr().unwrap());
     let commands = ms.commands.clone();
-    let controls = Router::new().route(
-        "/jdev/sps/io/{*command}",
-        get(move |Path(c): Path<String>| async move {
-            commands.lock().unwrap().push(c);
-            Json(json!({"LL": {"Code": "200", "value": "1"}}))
-        }),
-    );
+    let ll = |v: &'static str| async move { format!(r#"<LL value="{v}" Code="200"/>"#) };
+    let controls = Router::new()
+        .route(
+            "/jdev/sps/io/{*command}",
+            get(move |Path(c): Path<String>| async move {
+                commands.lock().unwrap().push(c);
+                Json(json!({"LL": {"Code": "200", "value": "1"}}))
+            }),
+        )
+        .route("/dev/fsget/log/def.log", get(|| async { MS_LOG }))
+        .route("/data/status", get(|| async { MS_STATUS }))
+        .route("/dev/cfg/version", get(move || ll("16.1.11.6")))
+        .route("/dev/sps/state", get(move || ll("5")))
+        .route("/dev/sys/heap", get(move || ll("250000/1000000kB")))
+        .route("/jdev/sys/lastcpu", get(move || ll("CPU:12 SPS:3")))
+        .route(
+            "/dev/sps/getStatistic/{*rest}",
+            get(|| async {
+                // three records of one value: 20.5, 18, 22.25
+                let mut b = Vec::new();
+                for (t, v) in [
+                    (1_765_500_000u32, 20.5f64),
+                    (1_765_503_600, 18.0),
+                    (1_765_507_200, 22.25),
+                ] {
+                    b.extend(t.to_le_bytes());
+                    b.extend(v.to_le_bytes());
+                }
+                b
+            }),
+        );
     tokio::spawn(async move { axum::serve(io, controls).await });
     let hub = tokio::task::spawn_blocking(move || hub::tests::hub_at(&host, &d, &structure))
         .await

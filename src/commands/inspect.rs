@@ -10,13 +10,13 @@ use std::time::{Duration, Instant};
 use crate::commands::RunContext;
 use crate::commands::config_insight::ConfigSource;
 use crate::config::Config;
-use crate::inventory::{LiveControl, is_sensor_type, parse_changed, read_live, read_state};
+use crate::inventory::{
+    LiveControl, Statistics as History, is_sensor_type, parse_changed, read_live, read_state,
+    read_statistics,
+};
 use crate::util::{now_hms, xml_attr};
 use loxone_client::client::{Control, LoxClient};
-use loxone_client::stats::{
-    StatsEntry, find_stats_files, parse_stats_entries, parse_weather_entry, stats_data_offset,
-    stats_file_path, stats_period,
-};
+use loxone_client::stats::parse_weather_entry;
 use loxone_client::stream;
 use loxone_client::time::lox_epoch;
 
@@ -1086,34 +1086,6 @@ fn stats_table(controls: &[StatsControl], header: bool) -> String {
     out
 }
 
-/// Names of a control's statistic outputs. Real structure files use an array of
-/// `{id, name, …}`; older ones an object keyed by index. Both are accepted.
-pub(crate) fn statistic_output_names(outputs: &serde_json::Value) -> Vec<String> {
-    let name = |v: &serde_json::Value| {
-        v.get("name")
-            .and_then(|n| n.as_str())
-            .unwrap_or("value")
-            .to_string()
-    };
-    if let Some(arr) = outputs.as_array() {
-        let mut entries: Vec<_> = arr.iter().collect();
-        entries.sort_by_key(|v| v.get("id").and_then(|i| i.as_u64()).unwrap_or(0));
-        entries.into_iter().map(name).collect()
-    } else if let Some(obj) = outputs.as_object() {
-        let mut entries: Vec<_> = obj.iter().collect();
-        entries.sort_by_key(|(k, _)| k.parse::<u64>().unwrap_or(u64::MAX));
-        entries.into_iter().map(|(_, v)| name(v)).collect()
-    } else {
-        Vec::new()
-    }
-}
-
-/// A control's statistics for a period: the output names and the records.
-struct History {
-    names: Vec<String>,
-    entries: Vec<StatsEntry>,
-}
-
 pub fn cmd_history(
     ctx: &RunContext,
     name_or_uuid: String,
@@ -1124,7 +1096,14 @@ pub fn cmd_history(
     let mut lox = Config::load()?.client()?;
     let uuid = lox.resolve_with_room(&name_or_uuid, room.as_deref())?;
     let ctrl = lox.find_control(&uuid)?;
-    let h = read_history(&mut lox, &ctrl, day.as_deref(), month.as_deref())?;
+    let ctrl_json = lox.get_control_json(&ctrl.uuid).ok();
+    let h = read_statistics(
+        &lox,
+        &ctrl.uuid,
+        ctrl_json.as_ref(),
+        day.as_deref(),
+        month.as_deref(),
+    )?;
     if h.entries.is_empty() {
         println!("No statistics data available for this period.");
     } else if ctx.json {
@@ -1135,120 +1114,6 @@ pub fn cmd_history(
         print!("{}", history_table(&h));
     }
     Ok(())
-}
-
-/// The statistics of a day or month (default: this month): from Statistics
-/// V2 when the control has a non-accumulated group, else from the legacy
-/// statistics files. No records is an empty `entries`.
-fn read_history(
-    lox: &mut LoxClient,
-    ctrl: &Control,
-    day: Option<&str>,
-    month: Option<&str>,
-) -> Result<History> {
-    let ctrl_json = lox.get_control_json(&ctrl.uuid).ok();
-    if let Some(cj) = &ctrl_json
-        && let Some(group) = loxone_client::statv2::groups(cj)
-            .into_iter()
-            .find(|g| !g.accumulated)
-    {
-        let (from, to) = stats_v2_range(day, month)?;
-        let data = lox.get_bytes(&loxone_client::statv2::raw_path(
-            &ctrl.uuid, from, to, &group.id, None,
-        ))?;
-        let names: Vec<String> = group.points.iter().map(|(_, t)| t.clone()).collect();
-        let entries: Vec<StatsEntry> = loxone_client::statv2::parse(&data, names.len())
-            .into_iter()
-            .map(|(t, values)| StatsEntry {
-                timestamp: chrono::DateTime::from_timestamp(t, 0)
-                    .map(|d| {
-                        d.with_timezone(&chrono::Local)
-                            .format("%Y-%m-%d %H:%M:%S")
-                            .to_string()
-                    })
-                    .unwrap_or_default(),
-                values,
-            })
-            .collect();
-        return Ok(History { names, entries });
-    }
-    let names: Vec<String> = ctrl_json
-        .as_ref()
-        .and_then(|cj| cj.get("statistic"))
-        .and_then(|s| s.get("outputs"))
-        .map(statistic_output_names)
-        .filter(|names| !names.is_empty())
-        .unwrap_or_else(|| vec!["value".to_string()]);
-    let num_outputs = names.len();
-
-    let period = stats_period(day, month);
-    let bare = stats_file_path(&ctrl.uuid, &period);
-    let data = match lox.get_bytes(&bare) {
-        Ok(d) => d,
-        Err(_) => {
-            let listing = lox.get_text("/dev/fslist//stats")?;
-            let files = find_stats_files(&listing, &ctrl.uuid, &period);
-            if files.is_empty() {
-                anyhow::bail!(
-                    "No statistics files found for {} in period {}",
-                    ctrl.uuid,
-                    period
-                );
-            }
-            let path = format!("/dev/fsget//stats/{}", files[0]);
-            lox.get_bytes(&path)?
-        }
-    };
-    if data.is_empty() {
-        return Ok(History {
-            names,
-            entries: Vec::new(),
-        });
-    }
-    let entry_size = 4 + 4 + num_outputs * 8;
-    let entries = match stats_data_offset(&data, entry_size) {
-        Some(offset) => parse_stats_entries(&data[offset..], num_outputs),
-        // Too short for a header: a file without entries
-        None if data.len() <= 12 => Vec::new(),
-        None => anyhow::bail!(
-            "The Miniserver's answer for {} in period {} is not a statistics file",
-            ctrl.uuid,
-            period
-        ),
-    };
-    Ok(History { names, entries })
-}
-
-/// Local-time range [from, to] (unix seconds) for Statistics V2: a day, a month,
-/// or (default) the current month up to now.
-fn stats_v2_range(day: Option<&str>, month: Option<&str>) -> Result<(i64, i64)> {
-    use chrono::{Datelike, Local, NaiveDate, TimeZone};
-    let start = |d: NaiveDate| -> Result<i64> {
-        Local
-            .from_local_datetime(&d.and_hms_opt(0, 0, 0).context("bad date")?)
-            .earliest()
-            .map(|t| t.timestamp())
-            .context("date does not exist in the local time zone")
-    };
-    let next_month = |d: NaiveDate| {
-        if d.month() == 12 {
-            NaiveDate::from_ymd_opt(d.year() + 1, 1, 1)
-        } else {
-            NaiveDate::from_ymd_opt(d.year(), d.month() + 1, 1)
-        }
-    };
-    if let Some(d) = day {
-        let d = NaiveDate::parse_from_str(d, "%Y-%m-%d").context("--day must be YYYY-MM-DD")?;
-        let next = d.succ_opt().context("bad date")?;
-        return Ok((start(d)?, start(next)? - 1));
-    }
-    let first = match month {
-        Some(m) => NaiveDate::parse_from_str(&format!("{}-01", m), "%Y-%m-%d")
-            .context("--month must be YYYY-MM")?,
-        None => Local::now().date_naive().with_day(1).context("bad date")?,
-    };
-    let end = start(next_month(first).context("bad date")?)? - 1;
-    Ok((start(first)?, end.min(Local::now().timestamp())))
 }
 
 fn history_json(h: &History) -> Vec<Value> {
@@ -1643,8 +1508,9 @@ mod tests {
         AutopilotRun, Backoff, ChangeReport, History, SnapshotFilter, changed_text, eval_op,
         fmt_offline, history_csv, history_json, history_table, last_run_json, last_run_text,
         matches_filters, modes_table, parse_autopilot_history, parse_f, rules_table, runs_of,
-        statistic_output_names, weather_table,
+        weather_table,
     };
+    use crate::inventory::statistic_output_names;
     use loxone_client::stats::StatsEntry;
     use loxone_client::stream;
     use loxone_client::stream::StateEvent;

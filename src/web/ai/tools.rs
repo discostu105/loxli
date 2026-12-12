@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 use super::super::workspace::{Compiled, Draft, Workspace};
 use super::super::{App, changes, moods, outside, rules, settings, source, switches};
 use super::redact::Redactor;
-use super::switch;
+use super::{ask, switch};
 use crate::logic::Logic;
 
 /// The longest result of a tool, in characters.
@@ -90,6 +90,45 @@ pub const TOOLS: &[Tool] = &[
         },
         required: &[],
         run: activity,
+    },
+    Tool {
+        name: "log",
+        about: "The Miniserver's own log, oldest first: restarts, errors, devices that went offline. With `find`, only the lines with all these words.",
+        args: || {
+            json!({
+                "find": {"type": "string"},
+                "lines": {"type": "integer", "description": "How many of the last lines, at most 300. Default 80"},
+            })
+        },
+        required: &[],
+        run: ask::log,
+    },
+    Tool {
+        name: "saves",
+        about: "What was changed in the program and when, newest first: the saves with what each changed, and what was changed in the Loxone app or Loxone Config since. With `control`, only what changed about it.",
+        args: || json!({"control": {"type": "string", "description": "Id or exact name"}}),
+        required: &[],
+        run: ask::saves,
+    },
+    Tool {
+        name: "curve",
+        about: "Recorded values of a thing over a day or a month: lowest, highest, average and values in between. Only things with statistics record; without `id`, the list of them.",
+        args: || {
+            json!({
+                "id": {"type": "string", "description": "Id or exact name"},
+                "day": {"type": "string", "description": "YYYY-MM-DD. Default today"},
+                "month": {"type": "string", "description": "YYYY-MM, instead of a day"},
+            })
+        },
+        required: &[],
+        run: ask::curve,
+    },
+    Tool {
+        name: "health",
+        about: "How the Miniserver and its devices are: firmware, memory, CPU, and devices that are offline, missing or replaced.",
+        args: || json!({}),
+        required: &[],
+        run: ask::health,
     },
     Tool {
         name: "search",
@@ -491,16 +530,32 @@ impl Turn {
         &self,
         f: impl FnOnce(&loxone_client::client::LoxClient) -> Result<()> + Send + 'static,
     ) -> Result<()> {
+        self.miniserver(f)
+    }
+
+    /// Ask the Miniserver something.
+    pub fn miniserver<T: Send + 'static>(
+        &self,
+        f: impl FnOnce(&loxone_client::client::LoxClient) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
         let app = self.app.clone();
         self.rt
             .block_on(async move { app.hub.with_client(f).await })
+    }
+
+    pub(super) fn app(&self) -> &Arc<App> {
+        &self.app
+    }
+
+    pub(super) fn runtime(&self) -> &tokio::runtime::Handle {
+        &self.rt
     }
 
     pub fn risky(&self, c: &Value, actions: &[&crate::actions::Action]) -> bool {
         self.app.hub.risky(c, actions)
     }
 
-    fn controls(&self) -> impl Iterator<Item = &Value> {
+    pub(super) fn controls(&self) -> impl Iterator<Item = &Value> {
         self.house["controls"].as_array().into_iter().flatten()
     }
 

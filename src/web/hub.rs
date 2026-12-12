@@ -81,6 +81,8 @@ pub struct House {
     pub icons: HashMap<String, Icons>,
     /// The state that says when the Automatic Designer's rules changed
     rules: Option<String>,
+    /// The statistics settings of the controls that record values
+    pub stats: HashMap<String, Value>,
 }
 
 impl House {
@@ -89,9 +91,14 @@ impl House {
         let mut with_history = Vec::new();
         let mut controls = Vec::new();
         let mut icons = HashMap::new();
+        let mut stats = HashMap::new();
         for (uuid, c) in st["controls"].as_object().into_iter().flatten() {
             if PRIVATE.contains(&c["type"].as_str().unwrap_or_default()) {
                 continue;
+            }
+            if c["statistic"].is_object() || !loxone_client::statv2::groups(c).is_empty() {
+                let keep = json!({"statistic": c["statistic"], "statisticV2": c["statisticV2"]});
+                stats.insert(uuid.clone(), keep);
             }
             let history = control_history::has_history(c);
             if history {
@@ -144,6 +151,7 @@ impl House {
             owners,
             with_history,
             icons,
+            stats,
             rules: st["autopilot"]
                 .as_object()
                 .and_then(|a| a.values().next())
