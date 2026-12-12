@@ -25,6 +25,7 @@ import { ChangedHere, SaveEvent, useSaves } from './history'
 import { timeline, type Happened } from './saves'
 import { causeIcon } from './causes'
 import { Moods } from './moods'
+import { Day } from './daypic'
 import { Settings } from './settings'
 import { RoomSwitches } from './switches'
 import { clock, day, when } from './time'
@@ -285,6 +286,7 @@ export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: 
       </div>
       <Unreachable why={why.data} />
       {c.type === 'LightControllerV2' && <Moods light={c} online={house.online && !house.restarting} draft={draft} busy={busy} />}
+      {c.type === 'Jalousie' && <Day uuid={uuid} draft={draft} busy={busy} edit={edit} />}
       {(c.type === 'LightControllerV2' || c.type === 'Jalousie') && <Settings uuid={uuid} blind={kind === 'blind'} draft={draft} busy={busy} />}
       {c.history && (
         <Section title="Why?">

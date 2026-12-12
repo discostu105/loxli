@@ -201,10 +201,10 @@ fn reach(logic: &Logic, wires: &Wires, names: &Names, uuid: &str, up: bool) -> V
 #[derive(Debug, Serialize)]
 pub struct End {
     /// The control's input or output
-    key: String,
-    block: BlockRef,
+    pub key: String,
+    pub block: BlockRef,
     /// There is logic in between
-    logic: bool,
+    pub logic: bool,
 }
 
 /// What can switch a control.

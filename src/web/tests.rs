@@ -1,7 +1,7 @@
 //! Changing and saving, against a Miniserver in memory.
 
 mod ai;
-mod english;
+pub(super) mod english;
 
 use super::*;
 use loxone_config::archive;

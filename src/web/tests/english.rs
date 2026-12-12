@@ -67,6 +67,35 @@ schedule advent
 end
 
 timer.schedule = advent
+
+# the blinds by the clock
+up = PulseAt("Blinds up", At: 07:00, Time: 1s)
+
+blind_south.jal.EndUp <- up.Q
+blind_west.jal.EndUp <- up.Q
+
+night = DayTimer("Blinds at night")
+
+schedule nights
+	weekdays 21:30-23:00
+	weekend 22:30-23:30
+end
+
+night.schedule = nights
+
+blind_south.jal.EndDown <- night.AQ
+
+dusk = PulseAt("Down at sunset", Pulse: "sunset", Time: 1s)
+
+blind_west.jal.EndDown <- dusk.Q
+
+all = CentralShade("All blinds")
+
+all.members = (blind_south.jal, blind_west.jal)
+
+late = PulseAt("All blinds down", At: 23:45, Time: 1s)
+
+all.EndDown <- late.Q
 "#;
 
 /// Titles of the program file: German, English.
@@ -119,6 +148,11 @@ const MOODS: &[(&str, &str)] = &[
 ];
 
 fn translated(xml: String) -> String {
+    // the Royal Observatory in Greenwich, so that the sun rises and sets
+    let xml = xml.replace(
+        "Latitude=\"0\" Longitude=\"0\"",
+        "Latitude=\"51.4779\" Longitude=\"-0.0015\"",
+    );
     let xml = TITLES.iter().fold(xml, |xml, (de, en)| {
         xml.replace(&format!("Title=\"{de}\""), &format!("Title=\"{en}\""))
     });

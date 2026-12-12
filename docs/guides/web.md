@@ -81,6 +81,26 @@ this one, it adds a parameter to the template and leaves the others as they are.
 
 A value that comes from logic changes in the source.
 
+### When a blind opens and closes
+
+The page of a blind shows its day as a picture: midnight to midnight, with night and daylight, and each time at
+which the program opens or closes it. Drag a time to another one, or tap it and type the time. The list below the
+picture has the same times for the keyboard. loxli then asks you to confirm, and says what else moves at that time.
+
+A time is on the picture when the wiring tells it for certain:
+
+- A daily pulse or a schedule (`schedule`) is connected straight to the blind's input for opening or closing.
+- Or to such an input of a central block that has the blind as a member.
+- A pulse at sunrise or sunset is drawn at today's time. It changes under **Automations**.
+
+Everything else that moves the blind is named below the picture, with a link to where it changes: the sun automatic,
+rules, keys, and pulses or timers that logic can hold back. A schedule with different times on weekdays and at the
+weekend shows one day of the week at a time.
+
+Sunrise and sunset are calculated from the place of the house in the program file and today's date. The place stays
+on the server; the browser gets the two times only, and shows them on its own clock. Without a place the picture has
+no sunrise and sunset.
+
 ## Changing automations
 
 **Automations** lists:

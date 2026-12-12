@@ -7,6 +7,7 @@
 
 mod ai;
 mod changes;
+mod day;
 mod devices;
 mod editor;
 mod guard;
@@ -24,6 +25,7 @@ mod save;
 mod settings;
 mod simulate;
 mod source;
+mod sun;
 mod switches;
 mod trace;
 mod tryout;
@@ -32,6 +34,8 @@ mod workspace;
 
 #[cfg(test)]
 mod automation_tests;
+#[cfg(test)]
+mod day_tests;
 #[cfg(test)]
 mod history_tests;
 #[cfg(test)]
@@ -290,6 +294,7 @@ fn router(app: Arc<App>) -> Router {
             axum::routing::put(put_rule).delete(delete_rule),
         )
         .route("/schedules/{id}", axum::routing::put(put_schedule))
+        .route("/day/{uuid}", get(get_day).put(put_day))
         .route("/save", get(save_state).post(save_draft))
         .route("/outside", get(get_outside).post(settle))
         .route("/outside/check", post(check))
@@ -1025,6 +1030,33 @@ async fn put_schedule(
     Json(lines): Json<Vec<rules::Line>>,
 ) -> Api {
     change(&app, move |ws, c| rules::edit_schedule(ws, c, &id, &lines)).await
+}
+
+/// The times of day at which a blind moves.
+async fn get_day(State(app): S, Path(uuid): Path<String>) -> Api {
+    let names = names(&app);
+    let today = now() as i64;
+    looked(&app, move |doc, source| {
+        let mut v = day::view(doc, source, &uuid, &names)?;
+        // the place stays here: the pages get the two times only
+        v.sun = sun::place(doc).and_then(|(lat, lon)| sun::rise_and_set(lat, lon, today));
+        Ok(v)
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct DayEdit {
+    edit: day::Edit,
+    /// Minutes since midnight
+    at: u16,
+}
+
+async fn put_day(State(app): S, Path(uuid): Path<String>, Json(body): Json<DayEdit>) -> Api {
+    change(&app, move |ws, c| {
+        day::edit(ws, c, &uuid, &body.edit, body.at)
+    })
+    .await
 }
 
 async fn get_draft(State(app): S) -> Api {
