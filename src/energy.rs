@@ -651,23 +651,52 @@ pub fn top_meters(
         .list_controls(None, room)?
         .into_iter()
         .filter(|c| c.typ == "Meter")
+        .map(|c| (c.uuid, c.name, c.room))
         .collect();
     let total = meters.len();
+    let out = meter_powers(&st, meters, |u| {
+        parse_all(&lox.get_all(u).unwrap_or_default())
+    });
+    Ok((rank(out, top), total))
+}
+
+/// The meters of a structure: (uuid, name, room), in no order.
+#[cfg(feature = "web")]
+pub fn meters_of(st: &Value) -> Vec<(String, String, Option<String>)> {
+    (st.get("controls")
+        .and_then(|c| c.as_object())
+        .into_iter()
+        .flatten())
+    .filter(|(_, c)| c.get("type").and_then(|t| t.as_str()) == Some("Meter"))
+    .map(|(u, c)| {
+        let name = c.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+        (u.clone(), name.to_string(), room_name(st, u))
+    })
+    .collect()
+}
+
+/// The current power of these meters (`fetch` by UUID); meters without a
+/// value are left out.
+pub fn meter_powers(
+    st: &Value,
+    meters: Vec<(String, String, Option<String>)>,
+    mut fetch: impl FnMut(&str) -> AllValues,
+) -> Vec<MeterPower> {
     let mut out = Vec::new();
-    for c in meters {
-        let Some(power) = parse_all(&lox.get_all(&c.uuid).unwrap_or_default()).value else {
+    for (uuid, name, room) in meters {
+        let Some(power) = fetch(&uuid).value else {
             continue;
         };
         out.push(MeterPower {
             rank: 0,
-            unit: format_of(&st, &c.uuid).and_then(|f| unit_of(&f)),
-            name: c.name,
-            uuid: c.uuid,
-            room: c.room,
+            unit: format_of(st, &uuid).and_then(|f| unit_of(&f)),
+            name,
+            uuid,
+            room,
             power,
         });
     }
-    Ok((rank(out, top), total))
+    out
 }
 
 #[cfg(test)]

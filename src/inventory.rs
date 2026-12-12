@@ -336,6 +336,27 @@ pub fn read_statistics(
     Ok(Statistics { names, entries })
 }
 
+/// The values of a day or a month, as [`read_statistics`]. The older
+/// statistics keep a file per month: for a day, its month is read and the
+/// day kept.
+pub fn read_day_or_month(
+    lox: &LoxClient,
+    uuid: &str,
+    ctrl_json: &Value,
+    day: Option<&str>,
+    month: Option<&str>,
+) -> Result<Statistics> {
+    let monthly = loxone_client::statv2::groups(ctrl_json).is_empty();
+    let Some(d) = day.filter(|_| monthly) else {
+        return read_statistics(lox, uuid, Some(ctrl_json), day, month);
+    };
+    chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d")
+        .with_context(|| format!("{d:?} is not a day: give YYYY-MM-DD"))?;
+    let mut s = read_statistics(lox, uuid, Some(ctrl_json), None, Some(&d[..7]))?;
+    s.entries.retain(|e| e.timestamp.starts_with(d));
+    Ok(s)
+}
+
 /// Local-time range [from, to] (unix seconds) for Statistics V2: a day, a month,
 /// or (default) the current month up to now.
 pub fn stats_v2_range(day: Option<&str>, month: Option<&str>) -> Result<(i64, i64)> {

@@ -15,6 +15,7 @@ import { loadFiles } from './language'
 import { color, inRoom, isOn, kindOf, rooms, temperature, type House, type SourceFile } from './model'
 import { ActivityPage, ControlPage, Home, RoomPage } from './pages'
 import { DevicePage, Devices } from './devices'
+import { SystemPage } from './system'
 import type { Outside } from './outside'
 import { back, go, useHash, usePath } from './router'
 import { Scroll, useKeyboard } from './scroll'
@@ -254,6 +255,7 @@ const NAV: [string, IconName, string][] = [
   ['switches', 'switch', 'Wall switches'],
   ['automations', 'clock', 'Automations'],
   ['devices', 'device', 'Devices'],
+  ['system', 'health', 'System'],
   ['changes', 'check', 'Changes'],
   ['logic', 'logic', 'Logic'],
   ['source', 'code', 'Source'],
@@ -357,6 +359,8 @@ function App() {
     <SwitchesPage {...props} />
   ) : page === 'devices' ? (
     <Devices />
+  ) : page === 'system' ? (
+    <SystemPage />
   ) : page === 'device' ? (
     <DevicePage key={id} {...props} uuid={id ?? ''} />
   ) : comparing ? (

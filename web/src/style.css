@@ -655,3 +655,42 @@ h3.lab { margin-bottom: 8px; }
 .find.on .hd b::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 50%; background: var(--acc); animation: wait 1.2s ease-in-out infinite; }
 @keyframes wait { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .find.on .hd b::before { animation: none; } }
+
+/* system */
+.bad { color: var(--warn); }
+.sec2 { display: grid; gap: 22px; align-content: start; }
+.sv2 { display: inline-flex; align-items: center; gap: 12px; }
+.spk { width: 90px; height: 20px; }
+.spk polyline { fill: none; stroke: var(--acc); stroke-width: 1.5; }
+.lgf { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.lgf .field { flex: 1 1 220px; }
+.lgf .seg { margin: 0; }
+.lg { max-height: 60dvh; overflow-y: auto; padding: 4px 0; }
+.lgl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px; padding: 5px 15px; font-size: 13.5px; line-height: 1.45; }
+.lgl time { font-family: var(--mono, monospace); color: var(--mute); font-size: 12.5px; padding-top: 1px; }
+.lgl span { overflow-wrap: anywhere; }
+.lgl.warning span { color: var(--warn); }
+.lgl.error span { color: var(--del); }
+.lgl.important span { font-weight: 560; }
+/* a curve */
+.crc { padding: 12px 15px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.crc .chips { margin: 0; padding: 0; }
+.crp { display: inline-flex; align-items: center; gap: 4px; }
+.crp b { font-weight: 560; min-width: 6em; text-align: center; white-space: nowrap; }
+.crp .ib:disabled { opacity: 0.3; }
+.crv { display: grid; gap: 4px; }
+.crv svg { width: 100%; height: 170px; touch-action: pan-y; }
+.crx { position: relative; height: 16px; font-size: 11.5px; }
+.crx span { position: absolute; padding-left: 4px; font-variant-numeric: tabular-nums; }
+.crv .tk { stroke: var(--edge); }
+.crv .ln { fill: none; stroke: var(--acc); stroke-width: 2; }
+.crv .at { stroke: var(--ink2); stroke-width: 1; }
+.crt { text-align: right; font-variant-numeric: tabular-nums; }
+.crs { display: flex; justify-content: space-between; gap: 12px; }
+.crs span, .enf span { display: grid; gap: 2px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.crs small, .enf small { font-weight: 450; }
+/* energy now */
+.en { display: grid; }
+.enf { display: flex; flex-wrap: wrap; gap: 14px 28px; padding: 14px 15px; }
+.enf b { font-size: 20px; font-weight: 620; }
+.ent { border-top: 1px solid var(--edge); }

@@ -36,6 +36,7 @@ const PATHS = {
   file: 'M6 3h8l4 4v14H6zM14 3v4h4',
   list: 'M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1',
   check: 'M5 12.500l4.500 4.500L19 7.500',
+  health: 'M3 12h4l2-4 3 8 2-4h7',
   user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1-4 4-6 8-6s7 2 8 6',
 } satisfies Record<Kind | string, string>
 

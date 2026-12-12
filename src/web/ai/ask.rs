@@ -208,24 +208,9 @@ pub fn curve(t: &mut Turn, v: Value) -> Result<Answer> {
         (day, month) => (day, month.filter(|m| !m.is_empty())),
     };
     let of = day.clone().or(month.clone()).unwrap_or_default();
-    // the older statistics keep a file per month
-    let monthly = loxone_client::statv2::groups(&stats).is_empty();
-    let (read_day, month) = match (&day, monthly) {
-        (Some(d), true) => (None, Some(d.chars().take(7).collect())),
-        _ => (day.clone(), month),
-    };
-    let mut s = t.miniserver(move |lox| {
-        crate::inventory::read_statistics(
-            lox,
-            &uuid,
-            Some(&stats),
-            read_day.as_deref(),
-            month.as_deref(),
-        )
+    let s = t.miniserver(move |lox| {
+        crate::inventory::read_day_or_month(lox, &uuid, &stats, day.as_deref(), month.as_deref())
     })?;
-    if let (Some(d), true) = (&day, monthly) {
-        s.entries.retain(|e| e.timestamp.starts_with(d.as_str()));
-    }
     let mut out = format!("{name}, {of}");
     if let Some(f) = c["format"].as_str() {
         let _ = write!(out, ", shown as {f}");

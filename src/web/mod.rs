@@ -29,6 +29,7 @@ mod simulate;
 mod source;
 mod sun;
 mod switches;
+mod system;
 mod tiles;
 mod trace;
 mod tryout;
@@ -318,6 +319,11 @@ fn router(app: Arc<App>) -> Router {
         .route("/saves", get(saves))
         .route("/saves/{commit}", get(get_save))
         .route("/saves/{commit}/undo", post(undo))
+        .route("/system", get(system::get_system))
+        .route("/system/log", get(system::get_log))
+        .route("/attention", get(system::get_attention))
+        .route("/curve/{uuid}", get(system::get_curve))
+        .route("/energy", get(system::get_energy))
         .merge(editor::routes())
         .layer(middleware::from_fn_with_state(app.clone(), require_login));
     let api = Router::new()

@@ -85,6 +85,8 @@ pub struct House {
     rules: Option<String>,
     /// The statistics settings of the controls that record values
     pub stats: HashMap<String, Value>,
+    /// The structure file as the Miniserver sent it
+    pub structure: Arc<Value>,
 }
 
 impl House {
@@ -132,6 +134,7 @@ impl House {
             v["room"] = c["room"].clone();
             v["cat"] = c["cat"].clone();
             v["history"] = history.into();
+            v["stats"] = stats.contains_key(uuid).into();
             v["subs"] = subs.into();
             // it is a tool, not a light of the house
             if c["type"] == "LightControllerV2" && c["name"] == super::finder::TITLE {
@@ -161,6 +164,7 @@ impl House {
             finder,
             icons,
             stats,
+            structure: Arc::new(st.clone()),
             rules: st["autopilot"]
                 .as_object()
                 .and_then(|a| a.values().next())

@@ -16,15 +16,19 @@ loxli web serve      # open http://127.0.0.1:8480
 
 The web UI works on phone and desktop:
 
-- **Home**: the rooms, which lights are on, and what needs attention (smoke, stale air, devices with problems).
+- **Home**: the rooms, which lights are on, where the power goes now, and what needs attention: smoke, stale air,
+  devices with problems, low batteries, errors in the Miniserver's log.
 - **A room**: its lights, blinds and sensors, live, and its devices.
 - **A control**: what it does now, what switched it last, and what else can switch it. From there you get to the key,
-  automation or settings, to change them. It also lists the saves that changed it.
+  automation or settings, to change them. It also lists the saves that changed it. A control that records statistics
+  shows its values over a day or a month.
 - **Activity**: everything that switched, what caused it, and what was saved.
 - **Wall switches**: what each key does.
 - **Automations**: what the house does by itself.
 - **Devices**: which ones work and which do not. A device shows what it switches and what uses its sensors. *Make it
   flash* helps to find it. That needs a user with the rights Device management and Expert mode.
+- **System**: how the Miniserver is (firmware, program, CPU, memory, SD card, clock), devices that are offline, have a
+  low battery or a weak radio signal, new errors on the bus and network, and the [log](#system).
 - **Logic**: the pages of Loxone Config, to look at. Tap a block to see its wires and settings. A wire lights up
   when its value is on, as far as the app shows that value. Your unsaved changes are marked.
 - **Changes**: what you changed and have not saved, what that does over a day, and [the saves](#what-was-saved).
@@ -374,6 +378,24 @@ pages, until you fix it. loxli does not check C programs, except for brackets wi
 | `Ctrl+S` | Stores the draft now |
 
 **⋯** has the same for phones, and discards the changes of one file. Bars next to the line numbers show what changed.
+
+## System
+
+**System** asks the Miniserver every few seconds while it is open. CPU and memory show as a line since you opened the
+page. Bus and network show only errors that are new since then. Lost buffers are left out: they are routine when the
+network is busy.
+
+The log is the Miniserver's own: starts, errors, devices that went offline, failed logins. Type to find lines, or show
+only warnings or errors. It needs a user with administrator rights. Without them, the log stays empty and Home does
+not count its errors.
+
+Home points out what is worth a look: errors in the log of the last 24 hours, batteries under 20 %, weak radio, a busy
+Miniserver, a full memory, an SD card with errors, and a clock that is more than a minute off. Firmware updates and
+restarts stay with Loxone Config and the Loxone app.
+
+**Energy now** on Home shows what the house uses, what the solar panels make, what goes to or comes from the grid, the
+battery, and the three meters that use the most. It comes from the Energy Flow Monitor, or from meters named like PV,
+grid or battery. A house without them does not show it.
 
 ## Activity
 
