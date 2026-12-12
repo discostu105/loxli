@@ -45,6 +45,8 @@ object.
   The error names the object. Setting a port between it and the
   expectation (often the block's own output) makes the test independent
   of it. A failure in a block the test does not depend on is ignored.
+  A model may also refuse one output and keep computing the others: a
+  lighting controller with a colour lamp still gives its mood number.
 - `loxl test --trace` prints each test as it runs: what a step sets,
   every change of the ports an expectation depends on (the first cycle
   lists them all), named by slug, and each `expect` with its actual

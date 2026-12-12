@@ -18,6 +18,7 @@ use clock::Clock;
 use model::{FanIn, Input, Io, Model, ShadeCmd, Support};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+#[derive(Clone)]
 struct Object {
     uuid: String,
     block_type: String,
@@ -42,6 +43,9 @@ impl Object {
     }
 }
 
+/// A clone is the same program at the same moment: what happens next can
+/// be tried on it, and the original goes on as if nothing happened.
+#[derive(Clone)]
 pub struct Simulator {
     objects: Vec<Object>,
     by_uuid: HashMap<String, usize>,
@@ -55,6 +59,9 @@ pub struct Simulator {
     /// a value): their outputs are undefined from then on, an error only
     /// for a test that depends on them.
     faults: HashMap<usize, String>,
+    /// Outputs a model had no documented value for, per port UUID: the
+    /// block goes on, a test that reads the output fails.
+    refused: HashMap<String, String>,
     /// Modelled objects in evaluation order: operating modes first, then
     /// wiring order; blocks in a feedback loop follow in document order
     /// and read the previous cycle's values.
@@ -62,6 +69,8 @@ pub struct Simulator {
     modes: Vec<usize>,
     /// Shade → the `CentralShade`s whose `rec=` lists it.
     centrals_of: HashMap<usize, Vec<usize>>,
+    /// The simulated `CentralShade`s.
+    centrals: Vec<usize>,
     /// The command each central block gives this cycle.
     shade_cmds: HashMap<usize, ShadeCmd>,
     clock: Clock,
@@ -100,9 +109,11 @@ impl Simulator {
             values: HashMap::new(),
             overrides: HashMap::new(),
             faults: HashMap::new(),
+            refused: HashMap::new(),
             order: Vec::new(),
             modes: Vec::new(),
             centrals_of: HashMap::new(),
+            centrals: Vec::new(),
             shade_cmds: HashMap::new(),
             clock: Clock::default(),
             now: 0.0,
@@ -138,6 +149,7 @@ impl Simulator {
             match why {
                 Some(why) => self.objects[c].support = Support::Unsupported(why),
                 None => {
+                    self.centrals.push(c);
                     for ix in members {
                         self.centrals_of.entry(ix).or_default().push(c);
                     }
@@ -269,10 +281,9 @@ impl Simulator {
     /// (position 0) and fully closed (1). [`Simulator::need`] refuses them
     /// while a shade moves or rests in between.
     fn count_shades(&mut self) {
-        for c in 0..self.objects.len() {
-            if self.faults.contains_key(&c)
-                || !matches!(self.objects[c].model(), Some(Model::Central(_)))
-            {
+        for n in 0..self.centrals.len() {
+            let c = self.centrals[n];
+            if self.faults.contains_key(&c) {
                 continue;
             }
             let (mut open, mut closed) = (0.0, 0.0);
@@ -341,6 +352,7 @@ impl Simulator {
             modes,
             central: &central,
             out: Vec::new(),
+            refused: Vec::new(),
         };
         let Support::Model(m) = &mut self.objects[ix].support else {
             unreachable!("checked above")
@@ -351,11 +363,20 @@ impl Simulator {
         {
             self.shade_cmds.insert(ix, cmd);
         }
-        let out = io.out;
+        let (out, refused) = (io.out, io.refused);
         let obj = &self.objects[ix];
         for (key, v) in out {
             if let Some(p) = obj.ports.get(key) {
                 self.values.insert(p.uuid.clone(), v);
+            }
+        }
+        for (key, why) in refused {
+            if let Some(p) = obj.ports.get(key)
+                && !self.refused.contains_key(&p.uuid)
+            {
+                let at = self.clock_text();
+                self.refused
+                    .insert(p.uuid.clone(), format!("at {at}: {why}"));
             }
         }
         Ok(())
@@ -455,17 +476,47 @@ impl Simulator {
     /// sets right now. The error names the first object in the way.
     pub fn check(&self, port: &str) -> Result<(), String> {
         let mut seen = HashSet::new();
-        self.need(port, &mut seen)
+        self.need(port, &mut seen).map_err(|stop| stop.why)
     }
 
-    fn need(&self, port: &str, seen: &mut HashSet<String>) -> Result<(), String> {
+    /// The object that keeps a port's logic from being simulated, as
+    /// [`Simulator::check`] names it, and why.
+    pub fn blocker(&self, port: &str) -> Option<Blocker> {
+        let stop = self.need(port, &mut HashSet::new()).err()?;
+        let obj = &self.objects[stop.at?];
+        Some(Blocker {
+            uuid: obj.uuid.clone(),
+            title: obj.title.clone(),
+            block_type: obj.block_type.clone(),
+            why: stop.reason,
+        })
+    }
+
+    /// Run only what these ports depend on. They read what they would
+    /// read in the whole program; every other block stands still.
+    pub fn focus(&mut self, ports: &[String]) {
+        let keep: HashSet<usize> = self
+            .upstream(ports)
+            .iter()
+            .filter_map(|p| self.port_owner.get(p))
+            .map(|(ix, _)| *ix)
+            .collect();
+        // the operating modes a schedule follows are upstream of it
+        self.modes.retain(|ix| keep.contains(ix));
+        self.order.retain(|ix| keep.contains(ix));
+    }
+
+    fn need(&self, port: &str, seen: &mut HashSet<String>) -> Result<(), Stop> {
         if self.overrides.contains_key(port) || !seen.insert(port.to_string()) {
             return Ok(());
         }
         let Some((ix, key)) = self.port_owner.get(port) else {
-            return Err(format!(
-                "a wire comes from port {port}, which no object in the config has"
-            ));
+            let why = format!("a wire comes from port {port}, which no object in the config has");
+            return Err(Stop {
+                at: None,
+                reason: why.clone(),
+                why,
+            });
         };
         let obj = &self.objects[*ix];
         if matches!(obj.support, Support::Source) {
@@ -474,25 +525,33 @@ impl Simulator {
         if self.is_input(*ix, key) {
             return self.need_input(obj, &obj.ports[key], seen);
         }
-        if let Some(fault) = self.faults.get(ix) {
-            return Err(format!("{} failed {fault}", obj.describe()));
+        if let Some(fault) = self.faults.get(ix).or_else(|| self.refused.get(port)) {
+            return Err(Stop::failed(*ix, obj, fault));
         }
         let m = match &obj.support {
             Support::Source => unreachable!("returned above"),
             Support::Unsupported(why) => {
-                return Err(format!(
-                    "{} is not simulated: {why}. Set a port between it and the expectation in the test.",
-                    obj.describe()
-                ));
+                return Err(Stop {
+                    at: Some(*ix),
+                    why: format!(
+                        "{} is not simulated: {why}. Set a port between it and the expectation in the test.",
+                        obj.describe()
+                    ),
+                    reason: why.clone(),
+                });
             }
             Support::Model(m) => m,
         };
         if !m.writes().contains(&key.as_str()) {
-            return Err(format!(
-                "{}: output `{key}` is not simulated (the model computes {})",
-                obj.describe(),
-                m.writes().join(", ")
-            ));
+            return Err(Stop {
+                at: Some(*ix),
+                why: format!(
+                    "{}: output `{key}` is not simulated (the model computes {})",
+                    obj.describe(),
+                    m.writes().join(", ")
+                ),
+                reason: format!("output `{key}` is not simulated"),
+            });
         }
         self.need_block(*ix, seen)?;
         if matches!(m, Model::Central(_)) {
@@ -501,18 +560,18 @@ impl Simulator {
             for uuid in self.members(*ix) {
                 let j = self.by_uuid[uuid];
                 if let Some(fault) = self.faults.get(&j) {
-                    return Err(format!("{} failed {fault}", self.objects[j].describe()));
+                    return Err(Stop::failed(j, &self.objects[j], fault));
                 }
                 self.need_block(j, seen)?;
                 if let Some((pos, moving)) = self.shade_state(uuid)
                     && (moving || (pos > 0.0 && pos < 1.0))
                 {
-                    return Err(format!(
-                        "{}: its shade {} moves or rests between open and closed, and \
+                    let reason = format!(
+                        "its shade {} moves or rests between open and closed, and \
                          whether No and Nc count it is undocumented",
-                        obj.describe(),
                         self.objects[j].describe()
-                    ));
+                    );
+                    return Err(Stop::at(*ix, obj, reason));
                 }
             }
         }
@@ -522,7 +581,7 @@ impl Simulator {
     /// The logic a modelled block's outputs depend on: the inputs it
     /// reads, the operating modes it follows, the central blocks that
     /// command it.
-    fn need_block(&self, ix: usize, seen: &mut HashSet<String>) -> Result<(), String> {
+    fn need_block(&self, ix: usize, seen: &mut HashSet<String>) -> Result<(), Stop> {
         let obj = &self.objects[ix];
         let m = obj.model().expect("a modelled block");
         for k in m.reads() {
@@ -541,7 +600,7 @@ impl Simulator {
         }
         for &c in self.centrals_of.get(&ix).into_iter().flatten() {
             if let Some(fault) = self.faults.get(&c) {
-                return Err(format!("{} failed {fault}", self.objects[c].describe()));
+                return Err(Stop::failed(c, &self.objects[c], fault));
             }
             self.need_block(c, seen)?;
         }
@@ -630,24 +689,63 @@ impl Simulator {
         obj: &Object,
         p: &PortView,
         seen: &mut HashSet<String>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Stop> {
         if self.overrides.contains_key(&p.uuid) {
             return Ok(());
         }
         let fan_in = obj.model().map_or(FanIn::Single, Model::fan_in);
         if p.inputs.len() > 1 && fan_in == FanIn::Single {
-            return Err(format!(
-                "{}: {} wires meet at `{}`, and how this block combines them is not documented",
-                obj.describe(),
+            let reason = format!(
+                "{} wires meet at `{}`, and how this block combines them is not documented",
                 p.inputs.len(),
                 p.key
-            ));
+            );
+            return Err(Stop::at(self.by_uuid[&obj.uuid], obj, reason));
         }
         for src in &p.inputs {
             self.need(src, seen)?;
         }
         Ok(())
     }
+}
+
+/// Why a port is outside the simulated logic, and the object in the way.
+struct Stop {
+    at: Option<usize>,
+    /// The whole message, naming the object
+    why: String,
+    /// The reason alone
+    reason: String,
+}
+
+impl Stop {
+    /// "`object`: `reason`".
+    fn at(ix: usize, obj: &Object, reason: String) -> Stop {
+        Stop {
+            at: Some(ix),
+            why: format!("{}: {reason}", obj.describe()),
+            reason,
+        }
+    }
+
+    /// A block that failed on the way. `fault` is "at `time`: `reason`".
+    fn failed(ix: usize, obj: &Object, fault: &str) -> Stop {
+        Stop {
+            at: Some(ix),
+            why: format!("{} failed {fault}", obj.describe()),
+            reason: fault.split_once(": ").map_or(fault, |f| f.1).to_string(),
+        }
+    }
+}
+
+/// The object that keeps something from being simulated.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Blocker {
+    pub uuid: String,
+    pub title: Option<String>,
+    pub block_type: String,
+    /// The reason, without the object's name
+    pub why: String,
 }
 
 fn trim(v: f64) -> String {

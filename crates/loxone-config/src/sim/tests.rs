@@ -541,6 +541,70 @@ fn unsupported_blocks_and_outputs_are_named() {
     assert!(err.contains("output `AQ` is not simulated"), "{err}");
 }
 
+#[test]
+fn the_object_in_the_way_has_a_name() {
+    let d = doc(&(obj(1, "PulseGen", &["Q"]) + &obj(2, "Not", &["I<p1-Q", "Q"])));
+    let mut sim = Simulator::new(&d);
+    let by = sim.blocker("p2-Q").unwrap();
+    assert_eq!(
+        (
+            by.uuid.as_str(),
+            by.title.as_deref(),
+            by.block_type.as_str()
+        ),
+        ("o1", Some("PulseGen1"), "PulseGen")
+    );
+    assert!(!by.why.contains("PulseGen1"), "{}", by.why);
+    sim.set("p1-Q", 1.0);
+    assert_eq!(sim.blocker("p2-Q"), None);
+}
+
+/// Two monoflops, each behind its own input.
+fn two_monoflops() -> LoxoneDoc {
+    let flop = |n, src: &str| {
+        obj(
+            n,
+            "Monoflop",
+            &[&format!("InputTrigger<{src}"), "Reset", "Time=2", "Q"],
+        )
+    };
+    doc(&(vin(1) + &flop(2, "p1-AQ") + &vin(3) + &flop(4, "p3-AQ")))
+}
+
+#[test]
+fn a_focused_run_reads_the_same_and_leaves_the_rest() {
+    let d = two_monoflops();
+    let (mut whole, mut part) = (Simulator::new(&d), Simulator::new(&d));
+    part.focus(&["p2-Q".to_string()]);
+    for sim in [&mut whole, &mut part] {
+        sim.set("p1-AQ", 1.0);
+        sim.set("p3-AQ", 1.0);
+    }
+    assert_eq!(
+        trace(&mut whole, "p2-Q", 1.0, 4),
+        trace(&mut part, "p2-Q", 1.0, 4)
+    );
+    let (mut whole, mut part) = (Simulator::new(&d), Simulator::new(&d));
+    part.focus(&["p2-Q".to_string()]);
+    for sim in [&mut whole, &mut part] {
+        sim.set("p3-AQ", 1.0);
+        sim.tick(1.0);
+    }
+    assert_eq!((whole.read("p4-Q"), part.read("p4-Q")), (1.0, 0.0));
+}
+
+#[test]
+fn a_clone_goes_its_own_way() {
+    let d = two_monoflops();
+    let mut sim = Simulator::new(&d);
+    sim.tick(1.0);
+    let mut other = sim.clone();
+    other.set("p1-AQ", 1.0);
+    other.tick(1.0);
+    sim.tick(1.0);
+    assert_eq!((sim.read("p2-Q"), other.read("p2-Q")), (0.0, 1.0));
+}
+
 const MODE_MON: &str = "00000000-0000-0004-1500000000000000";
 const MODE_TUE: &str = "00000000-0000-0005-1500000000000000";
 const MODE_HOLIDAY: &str = "00000000-0000-0001-1500000000000000";
@@ -1128,6 +1192,9 @@ fn lights_lumitech_circuit_outputs_the_mood_value() {
     pulse(&mut sim, "p1-AQ");
     let err = sim.check("p4-AQ1").unwrap_err();
     assert!(err.contains("undocumented"), "{err}");
+    // The other circuits and the mood go on.
+    sim.check("p4-AQ2").unwrap();
+    assert_eq!(sim.read("p4-AQ2"), 40.0);
 }
 
 #[test]

@@ -3,6 +3,7 @@ import { ApiError, load, send, useLoad } from './api'
 import type { Draft, Saving } from './changes'
 import { blocks, type Span } from './markdown'
 import { Source } from './compare'
+import { DayView, type Day } from './simulated'
 import { Confirm, List, MoodList } from './outside'
 import { go } from './router'
 import { stored } from './stored'
@@ -18,6 +19,8 @@ export interface Message {
   note: string | null
   change: {
     changes: NonNullable<Draft['changes']>
+    /** What it does differently over a day, if that was simulated */
+    day?: Day | null
     /** It touches doors, alarms and the like */
     careful: boolean
     undone: boolean
@@ -200,6 +203,7 @@ function ChangeCard({
         </div>
       )}
       {!of.changes.other.length && !of.changes.lights.length && !of.changes.groups?.length && <div className="ch">Only the source changes, not the house.</div>}
+      {of.day && (!!of.day.cases.length || !!of.day.unknown.length) && <DayView day={of.day} links={false} />}
       {of.careful && !of.undone && (
         <div className="ch err">
           <span>This may be about a door, an alarm or the heating. Look closely.</span>

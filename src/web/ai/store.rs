@@ -63,6 +63,9 @@ pub struct Message {
 pub struct Change {
     /// As the Changes page shows it
     pub changes: Value,
+    /// What it does differently over a day, simulated
+    #[serde(default)]
+    pub day: Option<Value>,
     /// The same for the model
     pub words: Vec<String>,
     /// It touches doors, alarms and the like

@@ -39,6 +39,9 @@ pub struct Io<'a> {
     pub central: &'a [ShadeCmd],
     /// Outputs written this cycle.
     pub out: Vec<(&'static str, f64)>,
+    /// Outputs that have no documented value this cycle, and why. The
+    /// block goes on; only a test that reads such an output fails.
+    pub refused: Vec<(&'static str, String)>,
 }
 
 impl Io<'_> {
@@ -50,6 +53,9 @@ impl Io<'_> {
     }
     fn set_bool(&mut self, key: &'static str, b: bool) {
         self.set(key, if b { 1.0 } else { 0.0 });
+    }
+    fn refuse(&mut self, key: &'static str, why: String) {
+        self.refused.push((key, why));
     }
 }
 
@@ -275,6 +281,7 @@ pub enum Model {
 }
 
 /// A modelled block, or why a type is not simulated.
+#[derive(Clone)]
 pub enum Support {
     Model(Model),
     /// Periphery and virtual inputs: their outputs come from outside the
@@ -1968,13 +1975,22 @@ impl Lights {
 
     /// The circuit values of the moods that show (one, or a mix).
     fn outputs(&self) -> Result<[f64; 18], String> {
+        let mut out = [0.0; 18];
+        for (slot, v) in out.iter_mut().zip(self.each_output()) {
+            *slot = v?;
+        }
+        Ok(out)
+    }
+
+    /// As [`Self::outputs`], each circuit by itself: one without a
+    /// documented value does not take the others with it.
+    fn each_output(&self) -> [Result<f64, String>; 18] {
         let shown: &[usize] = if self.mix.is_empty() {
             std::slice::from_ref(&self.cur)
         } else {
             &self.mix
         };
-        let mut out = [0.0; 18];
-        for (n, slot) in out.iter_mut().enumerate() {
+        std::array::from_fn(|n| {
             let mut on: Option<f64> = None;
             for &ix in shown {
                 let mood = &self.moods[ix];
@@ -1984,9 +2000,8 @@ impl Lights {
                 // brightness of the output takes priority" (kb, *Moods*).
                 on = Some(on.map_or(v, |w: f64| w.max(v)));
             }
-            *slot = on.unwrap_or(0.0);
-        }
-        Ok(out)
+            Ok(on.unwrap_or(0.0))
+        })
     }
 
     /// The index of the mood `SID="sid"`.
@@ -2425,11 +2440,14 @@ impl Lights {
             }
         }
         let out = match &self.custom {
-            Some((out, _)) => *out,
-            None => self.outputs()?,
+            Some((out, _)) => out.map(Ok),
+            None => self.each_output(),
         };
         for (key, value) in LIGHTS_WRITES[..18].iter().zip(out) {
-            io.set(key, value);
+            match value {
+                Ok(v) => io.set(key, v),
+                Err(why) => io.refuse(key, why),
+            }
         }
         io.set_bool("OutputReset", self.reset_pulse);
         io.set_bool("OutputResetAll", self.reset_all_pulse);

@@ -300,6 +300,7 @@ async fn full_at(
         ("rollo_west_jal", "Rollo West", "Jalousie"),
         ("leselampe", "Leselampe", "Switch"),
         ("oeffner", "Türöffner", "Switch"),
+        ("uhr", "Weihnachtslicht", "Daytimer"),
     ] {
         structure["controls"][&uuids[slug]] =
             json!({"name": name, "type": kind, "room": "r1", "states": {}});

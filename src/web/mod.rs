@@ -21,6 +21,7 @@ mod parts;
 mod rules;
 mod save;
 mod settings;
+mod simulate;
 mod source;
 mod switches;
 mod trace;
@@ -30,6 +31,8 @@ mod workspace;
 
 #[cfg(test)]
 mod automation_tests;
+#[cfg(test)]
+mod simulate_tests;
 #[cfg(test)]
 mod switches_tests;
 #[cfg(test)]
@@ -271,6 +274,7 @@ fn router(app: Arc<App>) -> Router {
             post(tryout::start).put(tryout::show).delete(tryout::end),
         )
         .route("/draft", get(get_draft).delete(discard))
+        .route("/draft/day", get(get_simulated))
         .route("/switches", get(get_switches))
         .route("/switches/{uuid}", axum::routing::put(put_switch))
         .route("/settings/{uuid}", get(get_settings).put(put_settings))
@@ -1045,6 +1049,45 @@ async fn get_draft(State(app): S) -> Api {
             json!({"files": draft.files, "changes": null, "error": message, "place": place})
         }
     }))
+}
+
+/// The names of the keys of wall switches, by their UUIDs.
+fn key_names(doc: &LoxoneDoc, names: &HashMap<String, String>) -> HashMap<String, String> {
+    let panels = switches::view(doc, None, names).map_or(Vec::new(), |v| v.panels);
+    panels
+        .into_iter()
+        .flat_map(|p| {
+            (p.keys.into_iter()).map(move |k| (k.uuid, format!("{} ({})", k.name, p.name)))
+        })
+        .collect()
+}
+
+/// What two programs do differently over a day, simulated.
+fn day_of(was: &LoxoneDoc, now: &LoxoneDoc, names: &HashMap<String, String>) -> simulate::Day {
+    let today = chrono::Local::now().date_naive();
+    simulate::simulate(&simulate::Asked {
+        was,
+        now,
+        names,
+        keys: &key_names(now, names),
+        rules: (rules::differing(was, now).into_iter())
+            .map(|(_, title, _)| title)
+            .collect(),
+        day: (today - chrono::NaiveDate::default()).num_days(),
+    })
+}
+
+/// What the draft does differently over a day.
+async fn get_simulated(State(app): S) -> Api {
+    let project = app.project().map_err(refused)?;
+    let draft = app.draft.lock().unwrap().clone();
+    let names = names(&app);
+    let day = blocking(move || {
+        let c = Workspace::open(&project, &draft)?.compile()?;
+        Ok(day_of(&c.base, &c.doc, &names))
+    })
+    .await?;
+    Ok(Json(json!(day)))
 }
 
 async fn discard(State(app): S) -> Api {

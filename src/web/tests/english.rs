@@ -267,6 +267,10 @@ fn structure(uuids: &HashMap<String, String>) -> (Value, Vec<StateEvent>) {
             "door_opener",
             ("Door opener", "Switch", "", &[("active", 0.0)]),
         ),
+        (
+            "timer",
+            ("Christmas lights", "Daytimer", "", &[("value", 0.0)]),
+        ),
     ];
     for (slug, c) in LIVING {
         add(&mut st, &uuids[*slug], "r1", c);

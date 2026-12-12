@@ -27,7 +27,7 @@ The web UI works on phone and desktop:
   flash* helps to find it. That needs a user with the rights Device management and Expert mode.
 - **Logic**: the pages of Loxone Config, to look at. Tap a block to see its wires and settings. A wire lights up
   when its value is on, as far as the app shows that value. Your unsaved changes are marked.
-- **Changes**: what you changed and have not saved, and the last saves. *Source* compares all changed files with what
+- **Changes**: what you changed and have not saved, what that does over a day, and the last saves. *Source* compares all changed files with what
   they were. F7 goes to the next change.
 
 At the top, *Control*, *Logic* and *Source* show the same thing in another way: as you use it, on its page of Loxone
@@ -92,6 +92,27 @@ A value that comes from logic changes in the source.
 
 A rule can control lights, blinds and switches that the app shows. The first rule of a house must come from the app.
 
+## What a change does over a day
+
+Before you save, **Changes** shows under *Over a day* what the house would do differently. loxli runs the program
+before and after your changes through a simulated week and compares them:
+
+- **By the clock.** A week with nobody home, for schedules and timers. Days that differ in the same way go together:
+  *Monday to Friday*.
+- **A key or a sensor.** loxli presses each key that leads to what you changed, at 20:00, and turns each motion
+  sensor or contact on for a minute.
+
+For each light, blind or switch that differs you see two bars, now and before, with the times in words: *on
+06:00–07:30, 16:00–23:00*. A blind's bar is as dark as the blind is closed. The mark is the moment of the press.
+
+The simulation is not the house, and says where it ends:
+
+- Rules, the app and what people do by hand are not part of it. A changed rule is named under *Not simulated*.
+- Sensors that measure something read 0. It is dark all day, and no wind blows.
+- The simulator only knows blocks whose behavior Loxone documents. Where it stops, *Not simulated* names the block
+  and the reason.
+- A change that only shows in a case loxli did not try shows nothing. *What was simulated* lists the cases.
+
 ## The assistant
 
 Type what you wish for into the search at the bottom, or tap the speech bubble. German and English work:
@@ -108,7 +129,9 @@ While it works, you can close the page. You cannot change anything else yourself
 
 ### Applying changes
 
-Below the answer you see what would be different, and its source. **Apply** saves it, as **Save** on **Changes** does:
+Below the answer you see what would be different, and its source. A moment later, what it does
+[over a day](#what-a-change-does-over-a-day) follows. It comes from the simulator, not from the language model.
+**Apply** saves it, as **Save** on **Changes** does:
 it restarts the program of the Miniserver. **Undo** takes it back, before and after.
 
 The assistant can also apply a change without you looking at it first:

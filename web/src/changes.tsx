@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, send, useLoad } from './api'
 import { SourceLink } from './compare'
+import { DraftDay } from './simulated'
 import { base, sourcePath } from './files'
 import { Confirm, List, MoodList, open as unsettled, OutsideChanges, type MoodChange, type Outside } from './outside'
 import { when } from './time'
@@ -219,6 +220,7 @@ export function ChangesPage({ draft, saving, fresh, outside }: { draft?: Draft; 
             </div>
           )}
           {open && draft && <Pending draft={draft} />}
+          {open && draft && !draft.error && <DraftDay again={fresh} />}
           {!running &&
             (ask ? (
               <Confirm yes="Save" done={() => run('POST', 'save', { confirmed: true })} cancel={() => setAsk(false)}>

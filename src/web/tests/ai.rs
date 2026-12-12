@@ -252,6 +252,33 @@ fn dim(mood: &str, kelvin: u32) -> Say {
 }
 
 #[tokio::test]
+async fn a_change_gets_its_day_after_the_answer() {
+    let a = with(
+        SOURCE,
+        LIMITS,
+        steps(vec![dim("Lesen", 2700), text("Done.")]),
+    )
+    .await;
+    let (chat, end) = a.run("make the reading light warmer").await;
+    assert_eq!(end["status"], "done", "{end}");
+    for _ in 0..1500 {
+        let v = a.h.get(&format!("ai/chats/{chat}")).await;
+        let day = &v["messages"].as_array().unwrap().last().unwrap()["change"]["day"];
+        if !day.is_null() {
+            // a mood's color switches nothing at another time
+            assert_eq!(day["cases"], json!([]), "{day}");
+            assert!(
+                day["tried"].as_array().is_some_and(|t| !t.is_empty()),
+                "{day}"
+            );
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("the day does not come");
+}
+
+#[tokio::test]
 async fn a_wish_becomes_a_draft_that_can_be_undone() {
     let a = with(
         SOURCE,
