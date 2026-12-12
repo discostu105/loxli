@@ -19,16 +19,16 @@ The web UI works on phone and desktop:
 - **Home**: the rooms, which lights are on, and what needs attention (smoke, stale air, devices with problems).
 - **A room**: its lights, blinds and sensors, live, and its devices.
 - **A control**: what it does now, what switched it last, and what else can switch it. From there you get to the key,
-  automation or settings, to change them.
-- **Activity**: everything that switched, and what caused it.
+  automation or settings, to change them. It also lists the saves that changed it.
+- **Activity**: everything that switched, what caused it, and what was saved.
 - **Wall switches**: what each key does.
 - **Automations**: what the house does by itself.
 - **Devices**: which ones work and which do not. A device shows what it switches and what uses its sensors. *Make it
   flash* helps to find it. That needs a user with the rights Device management and Expert mode.
 - **Logic**: the pages of Loxone Config, to look at. Tap a block to see its wires and settings. A wire lights up
   when its value is on, as far as the app shows that value. Your unsaved changes are marked.
-- **Changes**: what you changed and have not saved, what that does over a day, and the last saves. *Source* compares all changed files with what
-  they were. F7 goes to the next change.
+- **Changes**: what you changed and have not saved, what that does over a day, and [the saves](#what-was-saved).
+  *Source* compares all changed files with what they were. F7 goes to the next change.
 
 At the top, *Control*, *Logic* and *Source* show the same thing in another way: as you use it, on its page of Loxone
 Config, or as Lox Logic. Select another block, or put the cursor somewhere else in the source, and they follow. For a
@@ -206,6 +206,19 @@ export LOX_WEB_TRACE_CONTENT=true     # also what you and the assistant say
 
 Without `LOX_WEB_TRACE_CONTENT`, traces hold no conversations and no names from the house. With it, loxli hides in them
 what it hides from the language model. Recordings are never sent there.
+
+## What was saved
+
+**Changes** lists the saves by day, each with what it changed. Tap a save to read it in full. *Source* shows its files
+before and after, and **Undo this save** takes it back.
+
+- The page of a control lists the saves that changed it, under *What changed here*. That covers its moods and settings,
+  and the keys and automations that switch it.
+- **Activity** shows the saves among what switched.
+
+loxli keeps what each save changed in `web/saves.jsonl` in the data directory. A save without that, such as one from
+another computer or an older loxli, is read from the git history: loxli compiles the source before and after it, which
+takes a moment. If that does not work, the save shows its source only.
 
 ## Changes from outside
 

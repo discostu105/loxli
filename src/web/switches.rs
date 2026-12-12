@@ -585,6 +585,7 @@ pub fn changes(
     let mut groups: Vec<Group> = Vec::new();
     for k in find_keys(&c.doc, after) {
         let mut lines = Vec::new();
+        let mut about: Vec<String> = Vec::new();
         for (a, b, logic, doc, word, sign) in [
             (&old, &new, before, &c.base, "No longer", '-'),
             (&new, &old, after, &c.doc, "Now", '+'),
@@ -604,6 +605,9 @@ pub fn changes(
                 };
                 let target = names.get(&w[2]).unwrap_or(&t.title);
                 lines.push(format!("{word}: {target}, {}", x.does));
+                if !about.contains(&w[2]) {
+                    about.push(w[2].clone());
+                }
                 said.lines
                     .insert(format!("{sign} wire   {}", logic.connection_label(w)));
             }
@@ -615,6 +619,7 @@ pub fn changes(
                 at: Some(k.uuid.clone()),
                 subject: format!("Switch {}", k.panel_name),
                 lines,
+                about,
             });
         }
     }

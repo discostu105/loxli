@@ -18,6 +18,9 @@ pub struct Group {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at: Option<String>,
     pub lines: Vec<String>,
+    /// The controls it is about, other than `at`
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub about: Vec<String>,
     /// It in the name of a save
     #[serde(skip)]
     pub subject: String,

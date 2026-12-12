@@ -160,6 +160,15 @@ a.row:hover, button.row:hover, .plain:hover { background: color-mix(in srgb, var
 .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 .look .row svg { color: var(--warn); }
 .ev svg { color: var(--ink2); }
+/* saves */
+.svd { display: grid; gap: 8px; }
+.svd h3 { margin: 0; font-size: 14px; font-weight: 560; color: var(--ink2); }
+.sv > a { flex: 1; min-width: 0; overflow-wrap: anywhere; margin: -10px 0 -10px -15px; padding: 10px 0 10px 15px; }
+.sv > a:only-child { margin-right: -15px; padding-right: 15px; }
+.sv .m { display: block; font-size: 14px; }
+.sv b { display: block; }
+.sv b + b { margin-top: 4px; }
+.ev.sv svg { color: var(--accink); }
 .note { background: var(--warnw); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); border-radius: 14px; padding: 12px 16px; }
 .kv { display: flex; justify-content: space-between; gap: 16px; padding: 12px 15px; overflow-wrap: anywhere; }
 .kv + .kv { border-top: 1px solid var(--edge); }

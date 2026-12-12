@@ -10,6 +10,7 @@ mod changes;
 mod devices;
 mod editor;
 mod guard;
+mod history;
 mod hub;
 mod journal;
 mod live;
@@ -31,6 +32,8 @@ mod workspace;
 
 #[cfg(test)]
 mod automation_tests;
+#[cfg(test)]
+mod history_tests;
 #[cfg(test)]
 mod simulate_tests;
 #[cfg(test)]
@@ -169,6 +172,7 @@ pub fn cmd_web(ctx: &RunContext, action: WebCmd) -> Result<()> {
             .transpose()?,
         trace: trace::Tracing::new(trace_content)?,
         trying: Default::default(),
+        history: history::History::open(data.join("saves.jsonl")),
     });
 
     let rt = tokio::runtime::Runtime::new()?;
@@ -232,6 +236,8 @@ struct App {
     trace: trace::Tracing,
     /// The light somebody tries moods on
     trying: tokio::sync::Mutex<Option<tryout::Trying>>,
+    /// What each save changed
+    history: history::History,
 }
 
 impl App {
@@ -289,6 +295,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/outside/check", post(check))
         .route("/outside/app", post(take_app))
         .route("/saves", get(saves))
+        .route("/saves/{commit}", get(get_save))
         .route("/saves/{commit}/undo", post(undo))
         .merge(editor::routes())
         .layer(middleware::from_fn_with_state(app.clone(), require_login));
@@ -1183,6 +1190,9 @@ fn start_save(
                 &say,
             )
             .inspect(|saved| {
+                if let Some(commit) = &saved.commit {
+                    a.history.record(commit, Some(&changes));
+                }
                 set_outside(&a, found.settled_by_save());
                 match &undoes {
                     Some(commit) => ai::undone(&a, commit),
@@ -1410,12 +1420,48 @@ async fn look(app: Arc<App>, choices: Choices) -> Api {
     Ok(get_outside(State(app)).await)
 }
 
-async fn saves(State(app): S) -> Api {
+/// How far back a control's page looks for its changes.
+const SAVES_OF_A_CONTROL: usize = 100;
+
+#[derive(Deserialize)]
+struct SavesQuery {
+    limit: Option<usize>,
+    /// Only the saves that changed this control
+    control: Option<String>,
+}
+
+async fn list_saves(app: &Arc<App>, limit: usize) -> std::result::Result<Vec<save::Save>, Failure> {
     let Some(project) = app.project.clone() else {
-        return Ok(Json(json!([])));
+        return Ok(Vec::new());
     };
-    let list = blocking(move || save::list(&Project::load(&project)?)).await?;
-    Ok(Json(json!(list)))
+    blocking(move || save::list(&Project::load(&project)?, limit)).await
+}
+
+async fn saves(State(app): S, Query(q): Query<SavesQuery>) -> Api {
+    let limit = match q.control {
+        Some(_) => SAVES_OF_A_CONTROL,
+        None => q.limit.unwrap_or(30).min(1000),
+    };
+    let list = list_saves(&app, limit).await?;
+    history::catch_up(&app, &list);
+    Ok(Json(json!(app.history.view(list, q.control.as_deref()))))
+}
+
+/// A save, and the source before and after it.
+async fn get_save(State(app): S, Path(commit): Path<String>) -> Api {
+    let project = app.project().map_err(refused)?;
+    let list = list_saves(&app, 1000).await?;
+    let Some(at) = list.iter().position(|s| s.commit == commit) else {
+        return Err(Failure(
+            StatusCode::NOT_FOUND,
+            anyhow::anyhow!("There is no such save."),
+        ));
+    };
+    let files =
+        blocking(move || Ok(save::edits(&Project::load(&project)?, &commit)?.files)).await?;
+    history::catch_up(&app, &list[at..=at]);
+    let save = app.history.view(list, None).swap_remove(at);
+    Ok(Json(json!({"save": save, "files": files})))
 }
 
 async fn undo(State(app): S, Path(commit): Path<String>, body: Option<Json<SaveBody>>) -> Api {
@@ -1462,6 +1508,7 @@ mod access_tests {
             ai: None,
             trace: Default::default(),
             trying: Default::default(),
+            history: history::History::open(dir.path().join("saves.jsonl")),
         });
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", l.local_addr().unwrap());

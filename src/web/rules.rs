@@ -1052,13 +1052,30 @@ pub fn changes(
     if old != new {
         said.objects.extend(container(&c.doc));
     }
+    // the controls a rule switches
+    let switched = |rule: Option<&(String, Declared)>| -> Vec<String> {
+        let Some((_, Ok(d))) = rule else {
+            return Vec::new();
+        };
+        (pieces(d, after).1.into_iter())
+            .filter_map(|(d, _)| match d {
+                Do::Control { target, .. } => Some(target),
+                _ => None,
+            })
+            .collect()
+    };
     let mut group = |uuid: &str, title: &str, lines: Vec<String>| {
+        let mut about = switched(new.get(uuid));
+        about.extend(switched(old.get(uuid)));
+        about.sort();
+        about.dedup();
         out.push(Group {
             title: format!("Automation \"{title}\""),
             to: Some("/automations".into()),
             at: Some(uuid.to_string()),
             subject: format!("Automation {title}"),
             lines,
+            about,
         });
     };
     for (uuid, (title, rule)) in &new {
@@ -1126,6 +1143,7 @@ pub fn changes(
                 at: Some(p.object_uuid.clone()),
                 title: name,
                 lines: vec![line],
+                about: Vec::new(),
             }),
         }
     }

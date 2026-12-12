@@ -186,10 +186,10 @@ const total = (files: ReturnType<typeof compared>) => ({
 })
 
 /** The changed files, as a way to all of them. */
-export function SourceLink({ files }: { files: Draft['files'] }) {
+export function SourceLink({ files, to = '/changes/source' }: { files: Draft['files']; to?: string }) {
   const all = useMemo(() => compared(files), [files])
   return (
-    <Link to="/changes/source" className="row">
+    <Link to={to} className="row">
       <Icon name="code" />
       <div>
         <b>Compare the source</b>
@@ -225,9 +225,9 @@ function useWidth(el: RefObject<HTMLElement | null>): number {
   return width
 }
 
-/** Every change of the source, at a glance. */
-export function ComparePage({ draft }: { draft?: Draft }) {
-  const files = useMemo(() => compared(draft?.files ?? {}), [draft?.files])
+/** Every change of the source, at a glance. `none` says that there is none, `open` leads to a file as it is now. */
+export function ComparePage({ files: of, none = 'The source has no unsaved changes.', open: label = 'Edit' }: { files?: Draft['files']; none?: string; open?: string }) {
+  const files = useMemo(() => compared(of ?? {}), [of])
   const [inline, setInline] = useState(stored('compare') === 'inline')
   const [closed, setClosed] = useState<string[]>([])
   const el = useRef<HTMLDivElement>(null)
@@ -299,7 +299,7 @@ export function ComparePage({ draft }: { draft?: Draft }) {
           </nav>
         )}
         <div className="cmps" ref={el} tabIndex={0} role="region" aria-label="Changes of the source">
-          {draft && !files.length && <p className="m cmpn">The source has no unsaved changes.</p>}
+          {of && !files.length && <p className="m cmpn">{none}</p>}
           {files.map((f) => {
             const open = !closed.includes(f.name)
             return (
@@ -311,7 +311,7 @@ export function ComparePage({ draft }: { draft?: Draft }) {
                     <Count of={f.diff} />
                   </button>
                   <Link to={sourcePath(f.name, firstChange(f.diff))} className="lk">
-                    Edit
+                    {label}
                   </Link>
                 </header>
                 {open && <Body of={f.diff} before={f.before} after={f.after} name={f.name} split={wide && !inline} />}

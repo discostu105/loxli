@@ -403,6 +403,7 @@ async fn house_traced(
         ai,
         trace,
         trying: Default::default(),
+        history: history::History::open(dir.path().join("saves.jsonl")),
     });
     let l = tokio::net::TcpListener::bind(listen).await.unwrap();
     let url = format!("http://{}/api/", l.local_addr().unwrap());
