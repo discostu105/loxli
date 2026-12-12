@@ -190,6 +190,30 @@ pub fn rules_changed(lox: &mut LoxClient) -> Result<Option<i64>> {
     Ok(Some(parse_changed(&raw)?.0))
 }
 
+#[cfg(test)]
+mod period_tests {
+    #[test]
+    fn a_period_that_is_not_a_date_is_refused() {
+        let lox = loxone_client::client::LoxClient::new(loxone_client::Connection::new(
+            "http://127.0.0.1:9",
+            "u",
+            "p",
+        ))
+        .unwrap();
+        for (day, month) in [
+            (Some("2026-12-12/../../x"), None),
+            (None, Some("2026-12/../x")),
+            (None, Some("2026-1")),
+            (Some("12.12.2026"), None),
+        ] {
+            let Err(e) = super::read_statistics(&lox, "u", None, day, month) else {
+                panic!("{day:?} {month:?} was read");
+            };
+            assert!(format!("{e}").contains("is not a"), "{e}");
+        }
+    }
+}
+
 // ── Statistics ─────────────────────────────────────────────────────────────
 
 /// Names of a control's statistic outputs. Real structure files use an array of
@@ -230,6 +254,17 @@ pub fn read_statistics(
     day: Option<&str>,
     month: Option<&str>,
 ) -> Result<Statistics> {
+    // both end up in a request path
+    if let Some(d) = day {
+        chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d")
+            .with_context(|| format!("{d:?} is not a day: give YYYY-MM-DD"))?;
+    }
+    if let Some(m) = month {
+        chrono::NaiveDate::parse_from_str(&format!("{m}-01"), "%Y-%m-%d")
+            .ok()
+            .filter(|_| m.len() == 7)
+            .with_context(|| format!("{m:?} is not a month: give YYYY-MM"))?;
+    }
     if let Some(cj) = ctrl_json
         && let Some(group) = loxone_client::statv2::groups(cj)
             .into_iter()
