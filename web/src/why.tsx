@@ -22,7 +22,7 @@ export function useWays(draft: number, busy: boolean): Edit {
   const { data: switches } = useLoad<Switches>('switches', draft)
   const { data: autos } = useLoad<Automations>('automations', draft)
   const [key, open] = useState<KeyAt>()
-  const dialog = key && switches && <KeyEditor key={key.key.uuid} panel={key.panel} k={key.key} targets={switches.targets} close={() => open(undefined)} />
+  const dialog = key && switches && <KeyEditor key={key.key.uuid} panel={key.panel} k={key.key} all={switches} close={() => open(undefined)} />
   return { switches, autos, busy, open, dialog }
 }
 

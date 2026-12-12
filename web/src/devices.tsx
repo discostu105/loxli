@@ -190,7 +190,7 @@ export function DevicePage({ house, uuid, draft, busy }: { house: House; uuid: s
       <div className="cols">
         {panels.length > 0 && (
           <Section title="Keys">
-            <Panels panels={panels} targets={switches!.targets} busy={busy} />
+            <Panels panels={panels} all={switches!} busy={busy} />
           </Section>
         )}
         {section('What switches it', true)}

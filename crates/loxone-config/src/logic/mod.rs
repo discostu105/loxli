@@ -93,5 +93,8 @@ pub use simtest::{
     LoxSpecs, PlannedExpect, PlannedStep, Signal, TestPlan, TestResult, TestRun, lox_specs,
     plan_tests, read_results, run_tests, trace_tests,
 };
-pub use tiles::{TileFunction, TileProgram, abbreviations, lint_tiles, program as tile_program};
+pub use tiles::{
+    TileFunction, TileProgram, abbreviations, addressed_types, api_linked, lint_tiles,
+    program as tile_program,
+};
 pub use validate::validate_ports;

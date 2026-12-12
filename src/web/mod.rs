@@ -27,6 +27,7 @@ mod simulate;
 mod source;
 mod sun;
 mod switches;
+mod tiles;
 mod trace;
 mod tryout;
 mod upstream;
@@ -44,6 +45,8 @@ mod simulate_tests;
 mod switches_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tiles_tests;
 
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
@@ -287,6 +290,11 @@ fn router(app: Arc<App>) -> Router {
         .route("/draft/day", get(get_simulated))
         .route("/switches", get(get_switches))
         .route("/switches/{uuid}", axum::routing::put(put_switch))
+        .route("/switches/{panel}/face", get(get_face))
+        .route(
+            "/switches/{panel}/tiles/{index}",
+            axum::routing::put(put_tile),
+        )
         .route("/settings/{uuid}", get(get_settings).put(put_settings))
         .route("/automations", get(get_automations).post(post_rule))
         .route(
@@ -939,7 +947,20 @@ async fn looked<T: Serialize + Send + 'static>(
     + Send
     + 'static,
 ) -> Api {
-    let v = match app.project.clone() {
+    Ok(Json(json!(seen(app, view).await?)))
+}
+
+/// Something of the program as the draft has it, or as the Miniserver runs it.
+async fn seen<T: Send + 'static>(
+    app: &App,
+    view: impl FnOnce(
+        &loxone_config::LoxoneDoc,
+        Option<(&Workspace, &workspace::Compiled)>,
+    ) -> Result<T>
+    + Send
+    + 'static,
+) -> std::result::Result<T, Failure> {
+    match app.project.clone() {
         Some(project) => {
             let draft = app.draft.lock().unwrap().clone();
             blocking(move || {
@@ -947,14 +968,25 @@ async fn looked<T: Serialize + Send + 'static>(
                 let c = ws.compile()?;
                 view(&c.doc, Some((&ws, &c)))
             })
-            .await?
+            .await
         }
         None => {
             let program = app.hub.program().await?;
-            blocking(move || view(&LoxoneDoc::parse(&program.bytes)?, None)).await?
+            blocking(move || view(&LoxoneDoc::parse(&program.bytes)?, None)).await
         }
-    };
-    Ok(Json(json!(v)))
+    }
+}
+
+/// The picture of a panel's face, as the program file has it.
+async fn get_face(
+    State(app): S,
+    Path(panel): Path<String>,
+) -> std::result::Result<Response, Failure> {
+    let png = seen(&app, move |doc, _| Ok(tiles::picture(doc, &panel))).await?;
+    Ok(match png {
+        Some(png) => ([(header::CONTENT_TYPE, "image/png")], png).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    })
 }
 
 async fn get_switches(State(app): S) -> Api {
@@ -1002,6 +1034,14 @@ async fn put_switch(
     Json(acts): Json<Vec<switches::Act>>,
 ) -> Api {
     change(&app, move |ws, c| switches::edit(ws, c, &uuid, &acts)).await
+}
+
+async fn put_tile(
+    State(app): S,
+    Path((panel, index)): Path<(String, u32)>,
+    Json(edits): Json<Vec<tiles::TileEdit>>,
+) -> Api {
+    change(&app, move |ws, c| tiles::edit(ws, c, &panel, index, &edits)).await
 }
 
 async fn put_settings(

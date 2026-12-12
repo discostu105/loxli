@@ -650,3 +650,22 @@ fn adopting_a_touch_pure_flex_keeps_its_tiles_claim() {
     let out = compile(&doc, &module, &mut lock, &opts()).unwrap();
     assert_eq!(out.to_bytes(), doc.to_bytes());
 }
+
+#[test]
+fn every_touch_pure_flex_lists_the_blocks_it_reaches() {
+    let linked = loxone_config::logic::api_linked(&base());
+    let (tuer, licht) = (
+        "40000003-0000-0030-ffff504f94112233",
+        "40000013-0000-0130-ffff504f94112233",
+    );
+    // Nord through the mirror of its API connector, Süd and the light directly
+    assert_eq!(linked[KUECHE], [NORD, SUED, licht]);
+    assert_eq!(linked[tuer], [NORD, SUED]);
+    // only devices with a tile layout
+    assert_eq!(linked.len(), 2);
+    assert!(!linked.contains_key(MELDER));
+    // a command says which block types it is for, when Lox Logic knows them all
+    let types = loxone_config::logic::addressed_types;
+    assert_eq!(types("SET(As;Tg;pulse)"), Some(vec!["AutoJalousie"]));
+    assert_eq!(types("SET(Sw;Tg;pulse)"), None);
+}

@@ -2,6 +2,7 @@
 
 mod ai;
 pub(super) mod english;
+pub(super) mod flex;
 
 use super::*;
 use loxone_config::archive;
@@ -294,6 +295,45 @@ async fn full_at(
 ) -> House {
     let file = project(dir.path(), SOURCE);
     let uuids = extend(file.parent().unwrap());
+    shown_at(listen, slow, dir, file, uuids, ai).await
+}
+
+/// A house with a panel that has tiles, which reach the light and the blinds.
+pub(super) async fn with_tiles() -> House {
+    tiled("").await
+}
+
+/// The same, with a second panel that reaches nothing, and more source.
+pub(super) async fn tiled(more: &str) -> House {
+    let dir = tempfile::tempdir().unwrap();
+    let panels: fn(String) -> String = match more {
+        "" => flex::add,
+        _ => |xml| flex::add_other(flex::add(xml)),
+    };
+    let file = project_of(dir.path(), "licht.loxl", &format!("{SOURCE}{more}"), panels);
+    let api = format!(
+        "extern panel_api = ApiActor(uuid: \"{}\")\n\ntemplate",
+        flex::API
+    );
+    let source = EXTRA.replace("\ntemplate", &api).replace(
+        "\t\tSun: on,\n",
+        "\t\tSun: on,\n\t\tOutputAPI: panel_api.I,\n",
+    );
+    let titles = ["Rollo Süd", "Rollo West", "Leselampe", "Türöffner"];
+    let root = file.parent().unwrap();
+    let uuids = extend_with(root, "rollos.loxl", &source, "Nur in der App", titles);
+    shown_at("127.0.0.1:0", Duration::ZERO, dir, file, uuids, None).await
+}
+
+/// A house whose app shows the blocks of [`EXTRA`].
+async fn shown_at(
+    listen: &str,
+    slow: Duration,
+    dir: tempfile::TempDir,
+    file: PathBuf,
+    uuids: HashMap<String, String>,
+    ai: Option<super::ai::Assistant>,
+) -> House {
     let mut structure = structure();
     for (slug, name, kind) in [
         ("rollo_sued_jal", "Rollo Süd", "Jalousie"),
@@ -428,6 +468,11 @@ fn say(hub: &hub::Hub, uuid: &str, text: &str) {
 }
 
 impl House {
+    /// Where its API is.
+    pub(super) fn url(&self) -> &str {
+        &self.url
+    }
+
     pub(super) async fn send(&self, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
         let mut r =
             reqwest::Client::new().request(method.parse().unwrap(), format!("{}{path}", self.url));

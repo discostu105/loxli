@@ -60,16 +60,37 @@ Save refuses when the project has uncommitted changes. If the upload fails, the 
 
 ## Changing wall switches
 
-**Wall switches** lists the keys of the house and what they do, and so does each room. Tap a key to give it something
-else to do: pick a light, blind or switch, and what happens to it. A key can do several things at once.
+**Wall switches** shows the switches of the house and what their keys do, and so does each room. A switch is drawn
+as it looks on the wall when the program file tells what it is:
 
-Some keys stay as they are:
+- A Touch or Touch Pure, with its five touch points.
+- A Touch Pure Flex, with its tiles on the picture of its face from Loxone Config. The tiles are numbered, and the
+  list below says what each one does.
+- Digital inputs, with a push button each.
+
+Any other switch is a list of its keys. Tap a key, a touch point or a tile to give it something else to do: pick a
+light, blind or switch, and what happens to it. A key can do several things at once.
+
+A tile of a Touch Pure Flex also has what the panel does by itself, without the program: a command for a tap, and
+one each for the arrow up and the arrow down. Pick a command and the blinds or lights it is for. loxli offers the
+commands it knows (toggle, open or close a blind, the next mood of a light) and those that a tile of your panels
+already has. It writes the change into the source as `tiles`.
+
+Some things stay as they are:
 
 - A connection drawn in Loxone Config is not in the source. Add it there first (`loxli logic adopt`).
 - What goes through logic (and, or, timers) changes in the source. loxli shows where.
-- The tiles of a Touch Pure Flex change in the source (`tiles`).
+- Where a tile is, its picture and its text change in Loxone Config.
+- Other commands of a tile, and what a panel can reach, change in the source (`tiles`).
+- The tiles of a Touch Pure Flex Air change in Loxone Config.
+
+Panels that have the same `tiles` in the source change together, and the tile says so.
 
 loxli compiles every change and refuses it when anything else would change too.
+
+A link opens a key or a tile, ready to change: `/switches#<uuid of the key>`. The uuid is the one of the key's
+input in the program, which for a tile is its touch area. `/switches#<uuid of the panel>/<number of the tile>`
+opens a tile by the number the source has for it, and `/switches#<uuid of the panel>` shows a switch.
 
 ## Changing blinds and lights
 
