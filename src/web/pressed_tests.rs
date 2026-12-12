@@ -21,8 +21,29 @@ async fn the_key_that_switched_something_is_found() {
     let lamp = h.uuids["leselampe"].clone();
     // what happened before somebody waits does not count
     h.hears(&lamp, Some((Some(KEY3), "device")));
+    // a press cannot find a key that is wired to nothing, or only to a switch:
+    // the Miniserver keeps no history of those
+    let switches = h.get("switches").await;
+    let panels = switches["panels"].as_array().unwrap();
+    let all: Vec<&Value> = (panels.iter())
+        .flat_map(|p| p["keys"].as_array().unwrap())
+        .collect();
+    let to = |k: &Value, slug: &str| {
+        let acts = k["acts"].as_array().unwrap();
+        acts.iter().any(|a| a["target"] == h.uuids[slug])
+    };
+    let blinds = |k: &&&Value| to(k, "rollo_sued_jal") || to(k, "rollo_west_jal");
+    let through_logic = |k: &&&Value| k["logic"] != json!([]);
+    let heard = all.iter().filter(|k| blinds(k) || through_logic(k)).count();
+    let key1 = all.iter().find(|k| k["uuid"] == KEY1).unwrap();
+    assert!(to(key1, "leselampe") && !blinds(&key1), "{key1}");
+    let silent = all.len() - heard;
+    assert!(heard > 0 && silent > 0);
     let v = h.get("pressed").await;
-    assert_eq!(v, json!({"seq": 1, "keys": [], "others": []}));
+    assert_eq!(
+        v,
+        json!({"seq": 1, "keys": [], "others": [], "silent": silent})
+    );
 
     h.hears(&lamp, Some((Some(KEY1), "device")));
     let v = h.get("pressed?after=1").await;

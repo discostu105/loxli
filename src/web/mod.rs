@@ -999,9 +999,18 @@ struct PressedQuery {
 }
 
 /// The keys that were pressed on the wall since the sign `after`. Without
-/// `after`: only the number of the latest sign, to count from.
+/// `after`: the number of the latest sign, to count from, and how many keys
+/// a press cannot find.
 async fn get_pressed(State(app): S, Query(q): Query<PressedQuery>) -> Api {
     let (seq, signs) = app.hub.heard(q.after);
+    if q.after.is_none() {
+        let names = names(&app);
+        let history = app.hub.house().with_history.clone();
+        let silent = seen(&app, move |doc, _| pressed::silent(doc, &names, &history)).await?;
+        return Ok(Json(
+            json!({"seq": seq, "keys": [], "others": [], "silent": silent}),
+        ));
+    }
     let found = if signs.is_empty() {
         pressed::Pressed::default()
     } else {

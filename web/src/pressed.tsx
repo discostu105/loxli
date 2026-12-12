@@ -12,11 +12,21 @@ interface Pressed {
   keys: { uuid: string; name: string }[]
   /** What switched without a key that loxli knows */
   others: { control: string; title: string; by: string }[]
+  /** In the first answer: how many keys a press cannot find */
+  silent?: number
 }
 
 const EVERY = 1000
 /** Nobody waits longer at a switch */
 const GIVE_UP = 2 * 60 * 1000
+
+/** Which keys a press does not find. */
+export const silentText = (n: number): string =>
+  n === 0
+    ? ''
+    : n === 1
+      ? '1 key cannot be found this way: it does nothing yet, or only switches a switch. Pick it from the switches below.'
+      : `${n} keys cannot be found this way: they do nothing yet, or only switch a switch. Pick them from the switches below.`
 
 /** What switched, and what the Miniserver says did it. */
 export const otherText = (o: Pressed['others'][number]): string =>
@@ -26,6 +36,7 @@ export function FindKey() {
   const [on, setOn] = useState(false)
   const [others, setOthers] = useState<Pressed['others']>([])
   const [note, setNote] = useState('')
+  const [silent, setSilent] = useState(0)
   useEffect(() => {
     if (!on) return
     let gone = false
@@ -38,6 +49,7 @@ export function FindKey() {
         (got) => {
           if (gone) return
           from ??= got.seq
+          if (got.silent !== undefined) setSilent(got.silent)
           if (got.keys.length) {
             setOn(false)
             go(`/switches#${got.keys[0].uuid}`)
@@ -76,7 +88,7 @@ export function FindKey() {
         </button>
         {note && (
           <p className="m s" role="status">
-            {note} loxli notices a key when it switches something, or when its input is shown in the app.
+            {note} loxli notices a key when it switches a light or a blind, or when its input is shown in the app.
           </p>
         )}
       </div>
@@ -90,7 +102,8 @@ export function FindKey() {
             Stop
           </button>
         </div>
-        <span className="m s">Its page opens a few seconds after it switched something.</span>
+        <span className="m s">Its page opens a few seconds after it switched a light or a blind.</span>
+        {silent > 0 && <span className="s">{silentText(silent)}</span>}
       </div>
       {others.map((o) => (
         <div className="ch" key={o.control}>

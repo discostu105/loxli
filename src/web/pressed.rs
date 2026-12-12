@@ -35,6 +35,26 @@ pub struct Other {
     pub by: String,
 }
 
+/// How many keys a press cannot find. A press shows in the history of what
+/// it switched, and the Miniserver keeps a history for lights, blinds and
+/// room controllers only (`with_history`). So a key is silent when it is
+/// wired to nothing or only to other things, unless it is shown in the app.
+/// What goes through logic may reach something with a history.
+pub fn silent(
+    doc: &LoxoneDoc,
+    names: &HashMap<String, String>,
+    with_history: &[String],
+) -> Result<usize> {
+    let panels = switches::view(doc, None, names)?.panels;
+    let keys = panels.iter().flat_map(|p| &p.keys);
+    let heard = |k: &switches::Key| {
+        names.contains_key(&k.uuid)
+            || !k.logic.is_empty()
+            || k.acts.iter().any(|a| with_history.contains(&a.target))
+    };
+    Ok(keys.filter(|k| !heard(k)).count())
+}
+
 /// As many other things as a page lists.
 const OTHERS: usize = 3;
 
