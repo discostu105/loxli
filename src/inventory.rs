@@ -8,7 +8,12 @@
 use anyhow::{Context, Result, bail};
 
 use loxone_client::client::{Control, LoxClient};
+use loxone_client::stats::{
+    StatsEntry, find_stats_files, parse_stats_entries, stats_data_offset, stats_file_path,
+    stats_period,
+};
 use loxone_client::stream::{self, StateEvent};
+use serde_json::Value;
 
 /// Does a control belong to a sensor kind (`temperature`, `door-window`,
 /// `motion`, `smoke`; anything else means all sensor types)?
@@ -183,6 +188,184 @@ pub fn rules_changed(lox: &mut LoxClient) -> Result<Option<i64>> {
     };
     let raw = read_state(lox.connection(), &ap.state_changed)?;
     Ok(Some(parse_changed(&raw)?.0))
+}
+
+#[cfg(test)]
+mod period_tests {
+    #[test]
+    fn a_period_that_is_not_a_date_is_refused() {
+        let lox = loxone_client::client::LoxClient::new(loxone_client::Connection::new(
+            "http://127.0.0.1:9",
+            "u",
+            "p",
+        ))
+        .unwrap();
+        for (day, month) in [
+            (Some("2026-12-12/../../x"), None),
+            (None, Some("2026-12/../x")),
+            (None, Some("2026-1")),
+            (Some("12.12.2026"), None),
+        ] {
+            let Err(e) = super::read_statistics(&lox, "u", None, day, month) else {
+                panic!("{day:?} {month:?} was read");
+            };
+            assert!(format!("{e}").contains("is not a"), "{e}");
+        }
+    }
+}
+
+// ── Statistics ─────────────────────────────────────────────────────────────
+
+/// Names of a control's statistic outputs. Real structure files use an array of
+/// `{id, name, …}`; older ones an object keyed by index. Both are accepted.
+pub fn statistic_output_names(outputs: &serde_json::Value) -> Vec<String> {
+    let name = |v: &serde_json::Value| {
+        v.get("name")
+            .and_then(|n| n.as_str())
+            .unwrap_or("value")
+            .to_string()
+    };
+    if let Some(arr) = outputs.as_array() {
+        let mut entries: Vec<_> = arr.iter().collect();
+        entries.sort_by_key(|v| v.get("id").and_then(|i| i.as_u64()).unwrap_or(0));
+        entries.into_iter().map(name).collect()
+    } else if let Some(obj) = outputs.as_object() {
+        let mut entries: Vec<_> = obj.iter().collect();
+        entries.sort_by_key(|(k, _)| k.parse::<u64>().unwrap_or(u64::MAX));
+        entries.into_iter().map(|(_, v)| name(v)).collect()
+    } else {
+        Vec::new()
+    }
+}
+
+/// A control's statistics for a period: the output names and the records.
+pub struct Statistics {
+    pub names: Vec<String>,
+    pub entries: Vec<StatsEntry>,
+}
+
+/// The statistics of a day or month (default: this month): from Statistics
+/// V2 when the control has a non-accumulated group, else from the legacy
+/// statistics files. No records is an empty `entries`.
+pub fn read_statistics(
+    lox: &LoxClient,
+    uuid: &str,
+    ctrl_json: Option<&Value>,
+    day: Option<&str>,
+    month: Option<&str>,
+) -> Result<Statistics> {
+    // both end up in a request path
+    if let Some(d) = day {
+        chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d")
+            .with_context(|| format!("{d:?} is not a day: give YYYY-MM-DD"))?;
+    }
+    if let Some(m) = month {
+        chrono::NaiveDate::parse_from_str(&format!("{m}-01"), "%Y-%m-%d")
+            .ok()
+            .filter(|_| m.len() == 7)
+            .with_context(|| format!("{m:?} is not a month: give YYYY-MM"))?;
+    }
+    if let Some(cj) = ctrl_json
+        && let Some(group) = loxone_client::statv2::groups(cj)
+            .into_iter()
+            .find(|g| !g.accumulated)
+    {
+        let (from, to) = stats_v2_range(day, month)?;
+        let data = lox.get_bytes(&loxone_client::statv2::raw_path(
+            uuid, from, to, &group.id, None,
+        ))?;
+        let names: Vec<String> = group.points.iter().map(|(_, t)| t.clone()).collect();
+        let entries: Vec<StatsEntry> = loxone_client::statv2::parse(&data, names.len())
+            .into_iter()
+            .map(|(t, values)| StatsEntry {
+                timestamp: chrono::DateTime::from_timestamp(t, 0)
+                    .map(|d| {
+                        d.with_timezone(&chrono::Local)
+                            .format("%Y-%m-%d %H:%M:%S")
+                            .to_string()
+                    })
+                    .unwrap_or_default(),
+                values,
+            })
+            .collect();
+        return Ok(Statistics { names, entries });
+    }
+    let names: Vec<String> = ctrl_json
+        .and_then(|cj| cj.get("statistic"))
+        .and_then(|s| s.get("outputs"))
+        .map(statistic_output_names)
+        .filter(|names| !names.is_empty())
+        .unwrap_or_else(|| vec!["value".to_string()]);
+    let num_outputs = names.len();
+
+    let period = stats_period(day, month);
+    let bare = stats_file_path(uuid, &period);
+    let data = match lox.get_bytes(&bare) {
+        Ok(d) => d,
+        Err(_) => {
+            let listing = lox.get_text("/dev/fslist//stats")?;
+            let files = find_stats_files(&listing, uuid, &period);
+            if files.is_empty() {
+                anyhow::bail!(
+                    "No statistics files found for {} in period {}",
+                    uuid,
+                    period
+                );
+            }
+            let path = format!("/dev/fsget//stats/{}", files[0]);
+            lox.get_bytes(&path)?
+        }
+    };
+    if data.is_empty() {
+        return Ok(Statistics {
+            names,
+            entries: Vec::new(),
+        });
+    }
+    let entry_size = 4 + 4 + num_outputs * 8;
+    let entries = match stats_data_offset(&data, entry_size) {
+        Some(offset) => parse_stats_entries(&data[offset..], num_outputs),
+        // Too short for a header: a file without entries
+        None if data.len() <= 12 => Vec::new(),
+        None => anyhow::bail!(
+            "The Miniserver's answer for {} in period {} is not a statistics file",
+            uuid,
+            period
+        ),
+    };
+    Ok(Statistics { names, entries })
+}
+
+/// Local-time range [from, to] (unix seconds) for Statistics V2: a day, a month,
+/// or (default) the current month up to now.
+pub fn stats_v2_range(day: Option<&str>, month: Option<&str>) -> Result<(i64, i64)> {
+    use chrono::{Datelike, Local, NaiveDate, TimeZone};
+    let start = |d: NaiveDate| -> Result<i64> {
+        Local
+            .from_local_datetime(&d.and_hms_opt(0, 0, 0).context("bad date")?)
+            .earliest()
+            .map(|t| t.timestamp())
+            .context("date does not exist in the local time zone")
+    };
+    let next_month = |d: NaiveDate| {
+        if d.month() == 12 {
+            NaiveDate::from_ymd_opt(d.year() + 1, 1, 1)
+        } else {
+            NaiveDate::from_ymd_opt(d.year(), d.month() + 1, 1)
+        }
+    };
+    if let Some(d) = day {
+        let d = NaiveDate::parse_from_str(d, "%Y-%m-%d").context("--day must be YYYY-MM-DD")?;
+        let next = d.succ_opt().context("bad date")?;
+        return Ok((start(d)?, start(next)? - 1));
+    }
+    let first = match month {
+        Some(m) => NaiveDate::parse_from_str(&format!("{}-01", m), "%Y-%m-%d")
+            .context("--month must be YYYY-MM")?,
+        None => Local::now().date_naive().with_day(1).context("bad date")?,
+    };
+    let end = start(next_month(first).context("bad date")?)? - 1;
+    Ok((start(first)?, end.min(Local::now().timestamp())))
 }
 
 #[cfg(test)]

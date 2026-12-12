@@ -176,6 +176,19 @@ Type what you wish for into the search at the bottom, or tap the speech bubble. 
 The assistant reads the house and its source, and prepares the change. Questions work without a project, changes need
 one.
 
+### Asking
+
+The assistant also answers questions, from what the house says now:
+
+- *What is on in the living room?* The current values.
+- *How does the hall light work? Where is the blind schedule?* It reads the source and explains it.
+- *What happened last night?* What switched and why, and the Miniserver's log.
+- *What was changed last week?* The saves, with what each changed, and what was changed in the Loxone app since.
+- *How cold was the bathroom last night?* Values over a day or a month, for things that record statistics.
+- *Is a device offline?* Firmware, memory and CPU of the Miniserver, and devices that are offline, missing or replaced.
+
+The log needs a Miniserver user with administrator rights.
+
 While it works, you can close the page. You cannot change anything else yourself once it starts changing the source.
 **Stop** ends it, and no change is prepared. loxli keeps conversations for 30 days, in `web/chats/` in the data directory.
 

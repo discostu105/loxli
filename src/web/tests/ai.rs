@@ -1451,3 +1451,97 @@ async fn a_failed_apply_keeps_the_change() {
     );
     assert!(a.untouched());
 }
+
+#[tokio::test]
+async fn answers_questions_about_the_house() {
+    let mut st = structure();
+    st["controls"]["0b-1"] = json!({
+        "name": "Temperatur Bad", "type": "InfoOnlyAnalog", "room": "r1",
+        "states": {"value": "s9"}, "details": {"format": "%.1f°"},
+        "statisticV2": {"groups": [{"id": 1, "mode": 8, "dataPoints": [{"output": "value", "title": "Temperatur"}]}]},
+    });
+    let call = |name, v: Value| Say::Call(name, v);
+    let (m, settings) = model(
+        Duration::ZERO,
+        Box::new(steps(vec![
+            call("log", json!({"find": "Offline"})),
+            call("log", json!({})),
+            call("curve", json!({})),
+            call(
+                "curve",
+                json!({"id": "temperatur bad", "day": "2025-12-12"}),
+            ),
+            call("curve", json!({"id": LIGHT})),
+            call("health", json!({})),
+            call("saves", json!({})),
+            text("All is well."),
+        ])),
+    )
+    .await;
+    let dir = tempfile::tempdir().unwrap();
+    let file = project(dir.path(), SOURCE);
+    let chats = dir.path().join("chats");
+    let ai = Assistant::new(settings, chats.clone(), LIMITS).unwrap();
+    let h = house_at("127.0.0.1:0", Duration::ZERO, dir, file, Some(st), Some(ai)).await;
+    let a = Ai { h, m, chats };
+    let (_, end) = a.run("how is the house?").await;
+    assert_eq!(end["status"], "done", "{end}");
+
+    let found = a.result(1);
+    assert!(found.contains("Air device Bad is offline"), "{found}");
+    assert!(!found.contains("Program started"), "{found}");
+    let log = a.result(2);
+    assert!(log.contains("The last 3 of 3 lines"), "{log}");
+    assert!(!log.contains("someone@example.com"), "{log}");
+
+    let recording = a.result(3);
+    assert!(recording.contains("Temperatur Bad"), "{recording}");
+    assert!(!recording.contains("Licht Wohnzimmer"), "{recording}");
+    let curve = a.result(4);
+    assert!(curve.contains("3 values"), "{curve}");
+    assert!(curve.contains("Temperatur: lowest 18 at"), "{curve}");
+    assert!(curve.contains("highest 22.25"), "{curve}");
+    assert!(curve.contains("average 20.25"), "{curve}");
+    assert!(curve.contains("shown as %.1f°"), "{curve}");
+    assert!(a.result(5).contains("records no values"), "{}", a.result(5));
+
+    let health = a.result(6);
+    assert!(
+        health.contains("firmware 16.1.11.6, program running"),
+        "{health}"
+    );
+    assert!(health.contains("memory 25% used, CPU 12%"), "{health}");
+    assert!(
+        health.contains("Klima Bad") && health.contains("offline"),
+        "{health}"
+    );
+
+    let saves = a.result(7);
+    assert!(
+        saves.starts_with("Saves in loxli") || saves.contains("No save"),
+        "{saves}"
+    );
+}
+
+#[tokio::test]
+async fn says_what_a_save_changed() {
+    let a = with(
+        SOURCE,
+        LIMITS,
+        steps(vec![
+            Say::Call("saves", json!({})),
+            Say::Call("saves", json!({"control": LIGHT})),
+            text("Renamed."),
+        ]),
+    )
+    .await;
+    a.h.draft("Buch").await;
+    let s = a.h.save().await;
+    assert_eq!(s["error"], Value::Null, "{s}");
+    a.run("what changed?").await;
+    for n in [1, 2] {
+        let r = a.result(n);
+        assert!(r.starts_with("Saves in loxli, newest first"), "{r}");
+        assert!(r.contains("Licht Wohnzimmer: mood \"Buch\""), "{r}");
+    }
+}
