@@ -10,6 +10,12 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.100.1] — 2026-12-12
+
+### Fixed
+- **`loxli web`** says before you press which keys *Find a key* cannot find: those that do nothing yet, or only
+  switch a switch. The Miniserver keeps a history for lights, blinds and room controllers only
+
 ## [0.100.0] — 2026-12-12
 
 ### Added
