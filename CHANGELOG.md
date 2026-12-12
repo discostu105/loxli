@@ -10,6 +10,21 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.103.0] — 2026-12-12 — the web ui watches the miniserver
+
+The web UI gets a System page with the Miniserver's health, its devices and its log, curves of recorded values, and the
+energy flow on Home.
+
+### Added
+- **`loxli web`** has a **System** page: firmware, program, CPU and memory of the Miniserver, its SD card and clock,
+  devices that are offline or have a low battery or weak radio, new bus and network errors, and the log with search
+- **`loxli web`** Home points out errors in the log, low batteries and a struggling Miniserver, and shows the energy
+  flow now with the meters that use the most
+- **`loxli web`** shows the recorded values of a sensor or meter over a day or a month on its page
+
+### Fixed
+- **`loxli history --day`** works for controls with the older statistics, which keep a file per month
+
 ## [0.102.0] — 2026-12-12
 
 ### Added
