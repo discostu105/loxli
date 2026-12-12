@@ -88,6 +88,12 @@ pub fn write_file(
     Ok(ws.draft())
 }
 
+/// A name a draft may make a file of: a `.loxl` file in the project's folder.
+fn new_file(name: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    (name.strip_suffix(".loxl")).is_some_and(|stem| !stem.is_empty() && stem.chars().all(plain))
+}
+
 pub struct Workspace {
     pub project: Project,
     /// The files on disk
@@ -122,7 +128,8 @@ impl Workspace {
         for (name, edit) in &draft.files {
             // a running save has written the edit already
             let now = disk.get(name);
-            if now != Some(&edit.before) && now != Some(&edit.after) {
+            let new = now.is_none() && edit.before.is_empty() && new_file(name);
+            if now != Some(&edit.before) && now != Some(&edit.after) && !new {
                 bail!(
                     "{name} changed on disk since you edited it here. Discard your changes to continue."
                 );

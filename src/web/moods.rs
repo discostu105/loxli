@@ -618,6 +618,7 @@ pub fn changes(c: &Compiled, names: &HashMap<String, String>) -> Result<Changes>
     };
     let mut said = Said::default();
     let mut groups = super::switches::changes(c, &before, &after, names, &mut said);
+    groups.extend(super::finder::changes(&before, &after, &mut said));
     groups.extend(super::settings::changes(c, names, &mut said));
     groups.extend(super::rules::changes(c, &after, names, &mut said));
     let (mut other, mut other_at): (Vec<String>, Vec<_>) = diff

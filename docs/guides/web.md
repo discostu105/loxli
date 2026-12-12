@@ -77,10 +77,21 @@ editor opens. loxli waits for two minutes.
 - The Miniserver does not report a key press. It reports what switched, and its history says which key did it. It
   keeps a history for lights, blinds and room controllers. So loxli notices a key that switches one of those.
 - A key that does nothing yet, or only switches a switch or push button, is not noticed. The page says how many
-  such keys there are. Pick them from the drawing or the list.
+  such keys there are. Pick them from the drawing or the list, or add the key finder (below).
 - A key whose input is shown in the app (*Use* in Loxone Config) is always noticed.
 - When something switched and no key did it, or the key works through logic, loxli names what switched. Its page
   lists the keys that lead to it.
+
+**The key finder** makes those keys findable. Tap **Make them findable** while loxli waits, then save.
+
+- It is a lighting controller without lamps, called "Key finder", in its own file `key_finder.loxl`. Every key that
+  nothing else reports leads to its *next mood* input. A press changes its mood, and its history names the key.
+- The Loxone app shows it as a light. loxli's pages do not list it, and a key that leads only to it still counts
+  as doing nothing.
+- A key that gets a function later keeps its wire to the key finder. That does no harm. *Make them findable*
+  brings the list up to date: new keys join, and keys that are found without it leave.
+- Do not rename it: loxli knows it by its name.
+- **Remove the key finder** takes it out again. This save cannot be undone under History, so use that button.
 
 A tile of a Touch Pure Flex also has what the panel does by itself, without the program: a command for a tap, and
 one each for the arrow up and the arrow down. Pick a command and the blinds or lights it is for. loxli offers the

@@ -222,6 +222,11 @@ pub fn fit(
     let mut clashes = Vec::new();
     for (name, edit) in &draft.files {
         let theirs = now(name)?;
+        // a file the draft makes
+        if theirs.is_none() && edit.before.is_empty() {
+            out.files.insert(name.clone(), edit.clone());
+            continue;
+        }
         let choice = choices.get(name).copied();
         let after = match &theirs {
             Some(t) if *t == edit.before => Some(edit.after.clone()),

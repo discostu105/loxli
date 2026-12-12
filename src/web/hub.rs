@@ -77,6 +77,8 @@ pub struct House {
     pub json: Value,
     owners: HashMap<String, Owner>,
     pub with_history: Vec<String>,
+    /// The key finder, which no page lists
+    pub finder: Option<String>,
     /// By control
     pub icons: HashMap<String, Icons>,
     /// The state that says when the Automatic Designer's rules changed
@@ -87,6 +89,7 @@ impl House {
     pub fn new(st: &Value) -> House {
         let mut owners = HashMap::new();
         let mut with_history = Vec::new();
+        let mut finder = None;
         let mut controls = Vec::new();
         let mut icons = HashMap::new();
         for (uuid, c) in st["controls"].as_object().into_iter().flatten() {
@@ -123,6 +126,11 @@ impl House {
             v["cat"] = c["cat"].clone();
             v["history"] = history.into();
             v["subs"] = subs.into();
+            // it is a tool, not a light of the house
+            if c["type"] == "LightControllerV2" && c["name"] == super::finder::TITLE {
+                finder = Some(uuid.clone());
+                continue;
+            }
             controls.push(v);
         }
         let named = |key: &str| -> Vec<Value> {
@@ -143,6 +151,7 @@ impl House {
             }),
             owners,
             with_history,
+            finder,
             icons,
             rules: st["autopilot"]
                 .as_object()
@@ -466,7 +475,9 @@ impl Hub {
                     for r in new.iter().filter(|r| r.entry.ts > now() - JUST_NOW) {
                         self.hear(&r.control, Some(r.entry.clone()));
                     }
-                    if !new.is_empty() {
+                    // what the key finder does is no activity of the house
+                    let finder = self.house().finder.as_deref() == Some(uuid.as_str());
+                    if !new.is_empty() && !finder {
                         self.send("activity", &json!(new));
                     }
                 }
@@ -633,6 +644,25 @@ fn now() -> i64 {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    #[test]
+    fn the_key_finder_is_no_light_of_the_house() {
+        let mut st = structure();
+        st["controls"]["finder"] = json!({
+            "name": "Key finder", "type": "LightControllerV2", "room": "r1",
+            "details": {"hasHistory": 20}, "states": {},
+        });
+        let house = House::new(&st);
+        assert_eq!(house.finder.as_deref(), Some("finder"));
+        // its history is read, but no page lists it
+        assert!(house.with_history.contains(&"finder".to_string()));
+        let controls = house.json["controls"].as_array().unwrap();
+        assert!(
+            controls.iter().all(|c| c["uuid"] != "finder"),
+            "{controls:?}"
+        );
+        assert!(House::new(&structure()).finder.is_none());
+    }
 
     pub fn structure() -> Value {
         json!({

@@ -10,6 +10,7 @@ mod changes;
 mod day;
 mod devices;
 mod editor;
+mod finder;
 mod guard;
 mod history;
 mod hub;
@@ -38,6 +39,8 @@ mod workspace;
 mod automation_tests;
 #[cfg(test)]
 mod day_tests;
+#[cfg(test)]
+mod finder_tests;
 #[cfg(test)]
 mod history_tests;
 #[cfg(test)]
@@ -293,6 +296,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/draft/day", get(get_simulated))
         .route("/switches", get(get_switches))
         .route("/pressed", get(get_pressed))
+        .route("/pressed/finder", post(post_finder).delete(delete_finder))
         .route("/switches/{uuid}", axum::routing::put(put_switch))
         .route("/switches/{panel}/face", get(get_face))
         .route(
@@ -657,10 +661,11 @@ async fn activity(State(app): S, Query(q): Query<ActivityQuery>) -> Json<Value> 
         ),
         (None, None) => None,
     };
+    let finder = app.hub.house().finder.clone();
     let journal = app.hub.journal.lock().unwrap();
-    Json(json!(
-        journal.latest(controls.as_ref(), q.limit.unwrap_or(300).min(5000))
-    ))
+    let mut all = journal.latest(controls.as_ref(), q.limit.unwrap_or(300).min(5000));
+    all.retain(|r| Some(&r.control) != finder.as_ref());
+    Json(json!(all))
 }
 
 /// What is wired to a control, and which blocks its latest triggers are.
@@ -998,18 +1003,40 @@ struct PressedQuery {
     after: Option<u64>,
 }
 
+/// The keys nothing reports when they are pressed, and those of them that
+/// lead to the key finder: all of them once it runs.
+fn silent_keys(
+    doc: &LoxoneDoc,
+    names: &HashMap<String, String>,
+    with_history: &[String],
+) -> Result<(Vec<String>, Vec<String>)> {
+    let logic = crate::logic::Logic::parse(&doc.to_bytes())?;
+    let fed = finder::fed(&logic);
+    let silent = finder::silent(doc, names, with_history)?;
+    let (led, free) = silent.into_iter().partition(|k| fed.contains(k));
+    Ok((free, led))
+}
+
 /// The keys that were pressed on the wall since the sign `after`. Without
-/// `after`: the number of the latest sign, to count from, and how many keys
-/// a press cannot find.
+/// `after`: the number of the latest sign, to count from, how many keys a
+/// press cannot find (`silent`), and how many of those can be found once the
+/// draft with the key finder is saved (`soon`).
 async fn get_pressed(State(app): S, Query(q): Query<PressedQuery>) -> Api {
     let (seq, signs) = app.hub.heard(q.after);
     if q.after.is_none() {
         let names = names(&app);
-        let history = app.hub.house().with_history.clone();
-        let silent = seen(&app, move |doc, _| pressed::silent(doc, &names, &history)).await?;
-        return Ok(Json(
-            json!({"seq": seq, "keys": [], "others": [], "silent": silent}),
-        ));
+        let house = app.hub.house();
+        let (history, runs) = (house.with_history.clone(), house.finder.is_some());
+        let (free, led) = seen(&app, move |doc, _| silent_keys(doc, &names, &history)).await?;
+        let (silent, soon) = match runs {
+            true => (free.len(), 0),
+            false => (free.len() + led.len(), led.len()),
+        };
+        return Ok(Json(json!({
+            "seq": seq, "keys": [], "others": [],
+            "silent": silent, "soon": soon, "finder": runs,
+            "project": app.project.is_some(),
+        })));
     }
     let found = if signs.is_empty() {
         pressed::Pressed::default()
@@ -1021,6 +1048,22 @@ async fn get_pressed(State(app): S, Query(q): Query<PressedQuery>) -> Api {
     Ok(Json(
         json!({"seq": seq, "keys": found.keys, "others": found.others}),
     ))
+}
+
+/// Lead every key that nothing reports to the key finder, in the draft.
+async fn post_finder(State(app): S) -> Api {
+    let names = names(&app);
+    let history = app.hub.house().with_history.clone();
+    change(&app, move |ws, c| {
+        let (free, led) = silent_keys(&c.doc, &names, &history)?;
+        let keys: Vec<String> = led.into_iter().chain(free).collect();
+        finder::edit(ws, c, &keys)
+    })
+    .await
+}
+
+async fn delete_finder(State(app): S) -> Api {
+    change(&app, finder::remove).await
 }
 
 async fn get_switches(State(app): S) -> Api {
