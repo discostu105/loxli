@@ -361,6 +361,10 @@ async fn shown_at(
     ] {
         structure["controls"][&uuids[slug]] =
             json!({"name": name, "type": kind, "room": "r1", "states": {}});
+        // the Miniserver keeps a history for blinds and lights, not for switches
+        if kind == "Jalousie" {
+            structure["controls"][&uuids[slug]]["details"] = json!({"hasHistory": 20});
+        }
     }
     let mut h = house_at(listen, slow, dir, file, Some(structure), ai).await;
     h.uuids = uuids;

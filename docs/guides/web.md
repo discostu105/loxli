@@ -74,9 +74,11 @@ light, blind or switch, and what happens to it. A key can do several things at o
 You can also find a key by pressing it. Tap **Find a key** and press the key on the wall. A few seconds later its
 editor opens. loxli waits for two minutes.
 
-- The Miniserver does not report a key press. It reports what switched, and its history says which key did it. So
-  loxli notices a key that switches a light, a blind or a switch.
-- A key that does nothing is only noticed when its input is shown in the app (*Use* in Loxone Config).
+- The Miniserver does not report a key press. It reports what switched, and its history says which key did it. It
+  keeps a history for lights, blinds and room controllers. So loxli notices a key that switches one of those.
+- A key that does nothing yet, or only switches a switch or push button, is not noticed. The page says how many
+  such keys there are. Pick them from the drawing or the list.
+- A key whose input is shown in the app (*Use* in Loxone Config) is always noticed.
 - When something switched and no key did it, or the key works through logic, loxli names what switched. Its page
   lists the keys that lead to it.
 
