@@ -273,6 +273,23 @@ pub(super) struct House {
     _dir: tempfile::TempDir,
 }
 
+impl House {
+    /// The Miniserver's history says that `control` switched. `by`: the
+    /// UUID of what did it and its kind. `None`: a control without history
+    /// turned on.
+    pub(super) fn hears(&self, control: &str, by: Option<(Option<&str>, &str)>) {
+        let entry = by.map(|(uuid, kind)| crate::control_history::Entry {
+            ts: chrono::Utc::now().timestamp(),
+            what: "On".into(),
+            trigger: "Something".into(),
+            trigger_type: kind.into(),
+            trigger_uuid: uuid.map(str::to_string),
+            impacts: Vec::new(),
+        });
+        self.hub.hear(control, entry);
+    }
+}
+
 async fn house(listen: &str, slow: Duration) -> House {
     build(listen, slow, false).await
 }

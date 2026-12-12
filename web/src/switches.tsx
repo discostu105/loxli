@@ -4,6 +4,7 @@ import { Dialog } from './dialog'
 import { sourcePath, type Lines } from './files'
 import { choose, commandText, differ, flexOf, full, inUse, partLines, partName, parts, pick, POINTS, reach, spoken, upper, wanted } from './keys'
 import type { Chosen, Flex, Key, Panel, Part, Switches, Target, Tile } from './keys'
+import { FindKey } from './pressed'
 import { go, useHash } from './router'
 import { Icon, Section, Wait } from './ui'
 
@@ -171,8 +172,9 @@ export function SwitchesPage({ draft, busy }: Props) {
     <>
       <div>
         <h1>Wall switches</h1>
-        <p className="m">What each key does. Tap one to change it.</p>
+        <p className="m">What each key does. Tap one to change it, or press it on the wall.</p>
       </div>
+      {!!data?.panels.length && <FindKey />}
       {!data && <Wait error={error} />}
       {data && !used.length && <p className="m">No wall switch is in use.</p>}
       <div className="cols">

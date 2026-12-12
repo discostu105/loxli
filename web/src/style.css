@@ -648,3 +648,10 @@ h3.lab { margin-bottom: 8px; }
 .dst u { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--warn); }
 .dya .dst { height: 14px; border: 0; background: none; overflow: visible; }
 .dya small { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; line-height: 14px; color: var(--ink2); }
+
+/* Find a key: waiting for a press on the wall */
+.find { display: grid; gap: 8px; justify-items: start; }
+.find.on { justify-items: stretch; border-color: var(--navedge); }
+.find.on .hd b::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 50%; background: var(--acc); animation: wait 1.2s ease-in-out infinite; }
+@keyframes wait { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .find.on .hd b::before { animation: none; } }

@@ -71,6 +71,15 @@ as it looks on the wall when the program file tells what it is:
 Any other switch is a list of its keys. Tap a key, a touch point or a tile to give it something else to do: pick a
 light, blind or switch, and what happens to it. A key can do several things at once.
 
+You can also find a key by pressing it. Tap **Find a key** and press the key on the wall. A few seconds later its
+editor opens. loxli waits for two minutes.
+
+- The Miniserver does not report a key press. It reports what switched, and its history says which key did it. So
+  loxli notices a key that switches a light, a blind or a switch.
+- A key that does nothing is only noticed when its input is shown in the app (*Use* in Loxone Config).
+- When something switched and no key did it, or the key works through logic, loxli names what switched. Its page
+  lists the keys that lead to it.
+
 A tile of a Touch Pure Flex also has what the panel does by itself, without the program: a command for a tap, and
 one each for the arrow up and the arrow down. Pick a command and the blinds or lights it is for. loxli offers the
 commands it knows (toggle, open or close a blind, the next mood of a light) and those that a tile of your panels

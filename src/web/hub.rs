@@ -1,7 +1,7 @@
 //! The live house: structure, state values and activity, kept current from the
 //! Miniserver's stream and sent on to the open pages.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
@@ -15,8 +15,19 @@ use super::journal::Journal;
 use crate::actions::{self, Action, Risk, RiskTarget};
 use crate::config::Config;
 use crate::config_push::PLC_RUNNING;
-use crate::control_history;
+use crate::control_history::{self, Entry};
 use crate::logic::Logic;
+
+/// Something happened in the house that a key on the wall may have done.
+#[derive(Debug, Clone)]
+pub struct Sign {
+    /// Counts up
+    pub seq: u64,
+    pub control: String,
+    /// What the Miniserver's history says about it. `None`: a control
+    /// without history turned on.
+    pub entry: Option<Entry>,
+}
 
 /// Wait this long after a control changed before reading its history: the
 /// Miniserver writes the entry a moment later, and changes come in bursts.
@@ -30,6 +41,11 @@ const LOOK: Duration = Duration::from_secs(10);
 /// Between two reads of history.
 const PACE: Duration = Duration::from_secs(1);
 const REREAD: Duration = Duration::from_secs(15 * 60);
+/// As many signs as are kept for a page that waits for a key.
+const SIGNS: usize = 200;
+/// A history entry older than this was not made just now: it comes from
+/// reading everything again.
+const JUST_NOW: i64 = 300;
 const SAVE: Duration = Duration::from_secs(30);
 /// How long a save waits for the connection: [`CALM`] and a slow login.
 const CONNECT: Duration = Duration::from_secs(120);
@@ -178,6 +194,8 @@ pub struct Hub {
     /// A save restarts the program: offline for a minute, as planned
     restarting: RwLock<bool>,
     pub journal: Mutex<Journal>,
+    /// The latest signs, and how many there ever were
+    signs: Mutex<(u64, VecDeque<Sign>)>,
     program: tokio::sync::Mutex<Option<Arc<Program>>>,
     /// Messages for the open pages: (event, JSON)
     tx: broadcast::Sender<(&'static str, String)>,
@@ -228,6 +246,7 @@ impl Hub {
             online: RwLock::new(false),
             restarting: RwLock::new(false),
             journal: Mutex::new(journal),
+            signs: Mutex::default(),
             program: tokio::sync::Mutex::new(None),
             tx: broadcast::channel(256).0,
             paused: watch::channel(false).0,
@@ -294,6 +313,27 @@ impl Hub {
     ) -> Result<T> {
         let client = self.client.clone().context("shutting down")?;
         tokio::task::spawn_blocking(move || f(&client)).await?
+    }
+
+    pub(super) fn hear(&self, control: &str, entry: Option<Entry>) {
+        let mut signs = self.signs.lock().unwrap();
+        signs.0 += 1;
+        let seq = signs.0;
+        signs.1.push_back(Sign {
+            seq,
+            control: control.to_string(),
+            entry,
+        });
+        if signs.1.len() > SIGNS {
+            signs.1.pop_front();
+        }
+    }
+
+    /// The number of the latest sign, and the signs after `after`.
+    pub fn heard(&self, after: Option<u64>) -> (u64, Vec<Sign>) {
+        let signs = self.signs.lock().unwrap();
+        let later = |after| signs.1.iter().filter(|s| s.seq > after).cloned().collect();
+        (signs.0, after.map_or(Vec::new(), later))
     }
 
     pub fn send(&self, event: &'static str, v: &Value) {
@@ -395,6 +435,11 @@ impl Hub {
                 if old.is_some() && owner.history {
                     touched.insert(owner.control.clone());
                 }
+                // an input shown in the app has no history: it turning on is all there is
+                let on = |v: &Value| v.as_f64().is_some_and(|n| n != 0.0);
+                if !owner.history && old.as_ref().is_some_and(|o| !on(o)) && on(&value) {
+                    self.hear(&owner.control, None);
+                }
                 changed.insert(uuid, value);
             }
         }
@@ -418,6 +463,9 @@ impl Hub {
             {
                 Ok(entries) => {
                     let new = self.journal.lock().unwrap().add(&uuid, entries, now());
+                    for r in new.iter().filter(|r| r.entry.ts > now() - JUST_NOW) {
+                        self.hear(&r.control, Some(r.entry.clone()));
+                    }
                     if !new.is_empty() {
                         self.send("activity", &json!(new));
                     }
@@ -708,6 +756,17 @@ pub mod tests {
         hub.apply(vec![value("s2", 1.0)]);
         assert!(rx.try_recv().is_ok());
         assert!(rx.try_recv().is_err(), "an unchanged value is not sent");
+
+        // a control without history that turns on is a sign by itself
+        let (seq, signs) = hub.heard(Some(0));
+        let heard: Vec<_> = signs
+            .iter()
+            .map(|s| (s.control.as_str(), &s.entry))
+            .collect();
+        assert_eq!((seq, heard), (1, vec![("c2", &None)]));
+        hub.apply(vec![value("s3", 3.0), value("s3", 0.0)]);
+        assert_eq!(hub.heard(Some(1)).1.len(), 0, "only from off to on");
+        assert_eq!(hub.heard(None).1.len(), 0, "nothing before somebody waits");
 
         let snap = hub.snapshot();
         assert_eq!(snap["values"]["s2"], 1.0);

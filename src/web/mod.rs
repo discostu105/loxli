@@ -20,6 +20,7 @@ mod moods;
 mod outside;
 mod pages;
 mod parts;
+mod pressed;
 mod rules;
 mod save;
 mod settings;
@@ -39,6 +40,8 @@ mod automation_tests;
 mod day_tests;
 #[cfg(test)]
 mod history_tests;
+#[cfg(test)]
+mod pressed_tests;
 #[cfg(test)]
 mod simulate_tests;
 #[cfg(test)]
@@ -289,6 +292,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/draft", get(get_draft).delete(discard))
         .route("/draft/day", get(get_simulated))
         .route("/switches", get(get_switches))
+        .route("/pressed", get(get_pressed))
         .route("/switches/{uuid}", axum::routing::put(put_switch))
         .route("/switches/{panel}/face", get(get_face))
         .route(
@@ -987,6 +991,27 @@ async fn get_face(
         Some(png) => ([(header::CONTENT_TYPE, "image/png")], png).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     })
+}
+
+#[derive(Deserialize)]
+struct PressedQuery {
+    after: Option<u64>,
+}
+
+/// The keys that were pressed on the wall since the sign `after`. Without
+/// `after`: only the number of the latest sign, to count from.
+async fn get_pressed(State(app): S, Query(q): Query<PressedQuery>) -> Api {
+    let (seq, signs) = app.hub.heard(q.after);
+    let found = if signs.is_empty() {
+        pressed::Pressed::default()
+    } else {
+        // the keys are those of the page, with the draft
+        let names = names(&app);
+        seen(&app, move |doc, _| pressed::resolve(doc, &names, &signs)).await?
+    };
+    Ok(Json(
+        json!({"seq": seq, "keys": found.keys, "others": found.others}),
+    ))
 }
 
 async fn get_switches(State(app): S) -> Api {
