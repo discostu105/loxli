@@ -1,3 +1,0 @@
-- **`loxli web`** shows what each save changed: by day on Changes, on the page of a control, and in Activity
-  - A save opens with its changes in words, its source before and after, and Undo
-  - Saves made by an older loxli are read from the git history

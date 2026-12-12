@@ -10,6 +10,23 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.100.0] — 2026-12-12
+
+### Added
+- **`loxli web`** shows what a change does over a day before you save it: when a light or blind would switch, now
+  and before, from the simulator. It tries the clock, keys and sensors, and names what it cannot simulate. The
+  assistant's changes show the same
+- **`loxli web`** shows what each save changed: by day on Changes, on the page of a control, and in Activity
+  - A save opens with its changes in words, its source before and after, and Undo
+  - Saves made by an older loxli are read from the git history
+- **`loxli web`**: the page of a blind shows when it opens and closes, as a picture of the day with sunrise and sunset. Drag a time or type it to change the schedule or daily pulse behind it.
+- **`loxli web`** draws wall switches as they look: a Touch with its five touch points, a Touch Pure Flex with its
+  tiles, digital inputs with a push button each. Tap a part to change it
+  - The tiles of a Touch Pure Flex change in the pages too: a command for a tap and for each arrow
+  - A link opens a key or a tile: `/switches#<uuid of the key>`
+- **`loxli web`** finds a key when you press it: tap *Find a key* on Wall switches, press the key on the wall, and
+  its editor opens. It works for keys that switch something, and for inputs shown in the app
+
 ## [0.99.0] — 2026-12-12
 
 ### Added
