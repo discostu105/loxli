@@ -156,6 +156,19 @@ fn page_of(doc: &LoxoneDoc, path: &[usize]) -> Option<String> {
     })
 }
 
+/// Whether a rebuild of a block of `block_type` carries its attribute `name`
+/// from the base as it is. An attribute it does not carry is the source's to
+/// write, or lost.
+pub fn carries_attr(block_type: &str, name: &str) -> bool {
+    // A virtual or Modbus device and its I/Os carry everything the
+    // rebuild does not write.
+    let periphery = crate::periphery::periphery(block_type).is_some();
+    (periphery && !matches!(name, "Type" | "V" | "U" | "Title" | "Nio"))
+        || matches!(name, "Cl" | "LtE" | "WF")
+        || GUI_OWNED_ATTRS.contains(&name)
+        || carried_attrs(block_type).contains(&name)
+}
+
 fn harvest_residue(el: &Element) -> Residue {
     // A virtual or Modbus device and its I/Os carry everything the
     // rebuild does not write: the source states identity and settings,
@@ -181,12 +194,7 @@ fn harvest_residue(el: &Element) -> Residue {
         attrs: el
             .attrs
             .iter()
-            .filter(|a| {
-                (periphery && !matches!(a.name.as_str(), "Type" | "V" | "U" | "Title" | "Nio"))
-                    || matches!(a.name.as_str(), "Cl" | "LtE" | "WF")
-                    || GUI_OWNED_ATTRS.contains(&a.name.as_str())
-                    || carried_attrs(el.attr("Type").unwrap_or("")).contains(&a.name.as_str())
-            })
+            .filter(|a| carries_attr(el.attr("Type").unwrap_or(""), &a.name))
             .map(|a| (a.name.clone(), a.value.clone()))
             .collect(),
         children: el

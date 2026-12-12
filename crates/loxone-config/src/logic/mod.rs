@@ -72,7 +72,7 @@ pub use ast::{
     TickDecl, TickKind, TileDecl, TilesClaim, TilesDecl, TilesItem, Unit, Value, ValueKind,
     WireDecl, clock_seconds, clock_text,
 };
-pub use compile::{CompileOptions, compile, resolve_extern_uuids, unpaired_created};
+pub use compile::{CompileOptions, carries_attr, compile, resolve_extern_uuids, unpaired_created};
 pub use decompile::{
     DecompileOptions, DecompileReport, DecompileScope, PageModule, decompile, decompile_pages,
     decompile_slugs, slugify,

@@ -1658,7 +1658,11 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
         "PulseBy" => &["WTA"],
         "TpfController" => &["PRE"],
         "NfcCodeTouch" => &["Ref", "SpCdUuid", "OStr", "HSize", "AP", "NAUTT"],
-        "Intercom" => &["Ref", "Objects", "ans", "OutName1", "OutName2", "OutName3"],
+        // `bpv` is set in the app's Intercom settings (live custom change,
+        // firmware 17.3, 2026-12-12: `bpv="true"`, its meaning unknown).
+        "Intercom" => &[
+            "Ref", "Objects", "ans", "OutName1", "OutName2", "OutName3", "bpv",
+        ],
         // The meter dialog: units, recording and statistics settings, the
         // storage's level cap, an EFM member's `NOEFM`.
         "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" => &[

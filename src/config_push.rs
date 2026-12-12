@@ -2728,6 +2728,49 @@ mod tests {
     }
 
     #[test]
+    fn push_keeps_a_setting_changed_in_the_app() {
+        // The Miniserver runs the project; then the app sets an attribute on
+        // a block the source defines (as on an Intercom, live 2026-12-12).
+        // Its file is the program's block with one more, which a compile
+        // carries.
+        let dir = project();
+        let mut ms = FakeMiniserver::new(config_zip(&base(dir.path())));
+        push(&ms, &options(dir.path(), true), true).unwrap();
+        let running = ms.current.borrow().clone();
+        let xml = archive::extract_and_decompress(&running).unwrap();
+        let doc = LoxoneDoc::parse(&xml).unwrap();
+        let lock = Lockfile::load(&dir.path().join("pool.lock.json")).unwrap();
+        let uuid = lock.objects["heizen"].uuid.clone();
+        let obj = doc.objects().into_iter().find(|o| o.uuid == uuid).unwrap();
+        let mut el = doc.element_at(&obj.path).unwrap().clone();
+        el.set_attr_raw("NDOC", "aus der App");
+        let mut frag = LoxoneDoc::parse(&xml).unwrap();
+        frag.xml.root = el;
+        ms.custom = Some(vec![(
+            format!("{uuid}.LoxCC"),
+            archive::compress_loxcc(&frag.to_bytes()).unwrap(),
+        )]);
+        // and the source changes something too
+        let page = dir.path().join("pages/_periphery.loxl");
+        let text = fs::read_to_string(&page).unwrap();
+        fs::write(
+            &page,
+            text.replace("let solltemp = 27", "let solltemp = 28"),
+        )
+        .unwrap();
+
+        let report = push(&Seen::new(&ms).unwrap(), &options(dir.path(), true), true).unwrap();
+
+        assert_eq!(report.outcome, "pushed");
+        assert!(report.custom_changes_pending.is_empty());
+        let loaded = ms.current.borrow().clone();
+        let loaded = String::from_utf8(archive::extract_and_decompress(&loaded).unwrap()).unwrap();
+        let at = loaded.find(&format!("U=\"{uuid}\"")).unwrap();
+        let tag = &loaded[at..at + loaded[at..].find('>').unwrap()];
+        assert!(tag.contains(r#"NDOC="aus der App""#), "{tag}");
+    }
+
+    #[test]
     fn push_refuses_a_custom_change_made_meanwhile() {
         let dir = project();
         let (mut ms, _) = with_custom_change(dir.path());
