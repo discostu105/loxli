@@ -72,6 +72,10 @@ pub struct Icons {
 }
 
 /// The parts of `LoxAPP3.json` the pages need.
+/// The global states the pages show: the operating mode, and sunrise and
+/// sunset in minutes since midnight
+const GLOBALS: [&str; 3] = ["operatingMode", "sunrise", "sunset"];
+
 pub struct House {
     pub version: String,
     pub json: Value,
@@ -151,6 +155,20 @@ impl House {
                 .map(|(u, r)| json!({"uuid": u, "name": r["name"]}))
                 .collect()
         };
+        // the house's own states: they belong to no control
+        let mut globals = serde_json::Map::new();
+        for key in GLOBALS {
+            if let Some(uuid) = st["globalStates"][key].as_str() {
+                owners.insert(
+                    uuid.to_string(),
+                    Owner {
+                        control: String::new(),
+                        history: false,
+                    },
+                );
+                globals.insert(key.to_string(), uuid.into());
+            }
+        }
         House {
             version: st["lastModified"].as_str().unwrap_or_default().to_string(),
             json: json!({
@@ -158,6 +176,8 @@ impl House {
                 "rooms": named("rooms"),
                 "cats": named("cats"),
                 "controls": controls,
+                "globals": globals,
+                "modes": st["operatingModes"],
             }),
             owners,
             with_history,
@@ -458,7 +478,11 @@ impl Hub {
                 }
                 // an input shown in the app has no history: it turning on is all there is
                 let on = |v: &Value| v.as_f64().is_some_and(|n| n != 0.0);
-                if !owner.history && old.as_ref().is_some_and(|o| !on(o)) && on(&value) {
+                if !owner.history
+                    && !owner.control.is_empty()
+                    && old.as_ref().is_some_and(|o| !on(o))
+                    && on(&value)
+                {
                     self.hear(&owner.control, None);
                 }
                 changed.insert(uuid, value);

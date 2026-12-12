@@ -1856,9 +1856,15 @@ async fn shows_how_the_miniserver_is() {
     assert_eq!(found["found"], 1);
     assert_eq!(found["lines"][0]["time"], "2026-12-12 10:05:00.000");
     assert_eq!(h.get("system/log?level=error").await["found"], 0);
+    let grouped = h.get("system/log?group=true").await;
+    assert_eq!(grouped["groups"].as_array().unwrap().len(), 3);
+    assert_eq!(grouped["groups"][0]["count"], 1);
+    assert_eq!(grouped["lines"], Value::Null);
 
     let a = h.get("attention").await;
     assert_eq!(a["errors"], 0);
+    assert_eq!(a["errorGroups"], json!([]));
+    assert!(h.get("lint").await.is_array());
     assert_eq!(a["cpu"], Value::Null);
     assert_eq!(a["sdError"], false);
 
@@ -1878,8 +1884,16 @@ async fn shows_the_values_of_a_day() {
     });
     let dir = tempfile::tempdir().unwrap();
     let file = project(dir.path(), SOURCE);
+    st["globalStates"] = json!({"operatingMode": "g1", "sunrise": "g2", "notifications": "g9"});
+    st["operatingModes"] = json!({"8": "Samstag"});
     let h = house_at("127.0.0.1:0", Duration::ZERO, dir, file, Some(st), None).await;
     let house = h.get("house").await;
+    // the page shows the mode, and sunrise and sunset
+    assert_eq!(
+        house["globals"],
+        json!({"operatingMode": "g1", "sunrise": "g2"})
+    );
+    assert_eq!(house["modes"]["8"], "Samstag");
     let stats: Vec<&Value> = (house["controls"].as_array().unwrap().iter())
         .filter(|c| c["stats"] == true)
         .map(|c| &c["name"])

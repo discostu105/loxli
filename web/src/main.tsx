@@ -340,7 +340,7 @@ function App() {
   const body = !props ? (
     <Wait error={live.error} />
   ) : page === '' ? (
-    <Home {...props} />
+    <Home {...props} ask={ai ? chat.ask : undefined} />
   ) : page === 'room' && atlas && id && (sub === 'logic' || sub === 'source') ? (
     map ? (
       <RoomPlaces atlas={atlas} room={id} name={ways?.title ?? ''} what={sub} again={again} />

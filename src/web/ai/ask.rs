@@ -16,6 +16,8 @@ use crate::hardware::{self, HwStatus};
 /// Lines of the log, unless the model asks for more.
 const LOG_LINES: usize = 80;
 const MAX_LOG_LINES: usize = 300;
+/// Kinds of lines that repeat, named by `log`
+const REPEATS: usize = 8;
 const SAVES: usize = 15;
 const SAVES_OF_A_CONTROL: usize = 100;
 /// Lines of one save
@@ -47,7 +49,7 @@ pub fn log(t: &mut Turn, v: Value) -> Result<Answer> {
         .collect();
     let n = a.lines.unwrap_or(LOG_LINES).clamp(1, MAX_LOG_LINES);
     let shown = &lines[lines.len().saturating_sub(n)..];
-    let out = if shown.is_empty() {
+    let mut out = if shown.is_empty() {
         "No line of the log fits.".to_string()
     } else {
         format!(
@@ -57,6 +59,23 @@ pub fn log(t: &mut Turn, v: Value) -> Result<Answer> {
             shown.join("\n")
         )
     };
+    if lines.len() > shown.len() {
+        // what repeats, so that a flood of one line does not hide the rest
+        let parsed = crate::health::parse_log(lines.join("\n").as_bytes(), lines.len());
+        let mut groups = crate::health::group_log(&parsed);
+        groups.retain(|g| g.count > 1);
+        groups.sort_by_key(|a| std::cmp::Reverse(a.count));
+        if !groups.is_empty() {
+            out.push_str("\n\nWhat repeats most, in all these lines:\n");
+        }
+        for g in groups.iter().take(REPEATS) {
+            let _ = writeln!(
+                out,
+                "{} times, {} to {}: {}",
+                g.count, g.first, g.last, g.text
+            );
+        }
+    }
     answer("Read the Miniserver's log", t.safe(&out))
 }
 
@@ -342,6 +361,81 @@ pub fn health(t: &mut Turn, _: Value) -> Result<Answer> {
         "Looked at the Miniserver and its devices",
         head + &t.safe(&out),
     )
+}
+
+// ── Energy ────────────────────────────────────────────────────────────────────
+
+const TOP_METERS: usize = 12;
+
+pub fn energy(t: &mut Turn, _: Value) -> Result<Answer> {
+    let st = t.app().hub.house().structure.clone();
+    let (flow, top, count) = t.miniserver(move |c| {
+        Ok(crate::energy::now(&st, TOP_METERS, |u| {
+            crate::energy::parse_all(&c.get_all(u).unwrap_or_default())
+        }))
+    })?;
+    let mut out = String::new();
+    let unit = |u: &Option<String>| u.clone().unwrap_or_default();
+    let mut flowing = Vec::new();
+    match &flow {
+        Ok(f) => {
+            let u = unit(&f.unit);
+            let mut say = |what: &str, v: Option<f64>| {
+                if let Some(v) = v {
+                    let _ = writeln!(out, "{what}: {} {u}", num(v));
+                }
+            };
+            say("The house uses", f.consumption);
+            say("Solar makes", f.production);
+            say("From the grid (minus: to the grid)", f.grid);
+            say("Battery (minus: discharging)", f.battery);
+            if let Some(soc) = f.battery_soc {
+                let _ = writeln!(out, "Battery charge: {soc:.0}%");
+            }
+            flowing.extend(f.nodes.iter().filter_map(|n| n.uuid.clone()));
+        }
+        Err(_) => out.push_str("The house has no energy flow monitor.\n"),
+    }
+    let users: Vec<_> = top
+        .iter()
+        .filter(|m| m.power > 0.0 && !flowing.contains(&m.uuid))
+        .collect();
+    if !users.is_empty() {
+        let _ = writeln!(out, "Meters that use the most now, of {count}:");
+        for m in users {
+            let room = m
+                .room
+                .as_deref()
+                .map(|r| format!(" ({r})"))
+                .unwrap_or_default();
+            let _ = writeln!(
+                out,
+                "- {}{room}: {} {}",
+                m.name,
+                num(m.power),
+                unit(&m.unit)
+            );
+        }
+    }
+    answer("Looked at the energy", t.safe(&out))
+}
+
+/// The operating mode, sunrise and sunset, from the house's values.
+pub fn today(house: &Value) -> String {
+    let value = |key: &str| {
+        let uuid = text(&house["globals"][key]);
+        house["values"][uuid].as_f64()
+    };
+    let hm = |m: f64| format!("{:02}:{:02}", (m / 60.0) as u32, (m % 60.0) as u32);
+    let mut out = String::new();
+    if let Some(mode) = value("operatingMode") {
+        let name = house["modes"][format!("{}", mode as i64)].as_str();
+        let _ = writeln!(out, "Operating mode: {}", name.unwrap_or("unknown"));
+    }
+    if let (Some(rise), Some(set)) = (value("sunrise"), value("sunset")) {
+        let _ = writeln!(out, "Sunrise {}, sunset {}", hm(rise), hm(set));
+    }
+    out
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
