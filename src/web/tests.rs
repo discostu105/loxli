@@ -1407,6 +1407,39 @@ async fn a_mood_changed_in_the_app_becomes_source() {
 }
 
 #[tokio::test]
+async fn a_setting_changed_in_the_app_is_kept() {
+    // As on an Intercom (live, 2026-12-12): the app's file is the program's
+    // block with one more attribute, which a compile carries.
+    let h = build("127.0.0.1:0", Duration::ZERO, true).await;
+    let before = h.program();
+    let at = before.find("Title=\"Rollo Süd\"").unwrap();
+    let start = before[..at].rfind("<C ").unwrap();
+    let end = start + before[start..].find("</C>").unwrap() + 4;
+    let block = &before[start..end];
+    assert!(!block[3..].contains("<C ") && !block.contains("NDOC"));
+    h.ms.custom.lock().unwrap().push(custom(&block.replacen(
+        "Title=\"Rollo Süd\"",
+        "Title=\"Rollo Süd\" NDOC=\"aus der App\"",
+        1,
+    )));
+    let v = h.check().await;
+    assert_eq!(
+        (&v["app"], &v["conflicts"]),
+        (&json!([]), &json!([])),
+        "{v}"
+    );
+    h.draft("Buch").await;
+    let s = h.save().await;
+    assert_eq!(s["error"], Value::Null, "{s}");
+    let xml = h.program();
+    assert!(xml.contains("Buch"));
+    assert!(
+        xml.contains("Title=\"Rollo Süd\" NDOC=\"aus der App\""),
+        "kept"
+    );
+}
+
+#[tokio::test]
 async fn a_rule_made_in_the_app_is_kept() {
     let h = build("127.0.0.1:0", Duration::ZERO, true).await;
     let uuid = "20977539-0091-1f77-ffff504f94112233";

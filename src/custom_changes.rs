@@ -8,11 +8,13 @@
 //! Miniserver"). loxli names them and refuses, except for the ones that belong
 //! to the app rather than the program, which [`fold_app_owned`] carries into
 //! the upload: the push settings of registered phones, users and groups.
-//! Moods and automatic rules belong to the program: [`fold_program`] puts them
-//! into the download, as if Loxone Config had saved them.
+//! Moods, automatic rules and block settings belong to the program:
+//! [`fold_program`] puts them into the download, as if Loxone Config had saved
+//! them.
 
 use loxone_config::LoxoneDoc;
 use loxone_config::archive;
+use loxone_config::logic::carries_attr;
 use loxone_config::xml::{Element, Node, XmlDocument};
 use serde::Serialize;
 
@@ -364,6 +366,8 @@ fn fold_user_caption(doc: &mut LoxoneDoc, frag: &Element) -> bool {
 ///   ([`WF_DELETED`]) goes. A new one goes below the last rule of the program:
 ///   without any rule, nobody knows where.
 /// - The rules' container is done when all rules in it are.
+/// - Any other block gives the settings the app changed in it: see
+///   [`fold_settings`].
 pub(crate) fn fold_program(doc: &mut LoxoneDoc, files: &[(String, Vec<u8>)]) -> Vec<String> {
     let mut fragments: Vec<Element> = files
         .iter()
@@ -381,6 +385,7 @@ pub(crate) fn fold_program(doc: &mut LoxoneDoc, files: &[(String, Vec<u8>)]) -> 
             Some("LightController2") => fold_moods(doc, frag),
             Some("AutopilotRule") => fold_rule(doc, frag),
             Some("AutoPilot") => fold_rules(doc, frag),
+            Some(t) if !APP_OWNED.contains(&t) => fold_settings(doc, frag),
             _ => false,
         };
         if ok && let Some(uuid) = frag.attr("U") {
@@ -588,6 +593,82 @@ fn fold_rules(doc: &mut LoxoneDoc, frag: &Element) -> bool {
         })
 }
 
+/// Types that [`fold_app_owned`] carries into the upload instead.
+const APP_OWNED: &[&str] = &["PuDe", "LoxCaption", "User", "UserGroup", "UserCaption"];
+
+/// Settings the app changed in a block of the program: attributes, nothing
+/// else. An Intercom whose push settings were changed in the app (live,
+/// 2026-12-12, firmware 17.3) has `bpv="true"` in its file and is otherwise
+/// the program's block, written in the firmware's newer block version.
+///
+/// - The block must be in the program, with the same `WF=` but for the app's
+///   mark, and not deleted.
+/// - Attributes the file adds or changes go in, if a compile carries them
+///   ([`carries_attr`]): one it does not carry would be lost again. One the
+///   file lacks is a change loxli cannot tell. Either way the block stays a
+///   custom change.
+/// - `V=` and `Nio=` stay as the program has them: the newer version of the
+///   block counts more connectors.
+/// - The children must be the program's. A connector the program lacks, with
+///   nothing wired to it, is the newer block version's (the Intercom's `Vol`).
+///   It stays out, as long as `Nio=` grows by exactly those connectors; the
+///   Miniserver adds it again when it loads the program.
+fn fold_settings(doc: &mut LoxoneDoc, frag: &Element) -> bool {
+    const OWN: &[&str] = &["V", "WF", "Nio"];
+    let Some(el) = counterpart(doc, frag) else {
+        return false;
+    };
+    let flags = wf(el)
+        .zip(wf(frag))
+        .is_some_and(|(p, f)| f & WF_DELETED == 0 && (p ^ f) & !WF_CHANGED == 0);
+    if !flags || el.attrs.iter().any(|a| frag.attr(&a.name).is_none()) {
+        return false;
+    }
+    let known: Vec<(String, Option<String>)> = el
+        .child_elements()
+        .map(|c| (c.name.clone(), c.attr("K").map(str::to_string)))
+        .collect();
+    let added = |c: &Element| {
+        c.name == "Co"
+            && c.child_elements().next().is_none()
+            && !known.contains(&(c.name.clone(), c.attr("K").map(str::to_string)))
+    };
+    let changed: Vec<&str> = frag
+        .attrs
+        .iter()
+        .map(|a| a.name.as_str())
+        .filter(|n| !OWN.contains(n) && el.attr_decoded(n) != frag.attr_decoded(n))
+        .collect();
+    let block_type = el.attr("Type").unwrap_or_default();
+    if changed.iter().any(|n| !carries_attr(block_type, n))
+        || !same(el, frag, &[OWN, &changed[..]].concat(), &added)
+    {
+        return false;
+    }
+    let count = |e: &Element| e.attr("Nio").map(|v| v.parse::<usize>().ok());
+    let more = frag.child_elements().filter(|c| added(c)).count();
+    match (count(el), count(frag)) {
+        (Some(Some(p)), Some(Some(f))) if p + more == f => {}
+        (None, None) if more == 0 => {}
+        _ => return false,
+    }
+    for name in changed {
+        let new = frag.attrs.iter().find(|a| a.name == name).expect("has it");
+        if el.attr(name).is_some() {
+            el.set_attr_raw(name, &new.value);
+            continue;
+        }
+        // after the attribute the file has before it
+        let before = frag.attrs.iter().take_while(|a| a.name != name);
+        let at = before
+            .filter_map(|b| el.attrs.iter().position(|a| a.name == b.name))
+            .last()
+            .map_or(el.attrs.len(), |i| i + 1);
+        el.attrs.insert(at, new.clone());
+    }
+    true
+}
+
 /// `/sys/custom/<UUID>.LoxCC` → `<UUID>`.
 fn uuid_from_name(name: &str) -> String {
     let base = name.rsplit('/').next().unwrap_or(name);
@@ -741,6 +822,86 @@ mod tests {
             lamp(16480, "x", 9),
         ] {
             assert_eq!(program(&[bad]), (PROGRAM.into(), 0));
+        }
+    }
+
+    const DOOR: &str = "0f000000-0000-0030-ffff000000000000";
+
+    /// An Intercom block as the program has it.
+    const WITH_DOOR: &str = r#"<ControlList>
+<C Type="Document" V="178" U="0f000000-0000-0000-ffff000000000000">
+<C Type="Page" U="0f000000-0000-0001-ffff000000000000">
+<C Type="Intercom" V="175" U="0f000000-0000-0030-ffff000000000000" Title="Tür" Nio="2" WF="16384" OutName1="Öffner" ans="Gleich da.">
+<Co K="Ib" Nc="1" U="d1">
+<In Input="w1"/>
+</Co>
+<Co K="Tp" Def="3" U="d2"/>
+<Co K="Q1" U="d3"/>
+<IoData Visu="true" Rating="5"/>
+</C>
+</C>
+</C>
+</ControlList>"#;
+
+    /// The Intercom's custom change, shaped like the live one (2026-12-12):
+    /// `bpv="true"` set in the app, in block version 179 with its new `Vol`.
+    fn door_xml(attrs: &str, extra: &str) -> String {
+        format!(
+            "<C Type=\"Intercom\" V=\"179\" U=\"{DOOR}\" Title=\"Tür\" Nio=\"3\" WF=\"16384\" OutName1=\"Öffner\" {attrs}>\r\n\t<Co K=\"Ib\" Nc=\"1\" U=\"d1\">\r\n\t\t<In Input=\"w1\"/>\r\n\t</Co>\r\n\t<Co K=\"Tp\" Def=\"3\" U=\"d2\"/>\r\n\t<Co K=\"Vol\" Def=\"50\" U=\"d9\"/>\r\n\t<Co K=\"Q1\" U=\"d3\"/>{extra}\r\n\t<IoData Visu=\"true\" Rating=\"5\"/>\r\n</C>"
+        )
+    }
+
+    const BPV: &str = r#"bpv="true" ans="Gleich da.""#;
+
+    fn with_door(xml: &str) -> (String, usize) {
+        let mut doc = LoxoneDoc::parse(WITH_DOOR.as_bytes()).unwrap();
+        let n = fold_program(&mut doc, &[file(DOOR, xml)]).len();
+        let xml = String::from_utf8(doc.to_bytes()).unwrap();
+        (xml.replace('\t', "").trim().to_string(), n)
+    }
+
+    #[test]
+    fn settings_of_the_app_go_into_the_program() {
+        let (xml, n) = with_door(&door_xml(BPV, ""));
+        assert_eq!(n, 1);
+        assert_eq!(
+            xml,
+            WITH_DOOR.replace(r#"OutName1="Öffner" "#, r#"OutName1="Öffner" bpv="true" "#)
+        );
+        // a changed value; nothing changed but the block version
+        let (xml, n) = with_door(&door_xml(r#"ans="Bin im Garten.""#, ""));
+        assert_eq!(
+            (n, xml),
+            (1, WITH_DOOR.replace("Gleich da.", "Bin im Garten."))
+        );
+        let same = with_door(&door_xml(r#"ans="Gleich da.""#, ""));
+        assert_eq!(same, (WITH_DOOR.into(), 1));
+    }
+
+    #[test]
+    fn settings_that_do_not_fit_are_not_folded() {
+        let changed = door_xml(BPV, "");
+        let bad = [
+            // an attribute gone, one a compile does not keep
+            door_xml(r#"bpv="true""#, ""),
+            door_xml(r#"zz="1" ans="Gleich da.""#, ""),
+            // a wired new connector, another child
+            door_xml(BPV, "<Co K=\"Lon\" U=\"d8\"><In Input=\"w2\"/></Co>"),
+            door_xml(BPV, "<Co K=\"Ib\" U=\"d8\"/>"),
+            door_xml(BPV, "<IoData Visu=\"false\"/>"),
+            changed.replace(r#"Visu="true""#, r#"Visu="false""#),
+            // deleted, other flags
+            changed.replace(r#"WF="16384""#, r#"WF="50348032""#),
+            changed.replace(r#"WF="16384""#, r#"WF="16896""#),
+            // Nio= that does not count the new connector
+            changed.replace(r#"Nio="3""#, r#"Nio="4""#),
+            // a block of another type
+            changed.replace("Intercom", "Gate"),
+            // users stay with fold_app_owned
+            format!(r#"<C Type="User" U="{DOOR}" Title="Tür"/>"#),
+        ];
+        for xml in bad {
+            assert_eq!(with_door(&xml), (WITH_DOOR.into(), 0), "{xml}");
         }
     }
 
