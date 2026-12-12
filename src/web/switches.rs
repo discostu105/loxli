@@ -13,6 +13,7 @@ use super::changes::{Group, Said};
 use super::guard::{self, Meant};
 use super::moods;
 use super::parts::{Parts, Site};
+use super::tiles::{self, Command, Flex};
 use super::workspace::{Compiled, Workspace};
 use crate::logic::Logic;
 
@@ -20,6 +21,8 @@ use crate::logic::Logic;
 pub struct View {
     pub panels: Vec<Panel>,
     pub targets: Vec<Target>,
+    /// What a tile of a panel with a display can be told to do
+    pub commands: Vec<Command>,
 }
 
 #[derive(Debug, Serialize)]
@@ -28,12 +31,36 @@ pub struct Panel {
     pub name: String,
     pub room: Option<String>,
     pub keys: Vec<Key>,
+    /// How it looks on the wall, where the program tells
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub face: Option<Face>,
+}
+
+/// What a panel is, as far as that tells where its keys are.
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Face {
+    /// Five touch points, each key with its number. Where a number is on the
+    /// wall is with the drawing (`Touch` in `web/src/switches.tsx`). A Touch
+    /// that hangs turned is drawn like any other: the program file has an
+    /// attribute for it (`TOr`) that no document explains.
+    Touch,
+    /// Tiles on a display
+    Flex(Flex),
+    /// Inputs with a push button each
+    Buttons,
 }
 
 #[derive(Debug, Serialize)]
 pub struct Key {
     pub uuid: String,
     pub name: String,
+    /// The touch point of a Touch, 1 to 5
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<u8>,
+    /// The tile of a panel with a display
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tile: Option<u32>,
     pub acts: Vec<Doing>,
     /// What else hangs on it, which cannot change here
     pub logic: Vec<Other>,
@@ -61,6 +88,9 @@ pub struct Other {
     /// What the panel itself controls
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub to: Vec<String>,
+    /// What a tile does by itself, which changes with the tile
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub tile: bool,
 }
 
 /// Something a key can control.
@@ -219,6 +249,11 @@ fn action(actions: &[Action], typ: &str, key: &str) -> Option<Action> {
 const TOUCH: &[&str] = &["32771", "32773", "32799", "22", "6", "74"];
 /// Devices with inputs that a key may hang on.
 const INPUTS: &[&str] = &["7", "2", "5", "76"];
+/// Devices with five touch points and nothing else to press: the Touch Tree
+/// (32771), the Touch Air (22), and 32773, which has the same inputs. Every one
+/// of them in the public configs has the inputs I1 to I5 with the kinds 16 to
+/// 20, and one more for all five (T5).
+const FIVE: &[&str] = &["32771", "32773", "22"];
 
 struct Found {
     uuid: String,
@@ -232,6 +267,15 @@ struct Found {
     input: bool,
     /// What the panel itself does
     tile: Vec<(String, Vec<String>)>,
+    /// Its touch point, if it is one of five
+    at: Option<u8>,
+    /// Its tile on a display
+    index: Option<u32>,
+    /// The device it is a part of, which has the tiles
+    device: String,
+    /// On a panel with tiles
+    flex: bool,
+    analog: bool,
 }
 
 fn parent(doc: &LoxoneDoc, path: &[usize], up: usize) -> Option<Element> {
@@ -241,6 +285,8 @@ fn parent(doc: &LoxoneDoc, path: &[usize], up: usize) -> Option<Element> {
 
 fn find_keys(doc: &LoxoneDoc, logic: &Logic) -> Vec<Found> {
     let mut out = Vec::new();
+    // only a house with tiles pays for it
+    let linked = std::cell::LazyCell::new(|| loxone_config::logic::api_linked(doc));
     for o in doc.objects() {
         let analog = matches!(o.block_type.as_str(), "TreeAsensor" | "LoxAIRAsensor");
         let digital = matches!(
@@ -269,6 +315,17 @@ fn find_keys(doc: &LoxoneDoc, logic: &Logic) -> Vec<Found> {
         let touch = digital && (caption || TOUCH.contains(&sub));
         let iname = o.iname.clone().unwrap_or_default();
         let n = iname.trim_start_matches(|c: char| c.is_alphabetic());
+        // The kind of input: 16 to 20 are the touch points 1 to 5, and 86
+        // upward the tiles 2 upward of a panel with a display (loxone-format.md,
+        // *Touch Pure Flex tiles*). The name of the input does not tell the tile.
+        let kind = el
+            .attr("EnoceanSubType")
+            .and_then(|k| k.parse::<u32>().ok());
+        let flex = tiles::is_flex(&device);
+        let index = match kind {
+            Some(k @ 86..) if flex && digital => Some(k - 84),
+            _ => None,
+        };
         let name = if analog {
             "All keys".to_string()
         } else if b.title == iname {
@@ -286,11 +343,20 @@ fn find_keys(doc: &LoxoneDoc, logic: &Logic) -> Vec<Found> {
             room: b.room.clone(),
             touch,
             input: digital && (INPUTS.contains(&sub) || o.block_type == "DigitalIn"),
-            tile: if sub == "32799" {
-                tile(&device, n, logic)
-            } else {
-                Vec::new()
+            tile: index.map_or_else(Vec::new, |i| {
+                let linked = linked.get(device.attr("U").unwrap_or_default());
+                tiles::doing(&device, i, logic, linked.map_or(&[], Vec::as_slice))
+            }),
+            at: match kind {
+                Some(k @ 16..=20) if digital && FIVE.contains(&sub) && !flex => {
+                    Some((k - 15) as u8)
+                }
+                _ => None,
             },
+            index,
+            device: device.attr("U").unwrap_or_default().to_string(),
+            flex,
+            analog,
             panel,
             uuid: o.uuid,
         });
@@ -298,52 +364,70 @@ fn find_keys(doc: &LoxoneDoc, logic: &Logic) -> Vec<Found> {
     out
 }
 
-/// What a panel with a display does itself when a tile is touched.
-fn tile(device: &Element, n: &str, logic: &Logic) -> Vec<(String, Vec<String>)> {
-    let Some(i) = n.parse::<u8>().ok().and_then(|n| n.checked_sub(1)) else {
-        return Vec::new();
+/// How each panel looks on the wall, where the program tells for certain.
+fn faces(
+    doc: &LoxoneDoc,
+    found: &[Found],
+    logic: &Logic,
+    source: Option<(&Workspace, &Compiled)>,
+    name: &dyn Fn(&str) -> String,
+) -> Result<HashMap<String, Face>> {
+    let mut out = HashMap::new();
+    // only a house with tiles pays for it
+    let any = found.iter().any(|k| k.flex);
+    let mut linked = match any {
+        true => loxone_config::logic::api_linked(doc),
+        false => Default::default(),
     };
-    let button = device
-        .child_elements()
-        .filter(|e| e.name == "btns")
-        .flat_map(|e| e.child_elements())
-        .find(|b| b.attr("i") == Some(i.to_string().as_str()));
-    let mut out: Vec<(String, Vec<String>)> = Vec::new();
-    for f in button.into_iter().flat_map(|b| b.child_elements()) {
-        let Some(api) = f.attr_decoded("api") else {
+    let shared = match source {
+        Some((ws, c)) if any => tiles::shared(ws, c, logic)?,
+        _ => HashMap::new(),
+    };
+    let objects = doc.objects();
+    for k in found {
+        if out.contains_key(&k.panel) {
             continue;
-        };
-        let does = match api
-            .split(';')
-            .nth(1)
-            .unwrap_or_default()
-            .trim_end_matches(')')
-        {
-            "Co" => "open",
-            "Cc" => "close",
-            "Tg" => "toggle",
-            "M+" => "next mood",
-            "M-" => "previous mood",
-            "So" => "shade",
-            "Off" => "off",
-            x if x.starts_with("Lc") => "a lamp on and off",
-            x if x.starts_with("T5") => "a mood",
-            _ => "a function of the panel",
-        };
-        let targets = f
-            .attr("ctrls")
-            .unwrap_or_default()
-            .split(',')
-            .filter(|u| logic.blocks.contains_key(*u))
-            .map(String::from)
-            .collect::<Vec<_>>();
-        match out.iter_mut().find(|(_, t)| *t == targets) {
-            Some((d, _)) if d.split(", ").any(|x| x == does) => {}
-            Some((d, _)) => *d = format!("{d}, {does}"),
-            None => out.push((does.to_string(), targets)),
         }
+        let keys = || found.iter().filter(|x| x.panel == k.panel);
+        let device = (objects.iter())
+            .find(|o| o.uuid == k.device)
+            .and_then(|o| Some((o, doc.element_at(&o.path)?)));
+        let face = match device {
+            Some((o, el)) if k.flex => {
+                let linked = linked.remove(&k.device).unwrap_or_default();
+                let mut flex = tiles::face(el, logic, &linked, name);
+                let title = |uuid: &String| {
+                    let o = objects.iter().find(|o| o.uuid == *uuid);
+                    o.and_then(|o| o.title.clone()).unwrap_or_default()
+                };
+                flex.shared = (shared.get(&k.device).into_iter().flatten())
+                    .map(title)
+                    .collect();
+                flex.fixed = match source {
+                    None => Some("Without a project, the tiles change in Loxone Config."),
+                    Some(_) if o.block_type != "TreeDevice" => {
+                        Some("The tiles of an Air panel change in Loxone Config.")
+                    }
+                    Some(_) => None,
+                };
+                Face::Flex(flex)
+            }
+            _ => {
+                // the five touch points, each once, and nothing else to press
+                let mut points: Vec<u8> = keys().filter_map(|x| x.at).collect();
+                points.sort_unstable();
+                if points == [1, 2, 3, 4, 5] && keys().all(|x| x.at.is_some() || x.analog) {
+                    Face::Touch
+                } else if keys().all(|x| x.input) {
+                    Face::Buttons
+                } else {
+                    continue;
+                }
+            }
+        };
+        out.insert(k.panel.clone(), face);
     }
-    out
+    Ok(out)
 }
 
 /// The blocks that only pass a key on: the key itself, and a block that
@@ -406,8 +490,10 @@ pub fn view(
         })
         .collect();
 
+    let found = find_keys(doc, &logic);
+    let mut faces = faces(doc, &found, &logic, source, &name)?;
     let mut panels: Vec<Panel> = Vec::new();
-    for k in find_keys(doc, &logic) {
+    for k in found {
         let from = sources(&wires, &logic, &k.uuid);
         let (mut acts, mut other) = (Vec::new(), Vec::new());
         for [s, _, to, input] in wires.iter().filter(|w| from.contains(&w[0])) {
@@ -433,6 +519,7 @@ pub fn view(
                     uuid: to.clone(),
                     name: name(to),
                     to: Vec::new(),
+                    tile: false,
                 }),
             }
         }
@@ -448,6 +535,7 @@ pub fn view(
                     format!("On the panel itself: {} ({does})", on.join(", "))
                 },
                 to: to.clone(),
+                tile: true,
             });
         }
         for (uuid, title, apc) in &rules {
@@ -456,6 +544,7 @@ pub fn view(
                     uuid: uuid.clone(),
                     name: format!("Automation \"{title}\""),
                     to: Vec::new(),
+                    tile: false,
                 });
             }
         }
@@ -467,12 +556,15 @@ pub fn view(
         let key = Key {
             uuid: k.uuid,
             name: k.name,
+            at: k.at,
+            tile: k.index,
             acts,
             logic: other,
         };
         match panels.iter_mut().find(|p| p.id == k.panel) {
             Some(p) => p.keys.push(key),
             None => panels.push(Panel {
+                face: faces.remove(&k.panel),
                 id: k.panel,
                 name: k.panel_name,
                 room: k.room,
@@ -486,7 +578,11 @@ pub fn view(
         .filter(|t| !t.actions.is_empty())
         .collect();
     targets.sort_by_key(|t| (t.room.clone(), t.name.to_lowercase()));
-    Ok(View { panels, targets })
+    Ok(View {
+        panels,
+        targets,
+        commands: tiles::commands(doc),
+    })
 }
 
 /// Give a key exactly these things to do, in the source.
@@ -583,8 +679,18 @@ pub fn changes(
 ) -> Vec<Group> {
     let (old, new) = (before.connections(), after.connections());
     let mut groups: Vec<Group> = Vec::new();
-    for k in find_keys(&c.doc, after) {
+    let found = find_keys(&c.doc, after);
+    let tiles: HashMap<(String, u32), (String, String)> = (found.iter())
+        .filter_map(|k| {
+            Some((
+                (k.device.clone(), k.index?),
+                (k.uuid.clone(), k.name.clone()),
+            ))
+        })
+        .collect();
+    for k in found {
         let mut lines = Vec::new();
+        let mut about: Vec<String> = Vec::new();
         for (a, b, logic, doc, word, sign) in [
             (&old, &new, before, &c.base, "No longer", '-'),
             (&new, &old, after, &c.doc, "Now", '+'),
@@ -604,6 +710,9 @@ pub fn changes(
                 };
                 let target = names.get(&w[2]).unwrap_or(&t.title);
                 lines.push(format!("{word}: {target}, {}", x.does));
+                if !about.contains(&w[2]) {
+                    about.push(w[2].clone());
+                }
                 said.lines
                     .insert(format!("{sign} wire   {}", logic.connection_label(w)));
             }
@@ -611,12 +720,14 @@ pub fn changes(
         if !lines.is_empty() {
             groups.push(Group {
                 title: format!("{}, {}", k.panel_name, k.name),
-                to: Some("/switches".into()),
+                to: Some(format!("/switches#{}", k.uuid)),
                 at: Some(k.uuid.clone()),
                 subject: format!("Switch {}", k.panel_name),
                 lines,
+                about,
             });
         }
     }
+    groups.extend(tiles::changes(c, names, &tiles, after, said));
     groups
 }

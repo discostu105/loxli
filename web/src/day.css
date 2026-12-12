@@ -1,0 +1,36 @@
+/* the day of a blind */
+.dayc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.dayp { --night: #0e1317; --dawn: #8a553b; --noon: #cda85c; position: relative; user-select: none; -webkit-user-select: none; }
+:root[data-theme='light'] .dayp { --night: #5b6b7c; --dawn: #f0a56b; --noon: #ffe08a; }
+.sky { position: absolute; left: 0; right: 0; height: 44px; border-radius: 10px; overflow: hidden; background: var(--up); border: 1px solid var(--edge); }
+.sky.sun {
+  background: linear-gradient(
+    90deg,
+    var(--night) calc(var(--rise) - 3%),
+    var(--dawn) var(--rise),
+    var(--noon) calc(var(--rise) + 7%),
+    var(--noon) calc(var(--set) - 7%),
+    var(--dawn) var(--set),
+    var(--night) calc(var(--set) + 3%)
+  );
+}
+.sky i { position: absolute; top: 0; bottom: 0; width: 1px; background: #ffffff2e; }
+.sky .now { width: 2px; margin-left: -1px; background: var(--acc); box-shadow: 0 0 0 1px #0006; }
+.sky .now::before { content: ''; position: absolute; top: -4px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 1px #0006; }
+.dayp .stem { z-index: 0; position: absolute; width: 2px; border-radius: 1px; background: var(--ink); opacity: 0.75; pointer-events: none; }
+.pin { position: absolute; z-index: 1; width: 70px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 3px; background: var(--up); border: 1px solid var(--edge2); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: 0 2px 6px #0003; }
+.pin.can { cursor: grab; touch-action: none; }
+.pin.bysun { border-style: dashed; font-weight: 500; }
+.pin.held { cursor: grabbing; background: var(--acc); border-color: var(--acc); color: var(--acctx); z-index: 3; box-shadow: 0 8px 20px #0006; }
+.dayp .stem.held { background: var(--acc); opacity: 1; z-index: 2; }
+.pin.held .dg { color: inherit; }
+svg.dg { width: 18px; height: 18px; flex: none; color: var(--ink2); }
+svg.dg.open { color: var(--accink); }
+.row svg.dg { width: 18px; height: 18px; color: var(--ink2); }
+.row svg.dg.open { color: var(--accink); }
+.axis { position: absolute; left: 0; right: 0; height: 18px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.axis span { position: absolute; transform: translateX(-50%); }
+.axis span:first-child { transform: none; }
+.axis span:last-child { transform: translateX(-100%); }
+.dayo { list-style: none; margin: 0; padding: 0; }
+.dayo li { min-height: 40px; display: inline-flex; align-items: center; }

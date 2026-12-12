@@ -7,9 +7,11 @@
 
 mod ai;
 mod changes;
+mod day;
 mod devices;
 mod editor;
 mod guard;
+mod history;
 mod hub;
 mod journal;
 mod live;
@@ -18,11 +20,15 @@ mod moods;
 mod outside;
 mod pages;
 mod parts;
+mod pressed;
 mod rules;
 mod save;
 mod settings;
+mod simulate;
 mod source;
+mod sun;
 mod switches;
+mod tiles;
 mod trace;
 mod tryout;
 mod upstream;
@@ -31,9 +37,19 @@ mod workspace;
 #[cfg(test)]
 mod automation_tests;
 #[cfg(test)]
+mod day_tests;
+#[cfg(test)]
+mod history_tests;
+#[cfg(test)]
+mod pressed_tests;
+#[cfg(test)]
+mod simulate_tests;
+#[cfg(test)]
 mod switches_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tiles_tests;
 
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
@@ -166,6 +182,7 @@ pub fn cmd_web(ctx: &RunContext, action: WebCmd) -> Result<()> {
             .transpose()?,
         trace: trace::Tracing::new(trace_content)?,
         trying: Default::default(),
+        history: history::History::open(data.join("saves.jsonl")),
     });
 
     let rt = tokio::runtime::Runtime::new()?;
@@ -229,6 +246,8 @@ struct App {
     trace: trace::Tracing,
     /// The light somebody tries moods on
     trying: tokio::sync::Mutex<Option<tryout::Trying>>,
+    /// What each save changed
+    history: history::History,
 }
 
 impl App {
@@ -271,8 +290,15 @@ fn router(app: Arc<App>) -> Router {
             post(tryout::start).put(tryout::show).delete(tryout::end),
         )
         .route("/draft", get(get_draft).delete(discard))
+        .route("/draft/day", get(get_simulated))
         .route("/switches", get(get_switches))
+        .route("/pressed", get(get_pressed))
         .route("/switches/{uuid}", axum::routing::put(put_switch))
+        .route("/switches/{panel}/face", get(get_face))
+        .route(
+            "/switches/{panel}/tiles/{index}",
+            axum::routing::put(put_tile),
+        )
         .route("/settings/{uuid}", get(get_settings).put(put_settings))
         .route("/automations", get(get_automations).post(post_rule))
         .route(
@@ -280,11 +306,13 @@ fn router(app: Arc<App>) -> Router {
             axum::routing::put(put_rule).delete(delete_rule),
         )
         .route("/schedules/{id}", axum::routing::put(put_schedule))
+        .route("/day/{uuid}", get(get_day).put(put_day))
         .route("/save", get(save_state).post(save_draft))
         .route("/outside", get(get_outside).post(settle))
         .route("/outside/check", post(check))
         .route("/outside/app", post(take_app))
         .route("/saves", get(saves))
+        .route("/saves/{commit}", get(get_save))
         .route("/saves/{commit}/undo", post(undo))
         .merge(editor::routes())
         .layer(middleware::from_fn_with_state(app.clone(), require_login));
@@ -923,7 +951,20 @@ async fn looked<T: Serialize + Send + 'static>(
     + Send
     + 'static,
 ) -> Api {
-    let v = match app.project.clone() {
+    Ok(Json(json!(seen(app, view).await?)))
+}
+
+/// Something of the program as the draft has it, or as the Miniserver runs it.
+async fn seen<T: Send + 'static>(
+    app: &App,
+    view: impl FnOnce(
+        &loxone_config::LoxoneDoc,
+        Option<(&Workspace, &workspace::Compiled)>,
+    ) -> Result<T>
+    + Send
+    + 'static,
+) -> std::result::Result<T, Failure> {
+    match app.project.clone() {
         Some(project) => {
             let draft = app.draft.lock().unwrap().clone();
             blocking(move || {
@@ -931,14 +972,46 @@ async fn looked<T: Serialize + Send + 'static>(
                 let c = ws.compile()?;
                 view(&c.doc, Some((&ws, &c)))
             })
-            .await?
+            .await
         }
         None => {
             let program = app.hub.program().await?;
-            blocking(move || view(&LoxoneDoc::parse(&program.bytes)?, None)).await?
+            blocking(move || view(&LoxoneDoc::parse(&program.bytes)?, None)).await
         }
+    }
+}
+
+/// The picture of a panel's face, as the program file has it.
+async fn get_face(
+    State(app): S,
+    Path(panel): Path<String>,
+) -> std::result::Result<Response, Failure> {
+    let png = seen(&app, move |doc, _| Ok(tiles::picture(doc, &panel))).await?;
+    Ok(match png {
+        Some(png) => ([(header::CONTENT_TYPE, "image/png")], png).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    })
+}
+
+#[derive(Deserialize)]
+struct PressedQuery {
+    after: Option<u64>,
+}
+
+/// The keys that were pressed on the wall since the sign `after`. Without
+/// `after`: only the number of the latest sign, to count from.
+async fn get_pressed(State(app): S, Query(q): Query<PressedQuery>) -> Api {
+    let (seq, signs) = app.hub.heard(q.after);
+    let found = if signs.is_empty() {
+        pressed::Pressed::default()
+    } else {
+        // the keys are those of the page, with the draft
+        let names = names(&app);
+        seen(&app, move |doc, _| pressed::resolve(doc, &names, &signs)).await?
     };
-    Ok(Json(json!(v)))
+    Ok(Json(
+        json!({"seq": seq, "keys": found.keys, "others": found.others}),
+    ))
 }
 
 async fn get_switches(State(app): S) -> Api {
@@ -988,6 +1061,14 @@ async fn put_switch(
     change(&app, move |ws, c| switches::edit(ws, c, &uuid, &acts)).await
 }
 
+async fn put_tile(
+    State(app): S,
+    Path((panel, index)): Path<(String, u32)>,
+    Json(edits): Json<Vec<tiles::TileEdit>>,
+) -> Api {
+    change(&app, move |ws, c| tiles::edit(ws, c, &panel, index, &edits)).await
+}
+
 async fn put_settings(
     State(app): S,
     Path(uuid): Path<String>,
@@ -1014,6 +1095,33 @@ async fn put_schedule(
     Json(lines): Json<Vec<rules::Line>>,
 ) -> Api {
     change(&app, move |ws, c| rules::edit_schedule(ws, c, &id, &lines)).await
+}
+
+/// The times of day at which a blind moves.
+async fn get_day(State(app): S, Path(uuid): Path<String>) -> Api {
+    let names = names(&app);
+    let today = now() as i64;
+    looked(&app, move |doc, source| {
+        let mut v = day::view(doc, source, &uuid, &names)?;
+        // the place stays here: the pages get the two times only
+        v.sun = sun::place(doc).and_then(|(lat, lon)| sun::rise_and_set(lat, lon, today));
+        Ok(v)
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct DayEdit {
+    edit: day::Edit,
+    /// Minutes since midnight
+    at: u16,
+}
+
+async fn put_day(State(app): S, Path(uuid): Path<String>, Json(body): Json<DayEdit>) -> Api {
+    change(&app, move |ws, c| {
+        day::edit(ws, c, &uuid, &body.edit, body.at)
+    })
+    .await
 }
 
 async fn get_draft(State(app): S) -> Api {
@@ -1045,6 +1153,45 @@ async fn get_draft(State(app): S) -> Api {
             json!({"files": draft.files, "changes": null, "error": message, "place": place})
         }
     }))
+}
+
+/// The names of the keys of wall switches, by their UUIDs.
+fn key_names(doc: &LoxoneDoc, names: &HashMap<String, String>) -> HashMap<String, String> {
+    let panels = switches::view(doc, None, names).map_or(Vec::new(), |v| v.panels);
+    panels
+        .into_iter()
+        .flat_map(|p| {
+            (p.keys.into_iter()).map(move |k| (k.uuid, format!("{} ({})", k.name, p.name)))
+        })
+        .collect()
+}
+
+/// What two programs do differently over a day, simulated.
+fn day_of(was: &LoxoneDoc, now: &LoxoneDoc, names: &HashMap<String, String>) -> simulate::Day {
+    let today = chrono::Local::now().date_naive();
+    simulate::simulate(&simulate::Asked {
+        was,
+        now,
+        names,
+        keys: &key_names(now, names),
+        rules: (rules::differing(was, now).into_iter())
+            .map(|(_, title, _)| title)
+            .collect(),
+        day: (today - chrono::NaiveDate::default()).num_days(),
+    })
+}
+
+/// What the draft does differently over a day.
+async fn get_simulated(State(app): S) -> Api {
+    let project = app.project().map_err(refused)?;
+    let draft = app.draft.lock().unwrap().clone();
+    let names = names(&app);
+    let day = blocking(move || {
+        let c = Workspace::open(&project, &draft)?.compile()?;
+        Ok(day_of(&c.base, &c.doc, &names))
+    })
+    .await?;
+    Ok(Json(json!(day)))
 }
 
 async fn discard(State(app): S) -> Api {
@@ -1140,6 +1287,9 @@ fn start_save(
                 &say,
             )
             .inspect(|saved| {
+                if let Some(commit) = &saved.commit {
+                    a.history.record(commit, Some(&changes));
+                }
                 set_outside(&a, found.settled_by_save());
                 match &undoes {
                     Some(commit) => ai::undone(&a, commit),
@@ -1367,12 +1517,48 @@ async fn look(app: Arc<App>, choices: Choices) -> Api {
     Ok(get_outside(State(app)).await)
 }
 
-async fn saves(State(app): S) -> Api {
+/// How far back a control's page looks for its changes.
+const SAVES_OF_A_CONTROL: usize = 100;
+
+#[derive(Deserialize)]
+struct SavesQuery {
+    limit: Option<usize>,
+    /// Only the saves that changed this control
+    control: Option<String>,
+}
+
+async fn list_saves(app: &Arc<App>, limit: usize) -> std::result::Result<Vec<save::Save>, Failure> {
     let Some(project) = app.project.clone() else {
-        return Ok(Json(json!([])));
+        return Ok(Vec::new());
     };
-    let list = blocking(move || save::list(&Project::load(&project)?)).await?;
-    Ok(Json(json!(list)))
+    blocking(move || save::list(&Project::load(&project)?, limit)).await
+}
+
+async fn saves(State(app): S, Query(q): Query<SavesQuery>) -> Api {
+    let limit = match q.control {
+        Some(_) => SAVES_OF_A_CONTROL,
+        None => q.limit.unwrap_or(30).min(1000),
+    };
+    let list = list_saves(&app, limit).await?;
+    history::catch_up(&app, &list);
+    Ok(Json(json!(app.history.view(list, q.control.as_deref()))))
+}
+
+/// A save, and the source before and after it.
+async fn get_save(State(app): S, Path(commit): Path<String>) -> Api {
+    let project = app.project().map_err(refused)?;
+    let list = list_saves(&app, 1000).await?;
+    let Some(at) = list.iter().position(|s| s.commit == commit) else {
+        return Err(Failure(
+            StatusCode::NOT_FOUND,
+            anyhow::anyhow!("There is no such save."),
+        ));
+    };
+    let files =
+        blocking(move || Ok(save::edits(&Project::load(&project)?, &commit)?.files)).await?;
+    history::catch_up(&app, &list[at..=at]);
+    let save = app.history.view(list, None).swap_remove(at);
+    Ok(Json(json!({"save": save, "files": files})))
 }
 
 async fn undo(State(app): S, Path(commit): Path<String>, body: Option<Json<SaveBody>>) -> Api {
@@ -1419,6 +1605,7 @@ mod access_tests {
             ai: None,
             trace: Default::default(),
             trying: Default::default(),
+            history: history::History::open(dir.path().join("saves.jsonl")),
         });
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", l.local_addr().unwrap());

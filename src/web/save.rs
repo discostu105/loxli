@@ -1,6 +1,7 @@
 //! Saving a draft: write the source, push it to the Miniserver, commit it.
 //! Undo is a save too, of the files as they were.
 
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -33,6 +34,8 @@ pub struct Save {
     /// Nothing changed the same files since
     pub can_undo: bool,
     pub undone: bool,
+    /// The source files it changed
+    pub files: Vec<String>,
 }
 
 /// Run git in the project, output as it is.
@@ -222,55 +225,71 @@ pub fn publish(root: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The latest saves, newest first.
-pub fn list(project: &Project) -> Result<Vec<Save>> {
+/// The saves in the project's git history, newest first: at most `limit`.
+pub fn list(project: &Project, limit: usize) -> Result<Vec<Save>> {
     let root = &project.root;
     if git(root, &["rev-parse", "--verify", "HEAD"]).is_err() {
         return Ok(Vec::new());
     }
-    let format = format!("--format=%H%x1f%ct%x1f%s%x1f%(trailers:key={UNDOES},valueonly)%x1e");
+    // every commit, to know which files changed after a save
+    let format =
+        format!("--format=%x1e%H%x1f%ct%x1f%s%x1f%(trailers:key={UNDOES},valueonly)%x1f%B%x1f");
     let log = git(
         root,
-        &[
-            "log",
-            "-n30",
-            "--fixed-strings",
-            &format!("--grep={TRAILER}"),
-            &format,
-            "--",
-            ".",
-        ],
+        &["log", &format, "--name-only", "--relative", "--", "."],
     )?;
+    let dir = source::module_dir(project);
     let mut out: Vec<Save> = Vec::new();
-    let mut undone = std::collections::HashSet::new();
-    for entry in log.split('\u{1e}') {
-        let mut f = entry.trim().split('\u{1f}');
-        let (Some(commit), Some(ts), Some(subject)) = (f.next(), f.next(), f.next()) else {
+    let mut undone = HashSet::new();
+    let mut later = HashSet::new();
+    for entry in log.split('\u{1e}').skip(1) {
+        if out.len() == limit {
+            break;
+        }
+        let f: Vec<&str> = entry.split('\u{1f}').collect();
+        let [commit, ts, subject, undoes, body, paths] = f[..] else {
             continue;
         };
-        if let Some(h) = f.next().map(str::trim).filter(|h| !h.is_empty()) {
-            undone.insert(h.to_string());
+        let files: Vec<String> = (paths.lines())
+            .filter_map(|path| source_name(root, &dir, path))
+            .collect();
+        if body.lines().any(|l| l == TRAILER) {
+            let undoes = undoes.trim();
+            if !undoes.is_empty() {
+                undone.insert(undoes.to_string());
+            }
+            let undone = undone.contains(commit);
+            // a file that changed later is not as this save left it
+            let untouched = !files.iter().any(|f| later.contains(f));
+            out.push(Save {
+                can_undo: !undone && untouched && undo(project, commit).is_ok(),
+                commit: commit.to_string(),
+                ts: ts.parse().unwrap_or(0),
+                subject: subject.to_string(),
+                undone,
+                files: files.clone(),
+            });
         }
-        let undone = undone.contains(commit);
-        out.push(Save {
-            can_undo: !undone && undo(project, commit).is_ok(),
-            commit: commit.to_string(),
-            ts: ts.parse().unwrap_or(0),
-            subject: subject.to_string(),
-            undone,
-        });
+        later.extend(files);
     }
     Ok(out)
 }
 
-/// The edits that take a save back.
-pub fn undo(project: &Project, commit: &str) -> Result<Draft> {
-    if commit.len() != 40 || !commit.chars().all(|c| c.is_ascii_hexdigit()) {
-        bail!("not a save");
-    }
-    let root = &project.root;
-    let dir = source::module_dir(project);
-    let names = git(
+/// A path of the repository as a file of the source, if it is one.
+fn source_name(root: &Path, dir: &Path, path: &str) -> Option<String> {
+    let full = root.join(path);
+    let name = full.strip_prefix(dir).ok()?;
+    let name = name.to_string_lossy().replace('\\', "/");
+    (source::is_program(&name) || name.ends_with(".loxl")).then_some(name)
+}
+
+fn is_commit(commit: &str) -> bool {
+    commit.len() == 40 && commit.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// The paths a commit changed, below the project.
+fn changed_paths(root: &Path, commit: &str) -> Result<String> {
+    git(
         root,
         &[
             "diff-tree",
@@ -280,18 +299,78 @@ pub fn undo(project: &Project, commit: &str) -> Result<Draft> {
             "--relative",
             commit,
         ],
-    )?;
+    )
+}
+
+/// The source files a save changed, as they were before and after it.
+pub fn edits(project: &Project, commit: &str) -> Result<Draft> {
+    if !is_commit(commit) {
+        bail!("not a save");
+    }
+    let root = &project.root;
+    let dir = source::module_dir(project);
     let mut draft = Draft::default();
-    for path in names.lines() {
-        let full = root.join(path);
-        let Ok(name) = full.strip_prefix(&dir) else {
+    for path in changed_paths(root, commit)?.lines() {
+        let Some(name) = source_name(root, &dir, path) else {
             continue;
         };
-        let name = name.to_string_lossy().replace('\\', "/");
-        let program = source::is_program(&name);
-        if !program && !name.ends_with(".loxl") {
+        // a file that the commit made or deleted has one side only
+        let at = |rev: &str| git(root, &["show", &format!("{rev}:./{path}")]).unwrap_or_default();
+        let (before, after) = (at(&format!("{commit}^")), at(commit));
+        draft.files.insert(name, Edit { before, after });
+    }
+    Ok(draft)
+}
+
+/// The source and the lockfile of a commit. `blobs` keeps what it read, for
+/// the next commit: most files are the same.
+pub fn at(
+    project: &Project,
+    commit: &str,
+    blobs: &mut HashMap<String, String>,
+) -> Result<(BTreeMap<String, String>, Option<String>)> {
+    let root = &project.root;
+    let dir = source::module_dir(project);
+    let tree = git(root, &["ls-tree", "-r", "-z", commit, "--", "."])?;
+    let mut files = BTreeMap::new();
+    let mut lock = None;
+    for entry in tree.split('\0') {
+        // <mode> blob <hash>\t<path>
+        let Some((meta, path)) = entry.split_once('\t') else {
+            continue;
+        };
+        let Some(hash) = meta.split(' ').nth(2) else {
+            continue;
+        };
+        let name = source_name(root, &dir, path);
+        if name.is_none() && root.join(path) != project.lock {
             continue;
         }
+        if !blobs.contains_key(hash) {
+            blobs.insert(hash.into(), git(root, &["cat-file", "blob", hash])?);
+        }
+        let text = blobs[hash].clone();
+        match name {
+            Some(name) => drop(files.insert(name, text)),
+            None => lock = Some(text),
+        }
+    }
+    Ok((files, lock))
+}
+
+/// The edits that take a save back.
+pub fn undo(project: &Project, commit: &str) -> Result<Draft> {
+    if !is_commit(commit) {
+        bail!("not a save");
+    }
+    let root = &project.root;
+    let dir = source::module_dir(project);
+    let mut draft = Draft::default();
+    for path in changed_paths(root, commit)?.lines() {
+        let Some(name) = source_name(root, &dir, path) else {
+            continue;
+        };
+        let (full, program) = (root.join(path), source::is_program(&name));
         let after = git(root, &["show", &format!("{commit}:./{path}")])?;
         let before = git(root, &["show", &format!("{commit}^:./{path}")])?;
         if std::fs::read_to_string(&full).ok().as_ref() != Some(&after) {

@@ -758,6 +758,17 @@ connector:
   in reverse*, above). Two corpus Flex devices have a linked block, both
   through an `OutputRef`: a `PushButton` (no-cleaning-room) and a
   `StepSel` (fan control — the block behind the fan tile's `Sts`).
+- **Inputs**: next to `<btns>` the device has a digital input for each
+  arrow (`IName="I0"` with `EnoceanSubType="16"` for up, `I1` with
+  `"17"` for down) and one for each tile, titled `Touch Area <n>` until
+  renamed. The input of tile `i` has `EnoceanSubType = i + 84`, so 86
+  for the first tile (`i="2"`). The `IName` does not tell the tile: a
+  Tree device counts its touch areas from `I3`, an Air device
+  (`LoxAIRDevice`, `SubType="74"`) from `I4`.
+- **Face**: `x`/`y`/`w`/`h` count in a unit of which the face is 90
+  wide and high. The `img=` picture is 531 by 531 pixels, 5.9 for a
+  unit, and shows each tile's icon in the middle of its box. No tile
+  reaches past 84.
 - `TPFC="true"` on the device occurs only in the house config; the
   corpus devices lack it.
 
@@ -767,7 +778,8 @@ Lox Logic rewrites the functions of existing tiles and carries the rest of
 Evidence: three public corpus configs with 16 tiles in all
 (`gh_eisber_lox-cli_no-cleaning-room-email`, 9;
 `…_UseCase-AC-TouchPureFlex`, 6; `…_Fan_Control_-_Presence_and_Temperature_Support`,
-1), plus the house config.
+1), plus the house config. Inputs and face: all five corpus devices
+with tiles (four Tree, one Air), 28 tiles in all.
 
 ## Rooms and categories: `<IoData Cr=… Pr=…>`
 

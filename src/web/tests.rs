@@ -1,7 +1,8 @@
 //! Changing and saving, against a Miniserver in memory.
 
 mod ai;
-mod english;
+pub(super) mod english;
+pub(super) mod flex;
 
 use super::*;
 use loxone_config::archive;
@@ -272,6 +273,23 @@ pub(super) struct House {
     _dir: tempfile::TempDir,
 }
 
+impl House {
+    /// The Miniserver's history says that `control` switched. `by`: the
+    /// UUID of what did it and its kind. `None`: a control without history
+    /// turned on.
+    pub(super) fn hears(&self, control: &str, by: Option<(Option<&str>, &str)>) {
+        let entry = by.map(|(uuid, kind)| crate::control_history::Entry {
+            ts: chrono::Utc::now().timestamp(),
+            what: "On".into(),
+            trigger: "Something".into(),
+            trigger_type: kind.into(),
+            trigger_uuid: uuid.map(str::to_string),
+            impacts: Vec::new(),
+        });
+        self.hub.hear(control, entry);
+    }
+}
+
 async fn house(listen: &str, slow: Duration) -> House {
     build(listen, slow, false).await
 }
@@ -294,12 +312,52 @@ async fn full_at(
 ) -> House {
     let file = project(dir.path(), SOURCE);
     let uuids = extend(file.parent().unwrap());
+    shown_at(listen, slow, dir, file, uuids, ai).await
+}
+
+/// A house with a panel that has tiles, which reach the light and the blinds.
+pub(super) async fn with_tiles() -> House {
+    tiled("").await
+}
+
+/// The same, with a second panel that reaches nothing, and more source.
+pub(super) async fn tiled(more: &str) -> House {
+    let dir = tempfile::tempdir().unwrap();
+    let panels: fn(String) -> String = match more {
+        "" => flex::add,
+        _ => |xml| flex::add_other(flex::add(xml)),
+    };
+    let file = project_of(dir.path(), "licht.loxl", &format!("{SOURCE}{more}"), panels);
+    let api = format!(
+        "extern panel_api = ApiActor(uuid: \"{}\")\n\ntemplate",
+        flex::API
+    );
+    let source = EXTRA.replace("\ntemplate", &api).replace(
+        "\t\tSun: on,\n",
+        "\t\tSun: on,\n\t\tOutputAPI: panel_api.I,\n",
+    );
+    let titles = ["Rollo Süd", "Rollo West", "Leselampe", "Türöffner"];
+    let root = file.parent().unwrap();
+    let uuids = extend_with(root, "rollos.loxl", &source, "Nur in der App", titles);
+    shown_at("127.0.0.1:0", Duration::ZERO, dir, file, uuids, None).await
+}
+
+/// A house whose app shows the blocks of [`EXTRA`].
+async fn shown_at(
+    listen: &str,
+    slow: Duration,
+    dir: tempfile::TempDir,
+    file: PathBuf,
+    uuids: HashMap<String, String>,
+    ai: Option<super::ai::Assistant>,
+) -> House {
     let mut structure = structure();
     for (slug, name, kind) in [
         ("rollo_sued_jal", "Rollo Süd", "Jalousie"),
         ("rollo_west_jal", "Rollo West", "Jalousie"),
         ("leselampe", "Leselampe", "Switch"),
         ("oeffner", "Türöffner", "Switch"),
+        ("uhr", "Weihnachtslicht", "Daytimer"),
     ] {
         structure["controls"][&uuids[slug]] =
             json!({"name": name, "type": kind, "room": "r1", "states": {}});
@@ -402,6 +460,7 @@ async fn house_traced(
         ai,
         trace,
         trying: Default::default(),
+        history: history::History::open(dir.path().join("saves.jsonl")),
     });
     let l = tokio::net::TcpListener::bind(listen).await.unwrap();
     let url = format!("http://{}/api/", l.local_addr().unwrap());
@@ -426,6 +485,11 @@ fn say(hub: &hub::Hub, uuid: &str, text: &str) {
 }
 
 impl House {
+    /// Where its API is.
+    pub(super) fn url(&self) -> &str {
+        &self.url
+    }
+
     pub(super) async fn send(&self, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
         let mut r =
             reqwest::Client::new().request(method.parse().unwrap(), format!("{}{path}", self.url));

@@ -29,6 +29,8 @@ const BLINDS: &str = r#"page "Blinds" (room: "Living room")
 extern key1 = TreeSensor(uuid: "218a0c71-0280-513d-ffffed57184a04d2")
 extern key3 = TreeSensor(uuid: "218a0c71-0280-5145-ffffed57184a04d2")
 extern key4 = TreeSensor(uuid: "218a0c71-0280-5149-ffffed57184a04d2")
+extern door_panel = TreeDevice(uuid: "4f1e0000-0000-0010-ffffed57184a04d2")
+extern panel_api = ApiActor(uuid: "4f1e0000-0000-0020-ffffed57184a04d2")
 
 template Blind(title: string, direction: number, open: input, close: input) -> (Q: jal.Position)
 	jal = AutoJalousie(
@@ -41,6 +43,7 @@ template Blind(title: string, direction: number, open: input, close: input) -> (
 		AutoShadeEnd: 1,
 		AutoShadeMode: 1,
 		Sun: on,
+		OutputAPI: panel_api.I, # the panel by the door reaches it
 	)
 end
 
@@ -67,6 +70,55 @@ schedule advent
 end
 
 timer.schedule = advent
+
+# the blinds by the clock
+up = PulseAt("Blinds up", At: 07:00, Time: 1s)
+
+blind_south.jal.EndUp <- up.Q
+blind_west.jal.EndUp <- up.Q
+
+night = DayTimer("Blinds at night")
+
+schedule nights
+	weekdays 21:30-23:00
+	weekend 22:30-23:30
+end
+
+night.schedule = nights
+
+blind_south.jal.EndDown <- night.AQ
+
+dusk = PulseAt("Down at sunset", Pulse: "sunset", Time: 1s)
+
+blind_west.jal.EndDown <- dusk.Q
+
+all = CentralShade("All blinds")
+
+all.members = (blind_south.jal, blind_west.jal)
+
+late = PulseAt("All blinds down", At: 23:45, Time: 1s)
+
+all.EndDown <- late.Q
+
+# the panel by the door: a tile for each blind
+tiles door
+	tile 3(
+		click: "SET(As;Tg;pulse)",
+		up: "SET(As;Co;pulse)",
+		down: "SET(As;Cc;pulse)",
+		text: "=ECHO(As)",
+		to: blind_south.jal,
+	)
+	tile 4(
+		click: "SET(As;Tg;pulse)",
+		up: "SET(As;Co;pulse)",
+		down: "SET(As;Cc;pulse)",
+		text: "=ECHO(As)",
+		to: blind_west.jal,
+	)
+end
+
+door_panel.tiles = door
 "#;
 
 /// Titles of the program file: German, English.
@@ -77,7 +129,18 @@ const TITLES: &[(&str, &str)] = &[
     ("LED-Streifen", "LED strip"),
     ("Taster Wohnzimmer", "Wall switch"),
     ("Präsenzmelder Wohnzimmer", "Presence sensor"),
-    ("Taste links unten", "Key bottom left"),
+    // where the keys of a Touch are: the second is top right
+    ("Taste links unten", "Key top right"),
+    ("Touch Pure Flex", "Door panel"),
+    ("Nicht zugeordnet", "Not assigned"),
+    ("Eingang 1", "Input 1"),
+    ("Eingang 2", "Input 2"),
+    ("Eingang 3", "Input 3"),
+    ("Eingang 4", "Input 4"),
+    ("Eingang 5", "Input 5"),
+    ("Eingang 6", "Input 6"),
+    ("Eingang 7", "Input 7"),
+    ("Eingang 8", "Input 8"),
     ("Taste rechts unten", "Key bottom right"),
     ("Bewegung", "Motion"),
     ("Präsenz", "Presence"),
@@ -119,7 +182,12 @@ const MOODS: &[(&str, &str)] = &[
 ];
 
 fn translated(xml: String) -> String {
-    let xml = TITLES.iter().fold(xml, |xml, (de, en)| {
+    // the Royal Observatory in Greenwich, so that the sun rises and sets
+    let xml = xml.replace(
+        "Latitude=\"0\" Longitude=\"0\"",
+        "Latitude=\"51.4779\" Longitude=\"-0.0015\"",
+    );
+    let xml = TITLES.iter().fold(super::flex::add(xml), |xml, (de, en)| {
         xml.replace(&format!("Title=\"{de}\""), &format!("Title=\"{en}\""))
     });
     MOODS.iter().fold(xml, |xml, (de, en)| {
@@ -267,6 +335,10 @@ fn structure(uuids: &HashMap<String, String>) -> (Value, Vec<StateEvent>) {
             "door_opener",
             ("Door opener", "Switch", "", &[("active", 0.0)]),
         ),
+        (
+            "timer",
+            ("Christmas lights", "Daytimer", "", &[("value", 0.0)]),
+        ),
     ];
     for (slug, c) in LIVING {
         add(&mut st, &uuids[*slug], "r1", c);
@@ -290,7 +362,7 @@ fn structure(uuids: &HashMap<String, String>) -> (Value, Vec<StateEvent>) {
 fn activity(uuids: &HashMap<String, String>) -> String {
     let now = chrono::Utc::now().timestamp();
     [
-        (LIGHT, 95 * 60, "Mood Bright", "Key bottom left", "device"),
+        (LIGHT, 95 * 60, "Mood Bright", "Key top right", "device"),
         (LIGHT, 41 * 60, "Mood Reading", "Motion", "device"),
         (
             &uuids["reading_lamp"],

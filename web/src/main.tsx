@@ -4,6 +4,7 @@ import { load, useLive, useLoad } from './api'
 import { ChatPanel, isWish, useChat, type About, type Overview } from './chat'
 import { ComparePage } from './compare'
 import { ChangesPage, count, DraftBar, type Draft } from './changes'
+import { SavePage, SaveSource } from './history'
 import { AutomationsPage } from './rules'
 import { SwitchesPage } from './switches'
 import { SourcePage } from './ide'
@@ -202,7 +203,7 @@ function Rail(p: { house?: House; page: string; id?: string; room?: string; unsa
       <div className="rb">
         {NAV.map(([to, icon, title]) => {
           // the room is marked, however it is shown
-          const on = (to === p.page || (to === 'devices' && p.page === 'device')) && !(to === 'activity' && p.id) && !(p.room && (to === 'logic' || to === 'source'))
+          const on = (to === p.page || (to === 'devices' && p.page === 'device') || (to === 'changes' && p.page === 'save')) && !(to === 'activity' && p.id) && !(p.room && (to === 'logic' || to === 'source'))
           return (
             <Link key={to} to={`/${to}`} className={on ? 'ri on' : 'ri'} title={mini ? title : undefined}>
               <Icon name={icon} />
@@ -329,9 +330,11 @@ function App() {
   }
   // it scrolls by itself
   const comparing = page === 'changes' && id === 'source'
-  const full = comparing || page === 'source' || (page === 'logic' && !!id)
+  // a save, and its source
+  const saved = page === 'save' && !!id
+  const full = comparing || (saved && sub === 'source') || page === 'source' || (page === 'logic' && !!id)
   const props = house && { house, fresh: live.activity, draft: live.draft, busy: live.saving?.running ?? false }
-  const up = page === 'control' && control?.room ? `/room/${control.room}` : page === 'activity' && id ? `/room/${id}` : page === 'device' ? '/devices' : page === 'logic' ? '/logic' : page === 'source' ? '/source' : comparing ? '/changes' : '/'
+  const up = page === 'control' && control?.room ? `/room/${control.room}` : page === 'activity' && id ? `/room/${id}` : page === 'device' ? '/devices' : page === 'logic' ? '/logic' : page === 'source' ? '/source' : comparing || saved ? '/changes' : '/'
   const body = !props ? (
     <Wait error={live.error} />
   ) : page === '' ? (
@@ -357,7 +360,11 @@ function App() {
   ) : page === 'device' ? (
     <DevicePage key={id} {...props} uuid={id ?? ''} />
   ) : comparing ? (
-    <ComparePage draft={draft} />
+    <ComparePage files={draft?.files} />
+  ) : saved && sub === 'source' ? (
+    <SaveSource key={id} commit={id} />
+  ) : saved ? (
+    <SavePage key={id} commit={id} idle={!count(draft) && !outside?.kept.length && !props.busy} again={again} />
   ) : page === 'changes' ? (
     <ChangesPage draft={draft} saving={live.saving} fresh={live.draft} outside={outside} />
   ) : page === 'source' ? (
@@ -391,6 +398,8 @@ function App() {
               </>
             ) : page === 'changes' && (comparing || count(draft) > 0) ? (
               <ChangesViews source={comparing} />
+            ) : saved ? (
+              <ChangesViews source={sub === 'source'} at={`/save/${id}`} />
             ) : (
               <>
                 <span className="sp" />

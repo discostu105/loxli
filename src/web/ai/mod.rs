@@ -30,7 +30,7 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::trace::Span;
-use super::workspace::{Draft, Edit, Workspace};
+use super::workspace::{Compiled, Draft, Edit, Workspace};
 use super::{
     Api, App, Failure, S, SaveBody, blocking, idle, outside, refused, require_login, set_draft,
     start_save, upstream,
@@ -143,6 +143,7 @@ fn view(m: &Message, draft: &Draft) -> Value {
     if let Some(c) = &m.change {
         v["change"] = json!({
             "changes": c.changes,
+            "day": c.day,
             "careful": c.careful,
             "undone": c.undone,
             "applied": c.applied,
@@ -553,12 +554,15 @@ async fn work(app: Arc<App>, chat: String, seen: Seen, mut stopped: oneshot::Rec
     thinking.abort();
     // the right to save, if it is to be applied
     let mut save = None;
+    // the program before and after the change, to simulate a day
+    let mut sides = None;
     let end = end.and_then(|done| {
         let Some(Done { mut turn, change }) = done else {
             return Ok(None);
         };
         if change.is_some() {
             set_draft(&app, turn.draft.clone()).map_err(|e| (Status::Failed, format!("{e:#}.")))?;
+            sides = turn.compile().ok();
         }
         if turn.apply || (at_once && change.is_some()) {
             let busy = turn.busy.take();
@@ -596,6 +600,10 @@ async fn work(app: Arc<App>, chat: String, seen: Seen, mut stopped: oneshot::Rec
             });
         }
     });
+    if let (true, Some((before, after))) = (ended, sides) {
+        let n = (ai.chats.lock().unwrap().get(&chat)).map_or(0, |c| c.messages.len());
+        tokio::spawn(simulate(app.clone(), chat.clone(), n - 1, before, after));
+    }
     if let (true, Some(busy)) = (ended, save) {
         // the message has its change by now, so it counts as the conversation's
         let note = match busy {
@@ -616,6 +624,35 @@ async fn work(app: Arc<App>, chat: String, seen: Seen, mut stopped: oneshot::Rec
     span.count("tool_calls", tally.calls.load(Ordering::Relaxed));
     span.end();
     ai.save(&chat);
+}
+
+/// Add what a change does over a day to its message. That takes a moment,
+/// and the answer does not wait for it.
+async fn simulate(
+    app: Arc<App>,
+    chat: String,
+    n: usize,
+    before: Arc<Compiled>,
+    after: Arc<Compiled>,
+) {
+    let names = super::names(&app);
+    let day =
+        tokio::task::spawn_blocking(move || json!(super::day_of(&before.doc, &after.doc, &names)));
+    let (Ok(day), Some(ai)) = (day.await, &app.ai) else {
+        return;
+    };
+    let shown = {
+        let mut chats = ai.chats.lock().unwrap();
+        let m = chats.get_mut(&chat).and_then(|c| c.messages.get_mut(n));
+        m.and_then(|m| {
+            m.change.as_mut()?.day = Some(day);
+            Some(m.clone())
+        })
+    };
+    if let Some(m) = shown {
+        ai.save(&chat);
+        ai.show(&app, &chat, n, &m);
+    }
 }
 
 /// A run that ended well, and changed or applies something.
@@ -805,6 +842,7 @@ fn finish(turn: &Turn) -> Result<Change> {
     Ok(Change {
         words: tools::words(&changes),
         changes: json!(changes),
+        day: None,
         careful: tools::careful(&before, &after)?,
         files,
         undone: false,

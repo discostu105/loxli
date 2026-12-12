@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { ApiError, send, useLoad } from './api'
+import { ApiError, send } from './api'
 import { SourceLink } from './compare'
+import { DraftDay } from './simulated'
 import { base, sourcePath } from './files'
-import { Confirm, List, MoodList, open as unsettled, OutsideChanges, type MoodChange, type Outside } from './outside'
+import { Saved, UNSURE, useSaves, Words } from './history'
+import { Confirm, List, open as unsettled, OutsideChanges, type MoodChange, type Outside } from './outside'
 import { when } from './time'
 import { Icon, Link, Section, Wait } from './ui'
-import { Places } from './views'
 
 export interface Draft {
   files: Record<string, { before: string; after: string }>
@@ -35,14 +36,6 @@ export interface Saving {
   warning: string | null
 }
 
-interface Save {
-  commit: string
-  ts: number
-  subject: string
-  can_undo: boolean
-  undone: boolean
-}
-
 /** How many things a draft changes. */
 export function count(d: Draft | undefined): number {
   if (!d || !Object.keys(d.files).length) return 0
@@ -53,47 +46,11 @@ export function count(d: Draft | undefined): number {
 function Pending({ draft }: { draft: Draft }) {
   return (
     <>
-      <div className="card">
-        {draft.changes?.lights.map((l) => (
-          <div className="ch" key={l.uuid}>
-            <div className="cht">
-              <Link to={`/control/${l.uuid}`} className="b">
-                {l.title}
-              </Link>
-              <Places of={l.uuid} />
-            </div>
-            <MoodList of={l.moods} />
-          </div>
-        ))}
-        {draft.changes?.groups.map((g, i) => (
-          <div className="ch" key={i}>
-            <div className="cht">
-              {g.to ? (
-                <Link to={g.to} className="b">
-                  {g.title}
-                </Link>
-              ) : (
-                <b className="b">{g.title}</b>
-              )}
-              <Places of={g.at} />
-            </div>
-            <List of={g.lines} />
-          </div>
-        ))}
-        {!!draft.changes?.other.length && (
-          <div className="ch">
-            <b className="b">Also</b>
-            <ul>
-              {draft.changes.other.map((o, i) => (
-                <li key={i} className="cht">
-                  <span>{o}</span>
-                  <Places of={draft.changes?.other_at?.[i]} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+      {draft.changes && (
+        <div className="card">
+          <Words of={draft.changes} />
+        </div>
+      )}
       <div className="card">
         <SourceLink files={draft.files} />
       </div>
@@ -101,8 +58,8 @@ function Pending({ draft }: { draft: Draft }) {
   )
 }
 
-/** The server's answer to something delicate */
-const UNSURE = 'This needs a confirmation.'
+/** How many saves the list starts with. */
+const PAGE = 30
 
 /** Where to fix a mistake. */
 const fixAt = (d?: Draft) => d?.error && d.place && sourcePath(d.place.file, [d.place.line, d.place.line])
@@ -111,7 +68,8 @@ const fixAt = (d?: Draft) => d?.error && d.place && sourcePath(d.place.file, [d.
 const check = (auto: boolean) => send('POST', 'outside/check', { auto })
 
 export function ChangesPage({ draft, saving, fresh, outside }: { draft?: Draft; saving?: Saving; fresh: number; outside?: Outside }) {
-  const saves = useLoad<Save[]>('saves', `${fresh} ${saving?.running}`)
+  const [shown, setShown] = useState(PAGE)
+  const saves = useSaves(`?limit=${shown}`, `${fresh} ${saving?.running}`)
   const [error, setError] = useState('')
   const [ask, setAsk] = useState(false)
   const [undoing, setUndoing] = useState<string>()
@@ -219,6 +177,7 @@ export function ChangesPage({ draft, saving, fresh, outside }: { draft?: Draft; 
             </div>
           )}
           {open && draft && <Pending draft={draft} />}
+          {open && draft && !draft.error && <DraftDay again={fresh} />}
           {!running &&
             (ask ? (
               <Confirm yes="Save" done={() => run('POST', 'save', { confirmed: true })} cancel={() => setAsk(false)}>
@@ -256,21 +215,12 @@ export function ChangesPage({ draft, saving, fresh, outside }: { draft?: Draft; 
       {saves.error && <Wait error={saves.error} />}
       {!!saves.data?.length && (
         <Section title="Saved">
-          <div className="card">
-            {saves.data.map((s) => (
-              <div className="row" key={s.commit}>
-                <div>
-                  <b>{s.subject}</b>
-                  <span className="m">{s.undone ? `${when(s.ts)}, undone` : when(s.ts)}</span>
-                </div>
-                {s.can_undo && !open && !kept.length && !running && (
-                  <button className="btn sm" onClick={() => undo(s.commit)} aria-label={`Undo ${s.subject}`}>
-                    Undo
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
+          <Saved list={saves.data} undo={!open && !kept.length && !running ? undo : undefined} />
+          {saves.data.length >= shown && (
+            <button className="lk" onClick={() => setShown(shown * 4)}>
+              Show older saves
+            </button>
+          )}
           {undoing && (
             <Confirm yes="Undo" done={() => run('POST', `saves/${undoing}/undo`, { confirmed: true })} cancel={() => setUndoing(undefined)}>
               <b>This may be about doors, alarms or heating. Undo it?</b>

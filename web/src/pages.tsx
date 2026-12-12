@@ -21,8 +21,11 @@ import {
 } from './model'
 import { RoomDevices } from './devices'
 import { Because, Effects, SwitchedBy, Unreachable, useWays } from './why'
+import { ChangedHere, SaveEvent, useSaves } from './history'
+import { timeline, type Happened } from './saves'
 import { causeIcon } from './causes'
 import { Moods } from './moods'
+import { Day } from './daypic'
 import { Settings } from './settings'
 import { RoomSwitches } from './switches'
 import { clock, day, when } from './time'
@@ -40,10 +43,12 @@ interface Page {
 
 // ── Activity ──────────────────────────────────────────────────────────────────
 
-function Events({ list, house, named }: { list: Activity[]; house: House; named: boolean }) {
+function Events({ list, house, named }: { list: (Activity | Happened)[]; house: House; named: boolean }) {
   return (
     <div className="card">
-      {list.map((a) => {
+      {list.map((h) => {
+        if ('save' in h) return <SaveEvent key={h.save.commit} save={h.save} />
+        const a = 'event' in h ? h.event : h
         const c = house.controls.find((c) => c.uuid === a.control)
         const what = [a.what, ...(a.impacts ?? [])].join('. ')
         return (
@@ -62,15 +67,21 @@ function Events({ list, house, named }: { list: Activity[]; house: House; named:
   )
 }
 
-export function ActivityPage({ house, fresh, room }: Page & { room?: string }) {
-  const { data, error } = useLoad<Activity[]>(`activity${room ? `?room=${encodeURIComponent(room)}` : ''}`, fresh)
+/** As many events as the server sends at once. */
+const EVENTS = 300
+
+export function ActivityPage({ house, fresh, draft, busy, room }: Page & { room?: string }) {
+  const { data: events, error } = useLoad<Activity[]>(`activity?limit=${EVENTS}${room ? `&room=${encodeURIComponent(room)}` : ''}`, fresh)
+  const saves = useSaves('', `${draft} ${busy}`).data
+  const here = room ? new Set(house.controls.filter((c) => c.room === room).map((c) => c.uuid)) : undefined
+  const data = events && timeline(events, saves ?? [], Date.now() / 1000, events.length >= EVENTS, here)
   const days = [...new Set((data ?? []).map((a) => day(a.ts)))]
   const withHistory = new Set(house.controls.filter((c) => c.history).map((c) => c.room))
   return (
     <>
       <div>
         <h1>Activity</h1>
-        <p className="m">What switched, and what caused it</p>
+        <p className="m">What switched, why, and what you saved</p>
       </div>
       <div className="chips">
         <Link to="/activity" className={`chip ${room ? '' : 'on'}`}>
@@ -275,6 +286,7 @@ export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: 
       </div>
       <Unreachable why={why.data} />
       {c.type === 'LightControllerV2' && <Moods light={c} online={house.online && !house.restarting} draft={draft} busy={busy} />}
+      {c.type === 'Jalousie' && <Day uuid={uuid} draft={draft} busy={busy} edit={edit} />}
       {(c.type === 'LightControllerV2' || c.type === 'Jalousie') && <Settings uuid={uuid} blind={kind === 'blind'} draft={draft} busy={busy} />}
       {c.history && (
         <Section title="Why?">
@@ -311,6 +323,7 @@ export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: 
             )}
           </>
         )}
+        <ChangedHere uuid={uuid} again={`${draft} ${busy}`} />
       </div>
       {!why.data && <Wait error={why.error} />}
       {edit.dialog}

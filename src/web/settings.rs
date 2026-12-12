@@ -497,18 +497,20 @@ pub fn changes(c: &Compiled, names: &HashMap<String, String>, covered: &mut Said
     by_lines
         .into_iter()
         .flat_map(|(lines, who)| {
-            let group = |title: String, at: Option<String>| Group {
+            let group = |title: String, at: Option<String>, about: Vec<String>| Group {
                 subject: format!("Settings of {title}"),
                 title,
                 to: at.as_ref().map(|u| format!("/control/{u}")),
                 at,
                 lines: lines.clone(),
+                about,
             };
             if who.len() > 3 {
-                vec![group(format!("{} {}", who.len(), who[0].2), None)]
+                let all = who.iter().map(|w| w.0.clone()).collect();
+                vec![group(format!("{} {}", who.len(), who[0].2), None, all)]
             } else {
                 (who.into_iter())
-                    .map(|(uuid, name, _)| group(name, Some(uuid)))
+                    .map(|(uuid, name, _)| group(name, Some(uuid), Vec::new()))
                     .collect()
             }
         })

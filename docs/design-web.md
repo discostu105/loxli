@@ -40,6 +40,7 @@ them: to try a mood, or when somebody asks the assistant.
 | The assistant may apply changes, within limits the server checks | Asking for every harmless change is annoying | A branch per conversation, which only a person merges |
 | One password, inside the home network | It is for one household | Users and roles |
 | Records activity for 30 days | The Miniserver forgets its history when its program restarts | Asking the Miniserver only |
+| Finds a pressed key from what it switched | The stream reports the states of controls, not key presses. A control's history names the key | Watching the inputs, which only works for inputs shown in the app |
 | React pages compiled into the binary | One file to install | A separate web server |
 | English pages | The project is public | |
 
@@ -51,6 +52,14 @@ them: to try a mood, or when somebody asks the assistant.
 - **Draft** (`workspace.rs`): the changed files. Every change must compile before it gets into the draft.
 - **Save** (`save.rs`): look for changes from outside, compile, upload, restart, check, commit, push to the git server.
 - **Assistant** (`ai/`): its tools edit a copy of the draft. `redact.rs` hides secrets from the model.
+- **A simulated day** (`simulate.rs`): the program before and after a change runs through the simulator of
+  loxone-config: a week by the clock, and each key or sensor behind the change. Only what differs is shown.
+- **History** (`history.rs`): a save records what it changed, in the words of the Changes page. Older saves are read
+  from the git history in the background.
+- **A blind's day** (`day.rs`, `sun.rs`): the times that move a blind, from its wires. Sunrise and sunset are computed
+  on the server; the place of the house never reaches the browser.
+- **A pressed key** (`pressed.rs`): the hub keeps the latest history entries and inputs that turned on. The page asks
+  every second while it waits.
 - **Trying moods** (`tryout.rs`): the server remembers what the lamps did and puts them back, even if the phone is gone.
   Set lamps mean that no mood is active. If one is, somebody chose it since, and the lamps stay.
 
@@ -59,24 +68,13 @@ them: to try a mood, or when somebody asks the assistant.
 In this order. When a step is done, remove it here and describe it in the [guide](guides/web.md). When plans change,
 change them here.
 
-1. **Simulate before saving.** Show what a change does over a day: "the light goes off at midnight, unless somebody is
-   in the room". It comes from the simulator, not from the assistant, and says what it cannot simulate. This matters
-   more since the assistant can apply changes.
-2. **History.** A timeline of all saves with their differences, and for each control: what changed here, and when?
-   Saves also show up in Activity. Today there is a list of the last saves, without what they changed.
-3. **Wall switches as they look.** Draw a Touch, a Touch Pure Flex and a rocker, and tap the part to change. This
-   includes the tiles of a Touch Pure Flex, which only the source can change so far.
-4. **Press a switch on the wall.** loxli opens that key, ready to change. First find out how fast the Miniserver reports
-   a press, and whether it reports keys that do nothing.
-5. **Schedules where they belong.** The page of a blind shows when it opens and closes, as a picture of the day with
-   sunrise and sunset, to drag.
-6. **What looks wrong.** Home points out mistakes in the program: a key that does nothing, a blind that opens two
+1. **What looks wrong.** Home points out mistakes in the program: a key that does nothing, a blind that opens two
    minutes before it closes.
-7. **Curves.** Temperature, brightness and CO₂, for example to choose the brightness for motion.
-8. **Go back in time.** Watch the house as it was at 14:10. This needs recorded values, not only activity.
-9. **Suggestions.** A quiet list, such as "this motion sensor has not seen anything for 12 days". No notifications,
+2. **Curves.** Temperature, brightness and CO₂, for example to choose the brightness for motion.
+3. **Go back in time.** Watch the house as it was at 14:10. This needs recorded values, not only activity.
+4. **Suggestions.** A quiet list, such as "this motion sensor has not seen anything for 12 days". No notifications,
    and no changes that nobody asked for. This needs a few weeks of recorded activity.
-10. **Other households.** Make a Lox Logic project from a Miniserver that has none, in the browser.
+5. **Other households.** Make a Lox Logic project from a Miniserver that has none, in the browser.
 
 Small things, whenever they fit:
 

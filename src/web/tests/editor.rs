@@ -354,6 +354,7 @@ async fn demo() {
         ai: None,
         trace: Default::default(),
         trying: Default::default(),
+        history: history::History::open(dir.path().join("saves.jsonl")),
     });
     let l = tokio::net::TcpListener::bind(listen).await.unwrap();
     axum::serve(l, router(app)).await.unwrap();

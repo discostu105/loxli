@@ -239,7 +239,7 @@ pub fn abbreviations(api: &str) -> Vec<&str> {
 
 /// The block types `api` can address, when every abbreviation in it is
 /// one Lox Logic knows; `None` when any is unknown (or there is none).
-fn addressed_types(api: &str) -> Option<Vec<&'static str>> {
+pub fn addressed_types(api: &str) -> Option<Vec<&'static str>> {
     let abbrs = abbreviations(api);
     if abbrs.is_empty() {
         return None;
@@ -360,6 +360,24 @@ impl<'d> ApiLinks<'d> {
             None => format!("{} {}", o.block_type, o.uuid),
         }
     }
+}
+
+/// The blocks each Touch Pure Flex can command: for every device with a
+/// tile layout (`<btns>`), the UUIDs of the blocks API-linked to it, in
+/// document order. A `to:` target must be one of them.
+pub fn api_linked(doc: &LoxoneDoc) -> BTreeMap<String, Vec<String>> {
+    let links = ApiLinks::new(doc);
+    let mut out = BTreeMap::new();
+    for (i, o) in links.objects.iter().enumerate() {
+        if child_pos(links.element(i), "btns", None).is_none() {
+            continue;
+        }
+        let mut linked: Vec<usize> = links.linked(i).into_values().collect();
+        linked.sort_unstable();
+        let uuids = linked.iter().map(|&j| links.objects[j].uuid.clone());
+        out.insert(o.uuid.clone(), uuids.collect());
+    }
+    out
 }
 
 /// Child position (in `children`, as [`LoxoneDoc::element_at`] counts)

@@ -136,6 +136,15 @@ impl Workspace {
         })
     }
 
+    /// The project with the files of another time, such as an earlier save.
+    pub fn of(project_file: &Path, files: BTreeMap<String, String>) -> Result<Workspace> {
+        Ok(Workspace {
+            project: Project::load(project_file)?,
+            disk: files.clone(),
+            files,
+        })
+    }
+
     /// What differs from the disk.
     pub fn draft(&self) -> Draft {
         Draft {
@@ -207,6 +216,24 @@ impl Workspace {
         });
         // what was never saved and is gone again needs no `removed`
         self.compile_with(lock).or_else(|_| self.compile())
+    }
+
+    /// Compile with the lockfile of another time, on top of `on` or else the
+    /// project's base. Keeps nothing: it is asked once, and must not push out
+    /// what the pages ask for all the time.
+    pub fn compile_as(&self, mut lock: Lockfile, on: Option<LoxoneDoc>) -> Result<Compiled> {
+        let p = &self.project;
+        let base = match on {
+            Some(doc) => doc,
+            None => {
+                let bytes = std::fs::read(&p.base)
+                    .with_context(|| format!("Cannot read the base {}", p.base.display()))?;
+                LoxoneDoc::parse(&bytes)?
+            }
+        };
+        let module = self.module()?;
+        let doc = crate::config_push::compile_module(p, &module, &base, &mut lock, false, None)?;
+        Ok(Compiled { base, doc, lock })
     }
 
     fn lock(&self) -> Result<Lockfile> {

@@ -335,10 +335,16 @@ impl<'a> Parts<'a> {
             .get(uuid)
             .context("The Miniserver does not have this")?;
         let words = format!("{} {}", b.device.as_deref().unwrap_or(""), b.title);
-        let slug = self.free(&words);
+        let typ = b.typ.clone();
+        Ok(self.declare(uuid, &typ, &words, file))
+    }
+
+    /// Declare an object of the program as an `extern` in `file`, named after `words`.
+    pub fn declare(&mut self, uuid: &str, typ: &str, words: &str, file: usize) -> String {
+        let slug = self.free(words);
         let item = Item::Extern(ExternDecl {
             slug: slug.clone(),
-            block_type: b.typ.clone(),
+            block_type: typ.to_string(),
             match_spec: MatchSpec::Uuid(uuid.to_string()),
             room: None,
             category: None,
@@ -349,7 +355,7 @@ impl<'a> Parts<'a> {
         });
         self.uuids.insert(slug.clone(), uuid.to_string());
         self.touch(file).items.push(item);
-        Ok(slug)
+        slug
     }
 
     /// A name nothing has yet.

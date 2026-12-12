@@ -33,8 +33,8 @@ export function Views({ ways, view }: { ways?: Ways; view: View }) {
   )
 }
 
-/** Changes in words, or in the source. */
-export function ChangesViews({ source }: { source: boolean }) {
+/** Changes in words, or in the source: the draft's, or those of the save at `at`. */
+export function ChangesViews({ source, at = '/changes' }: { source: boolean; at?: string }) {
   const tab = (label: string, to: string, on: boolean) =>
     on ? (
       <span className="on" aria-current="page">
@@ -47,8 +47,8 @@ export function ChangesViews({ source }: { source: boolean }) {
     )
   return (
     <nav className="seg views" aria-label="View">
-      {tab('Summary', '/changes', !source)}
-      {tab('Source', '/changes/source', source)}
+      {tab('Summary', at, !source)}
+      {tab('Source', `${at}/source`, source)}
     </nav>
   )
 }

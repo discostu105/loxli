@@ -19,16 +19,16 @@ The web UI works on phone and desktop:
 - **Home**: the rooms, which lights are on, and what needs attention (smoke, stale air, devices with problems).
 - **A room**: its lights, blinds and sensors, live, and its devices.
 - **A control**: what it does now, what switched it last, and what else can switch it. From there you get to the key,
-  automation or settings, to change them.
-- **Activity**: everything that switched, and what caused it.
+  automation or settings, to change them. It also lists the saves that changed it.
+- **Activity**: everything that switched, what caused it, and what was saved.
 - **Wall switches**: what each key does.
 - **Automations**: what the house does by itself.
 - **Devices**: which ones work and which do not. A device shows what it switches and what uses its sensors. *Make it
   flash* helps to find it. That needs a user with the rights Device management and Expert mode.
 - **Logic**: the pages of Loxone Config, to look at. Tap a block to see its wires and settings. A wire lights up
   when its value is on, as far as the app shows that value. Your unsaved changes are marked.
-- **Changes**: what you changed and have not saved, and the last saves. *Source* compares all changed files with what
-  they were. F7 goes to the next change.
+- **Changes**: what you changed and have not saved, what that does over a day, and [the saves](#what-was-saved).
+  *Source* compares all changed files with what they were. F7 goes to the next change.
 
 At the top, *Control*, *Logic* and *Source* show the same thing in another way: as you use it, on its page of Loxone
 Config, or as Lox Logic. Select another block, or put the cursor somewhere else in the source, and they follow. For a
@@ -60,16 +60,46 @@ Save refuses when the project has uncommitted changes. If the upload fails, the 
 
 ## Changing wall switches
 
-**Wall switches** lists the keys of the house and what they do, and so does each room. Tap a key to give it something
-else to do: pick a light, blind or switch, and what happens to it. A key can do several things at once.
+**Wall switches** shows the switches of the house and what their keys do, and so does each room. A switch is drawn
+as it looks on the wall when the program file tells what it is:
 
-Some keys stay as they are:
+- A Touch or Touch Pure, with its five touch points.
+- A Touch Pure Flex, with its tiles on the picture of its face from Loxone Config. The tiles are numbered, and the
+  list below says what each one does.
+- Digital inputs, with a push button each.
+
+Any other switch is a list of its keys. Tap a key, a touch point or a tile to give it something else to do: pick a
+light, blind or switch, and what happens to it. A key can do several things at once.
+
+You can also find a key by pressing it. Tap **Find a key** and press the key on the wall. A few seconds later its
+editor opens. loxli waits for two minutes.
+
+- The Miniserver does not report a key press. It reports what switched, and its history says which key did it. So
+  loxli notices a key that switches a light, a blind or a switch.
+- A key that does nothing is only noticed when its input is shown in the app (*Use* in Loxone Config).
+- When something switched and no key did it, or the key works through logic, loxli names what switched. Its page
+  lists the keys that lead to it.
+
+A tile of a Touch Pure Flex also has what the panel does by itself, without the program: a command for a tap, and
+one each for the arrow up and the arrow down. Pick a command and the blinds or lights it is for. loxli offers the
+commands it knows (toggle, open or close a blind, the next mood of a light) and those that a tile of your panels
+already has. It writes the change into the source as `tiles`.
+
+Some things stay as they are:
 
 - A connection drawn in Loxone Config is not in the source. Add it there first (`loxli logic adopt`).
 - What goes through logic (and, or, timers) changes in the source. loxli shows where.
-- The tiles of a Touch Pure Flex change in the source (`tiles`).
+- Where a tile is, its picture and its text change in Loxone Config.
+- Other commands of a tile, and what a panel can reach, change in the source (`tiles`).
+- The tiles of a Touch Pure Flex Air change in Loxone Config.
+
+Panels that have the same `tiles` in the source change together, and the tile says so.
 
 loxli compiles every change and refuses it when anything else would change too.
+
+A link opens a key or a tile, ready to change: `/switches#<uuid of the key>`. The uuid is the one of the key's
+input in the program, which for a tile is its touch area. `/switches#<uuid of the panel>/<number of the tile>`
+opens a tile by the number the source has for it, and `/switches#<uuid of the panel>` shows a switch.
 
 ## Changing blinds and lights
 
@@ -81,6 +111,26 @@ this one, it adds a parameter to the template and leaves the others as they are.
 
 A value that comes from logic changes in the source.
 
+### When a blind opens and closes
+
+The page of a blind shows its day as a picture: midnight to midnight, with night and daylight, and each time at
+which the program opens or closes it. Drag a time to another one, or tap it and type the time. The list below the
+picture has the same times for the keyboard. loxli then asks you to confirm, and says what else moves at that time.
+
+A time is on the picture when the wiring tells it for certain:
+
+- A daily pulse or a schedule (`schedule`) is connected straight to the blind's input for opening or closing.
+- Or to such an input of a central block that has the blind as a member.
+- A pulse at sunrise or sunset is drawn at today's time. It changes under **Automations**.
+
+Everything else that moves the blind is named below the picture, with a link to where it changes: the sun automatic,
+rules, keys, and pulses or timers that logic can hold back. A schedule with different times on weekdays and at the
+weekend shows one day of the week at a time.
+
+Sunrise and sunset are calculated from the place of the house in the program file and today's date. The place stays
+on the server; the browser gets the two times only, and shows them on its own clock. Without a place the picture has
+no sunrise and sunset.
+
 ## Changing automations
 
 **Automations** lists:
@@ -91,6 +141,27 @@ A value that comes from logic changes in the source.
 - The times of schedules (`schedule`) and of daily pulses.
 
 A rule can control lights, blinds and switches that the app shows. The first rule of a house must come from the app.
+
+## What a change does over a day
+
+Before you save, **Changes** shows under *Over a day* what the house would do differently. loxli runs the program
+before and after your changes through a simulated week and compares them:
+
+- **By the clock.** A week with nobody home, for schedules and timers. Days that differ in the same way go together:
+  *Monday to Friday*.
+- **A key or a sensor.** loxli presses each key that leads to what you changed, at 20:00, and turns each motion
+  sensor or contact on for a minute.
+
+For each light, blind or switch that differs you see two bars, now and before, with the times in words: *on
+06:00–07:30, 16:00–23:00*. A blind's bar is as dark as the blind is closed. The mark is the moment of the press.
+
+The simulation is not the house, and says where it ends:
+
+- Rules, the app and what people do by hand are not part of it. A changed rule is named under *Not simulated*.
+- Sensors that measure something read 0. It is dark all day, and no wind blows.
+- The simulator only knows blocks whose behavior Loxone documents. Where it stops, *Not simulated* names the block
+  and the reason.
+- A change that only shows in a case loxli did not try shows nothing. *What was simulated* lists the cases.
 
 ## The assistant
 
@@ -108,7 +179,9 @@ While it works, you can close the page. You cannot change anything else yourself
 
 ### Applying changes
 
-Below the answer you see what would be different, and its source. **Apply** saves it, as **Save** on **Changes** does:
+Below the answer you see what would be different, and its source. A moment later, what it does
+[over a day](#what-a-change-does-over-a-day) follows. It comes from the simulator, not from the language model.
+**Apply** saves it, as **Save** on **Changes** does:
 it restarts the program of the Miniserver. **Undo** takes it back, before and after.
 
 The assistant can also apply a change without you looking at it first:
@@ -183,6 +256,19 @@ export LOX_WEB_TRACE_CONTENT=true     # also what you and the assistant say
 
 Without `LOX_WEB_TRACE_CONTENT`, traces hold no conversations and no names from the house. With it, loxli hides in them
 what it hides from the language model. Recordings are never sent there.
+
+## What was saved
+
+**Changes** lists the saves by day, each with what it changed. Tap a save to read it in full. *Source* shows its files
+before and after, and **Undo this save** takes it back.
+
+- The page of a control lists the saves that changed it, under *What changed here*. That covers its moods and settings,
+  and the keys and automations that switch it.
+- **Activity** shows the saves among what switched.
+
+loxli keeps what each save changed in `web/saves.jsonl` in the data directory. A save without that, such as one from
+another computer or an older loxli, is read from the git history: loxli compiles the source before and after it, which
+takes a moment. If that does not work, the save shows its source only.
 
 ## Changes from outside
 

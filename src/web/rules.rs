@@ -529,6 +529,38 @@ fn followers(p: &Parts, schedule: &str) -> Vec<String> {
         .collect()
 }
 
+/// The times of a schedule of the source.
+pub fn schedule(p: &Parts, id: &str) -> Option<Vec<Line>> {
+    (p.files.iter())
+        .flat_map(|(_, m)| m.schedules())
+        .find(|s| s.name == id)
+        .map(|s| s.lines().map(line).collect())
+}
+
+/// The schedule a timer follows, if the source says its times: name and times.
+pub fn schedule_of(p: &Parts, timer: &str) -> Option<(String, Vec<Line>)> {
+    (p.files.iter())
+        .flat_map(|(_, m)| m.schedules())
+        .find(|s| followers(p, &s.name).iter().any(|u| u == timer))
+        .map(|s| (s.name.clone(), s.lines().map(line).collect()))
+}
+
+/// The rules that are on and send a command to one of these blocks: UUID and title.
+pub fn acting_on(doc: &LoxoneDoc, blocks: &[&str]) -> Vec<(String, String)> {
+    let acts = |d: &RuleDecl| {
+        d.stmts().any(|s| match &s.kind {
+            RuleStmtKind::Then { target, .. } => {
+                blocks.iter().any(|b| b.eq_ignore_ascii_case(target))
+            }
+            _ => false,
+        })
+    };
+    (rules(doc).into_iter())
+        .filter(|(_, (_, d))| d.as_ref().is_ok_and(|d| active(d) && acts(d)))
+        .map(|(uuid, (title, _))| (uuid, title))
+        .collect()
+}
+
 fn line(l: &ScheduleLine) -> Line {
     Line {
         days: l.days.iter().map(Day::to_string).collect(),
@@ -1052,13 +1084,30 @@ pub fn changes(
     if old != new {
         said.objects.extend(container(&c.doc));
     }
+    // the controls a rule switches
+    let switched = |rule: Option<&(String, Declared)>| -> Vec<String> {
+        let Some((_, Ok(d))) = rule else {
+            return Vec::new();
+        };
+        (pieces(d, after).1.into_iter())
+            .filter_map(|(d, _)| match d {
+                Do::Control { target, .. } => Some(target),
+                _ => None,
+            })
+            .collect()
+    };
     let mut group = |uuid: &str, title: &str, lines: Vec<String>| {
+        let mut about = switched(new.get(uuid));
+        about.extend(switched(old.get(uuid)));
+        about.sort();
+        about.dedup();
         out.push(Group {
             title: format!("Automation \"{title}\""),
             to: Some("/automations".into()),
             at: Some(uuid.to_string()),
             subject: format!("Automation {title}"),
             lines,
+            about,
         });
     };
     for (uuid, (title, rule)) in &new {
@@ -1126,6 +1175,7 @@ pub fn changes(
                 at: Some(p.object_uuid.clone()),
                 title: name,
                 lines: vec![line],
+                about: Vec::new(),
             }),
         }
     }
