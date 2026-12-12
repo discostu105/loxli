@@ -694,3 +694,8 @@ h3.lab { margin-bottom: 8px; }
 .enf { display: flex; flex-wrap: wrap; gap: 14px 28px; padding: 14px 15px; }
 .enf b { font-size: 20px; font-weight: 620; }
 .ent { border-top: 1px solid var(--edge); }
+.lgg { display: inline-flex; gap: 6px; align-items: center; font-size: 13.5px; }
+.lgl em { font-style: normal; white-space: nowrap; }
+.card .more { display: block; width: 100%; padding: 11px 15px; text-align: left; color: var(--accink); font-size: 14px; border-top: 1px solid var(--edge); }
+.asks { flex-wrap: wrap; margin: 0; padding: 0; overflow: visible; }
+.asks .chip { text-align: left; }

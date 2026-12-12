@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLoad } from './api'
+import { useAtlas } from './atlas'
 import { Icon, Row, Section, Wait } from './ui'
 
 export interface SysDevice {
@@ -43,11 +44,34 @@ interface LogLine {
   text: string
 }
 
+interface LogGroup {
+  level: LogLine['level']
+  text: string
+  count: number
+  first: string
+  last: string
+}
+
 interface Log {
-  lines: LogLine[]
+  lines?: LogLine[]
+  groups?: LogGroup[]
   found: number
   read: number
 }
+
+/** A finding of what looks wrong in the program. */
+export interface Lint {
+  kind: string
+  severity: 'warn' | 'info'
+  block: string
+  title: string
+  type: string
+  room?: string
+  what: string
+}
+
+/** What looks wrong in the program. It changes only with a save. */
+export const useLint = () => useLoad<Lint[]>('lint')
 
 /** Counts up every `ms` while the page is open. */
 export function useTick(ms: number): number {
@@ -173,13 +197,18 @@ function LogView() {
   const [find, setFind] = useState('')
   const [level, setLevel] = useState('')
   const [query, setQuery] = useState('')
+  const [grouped, setGrouped] = useState(true)
   useEffect(() => {
     const t = setTimeout(() => setQuery(find.trim()), 300)
     return () => clearTimeout(t)
   }, [find])
   const tick = useTick(30_000)
-  const { data, error } = useLoad<Log>(`system/log?level=${level}&find=${encodeURIComponent(query)}`, tick)
+  const { data, error } = useLoad<Log>(`system/log?level=${level}&find=${encodeURIComponent(query)}&group=${grouped}`, tick)
   const day = new Date().toLocaleDateString('sv-SE')
+  const at = (t: string) => (t.startsWith(day) ? t.slice(11, 16) : t.slice(5, 16))
+  const lines = data?.lines ?? []
+  const groups = data?.groups ?? []
+  const shown = grouped ? groups.reduce((n, g) => n + g.count, 0) : lines.length
   return (
     <Section title="Log">
       <div className="lgf">
@@ -191,21 +220,76 @@ function LogView() {
             </button>
           ))}
         </div>
+        <label className="m lgg">
+          <input type="checkbox" checked={grouped} onChange={(e) => setGrouped(e.target.checked)} /> Same lines as one
+        </label>
       </div>
       {!data ? (
         <Wait error={error} />
       ) : (
         <div className="card lg">
-          {data.lines.length === 0 && <p className="m pad">No line fits.</p>}
-          {data.lines.map((l, i) => (
-            <div key={i} className={`lgl ${l.level}`}>
-              <time>{l.time.startsWith(day) ? l.time.slice(11, 19) : l.time.slice(5, 16)}</time>
-              <span>{l.text}</span>
-            </div>
-          ))}
-          {data.found > data.lines.length && <p className="m pad">{data.found - data.lines.length} older lines are not shown. Find narrows them down.</p>}
+          {data.found === 0 && <p className="m pad">No line fits.</p>}
+          {grouped
+            ? groups.map((g, i) => (
+                <div key={i} className={`lgl ${g.level}`}>
+                  <time>{at(g.last)}</time>
+                  <span>
+                    {g.text}
+                    {g.count > 1 && (
+                      <em className="m">
+                        {' '}
+                        {g.count}× since {at(g.first)}
+                      </em>
+                    )}
+                  </span>
+                </div>
+              ))
+            : lines.map((l, i) => (
+                <div key={i} className={`lgl ${l.level}`}>
+                  <time>{l.time.startsWith(day) ? l.time.slice(11, 19) : l.time.slice(5, 16)}</time>
+                  <span>{l.text}</span>
+                </div>
+              ))}
+          {data.found > shown && <p className="m pad">{data.found - shown} older lines are not shown. Find narrows them down.</p>}
         </div>
       )}
+    </Section>
+  )
+}
+
+const SHOW_LINT = 8
+
+/** What looks wrong in the program: warnings first. */
+function Program() {
+  const { data } = useLint()
+  const atlas = useAtlas()
+  const [all, setAll] = useState(false)
+  if (!data?.length) return null
+  const sorted = [...data].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warn' ? -1 : 1))
+  const shown = all ? sorted : sorted.slice(0, SHOW_LINT)
+  const warns = data.filter((f) => f.severity === 'warn').length
+  return (
+    <Section title="What looks wrong in the program">
+      <p className="m">
+        {warns ? `${warns} to check, ` : ''}
+        {data.length - warns} small things. loxli finds them in the program; the house may still work.
+      </p>
+      <div className="card">
+        {shown.map((f) => (
+          <Row
+            key={f.kind + f.block}
+            to={atlas?.ways({ kind: 'thing', id: f.block }).logic || '/logic'}
+            lead={<Icon name={f.severity === 'warn' ? 'look' : 'logic'} />}
+            title={f.what}
+            sub={[f.type, f.room].filter(Boolean).join(' · ')}
+          />
+        ))}
+        {sorted.length > SHOW_LINT && (
+          <button className="more" onClick={() => setAll(!all)}>
+            {all ? 'Fewer' : `All ${sorted.length}`}
+          </button>
+        )}
+      </div>
     </Section>
   )
 }
@@ -239,6 +323,7 @@ export function SystemPage() {
           </div>
         </div>
       )}
+      <Program />
       <LogView />
       <p className="m">Firmware updates and restarts stay with Loxone Config and the Loxone app.</p>
     </>

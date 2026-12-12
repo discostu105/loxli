@@ -16,10 +16,11 @@ loxli web serve      # open http://127.0.0.1:8480
 
 The web UI works on phone and desktop:
 
-- **Home**: the rooms, which lights are on, where the power goes now, and what needs attention: smoke, stale air,
-  devices with problems, low batteries, errors in the Miniserver's log.
+- **Home**: the operating mode, sunrise and sunset, the rooms, which lights are on, where the power goes now, and what
+  needs attention: smoke, stale air, devices with problems, low batteries, errors in the Miniserver's log, mistakes in
+  the program. With the assistant on, it suggests questions to ask.
 - **A room**: its lights, blinds and sensors, live, and its devices.
-- **A control**: what it does now, what switched it last, and what else can switch it. From there you get to the key,
+- **A control**: what it does now (a light or switch that is on says since when), what switched it last, and what else can switch it. From there you get to the key,
   automation or settings, to change them. It also lists the saves that changed it. A control that records statistics
   shows its values over a day or a month.
 - **Activity**: everything that switched, what caused it, and what was saved.
@@ -386,10 +387,15 @@ page. Bus and network show only errors that are new since then. Lost buffers are
 network is busy.
 
 The log is the Miniserver's own: starts, errors, devices that went offline, failed logins. Type to find lines, or show
-only warnings or errors. It needs a user with administrator rights. Without them, the log stays empty and Home does
+only warnings or errors. Lines that say the same, apart from numbers, show as one with how often they came; untick
+*Same lines as one* to see each. It needs a user with administrator rights. Without them, the log stays empty and Home does
 not count its errors.
 
-Home points out what is worth a look: errors in the log of the last 24 hours, batteries under 20 %, weak radio, a busy
+**What looks wrong in the program** lists what `loxli config lint` finds: logic that gets signals but switches
+nothing, a blind whose motor nothing moves, references to what is gone, inputs nobody uses, a name twice in a room.
+Home names only the first kinds, the ones worth a look; the rest are small and stay here.
+
+Home points out what is worth a look: the two errors in the log of the last 24 hours that came most often, batteries under 20 %, weak radio, a busy
 Miniserver, a full memory, an SD card with errors, and a clock that is more than a minute off. Firmware updates and
 restarts stay with Loxone Config and the Loxone app.
 
