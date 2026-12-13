@@ -711,9 +711,9 @@ fn poll_live(client: &LoxClient, ctx: &PollCtx, kind: &PollKind) -> Result<Polle
         PollKind::Diag => Polled::Diag(crate::health::read_diag(client)?),
         PollKind::Info => Polled::Info(info(client, ctx)?),
         PollKind::BusLan => Polled::BusLan(crate::health::read_buslan(client)?),
-        PollKind::Devices => {
-            Polled::Devices(data::parse_status_xml(&client.get_text("/data/status")?))
-        }
+        PollKind::Devices => Polled::Devices(data::parse_status_xml(&crate::hardware::status_xml(
+            client,
+        )?)),
         PollKind::Log => Polled::Log(data::parse_log(client.log()?.as_bytes(), 500)),
         PollKind::Sites => Polled::Sites(sites(ctx)),
         PollKind::History(cid) => {

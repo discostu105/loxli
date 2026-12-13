@@ -61,7 +61,7 @@ pub async fn get_system(State(app): S) -> Api {
                     let read = || -> anyhow::Result<Slow> {
                         Ok(Slow {
                             diag: health::read_diag(c).ok(),
-                            devices: health::parse_status_xml(&c.get_text("/data/status")?),
+                            devices: health::parse_status_xml(&crate::hardware::status_xml(c)?),
                             buslan: health::read_buslan(c).ok(),
                         })
                     };
@@ -163,7 +163,7 @@ pub async fn get_attention(State(app): S) -> Api {
         .with_client(|c| {
             Ok((
                 health::read_diag(c).ok(),
-                health::parse_status_xml(&c.get_text("/data/status")?),
+                health::parse_status_xml(&crate::hardware::status_xml(c)?),
                 // an administrator only
                 c.log().ok(),
             ))

@@ -1,0 +1,1 @@
+- **`loxli web serve`, `loxli hw status`, `loxli tui`**: a busy Miniserver sometimes answers its device status with nothing, which showed every device as missing (Home: "65 devices have problems"). loxli now asks once at a time, shares the answer for 5 seconds, asks again when it is empty, and says so when it stays empty.
