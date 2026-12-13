@@ -10,6 +10,11 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.106.0] — 2026-12-13
+
+### Added
+- **`loxli web serve`**: with `OTEL_EXPORTER_OTLP_ENDPOINT` set, it also sends metrics (request times, the assistant's turns, tokens and cost, tool times, saves, the Miniserver connection) and its warnings and errors as logs, and traces each request that changes something. `OTEL_METRICS_EXPORTER=none` and `OTEL_LOGS_EXPORTER=none` turn them off.
+
 ## [0.105.0] — 2026-12-13
 
 ### Added
