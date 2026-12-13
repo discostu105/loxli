@@ -13,6 +13,8 @@ import {
   rooms,
   state,
   temperature,
+  today,
+  onSince,
   type Activity,
   type Control,
   type Device,
@@ -22,7 +24,7 @@ import {
 import { RoomDevices } from './devices'
 import { CurveSection } from './curve'
 import { EnergyNow } from './energy'
-import { useTick } from './system'
+import { useLint, useTick } from './system'
 import { Because, Effects, SwitchedBy, Unreachable, useWays } from './why'
 import { ChangedHere, SaveEvent, useSaves } from './history'
 import { timeline, type Happened } from './saves'
@@ -125,7 +127,8 @@ function lights(house: House, room: string): string {
 /** What the Miniserver says is worth a look. */
 interface Attention {
   errors: number
-  lastError: string | null
+  /** What the errors say, most often first */
+  errorGroups: { text: string; count: number }[]
   batteries: string[]
   weak: string[]
   cpu: number | null
@@ -140,7 +143,7 @@ function looks(a: Attention | undefined): { title: string; sub?: string }[] {
   const list = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '')
   const out: { title: string; sub?: string }[] = []
   if (a.program) out.push({ title: `The program does not run: ${a.program}` })
-  if (a.errors) out.push({ title: a.errors === 1 ? '1 error in the log since yesterday' : `${a.errors} errors in the log since yesterday`, sub: a.lastError ?? undefined })
+  for (const g of a.errorGroups) out.push({ title: g.count === 1 ? 'An error in the log since yesterday' : `The same error ${g.count} times since yesterday`, sub: g.text })
   if (a.batteries.length) out.push({ title: a.batteries.length === 1 ? '1 battery is low' : `${a.batteries.length} batteries are low`, sub: list(a.batteries) })
   if (a.weak.length) out.push({ title: a.weak.length === 1 ? '1 device has a weak radio signal' : `${a.weak.length} devices have a weak radio signal`, sub: list(a.weak) })
   if (a.cpu) out.push({ title: `The Miniserver is busy: CPU ${Math.round(a.cpu)}%` })
@@ -150,17 +153,38 @@ function looks(a: Attention | undefined): { title: string; sub?: string }[] {
   return out
 }
 
-export function Home({ house }: Page) {
+/** Questions to ask the assistant, with names of this house. */
+function examples(house: House): string[] {
+  const light = house.controls.find((c) => kindOf(c) === 'light' && c.history)
+  const warm = rooms(house).find((r) => temperature(house, r.uuid))
+  return [
+    light && `Why did ${light.name} go on last?`,
+    'What uses the most power right now?',
+    warm && `How warm was ${warm.name} last night?`,
+    'Is something wrong with the Miniserver?',
+  ].filter((x): x is string => !!x)
+}
+
+export function Home({ house, ask }: Page & { ask?: (text: string) => void }) {
   const devices = useLoad<Device[]>('devices').data?.filter((d) => d.status !== 'ok')
   const tick = useTick(120_000)
   const system = looks(useLoad<Attention>('attention', tick).data)
+  const wrong = useLint().data?.filter((f) => f.severity === 'warn') ?? []
   const found = alerts(house)
   const atlas = useAtlas()
   const name = new Map(house.rooms.map((r) => [r.uuid, r.name]))
+  const day = today(house)
   return (
     <>
-      <h1>{house.name || 'Home'}</h1>
-      {found.length + (devices?.length ?? 0) + system.length > 0 && (
+      <div>
+        <h1>{house.name || 'Home'}</h1>
+        {day.mode && (
+          <p className="m">
+            {[day.mode, day.sunrise && `sunrise ${day.sunrise}`, day.sunset && `sunset ${day.sunset}`].filter(Boolean).join(' · ')}
+          </p>
+        )}
+      </div>
+      {found.length + (devices?.length ?? 0) + system.length + wrong.length > 0 && (
         <Section title="Worth a look">
           <div className="card look">
             {found.map((a) => (
@@ -184,7 +208,29 @@ export function Home({ house }: Page) {
               />
             )}
             {system.map((l) => (
-              <Row key={l.title} to="/system" lead={<Icon name="look" />} title={l.title} sub={l.sub} />
+              <Row key={l.title + l.sub} to="/system" lead={<Icon name="look" />} title={l.title} sub={l.sub} />
+            ))}
+            {wrong.length > 0 && (
+              <Row
+                to="/system"
+                lead={<Icon name="look" />}
+                title={wrong.length === 1 ? '1 thing in the program looks wrong' : `${wrong.length} things in the program look wrong`}
+                sub={wrong
+                  .slice(0, 3)
+                  .map((f) => f.title)
+                  .join(', ')}
+              />
+            )}
+          </div>
+        </Section>
+      )}
+      {ask && (
+        <Section title="Ask">
+          <div className="chips asks">
+            {examples(house).map((q) => (
+              <button key={q} className="chip" onClick={() => ask(q)}>
+                {q}
+              </button>
             ))}
           </div>
         </Section>
@@ -293,6 +339,7 @@ export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: 
   const room = house.rooms.find((r) => r.uuid === c.room)
   const kind = kindOf(c)
   const last = activity.data?.[0]
+  const since = (kind === 'light' || kind === 'switch') && isOn(c, house.values) && activity.data ? onSince(activity.data) : undefined
   return (
     <>
       <div>
@@ -319,7 +366,7 @@ export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: 
         )}
         <div>
           <b>{state(c, house.values) || 'No value'}</b>
-          {last && <span className="m">Last event {when(last.ts)}</span>}
+          {since !== undefined ? <span className="m">On since {when(since)}</span> : last && <span className="m">Last event {when(last.ts)}</span>}
         </div>
       </div>
       <Unreachable why={why.data} />

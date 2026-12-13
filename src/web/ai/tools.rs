@@ -55,7 +55,7 @@ pub struct Tool {
 pub const TOOLS: &[Tool] = &[
     Tool {
         name: "house",
-        about: "Find things in the house by name or room, with what they do now. Without arguments: the rooms.",
+        about: "Find things in the house by name or room, with what they do now. Without arguments: the rooms, the operating mode, sunrise and sunset.",
         args: || {
             json!({
                 "find": {"type": "string", "description": "Words of the name, as the app calls it"},
@@ -129,6 +129,13 @@ pub const TOOLS: &[Tool] = &[
         args: || json!({}),
         required: &[],
         run: ask::health,
+    },
+    Tool {
+        name: "energy",
+        about: "Where the power goes now: what the house uses, solar, grid and battery, and the meters that use the most.",
+        args: || json!({}),
+        required: &[],
+        run: ask::energy,
     },
     Tool {
         name: "search",
@@ -838,6 +845,7 @@ fn house(t: &mut Turn, v: Value) -> Result<Answer> {
             let n = t.controls().filter(|c| c["room"] == r["uuid"]).count();
             let _ = writeln!(out, "{}: {n} things", text(&r["name"]));
         }
+        out.push_str(&ask::today(&t.house));
         return answer("Looked at the house", t.safe(&out));
     }
     let words: Vec<&str> = find.split_whitespace().collect();

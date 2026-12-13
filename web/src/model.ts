@@ -34,6 +34,10 @@ export interface House {
   online: boolean
   /** After a save */
   restarting?: boolean
+  /** The states of the house itself, by name: their uuids */
+  globals?: { operatingMode?: string; sunrise?: string; sunset?: string }
+  /** Operating modes by number */
+  modes?: Record<string, string>
 }
 
 export interface Activity {
@@ -323,3 +327,29 @@ export const fold = (s: string) =>
     .replace(/ß/g, 'ss')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
+
+/** The operating mode, and sunrise and sunset as `07:45`. */
+export function today(h: House): { mode?: string; sunrise?: string; sunset?: string } {
+  const value = (key: 'operatingMode' | 'sunrise' | 'sunset') => {
+    const uuid = h.globals?.[key]
+    const v = uuid === undefined ? undefined : h.values[uuid]
+    return typeof v === 'number' ? v : undefined
+  }
+  const hm = (m: number | undefined) =>
+    m === undefined ? undefined : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`
+  const mode = value('operatingMode')
+  return { mode: mode === undefined ? undefined : h.modes?.[String(Math.round(mode))], sunrise: hm(value('sunrise')), sunset: hm(value('sunset')) }
+}
+
+/** An event that switched something off, in the Miniserver's words. */
+const OFF = /abgeschaltet|ausgeschaltet|\boff\b|'aus'|"aus"/i
+
+/** Since when a control that is on now is on: the event after it was last
+ * switched off. `undefined` when the events do not go back that far.
+ * `acts` are newest first. */
+export function onSince(acts: Activity[]): number | undefined {
+  for (let i = 0; i < acts.length; i++) {
+    if (OFF.test(acts[i].what)) return i > 0 ? acts[i - 1].ts : undefined
+  }
+  return undefined
+}

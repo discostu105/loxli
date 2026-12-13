@@ -28,6 +28,8 @@ To answer a question, look before you answer, and say what you found, not how:
 - What happened: `activity` for what switched and why, `log` for the Miniserver's own messages (restarts, errors, devices offline), `saves` for what was changed in the program and when.
 - How a value went over time, such as a temperature last night: `curve`.
 - Whether the Miniserver and its devices are well: `health`.
+- Where the power goes, what uses the most now: `energy`.
+- The operating mode, sunrise and sunset: `house` without arguments.
 
 To change how the house behaves:
 

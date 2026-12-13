@@ -367,3 +367,91 @@ pub fn read_buslan(client: &LoxClient) -> Result<BusLan> {
     }
     Ok(BusLan { counters })
 }
+
+// ── Grouping the log ────────────────────────────────────────────────────────
+
+/// Lines of the log that say the same, apart from numbers and times.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LogGroup {
+    pub level: LogLevel,
+    /// The newest line
+    pub text: String,
+    pub count: usize,
+    pub first: String,
+    pub last: String,
+}
+
+/// What lines of one group have in common: the text without its numbers.
+fn shape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut digits = false;
+    for c in text.chars() {
+        if c.is_ascii_digit() {
+            if !digits {
+                out.push('#');
+            }
+            digits = true;
+        } else {
+            digits = false;
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The lines grouped by what they say, the group with the newest line first.
+/// `lines` are oldest first, as [`parse_log`] gives them.
+pub fn group_log<'a>(lines: impl IntoIterator<Item = &'a LogLine>) -> Vec<LogGroup> {
+    let mut groups: Vec<LogGroup> = Vec::new();
+    let mut at: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for l in lines {
+        let key = shape(&l.text);
+        match at.get(&key) {
+            Some(&i) => {
+                let g = &mut groups[i];
+                g.count += 1;
+                g.text.clone_from(&l.text);
+                g.last.clone_from(&l.time);
+                g.level = g.level.max(l.level);
+            }
+            None => {
+                at.insert(key, groups.len());
+                groups.push(LogGroup {
+                    level: l.level,
+                    text: l.text.clone(),
+                    count: 1,
+                    first: l.time.clone(),
+                    last: l.time.clone(),
+                });
+            }
+        }
+    }
+    groups.sort_by(|a, b| b.last.cmp(&a.last));
+    groups
+}
+
+#[cfg(test)]
+mod group_tests {
+    use super::*;
+
+    #[test]
+    fn lines_that_differ_in_numbers_are_one_group() {
+        let log = "2026-12-12 19:46:38.509;Authentication Error by User 'airwin' from IP (192.168.1.76), command 'dev/sys/getjwt'\n\
+                   2026-12-12 19:50:00.000;Program started\n\
+                   2026-12-12 20:39:32.069;Authentication Error by User 'airwin' from IP (192.168.1.77), command 'dev/sys/getjwt'\n\
+                   2026-12-12 20:39:33.000;Login locked: user 'airwin' for 120 s\n\
+                   2026-12-12 20:41:00.000;Login locked: user 'airwin' for 60 s\n";
+        let lines = parse_log(log.as_bytes(), 100);
+        let g = group_log(&lines);
+        assert_eq!(g.len(), 3);
+        assert_eq!(g[0].text, "Login locked: user 'airwin' for 60 s");
+        assert_eq!(
+            (g[0].count, g[0].first.as_str()),
+            (2, "2026-12-12 20:39:33.000")
+        );
+        assert_eq!(g[1].count, 2);
+        assert_eq!(g[1].level, LogLevel::Error);
+        assert!(g[1].text.contains("192.168.1.77"));
+        assert_eq!(g[2].text, "Program started");
+    }
+}

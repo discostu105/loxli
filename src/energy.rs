@@ -660,6 +660,20 @@ pub fn top_meters(
     Ok((rank(out, top), total))
 }
 
+/// Where the power goes now: the flow (an error when the house has none),
+/// the `top` meters by power, and how many meters there are.
+#[cfg(feature = "web")]
+pub fn now(
+    st: &Value,
+    top: usize,
+    fetch: impl Fn(&str) -> AllValues,
+) -> (Result<FlowReport>, Vec<MeterPower>, usize) {
+    let flow = report(st, &load_overrides(), &fetch);
+    let meters = meters_of(st);
+    let count = meters.len();
+    (flow, rank(meter_powers(st, meters, &fetch), top), count)
+}
+
 /// The meters of a structure: (uuid, name, room), in no order.
 #[cfg(feature = "web")]
 pub fn meters_of(st: &Value) -> Vec<(String, String, Option<String>)> {

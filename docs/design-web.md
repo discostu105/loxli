@@ -72,8 +72,8 @@ them: to try a mood, or when somebody asks the assistant.
 In this order. When a step is done, remove it here and describe it in the [guide](guides/web.md). When plans change,
 change them here.
 
-1. **What looks wrong.** Home points out mistakes in the program: a key that does nothing, a blind that opens two
-   minutes before it closes.
+1. **What looks wrong, beyond the wiring.** System lists what `loxli config lint` finds. Still missing: what only a
+   look at the day shows, such as a blind that opens two minutes before it closes.
 2. **Go back in time.** Watch the house as it was at 14:10. This needs recorded values, not only activity.
 3. **Suggestions.** A quiet list, such as "this motion sensor has not seen anything for 12 days". No notifications,
    and no changes that nobody asked for. This needs a few weeks of recorded activity.
@@ -81,9 +81,7 @@ change them here.
 
 Small things, whenever they fit:
 
-- Examples for the assistant on Home
-- "On since 21:14" at a light
-- Operating modes
+- Switch the operating mode (Home shows it; switching it is for the Loxone app for now)
 - On Logic: compare before and after with a slider, and change the values of a block
 - Logic and source next to each other on wide screens
 

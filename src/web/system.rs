@@ -29,6 +29,8 @@ const CPU_HIGH: f64 = 85.0;
 const HEAP_HIGH: f64 = 90.0;
 const CLOCK_OFF: f64 = 60.0;
 const BATTERY_LOW: u32 = 20;
+/// Kinds of errors Home names
+const ERROR_GROUPS: usize = 2;
 
 /// What changes slowly, or costs many requests: the full diagnostics, the
 /// devices, and the bus and LAN counters.
@@ -115,6 +117,8 @@ pub struct LogQuery {
     find: Option<String>,
     /// `warning`: warnings and errors only
     level: Option<String>,
+    /// Lines that say the same as one
+    group: Option<bool>,
 }
 
 pub async fn get_log(State(app): S, Query(q): Query<LogQuery>) -> Api {
@@ -135,11 +139,14 @@ pub async fn get_log(State(app): S, Query(q): Query<LogQuery>) -> Api {
             words.iter().all(|w| t.contains(w))
         })
         .collect();
-    Ok(Json(json!({
-        "lines": fit.iter().take(LOG_SHOWN).collect::<Vec<_>>(),
-        "found": fit.len(),
-        "read": all.len(),
-    })))
+    let mut v = json!({"found": fit.len(), "read": all.len()});
+    if q.group == Some(true) {
+        let groups = health::group_log(fit.iter().rev().copied());
+        v["groups"] = json!(groups.iter().take(LOG_SHOWN).collect::<Vec<_>>());
+    } else {
+        v["lines"] = json!(fit.iter().take(LOG_SHOWN).collect::<Vec<_>>());
+    }
+    Ok(Json(v))
 }
 
 /// What Home points out about the Miniserver. Devices that are offline come
@@ -178,10 +185,14 @@ pub async fn get_attention(State(app): S) -> Api {
             .map(|d| d.name.as_str())
             .collect()
     };
+    // what they say, most often first
+    let mut groups = health::group_log(&errors);
+    groups.sort_by_key(|a| std::cmp::Reverse(a.count));
+    groups.truncate(ERROR_GROUPS);
     let d = diag.as_ref();
     let v = json!({
         "errors": errors.len(),
-        "lastError": errors.last().map(|l| &l.text),
+        "errorGroups": groups,
         "batteries": names(&|d| d.battery.is_some_and(|b| b < BATTERY_LOW)),
         "weak": names(&|d| d.signal.is_some_and(|q| q <= 1)),
         "cpu": d.and_then(|d| d.cpu).filter(|c| *c > CPU_HIGH),
@@ -233,20 +244,54 @@ pub async fn get_curve(
 
 pub async fn get_energy(State(app): S) -> Api {
     let st = app.hub.house().structure.clone();
-    let v = app
+    let (flow, top, count) = app
         .hub
         .with_client(move |c| {
-            let fetch = |u: &str| energy::parse_all(&c.get_all(u).unwrap_or_default());
-            let flow = energy::report(&st, &energy::load_overrides(), fetch);
-            let meters = energy::meters_of(&st);
-            let count = meters.len();
-            let top = energy::rank(energy::meter_powers(&st, meters, fetch), TOP_METERS);
-            Ok(json!({
-                "flow": flow.as_ref().ok(),
-                "top": top,
-                "meters": count,
+            Ok(energy::now(&st, TOP_METERS, |u| {
+                energy::parse_all(&c.get_all(u).unwrap_or_default())
             }))
         })
         .await?;
-    Ok(Json(v))
+    Ok(Json(
+        json!({"flow": flow.ok(), "top": top, "meters": count}),
+    ))
+}
+
+/// What looks wrong in the program that runs: logic that switches nothing,
+/// a motor that cannot move, references to what is gone, inputs nobody
+/// reads, names that are there twice in a room.
+pub async fn get_lint(State(app): S) -> Api {
+    let found = super::of_program(&app, |now, _| {
+        let logic = crate::logic::Logic::parse(&now.to_bytes())?;
+        Ok(lint(&logic))
+    })
+    .await?;
+    Ok(Json(json!(found)))
+}
+
+fn lint(logic: &crate::logic::Logic) -> Vec<Value> {
+    (logic.lint().into_iter())
+        .map(|f| {
+            let b = logic.block_ref(&f.block, None);
+            let what = match f.kind {
+                "dead-logic" => format!("{} gets signals but switches nothing", b.title),
+                "broken-ref" => format!("{} points to something that no longer exists", b.title),
+                "unused-input" => format!("{}: a virtual input that nothing uses", b.title),
+                "unused-ref" if b.typ == "InputRef" => {
+                    format!("{}: placed on a page, wired to nothing", b.title)
+                }
+                "unused-ref" => format!("{}: placed on a page, nothing drives it", b.title),
+                _ => f.message.clone(),
+            };
+            json!({
+                "kind": f.kind,
+                "severity": f.severity,
+                "block": f.block,
+                "title": b.title,
+                "type": b.typ,
+                "room": b.room,
+                "what": what,
+            })
+        })
+        .collect()
 }
