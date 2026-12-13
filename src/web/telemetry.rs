@@ -126,6 +126,15 @@ pub fn log(severity: Severity, text: &str) {
     send(severity, text);
 }
 
+/// Print `what: detail` to stderr, and send it as a log record. Without
+/// content the record says `what` only: `detail` may quote the source or
+/// another service.
+pub fn report(severity: Severity, what: &str, detail: &str) {
+    let text = format!("{what}: {detail}");
+    eprintln!("{text}");
+    send(severity, if content() { &text } else { what });
+}
+
 /// Send a log record only.
 pub fn send(severity: Severity, text: &str) {
     let Some(logger) = LOGGER.get() else { return };
@@ -148,14 +157,7 @@ macro_rules! log_warn {
     };
 }
 
-/// `eprintln!`, and a log record of severity ERROR.
-macro_rules! log_error {
-    ($($t:tt)*) => {
-        $crate::web::telemetry::log(opentelemetry::logs::Severity::Error, &format!($($t)*))
-    };
-}
-
-pub(crate) use {log_error, log_warn};
+pub(crate) use log_warn;
 
 pub struct Metrics {
     pub http_duration: Histogram<f64>,

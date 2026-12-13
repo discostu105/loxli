@@ -605,6 +605,8 @@ impl Hub {
                 pause.clone(),
                 move || {
                     let _ = connected.set(std::time::Instant::now());
+                    let info = opentelemetry::logs::Severity::Info;
+                    super::telemetry::send(info, "loxli web: connected to the Miniserver");
                     live.set_online(true)
                 },
                 move |batch| {

@@ -592,15 +592,8 @@ async fn work(app: Arc<App>, chat: String, seen: Seen, mut stopped: oneshot::Rec
         // not a problem
         Err((Status::Stopped, _)) => span.set("stopped", true),
         Err((_, why)) => {
-            // the reason may quote the AI service: sent only with content
-            let text = format!("loxli web: the assistant failed: {why}");
-            eprintln!("{text}");
-            let sent = if telemetry::content() {
-                text.as_str()
-            } else {
-                "loxli web: the assistant failed"
-            };
-            telemetry::send(opentelemetry::logs::Severity::Error, sent);
+            let failed = "loxli web: the assistant failed";
+            telemetry::report(opentelemetry::logs::Severity::Error, failed, why);
             span.failed("assistant failed", why);
         }
     }

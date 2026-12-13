@@ -31,6 +31,7 @@ mod sun;
 mod switches;
 mod system;
 mod telemetry;
+use opentelemetry::logs::Severity;
 mod tiles;
 mod trace;
 mod tryout;
@@ -202,6 +203,10 @@ pub fn cmd_web(ctx: &RunContext, action: WebCmd) -> Result<()> {
         } else if !ctx.quiet {
             println!("▶  loxli web on {url}");
         }
+        telemetry::send(
+            Severity::Info,
+            &format!("loxli web {} started", env!("CARGO_PKG_VERSION")),
+        );
         tokio::spawn(app.hub.clone().follow());
         // Pages keep their event stream open, so a graceful shutdown would
         // wait for them.
@@ -1371,12 +1376,16 @@ fn start_save(
             Ok(saved) => {
                 span.ok();
                 if let Some(w) = &saved.warning {
-                    telemetry::log_warn!("loxli web: saved, but: {w}");
+                    telemetry::report(Severity::Warn, "loxli web: saved, but", w);
                     span.event("warning");
                 }
             }
             Err(e) => {
-                telemetry::log_error!("loxli web: the save failed: {e:#}");
+                telemetry::report(
+                    Severity::Error,
+                    "loxli web: the save failed",
+                    &format!("{e:#}"),
+                );
                 span.failed("save failed", &format!("{e:#}"));
             }
         }
