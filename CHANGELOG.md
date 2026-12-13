@@ -10,6 +10,14 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.105.0] — 2026-12-13
+
+### Added
+- **`loxli web serve`**: a room shows the day of its temperature, humidity and CO₂ sensors as small curves, one under the other, with earlier days a tap away.
+
+### Fixed
+- **`loxli web serve`, `loxli hw status`, `loxli tui`**: a busy Miniserver sometimes answers its device status with nothing, which showed every device as missing (Home: "65 devices have problems"). loxli now asks once at a time, shares the answer for 5 seconds, asks again when it is empty, and says so when it stays empty.
+
 ## [0.104.0] — 2026-12-13
 
 ### Added

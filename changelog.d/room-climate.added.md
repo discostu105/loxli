@@ -1,1 +1,0 @@
-- **`loxli web serve`**: a room shows the day of its temperature, humidity and CO₂ sensors as small curves, one under the other, with earlier days a tap away.
