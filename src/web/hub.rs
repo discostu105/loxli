@@ -519,7 +519,7 @@ impl Hub {
                 }
                 Err(e) => {
                     if loxone_client::client::verbose() > 0 {
-                        eprintln!("history of {uuid}: {e:#}");
+                        super::telemetry::log_warn!("history of {uuid}: {e:#}");
                     }
                 }
             }
@@ -592,7 +592,7 @@ impl Hub {
             if let Err(e) = self.refresh_house().await
                 && attempt <= 1
             {
-                eprintln!("loxli web: {e:#}");
+                super::telemetry::log_warn!("loxli web: {e:#}");
             }
             let hub = self.clone();
             let live = self.clone();
@@ -605,9 +605,12 @@ impl Hub {
                 pause.clone(),
                 move || {
                     let _ = connected.set(std::time::Instant::now());
+                    let info = opentelemetry::logs::Severity::Info;
+                    super::telemetry::send(info, "loxli web: connected to the Miniserver");
                     live.set_online(true)
                 },
                 move |batch| {
+                    (super::telemetry::metrics().updates).add(batch.len() as u64, &[]);
                     let changed = hub.apply(batch);
                     if up.get().is_some_and(|t| t.elapsed() > REST) {
                         for c in changed {
@@ -625,10 +628,15 @@ impl Hub {
             } else {
                 attempt + 1
             };
+            super::telemetry::metrics().disconnects.add(1, &[]);
             if attempt == 1 {
                 match res {
-                    Err(e) => eprintln!("loxli web: connection lost: {e}"),
-                    Ok(()) => eprintln!("loxli web: the Miniserver closed the connection"),
+                    Err(e) => super::telemetry::log_warn!("loxli web: connection lost: {e}"),
+                    Ok(()) => {
+                        super::telemetry::log_warn!(
+                            "loxli web: the Miniserver closed the connection"
+                        )
+                    }
                 }
             }
             tokio::time::sleep(Duration::from_secs((1u64 << (attempt - 1).min(5)).min(30))).await;
@@ -653,7 +661,7 @@ impl Hub {
                 }
                 _ = save.tick() => {
                     if let Err(e) = self.save() && !std::mem::replace(&mut failed, true) {
-                        eprintln!("loxli web: cannot save the activity: {e}");
+                        super::telemetry::log_warn!("loxli web: cannot save the activity: {e}");
                     }
                 }
                 Some(first) = touched.recv() => {

@@ -30,6 +30,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
+use super::telemetry::{self, metrics, took};
 use super::trace::Span;
 use super::workspace::{Compiled, Draft, Edit, Workspace};
 use super::{
@@ -133,7 +134,7 @@ impl Assistant {
             return;
         };
         if let Err(e) = store::save(&self.dir, &c) {
-            eprintln!("loxli web: {e:#}");
+            telemetry::log_warn!("loxli web: {e:#}");
         }
     }
 }
@@ -534,6 +535,7 @@ async fn work(app: Arc<App>, chat: String, seen: Seen, mut stopped: oneshot::Rec
     let Some(ai) = &app.ai else { return };
     let span = app.trace.start("agent.turn", "AGENT");
     span.set("session.id", chat.clone());
+    let started = Instant::now();
     let at_once = seen.at_once;
     let tally = Arc::new(Tally::default());
     let mut thinking = tokio::spawn(think(
@@ -571,6 +573,16 @@ async fn work(app: Arc<App>, chat: String, seen: Seen, mut stopped: oneshot::Rec
         }
         Ok(change)
     });
+    let outcome = match &end {
+        Ok(_) => "done",
+        Err((Status::Stopped, _)) => "stopped",
+        Err(_) => "failed",
+    };
+    took(
+        &metrics().turns,
+        started,
+        &[opentelemetry::KeyValue::new("outcome", outcome)],
+    );
     match &end {
         Ok(change) => {
             span.ok();
@@ -580,7 +592,8 @@ async fn work(app: Arc<App>, chat: String, seen: Seen, mut stopped: oneshot::Rec
         // not a problem
         Err((Status::Stopped, _)) => span.set("stopped", true),
         Err((_, why)) => {
-            eprintln!("loxli web: the assistant failed: {why}");
+            let failed = "loxli web: the assistant failed";
+            telemetry::report(opentelemetry::logs::Severity::Error, failed, why);
             span.failed("assistant failed", why);
         }
     }
@@ -769,12 +782,29 @@ async fn think(app: Arc<App>, chat: String, seen: Seen, span: Span, tally: Arc<T
                 s.set("session.id", chat.clone());
                 s.input(&call.args);
                 let id = call.id.clone();
+                let tool = if tools::known(&call.name) {
+                    call.name.clone()
+                } else {
+                    "unknown".into()
+                };
+                let started = Instant::now();
                 let (t, result) = off(move || {
                     let result = tools::run(&mut turn, &call.name, &call.args);
                     Ok((turn, result))
                 })
                 .await?;
                 turn = t;
+                took(
+                    &metrics().tool_duration,
+                    started,
+                    &[
+                        opentelemetry::KeyValue::new("tool.name", tool),
+                        opentelemetry::KeyValue::new(
+                            "outcome",
+                            if result.is_ok() { "ok" } else { "failed" },
+                        ),
+                    ],
+                );
                 let text = match result {
                     Ok(a) => {
                         ai.update(&app, &chat, |m| step(&mut m.parts, a.step));

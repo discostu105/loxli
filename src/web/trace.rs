@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result};
-use opentelemetry::trace::{Status, TraceContextExt, Tracer as _, TracerProvider as _};
+use opentelemetry::trace::{SpanKind, Status, TraceContextExt, Tracer as _, TracerProvider as _};
 use opentelemetry::{Context, Key, KeyValue, Value};
 use opentelemetry_otlp::{Protocol, WithExportConfig};
 use opentelemetry_sdk::Resource;
@@ -39,11 +39,7 @@ pub struct Tracing {
 impl Tracing {
     /// Set up with the `OTEL_*` variables. Without an endpoint, it does nothing.
     pub fn new(content: bool) -> Result<Tracing> {
-        let var = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-        let off = var("OTEL_SDK_DISABLED").is_some_and(|v| v.eq_ignore_ascii_case("true"))
-            || var("OTEL_TRACES_EXPORTER").is_some_and(|v| v == "none");
-        let to = var("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT").or(var("OTEL_EXPORTER_OTLP_ENDPOINT"));
-        if off || to.is_none() {
+        if !super::telemetry::wanted("TRACES") {
             return Ok(Tracing::default());
         }
         crate::util::install_tls_provider();
@@ -60,15 +56,8 @@ impl Tracing {
                     .build(),
             )
             .build();
-        let name = Key::new("service.name");
-        let mut resource = Resource::builder();
-        if (Resource::builder().build().get(&name))
-            .is_none_or(|n| n.as_str().starts_with("unknown_service"))
-        {
-            resource = resource.with_service_name("lox-web");
-        }
         let provider = SdkTracerProvider::builder()
-            .with_resource(resource.build())
+            .with_resource(super::telemetry::resource())
             .with_span_processor(batch);
         Ok(Tracing::with(provider, content))
     }
@@ -89,6 +78,23 @@ impl Tracing {
             content: self.content,
         }
         .child(name, kind)
+    }
+
+    /// A request to the server, a trace of its own. Not one of OpenInference's kinds.
+    pub fn request(&self, name: String) -> Span {
+        let mut s = Span {
+            cx: Context::new(),
+            tracer: self.provider.as_ref().map(|p| p.tracer("loxli")),
+            content: self.content,
+        };
+        if let Some(t) = &s.tracer {
+            let span = t
+                .span_builder(name)
+                .with_kind(SpanKind::Server)
+                .start_with_context(t, &s.cx);
+            s.cx = s.cx.with_span(span);
+        }
+        s
     }
 
     /// Send what is left. Blocks.

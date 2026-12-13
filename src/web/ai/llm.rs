@@ -1,12 +1,14 @@
 //! Asks a language model over an OpenAI-compatible API, with the answer
 //! streamed.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
+use opentelemetry::KeyValue;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::super::telemetry::{metrics, took};
 use super::super::trace::Span;
 
 /// How long the service may say nothing.
@@ -208,11 +210,14 @@ impl Client {
         mut text: impl FnMut(&str),
     ) -> Result<Reply, Trouble> {
         span.model(&self.settings.model);
+        let model = [KeyValue::new("llm.model_name", self.settings.model.clone())];
+        let started = Instant::now();
         let mut first = true;
         let reply = self
             .stream(messages, tools, |t| {
                 if std::mem::take(&mut first) {
                     span.event("First text");
+                    took(&metrics().llm_ttft, started, &model);
                 }
                 text(t)
             })
@@ -221,6 +226,20 @@ impl Client {
             Ok(r) => {
                 if let Some(u) = &r.usage {
                     let (read, written) = u.cached();
+                    let m = metrics();
+                    for (kind, n) in [
+                        ("input", u.prompt_tokens),
+                        ("output", u.completion_tokens),
+                        ("cache_read", read),
+                        ("cache_write", written),
+                    ] {
+                        let mut a = model.to_vec();
+                        a.push(KeyValue::new("type", kind));
+                        m.llm_tokens.add(n, &a);
+                    }
+                    if let Some(c) = u.cost() {
+                        m.llm_cost.add(c, &model);
+                    }
                     span.count("llm.token_count.prompt", u.prompt_tokens);
                     span.count("llm.token_count.completion", u.completion_tokens);
                     span.count("llm.token_count.prompt_details.cache_read", read);
@@ -232,7 +251,10 @@ impl Client {
                 span.count("llm.token_count.total", r.tokens);
                 span.ok();
             }
-            Err(t) => span.failed("AI service", &t.text),
+            Err(t) => {
+                metrics().llm_errors.add(1, &model);
+                span.failed("AI service", &t.text)
+            }
         }
         reply
     }

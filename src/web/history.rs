@@ -67,7 +67,7 @@ impl History {
             .map_or(Ok(()), loxone_client::private_file::create_dir_all)
             .and_then(|()| loxone_client::private_file::write(&self.file, lines.as_bytes()));
         if let Err(e) = stored {
-            eprintln!("loxli web: cannot write {}: {e}", self.file.display());
+            super::telemetry::log_warn!("loxli web: cannot write {}: {e}", self.file.display());
         }
     }
 

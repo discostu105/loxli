@@ -528,6 +528,22 @@ async fn a_run_is_traced() {
 }
 
 #[tokio::test]
+async fn changes_are_traced_by_their_route() {
+    use opentelemetry::trace::SpanKind;
+    let spans = Spans::default();
+    let a = spans.house(false, SOURCE, vec![text("Hallo.")]).await;
+    let (chat, _) = a.run("Hallo").await;
+    a.h.get(&format!("ai/chats/{chat}")).await;
+    let post = &spans.all("POST /api/ai/chats")[0];
+    assert_eq!(post.span_kind, SpanKind::Server);
+    assert_eq!(attribute(post, "http.route"), "/api/ai/chats");
+    assert_eq!(attribute(post, "http.response.status_code"), "200");
+    assert!(attribute(post, "openinference.span.kind").is_empty());
+    // the pages read all the time: no spans
+    assert!(spans.all("GET /api/ai/chats/{id}").is_empty());
+}
+
+#[tokio::test]
 async fn traces_without_content_say_nothing() {
     let spans = Spans::default();
     let a = spans.house(false, SOURCE, wish()).await;

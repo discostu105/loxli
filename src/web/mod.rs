@@ -30,6 +30,8 @@ mod source;
 mod sun;
 mod switches;
 mod system;
+mod telemetry;
+use opentelemetry::logs::Severity;
 mod tiles;
 mod trace;
 mod tryout;
@@ -117,7 +119,7 @@ pub enum WebCmd {
         /// Language model that understands speech, to speak to the assistant
         #[arg(long, env = "LOX_WEB_AI_SPEECH_MODEL", value_name = "MODEL")]
         ai_speech_model: Option<String>,
-        /// Traces also hold what you and the assistant say. OTEL_EXPORTER_OTLP_ENDPOINT turns traces on
+        /// Traces and logs also hold what you and the assistant say. OTEL_EXPORTER_OTLP_ENDPOINT sends traces, metrics and logs
         #[arg(long, env = "LOX_WEB_TRACE_CONTENT")]
         trace_content: bool,
     },
@@ -162,6 +164,7 @@ pub fn cmd_web(ctx: &RunContext, action: WebCmd) -> Result<()> {
             Ok(f)
         })
         .transpose()?;
+    let telemetry = telemetry::Telemetry::new(trace_content)?;
     let cfg = Config::load()?;
     let mut client = cfg.client()?;
     let structure = client.get_structure()?.clone();
@@ -200,6 +203,10 @@ pub fn cmd_web(ctx: &RunContext, action: WebCmd) -> Result<()> {
         } else if !ctx.quiet {
             println!("▶  loxli web on {url}");
         }
+        telemetry::send(
+            Severity::Info,
+            &format!("loxli web {} started", env!("CARGO_PKG_VERSION")),
+        );
         tokio::spawn(app.hub.clone().follow());
         // Pages keep their event stream open, so a graceful shutdown would
         // wait for them.
@@ -211,6 +218,7 @@ pub fn cmd_web(ctx: &RunContext, action: WebCmd) -> Result<()> {
         app.hub.save().context("Cannot save the activity")
     });
     app.trace.close();
+    telemetry.close();
     end
 }
 
@@ -337,6 +345,10 @@ fn router(app: Arc<App>) -> Router {
         .nest("/api", api)
         .fallback(asset)
         .layer(middleware::from_fn_with_state(app.clone(), guard))
+        .layer(middleware::from_fn_with_state(
+            app.clone(),
+            telemetry::observe,
+        ))
         .with_state(app)
 }
 
@@ -373,12 +385,12 @@ impl Login {
     fn open(password: String, file: PathBuf) -> Login {
         let sessions = match std::fs::read(&file) {
             Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|e| {
-                eprintln!("Cannot read {}, log in again: {e}", file.display());
+                telemetry::log_warn!("Cannot read {}, log in again: {e}", file.display());
                 HashMap::new()
             }),
             Err(e) => {
                 if e.kind() != std::io::ErrorKind::NotFound {
-                    eprintln!("Cannot read {}, log in again: {e}", file.display());
+                    telemetry::log_warn!("Cannot read {}, log in again: {e}", file.display());
                 }
                 HashMap::new()
             }
@@ -412,7 +424,7 @@ impl Login {
         };
         // the session still lasts until a restart
         if let Err(e) = saved() {
-            eprintln!("Cannot save the login to {}: {e:#}", self.file.display());
+            telemetry::log_warn!("Cannot save the login to {}: {e:#}", self.file.display());
         }
     }
 
@@ -1289,6 +1301,7 @@ fn start_save(
     }
     let span = app.trace.start("save", "CHAIN");
     span.count("files", draft.files.len() as u64);
+    let started = std::time::Instant::now();
     let running = |step: &str| Saving {
         running: true,
         step: step.into(),
@@ -1363,16 +1376,26 @@ fn start_save(
             Ok(saved) => {
                 span.ok();
                 if let Some(w) = &saved.warning {
-                    eprintln!("loxli web: saved, but: {w}");
+                    telemetry::report(Severity::Warn, "loxli web: saved, but", w);
                     span.event("warning");
                 }
             }
             Err(e) => {
-                eprintln!("loxli web: the save failed: {e:#}");
+                telemetry::report(
+                    Severity::Error,
+                    "loxli web: the save failed",
+                    &format!("{e:#}"),
+                );
                 span.failed("save failed", &format!("{e:#}"));
             }
         }
         span.end();
+        let outcome = if done.is_ok() { "ok" } else { "failed" };
+        telemetry::took(
+            &telemetry::metrics().saves,
+            started,
+            &[opentelemetry::KeyValue::new("outcome", outcome)],
+        );
         let end = match done {
             Ok(saved) => Saving {
                 step: "Saved".into(),
