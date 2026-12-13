@@ -699,3 +699,9 @@ h3.lab { margin-bottom: 8px; }
 .card .more { display: block; width: 100%; padding: 11px 15px; text-align: left; color: var(--accink); font-size: 14px; border-top: 1px solid var(--edge); }
 .asks { flex-wrap: wrap; margin: 0; padding: 0; overflow: visible; }
 .asks .chip { text-align: left; }
+.crv.sm svg { height: 80px; }
+.rcl { padding: 4px 15px; display: grid; grid-template-columns: minmax(0, 1fr); }
+.rcr { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--edge); }
+.rcr:first-child { border-top: 0; }
+.rcn { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.rcn span { white-space: nowrap; font-variant-numeric: tabular-nums; }

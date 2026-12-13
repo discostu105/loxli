@@ -22,7 +22,7 @@ import {
   type Why,
 } from './model'
 import { RoomDevices } from './devices'
-import { CurveSection } from './curve'
+import { CurveSection, RoomClimate } from './curve'
 import { EnergyNow } from './energy'
 import { useLint, useTick } from './system'
 import { Because, Effects, SwitchedBy, Unreachable, useWays } from './why'
@@ -306,6 +306,7 @@ export function RoomPage({ house, fresh, draft, busy, room }: Page & { room: str
         )}
         <RoomSwitches room={r.name} draft={draft} busy={busy} />
         {group('Climate and sensors', of('climate', 'sensor'))}
+        <RoomClimate sensors={inRoom(house, room).filter((c) => c.stats && c.type === 'InfoOnlyAnalog')} />
         {group('Switches', of('switch'))}
         {!!data?.length && (
           <Section

@@ -19,7 +19,8 @@ The web UI works on phone and desktop:
 - **Home**: the operating mode, sunrise and sunset, the rooms, which lights are on, where the power goes now, and what
   needs attention: smoke, stale air, devices with problems, low batteries, errors in the Miniserver's log, mistakes in
   the program. With the assistant on, it suggests questions to ask.
-- **A room**: its lights, blinds and sensors, live, and its devices.
+- **A room**: its lights, blinds and sensors, live, and its devices. Temperature, humidity and CO₂ sensors that record
+  statistics show their day as small curves, one under the other.
 - **A control**: what it does now (a light or switch that is on says since when), what switched it last, and what else can switch it. From there you get to the key,
   automation or settings, to change them. It also lists the saves that changed it. A control that records statistics
   shows its values over a day or a month.
