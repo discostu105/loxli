@@ -1,0 +1,2 @@
+- **`loxli otel serve`**: reads `OTEL_RESOURCE_ATTRIBUTES` and `OTEL_SERVICE_NAME`, so its data can carry an environment, a revision or a Phoenix project. Without them the service is still `loxone-miniserver`.
+- **`loxli otel serve`**: sends only the Miniserver log lines written after it starts, not the whole log again on every start. `loxli otel push` still sends all of it.

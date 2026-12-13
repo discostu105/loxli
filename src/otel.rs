@@ -268,15 +268,21 @@ fn build_span_exporter(endpoint: &str, headers: &[String]) -> Result<SpanExporte
         .map_err(|e| anyhow::anyhow!("Failed to build OTLP span exporter: {}", e))
 }
 
-/// Build the OTel resource with Miniserver metadata.
+/// Build the OTel resource with Miniserver metadata, and what
+/// `OTEL_RESOURCE_ATTRIBUTES` adds. `OTEL_SERVICE_NAME` replaces
+/// `loxone-miniserver`.
 fn build_resource(cfg: &Config) -> Resource {
     let mut attrs = vec![
-        KeyValue::new("service.name", "loxone-miniserver"),
         KeyValue::new("service.version", env!("CARGO_PKG_VERSION")),
         KeyValue::new("host.name", cfg.host.clone()),
     ];
     if !cfg.serial.is_empty() {
         attrs.push(KeyValue::new("device.id", cfg.serial.clone()));
+    }
+    let named = std::env::var("OTEL_SERVICE_NAME").is_ok_and(|v| !v.trim().is_empty())
+        || std::env::var("OTEL_RESOURCE_ATTRIBUTES").is_ok_and(|v| v.contains("service.name="));
+    if !named {
+        attrs.push(KeyValue::new("service.name", "loxone-miniserver"));
     }
     Resource::builder().with_attributes(attrs).build()
 }
@@ -861,7 +867,8 @@ pub fn serve(cfg: &Config, interval: Duration, export: &Export) -> Result<()> {
             }
         };
         let mut prev = PrevValues::new();
-        let mut last_log_lines: usize = 0;
+        // Lines from before the start were sent by an earlier run: start after them.
+        let mut last_log_lines = lox.log().map_or(0, |l| l.lines().count());
         let mut last_sd_test = None;
         loop {
             // Record system & network diagnostics
@@ -1251,8 +1258,12 @@ mod tests {
             ..Default::default()
         };
         let resource = build_resource(&cfg);
-        // Resource is opaque, but we can verify it was created without panic
-        let _ = format!("{:?}", resource);
+        let get = |k: &'static str| {
+            (resource.get(&opentelemetry::Key::from_static_str(k))).map(|v| v.to_string())
+        };
+        assert_eq!(get("device.id").as_deref(), Some("SERIAL123"));
+        assert_eq!(get("host.name").as_deref(), Some("https://192.168.1.100"));
+        assert!(get("service.name").is_some());
     }
 
     #[test]
