@@ -867,7 +867,8 @@ pub fn serve(cfg: &Config, interval: Duration, export: &Export) -> Result<()> {
             }
         };
         let mut prev = PrevValues::new();
-        let mut last_log_lines: usize = 0;
+        // Lines from before the start were sent by an earlier run: start after them.
+        let mut last_log_lines = lox.log().map_or(0, |l| l.lines().count());
         let mut last_sd_test = None;
         loop {
             // Record system & network diagnostics
