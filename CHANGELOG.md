@@ -10,6 +10,11 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.104.0] — 2026-12-13
+
+### Added
+- **`loxli web serve`**: System lists what looks wrong in the program (the findings of `loxli config lint`), and Home names the ones worth a look. The log shows lines that say the same as one, with how often they came, and Home names the errors that came most often instead of only counting them. Home shows the operating mode, sunrise and sunset, and questions to ask the assistant. A light or switch that is on says since when. The assistant gets an `energy` tool, knows the operating mode, and sees in the log what repeats.
+
 ## [0.103.0] — 2026-12-12 — the web ui watches the miniserver
 
 The web UI gets a System page with the Miniserver's health, its devices and its log, curves of recorded values, and the
