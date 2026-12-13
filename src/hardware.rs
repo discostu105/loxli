@@ -10,6 +10,8 @@ use loxone_config::LoxoneDoc;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 /// A device `/data/status` lists, with the identity it carries.
 #[derive(Debug, Clone, PartialEq)]
@@ -113,7 +115,46 @@ pub fn counts(entries: &[HwEntry]) -> BTreeMap<HwStatus, usize> {
 
 /// Read `/data/status`.
 pub fn read_live(lox: &LoxClient) -> Result<Vec<LiveDevice>> {
-    Ok(parse_status(&lox.get_text("/data/status")?))
+    Ok(parse_status(&status_xml(lox)?))
+}
+
+/// Tries of [`status_xml`] when the answer is empty
+const STATUS_TRIES: usize = 4;
+const STATUS_PAUSE: Duration = Duration::from_millis(400);
+/// How long an answer of [`status_xml`] is shared
+const STATUS_FRESH: Duration = Duration::from_secs(5);
+
+/// `/data/status`. A busy Miniserver sometimes answers it with nothing at
+/// all, which would read as "no device is online": that is asked again, and
+/// is an error if it stays empty.
+pub fn status_xml(lox: &LoxClient) -> Result<String> {
+    // the Miniserver answers it with nothing while it still answers it to
+    // someone else: one at a time, and a fresh answer is shared
+    static LAST: Mutex<Option<(String, Instant, String)>> = Mutex::new(None);
+    let host = &lox.connection().host;
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((h, at, text)) = last.as_ref()
+        && h == host
+        && at.elapsed() < STATUS_FRESH
+    {
+        return Ok(text.clone());
+    }
+    let text = not_empty(|| Ok(lox.get_text("/data/status")?), STATUS_PAUSE)?;
+    *last = Some((host.clone(), Instant::now(), text.clone()));
+    Ok(text)
+}
+
+fn not_empty(mut get: impl FnMut() -> Result<String>, pause: Duration) -> Result<String> {
+    for i in 0..STATUS_TRIES {
+        let text = get()?;
+        if !text.trim().is_empty() {
+            return Ok(text);
+        }
+        if i + 1 < STATUS_TRIES {
+            std::thread::sleep(pause);
+        }
+    }
+    anyhow::bail!("The Miniserver gave an empty device status. It may be busy; try again.")
 }
 
 /// Hex digits only, upper case: `50:4F:94:…`, `28.9E.A6.…` and `504f94…` all
@@ -448,5 +489,22 @@ mod tests {
         assert_eq!(v["status"], HwStatus::NotInProgram.key());
         assert_eq!(v["type"], "Leak Sensor Air");
         assert!(v.get("program_serial").is_none());
+    }
+
+    #[test]
+    fn an_empty_status_is_asked_again() {
+        let mut answers = vec!["", " ", "<Status/>"].into_iter();
+        let got = not_empty(|| Ok(answers.next().unwrap().to_string()), Duration::ZERO);
+        assert_eq!(got.unwrap(), "<Status/>");
+        let mut n = 0;
+        let got = not_empty(
+            || {
+                n += 1;
+                Ok(String::new())
+            },
+            Duration::ZERO,
+        );
+        assert!(got.unwrap_err().to_string().contains("empty device status"));
+        assert_eq!(n, STATUS_TRIES);
     }
 }

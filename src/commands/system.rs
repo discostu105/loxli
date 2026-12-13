@@ -28,7 +28,7 @@ pub fn cmd_status(
     let lox = Config::load()?.client()?;
     let sys = lox.system_status()?;
     let check = lox.get_text("/dev/sys/check")?;
-    let status = lox.get_text("/data/status")?;
+    let status = crate::hardware::status_xml(&lox)?;
 
     let ver = sys.firmware.as_str();
     let heap_val = sys.heap_raw.as_str();
@@ -235,7 +235,7 @@ pub fn cmd_log(_ctx: &RunContext, lines: usize) -> Result<()> {
 
 pub fn cmd_time(ctx: &RunContext) -> Result<()> {
     let lox = Config::load()?.client()?;
-    let status_xml = lox.get_text("/data/status")?;
+    let status_xml = crate::hardware::status_xml(&lox)?;
     let datetime_val = xml_attr(&status_xml, "Modified").unwrap_or("?");
     let (date_val, time_val) = if datetime_val.contains(' ') {
         let mut parts = datetime_val.splitn(2, ' ');
@@ -284,7 +284,7 @@ pub fn cmd_discover(ctx: &RunContext, timeout: u64) -> Result<()> {
 
 pub fn cmd_extensions(ctx: &RunContext) -> Result<()> {
     let lox = Config::load()?.client()?;
-    let status_xml = lox.get_text("/data/status")?;
+    let status_xml = crate::hardware::status_xml(&lox)?;
 
     let mut extensions: Vec<serde_json::Value> = Vec::new();
 
@@ -446,7 +446,7 @@ pub fn cmd_extensions(ctx: &RunContext) -> Result<()> {
 
 pub fn cmd_health(ctx: &RunContext, device_type: Option<String>, problems: bool) -> Result<()> {
     let lox = Config::load()?.client()?;
-    let status_xml = lox.get_text("/data/status")?;
+    let status_xml = crate::hardware::status_xml(&lox)?;
 
     use quick_xml::Reader;
     use quick_xml::events::Event;
