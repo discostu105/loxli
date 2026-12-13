@@ -1,0 +1,1 @@
+- **`loxli otel serve`**: reads `OTEL_RESOURCE_ATTRIBUTES` and `OTEL_SERVICE_NAME`, so its data can carry an environment, a revision or a Phoenix project. Without them the service is still `loxone-miniserver`.
