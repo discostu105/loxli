@@ -236,7 +236,7 @@ pub async fn end(State(app): S, Path(id): Path<String>) -> Api {
 pub async fn stop(app: &App) {
     let mut slot = app.trying.lock().await;
     if let Err(e) = put_back(&app.hub, &mut slot).await {
-        eprintln!("loxli web: cannot put the lamps back: {e:#}");
+        super::telemetry::log_warn!("loxli web: cannot put the lamps back: {e:#}");
     }
 }
 
@@ -265,7 +265,7 @@ async fn watch(app: Arc<App>, id: String) {
         };
         let silent = t.heard.elapsed();
         if silent > GIVE_UP {
-            eprintln!("loxli web: cannot put the lamps back");
+            super::telemetry::log_warn!("loxli web: cannot put the lamps back");
             *slot = None;
             return;
         }

@@ -274,20 +274,29 @@ does not say so, is not recognized. Do not keep such a thing in the source.
 The assistant has no tool to reach another computer. A name or comment in the house that tries to give it orders can at
 worst switch something harmless, or apply a change that is not about doors, alarms, users or heating. You can undo that.
 
-### Traces
+### Traces, metrics and logs
 
 loxli can send traces of the assistant to [Arize Phoenix](https://arize.com/docs/phoenix), or to another OTLP service:
-each question, what the model and the tools did, tokens, times and errors. It also traces saves, and speech.
+each question, what the model and the tools did, tokens, times and errors. It also traces saves, speech, and each
+request that changes something.
 
 ```bash
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://phoenix.example:6006
 export OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20…
 export OTEL_RESOURCE_ATTRIBUTES=openinference.project.name=lox-web
+export OTEL_METRICS_EXPORTER=none OTEL_LOGS_EXPORTER=none   # Phoenix takes traces only
 export LOX_WEB_TRACE_CONTENT=true     # also what you and the assistant say
 ```
 
-Without `LOX_WEB_TRACE_CONTENT`, traces hold no conversations and no names from the house. With it, loxli hides in them
-what it hides from the language model. Recordings are never sent there.
+With an OpenTelemetry Collector or another service that takes all three, leave out the two `none`. loxli then also
+sends:
+
+- **Metrics:** request times by route, the assistant's turns, time to the first word, tokens and cost by model,
+  failed model calls, tool times, saves, lost connections to the Miniserver, and the state changes it sends.
+- **Logs:** the warnings and errors that loxli prints.
+
+Without `LOX_WEB_TRACE_CONTENT`, traces and logs hold no conversations and no names from the house. With it, loxli hides
+in them what it hides from the language model. Recordings are never sent there.
 
 ## What was saved
 

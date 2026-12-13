@@ -73,7 +73,7 @@ unicode-width = { version = "0.2", optional = true }
 unicode-segmentation = { version = "1", optional = true }
 libc = { version = "0.2", optional = true }
 # `loxli web serve`
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"], optional = true }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "matched-path", "query", "tokio"], optional = true }
 
 [dev-dependencies]
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-native-roots"] }

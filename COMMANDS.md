@@ -1101,7 +1101,7 @@ loxli web serve                               # http://127.0.0.1:8480, this comp
 loxli web serve --listen 0.0.0.0:8480         # for other devices; needs LOX_WEB_PASSWORD (or --password)
 loxli web serve --project ~/my-house          # show and change this project (default: lox.toml here)
 LOX_WEB_AI_KEY=… loxli web serve --ai-url URL --ai-model MODEL    # with the assistant (--ai-auth bearer: not a Bifrost gateway; --ai-speech-model MODEL: also by voice)
-OTEL_EXPORTER_OTLP_ENDPOINT=URL loxli web serve                  # traces of the assistant (--trace-content: with the conversations)
+OTEL_EXPORTER_OTLP_ENDPOINT=URL loxli web serve                  # traces, metrics and logs (--trace-content: with the conversations)
 ```
 
 ---
