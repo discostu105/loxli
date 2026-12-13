@@ -83,3 +83,13 @@ export function ticks(period: string): { x: number; label: string }[] {
   }
   return [0, 6, 12, 18].map((h) => ({ x: h / 24, label: `${String(h).padStart(2, '0')}:00` }))
 }
+
+/** Which climate sensor comes first in a room: temperature, humidity, CO2,
+ * then the rest. By the unit of its format. */
+export function climateRank(format: string | null): number {
+  const f = format ?? ''
+  if (f.includes('°')) return 0
+  if (f.includes('%%')) return 1
+  if (/ppm/i.test(f)) return 2
+  return 3
+}

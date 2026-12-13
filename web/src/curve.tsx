@@ -1,15 +1,15 @@
 import { useState, type PointerEvent } from 'react'
 import { useLoad } from './api'
-import { range, series, shift, summary, ticks, today, type CurveData, type Point } from './curves'
-import { fmt } from './model'
-import { Section, Wait } from './ui'
+import { climateRank, range, series, shift, summary, ticks, today, type CurveData, type Point } from './curves'
+import { fmt, type Control } from './model'
+import { Link, Section, Wait } from './ui'
 
 const W = 600
 const H = 170
 const TOP = 8
 
 /** A line of values over a day or a month. */
-export function Curve({ points, period, format }: { points: Point[]; period: string; format: string | null }) {
+export function Curve({ points, period, format, small }: { points: Point[]; period: string; format: string | null; small?: boolean }) {
   const [at, setAt] = useState<Point>()
   const [lo, hi] = range(points)
   const y = (v: number) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP)
@@ -24,7 +24,7 @@ export function Curve({ points, period, format }: { points: Point[]; period: str
   const time = (p: Point) => p.t.slice(period.length === 7 ? 5 : 11, 16)
   const last = points[points.length - 1]
   return (
-    <div className="crv">
+    <div className={small ? 'crv sm' : 'crv'}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" onPointerMove={near} onPointerLeave={() => setAt(undefined)} role="img" aria-label="Curve">
         {ticks(period).map((t) => (
           <line key={t.label} x1={t.x * W} x2={t.x * W} y1={TOP} y2={H} className="tk" vectorEffect="non-scaling-stroke" />
@@ -115,5 +115,54 @@ export function CurveSection({ uuid, format }: { uuid: string; format: string | 
         )}
       </div>
     </Section>
+  )
+}
+
+/** The day of the room's climate sensors, one small curve each. */
+export function RoomClimate({ sensors }: { sensors: Control[] }) {
+  const [day, setDay] = useState(today)
+  if (!sensors.length) return null
+  const sorted = [...sensors].sort((a, b) => climateRank(a.format) - climateRank(b.format) || a.name.localeCompare(b.name))
+  const label = day === today() ? 'Today' : new Date(`${day}T00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  return (
+    <Section
+      title="Climate over the day"
+      end={
+        <span className="crp">
+          <button className="ib" aria-label="Day before" onClick={() => setDay(shift(day, -1))}>
+            ‹
+          </button>
+          <b>{label}</b>
+          <button className="ib" aria-label="Day after" disabled={day >= today()} onClick={() => setDay(shift(day, 1))}>
+            ›
+          </button>
+        </span>
+      }
+    >
+      <div className="card rcl">
+        {sorted.map((c) => (
+          <SmallCurve key={c.uuid} c={c} day={day} />
+        ))}
+      </div>
+    </Section>
+  )
+}
+
+function SmallCurve({ c, day }: { c: Control; day: string }) {
+  const { data, error } = useLoad<CurveData>(`curve/${encodeURIComponent(c.uuid)}?day=${day}`, day)
+  const points = data ? series(data, 0, day) : []
+  const s = summary(points)
+  return (
+    <div className="rcr">
+      <Link to={`/control/${c.uuid}`} className="rcn">
+        <b>{c.name}</b>
+        {s && (
+          <span className="m">
+            {fmt(s.low.y, c.format)} – {fmt(s.high.y, c.format)}
+          </span>
+        )}
+      </Link>
+      {!data ? <Wait error={error} /> : !s ? <p className="m">Nothing was recorded that day.</p> : <Curve points={points} period={day} format={c.format} small />}
+    </div>
   )
 }
