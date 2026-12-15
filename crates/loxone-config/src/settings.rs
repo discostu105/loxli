@@ -240,7 +240,8 @@ pub fn system_setting(block_type: &str, name: &str) -> Option<SystemSetting> {
 }
 
 /// The order a save writes the project's attributes in (Loxone Config 17.3):
-/// where an added one goes.
+/// where an added one goes. `MfaM` (the allowed Multi-Factor Methods) is
+/// in every save from 17.3.12.11 on.
 const PROJECT_ORDER: &[&str] = &[
     "Latitude",
     "Longitude",
@@ -268,6 +269,7 @@ const PROJECT_ORDER: &[&str] = &[
     "CrashL",
     "FwMode",
     "NoPwReset",
+    "MfaM",
     "Geo",
     "NumO",
     "NumPresets",

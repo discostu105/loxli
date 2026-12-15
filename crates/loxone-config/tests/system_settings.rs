@@ -143,6 +143,35 @@ fn settings_are_written_where_a_save_writes_them() {
 }
 
 #[test]
+fn settings_go_before_the_multi_factor_methods() {
+    // A save of Loxone Config 17.3.12.11 writes `MfaM=` after `NoPwReset=`
+    // (oracle session 97).
+    let text = String::from_utf8(base().to_bytes())
+        .unwrap()
+        .replace("CrashL=\"true\" Geo=\"3\"", "MfaM=\"14\" Geo=\"3\"");
+    let saved = LoxoneDoc::parse(text.as_bytes()).unwrap();
+    let claims = "haus.AppFirewall = off\n\
+         haus.PasswordReset = off\n\
+         haus.LoxoneLog = on\n";
+    let module = Module::parse(&format!("{EXTERNS}{claims}")).unwrap();
+    let out = compile(&saved, &module, &mut Lockfile::default(), &opts()).unwrap();
+    let names = attr_names(element(&out, DOC));
+    let from = names.iter().position(|n| *n == "DeviceTelemetry").unwrap();
+    assert_eq!(
+        names[from..from + 6],
+        [
+            "DeviceTelemetry",
+            "CrashL",
+            "FwMode",
+            "NoPwReset",
+            "MfaM",
+            "Geo"
+        ]
+    );
+    assert_eq!(element(&out, DOC).attr("MfaM"), Some("14"));
+}
+
+#[test]
 fn never_updating_drops_the_switch() {
     let out = run("haus.Updates = \"never\"\n").unwrap();
     let doc = element(&out, DOC);

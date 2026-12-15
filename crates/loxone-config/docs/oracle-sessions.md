@@ -1267,6 +1267,31 @@ tick box written `v="false"`. Each was opened and saved. The facts are in
   Matter without an online status got one. `v="false"` was dropped.
 - The first open asked about an automatic backup; answering *No* opened the copy.
 
+## Loxone Config 17.3.12.11 (session 97) — passed, two findings
+
+Ran 2026-12-15 with Loxone Config 17.3.11.12 and 17.3.12.11 side by side, each on a private prefix and
+display, offline. Question: what does the newer release save differently?
+
+1. **The seven library configs**, each opened and saved by both releases, and the 17.3.11.12 save opened
+   and saved again by both.
+2. **One block of every type Lox Logic creates** (68 types, compiled onto the lighting config), opened
+   and saved by both.
+3. **The project's pane** in 17.3.12.11: *Multi-Factor Methods* ticked one by one, each state saved.
+
+- 17.3.12.11 writes `ConfigVersion="17031211"` and `ControlList Version="288"` (17.3.11.12: `283`).
+  `LxAV="88"` and the block version `V="179"` are the same in both.
+- **Finding — `MfaM=` on the project.** See *Project and Miniserver settings* in
+  [loxone-format.md](loxone-format.md). A save writes it after `NoPwReset=`, and so does a compile that
+  adds `CrashL=`, `FwMode=` or `NoPwReset=` next to it.
+- **Finding — `UnsP=` leaves a user without a password.** See *Users, groups and access
+  rights* in [loxone-format.md](loxone-format.md).
+- Nothing else differs but the UUIDs, keys and dates a save makes up. The blocks of run 2 keep the same
+  connector keys, order and `Nio=` in both releases, and the semantic diff of both saves is the same.
+- The seven plugin packages with a newer version in the add-on catalogue of 17.3.12.11 (BMW, EEBUS, Exo,
+  FIAS, HomeConnect, Husqvarna, Matter) have the same manifest as before, byte for byte.
+- In both releases a save gives an `EFM` three more connectors (`OScpwr`, `OScfppwr`, `OScfp`, `Nio` 19
+  to 22). That is 17.3, not this release.
+
 ## Block settings (sessions 43 and 44, D95) — passed, four findings
 
 Ran 2026-11-01 with Loxone Config 17.2.8.28 on a private prefix and display, offline. The base was
