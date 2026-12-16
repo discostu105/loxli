@@ -95,7 +95,8 @@ rendered inline (`<Key>2B35</Key>`).
 - `Type` — block type (`Or`, `AutoJalousie`, `VirtualIn`, …).
 - `V` — block-format version, one per document: Loxone Config writes
   every object at its release's version on save. 16.1 writes `"174"`,
-  17.0 and 17.1 write `"175"`, 17.2 writes `"178"`. Each corpus file has
+  17.0 and 17.1 write `"175"`, 17.2 writes `"178"`, 17.3 writes `"179"`
+  (17.3.11.12 and 17.3.12.11, oracle session 97). Each corpus file has
   exactly one `V` across its objects. Loxone Config migrates a block of an
   older version on load. All 24 builtin types minted at `V="178"` survive
   a 17.2 open+save at 178 with their exact connector keys and indexes
@@ -1035,6 +1036,7 @@ Config 17.3 writes them as follows (oracle session 94):
 | Application firewall | `FwMode` | On: absent. Off: `"0"` |
 | Disable password reset | `NoPwReset` | `"true"` when ticked, else absent |
 | LOXONE Log | `CrashL` | `"true"` when ticked, else absent |
+| Multi-Factor Methods | `MfaM` | the allowed methods, added up: 2 email code, 4 authenticator app (TOTP), 8 passkey. `"14"` is all three, `"0"` none |
 | Use 24 hour format | `12hTF` | unticked: `"true"`, ticked: absent |
 | Miniserver: installation, panel, row, position | `Installation`, `SwitchBoard`, `SwitchBoardRow`, `SwitchBoardPos` on `LoxLIVE` | text, numbers |
 
@@ -1047,9 +1049,12 @@ Config 17.3 writes them as follows (oracle session 94):
   connects to, and the external HTTP and HTTPS ports read-only. No pane field writes `HoN`.
 - A save writes the project's attributes in this order: `… Latitude Longitude SL Timezone Timeserver
   Tel EMail Web Logo Cust uuid… FC uuidTime 12hTF dtfmt <units> Currency UpdTime ExtVal AUE AUM
-  DeviceTelemetry CrashL FwMode NoPwReset Geo NumO NumPresets APPKEY APPID`.
+  DeviceTelemetry CrashL FwMode NoPwReset MfaM Geo NumO NumPresets APPKEY APPID`.
+- `MfaM` is in every save of Loxone Config 17.3.12.11. 17.3.11.12 does not write it, and the first save
+  of such a project adds `MfaM="14"`. Source: oracle session 97.
 
-Lox Logic writes the settings in the table but `12hTF` ([D135](decisions/0135-project-and-miniserver-settings.md)).
+Lox Logic writes the settings in the table but `12hTF` and `MfaM`
+([D135](decisions/0135-project-and-miniserver-settings.md)).
 
 ## Settings of physical inputs and outputs
 
@@ -1324,6 +1329,10 @@ notifications, for a `recipients` declaration ([D51](decisions/0051-push-notific
   SHA-1 of the code; the algorithm is unknown. A user created there gets
   `UsR="16416"`, `UnsP="true"`, `LastEdit=` and the UI right *Eigene
   Kennwörter ändern*. Source: oracle session 33.
+- **`UnsP="true"`** marks an insecure password. Loxone Config 17.3.12.11
+  removes it on save from a user without a password (empty `H=`) and
+  keeps it on a user with one. Up to 17.3.11.12 a save keeps it on both.
+  Source: oracle session 97.
 - **Passwords are `<HP>` children**, two per user: the first is the
   password, the second the visualization password — the `Sc=` score of
   each matched `scorePWD`/`scoreVisuPWD` of the user management API on

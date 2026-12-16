@@ -1,0 +1,1 @@
+- **`loxl compile`**: in a project saved by Loxone Config 17.3.12.11, the application firewall, password reset and LOXONE Log settings are written where Loxone Config writes them, before the new Multi-Factor Methods setting. A save in Loxone Config no longer moves them.

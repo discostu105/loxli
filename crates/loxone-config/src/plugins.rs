@@ -7,7 +7,7 @@
 //! The table below is each package's manifest (`<gid>.json` inside the
 //! `.LxAddOn` Loxone Config downloads) as of the versions named, with
 //! `maxCountPerMiniserver` from the add-on catalogue (`addons.json`,
-//! 2026-11-12). A plugin a newer package adds is still declared by
+//! 2026-12-07). A plugin a newer package adds is still declared by
 //! `uuid:`; its parameters are then the ones its `<SET>` holds.
 
 use crate::logic::Value;
@@ -62,7 +62,7 @@ const KINDS: &[PluginKind] = &[
 
         ],
     },
-    // BMW 0.0.61: children ['online', 'pluginDevice']
+    // BMW 1.0.0: children ['online', 'pluginDevice']
     PluginKind {
         gid: "BMW",
         name: "BMW CarData",
@@ -72,7 +72,7 @@ const KINDS: &[PluginKind] = &[
             Param { id: "bmw_client_id", t: 11, default: None, shown: true },
         ],
     },
-    // EEBUS 2.1.3: children ['online']
+    // EEBUS 2.1.4: children ['online']
     PluginKind {
         gid: "EEBUS",
         name: "EEBUS Gerät",
@@ -82,7 +82,7 @@ const KINDS: &[PluginKind] = &[
             Param { id: "address", t: 11, default: None, shown: true },
         ],
     },
-    // Exo 2.0.2: children ['online']
+    // Exo 2.0.4: children ['online']
     PluginKind {
         gid: "Exo",
         name: "Exo",
@@ -96,7 +96,7 @@ const KINDS: &[PluginKind] = &[
             Param { id: "provisioning_code", t: 15, default: None, shown: true },
         ],
     },
-    // FIAS 1.0.10: children ['online', 'pluginDevice', 'pluginDevice']
+    // FIAS 1.0.11: children ['online', 'pluginDevice', 'pluginDevice']
     PluginKind {
         gid: "FIAS",
         name: "Fias",
@@ -161,7 +161,7 @@ const KINDS: &[PluginKind] = &[
 
         ],
     },
-    // HomeConnect 1.3.18: children ['online']
+    // HomeConnect 1.3.20: children ['online']
     PluginKind {
         gid: "HomeConnect",
         name: "Home Connect",
@@ -206,7 +206,7 @@ const KINDS: &[PluginKind] = &[
             Param { id: "address", t: 11, default: None, shown: true },
         ],
     },
-    // Husqvarna 1.1.2: children ['online']
+    // Husqvarna 1.1.3: children ['online']
     PluginKind {
         gid: "Husqvarna",
         name: "Husqvarna",
@@ -216,7 +216,7 @@ const KINDS: &[PluginKind] = &[
 
         ],
     },
-    // Matter 0.4.2: children ['online']
+    // Matter 0.4.3: children ['online']
     PluginKind {
         gid: "Matter",
         name: "Matter (Alpha)",
