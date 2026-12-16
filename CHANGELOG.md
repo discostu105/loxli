@@ -10,6 +10,11 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.106.2] — 2026-12-16
+
+### Fixed
+- **`loxl compile`**: in a project saved by Loxone Config 17.3.12.11, the application firewall, password reset and LOXONE Log settings are written where Loxone Config writes them, before the new Multi-Factor Methods setting. A save in Loxone Config no longer moves them.
+
 ## [0.106.1] — 2026-12-13
 
 ### Fixed
