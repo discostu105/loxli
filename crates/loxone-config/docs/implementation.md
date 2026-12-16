@@ -139,6 +139,10 @@ The table (`connectors::builtin`) decides which types the compiler may create. G
    the library views if `decompile` now writes suffixes, and add the type's port descriptions to
    `src/port_doc.rs`. `tools/check-port-docs.py` checks them against the knowledge-base page.
 
+A connector a newer Loxone Config release gives an existing type goes into the type's slice at its
+index with `.since(<block version>)`, and its value into `connectors::added_default` if the release adds
+it with one. Admit the block version first (*Block versions* in [connector-db.md](connector-db.md)).
+
 ## Changing the language
 
 A grammar change touches, in order: `logic/parser.rs`, `logic/ast.rs` (AST, `to_text`, `validate`),

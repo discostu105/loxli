@@ -1078,6 +1078,42 @@ fn merge_takes_over_a_rule_edited_in_the_app() {
 }
 
 #[test]
+fn merge_spells_a_template_block_as_the_source_does() {
+    // The rule switches a block of a template instance: `keller.taster` in
+    // source, `keller_taster` in the lock.
+    let src = format!(
+        "{MERGE_EXTERNS}\ntemplate Raum()\n\ttaster = PushButton()\nend\n\n\
+         keller = Raum()\n\n{}",
+        MERGE_RULE.replace("then pumpe off", "then keller.taster on")
+    );
+    let module = Module::from_fragments([Module::parse_fragment(&src).unwrap()]);
+    let mut lock = Lockfile::new();
+    let base = compile(&parse(&placed_fixture()), &module, &mut lock, &opts()).unwrap();
+    let base = String::from_utf8(base.to_bytes()).unwrap();
+    assert!(lock.objects.contains_key("keller_taster"));
+    let sources = vec![(std::path::PathBuf::from("regeln.loxl"), src.clone())];
+    // The app moved the rule to 18:30.
+    let live = base.replace(
+        &esc(r#""value":1020,"operator":1"#),
+        &esc(r#""value":1110,"operator":1"#),
+    );
+    assert_ne!(live, base);
+    let m = merge(&base, &live, &sources, &lock).unwrap();
+    assert_eq!(
+        m.updated,
+        vec![(
+            "abend".to_string(),
+            vec![
+                "- when time 17:00".to_string(),
+                "+ when time 18:30".to_string()
+            ]
+        )]
+    );
+    assert_eq!(m.files[0].1, src.replace("17:00", "18:30"));
+    assert_eq!(String::from_utf8(m.out).unwrap(), live);
+}
+
+#[test]
 fn merge_without_a_rule_change_writes_nothing() {
     let base = placed_fixture();
     let (sources, lock) = merge_setup(&base);

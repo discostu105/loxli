@@ -41,9 +41,10 @@ pub(super) fn value_of(raw: &str) -> Value {
 /// `Err(reason)` unless the rebuild reproduces the element: its
 /// connectors are the verified ones and carry nothing but wires.
 fn verify(el: &Element, block_type: &str) -> std::result::Result<(), String> {
+    // The connectors the type has at the element's block version.
     let spec = periphery(block_type)
-        .map(|p| p.ports)
-        .or_else(|| crate::connectors::builtin(block_type))
+        .map(|p| p.ports.to_vec())
+        .or_else(|| crate::connectors::builtin_at(block_type, el.attr("V").unwrap_or("")))
         .expect("a periphery or builtin type");
     let keys: BTreeSet<String> = ports(el).into_iter().map(|p| p.key).collect();
     let want: BTreeSet<String> = spec.iter().map(|p| p.key.to_string()).collect();

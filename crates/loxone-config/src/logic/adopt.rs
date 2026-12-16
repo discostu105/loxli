@@ -897,7 +897,9 @@ fn verify_rebuildable(el: &Element, o: &ObjectSummary) -> std::result::Result<()
     // The connector SET must equal the spec's (order is cosmetic — the
     // port-UUID index tails prove the spec order is the creation order,
     // Loxone Config just serializes elements in GUI order sometimes).
-    let specs = builtin(&o.block_type).expect("lift only manages builtin types");
+    // The connectors the type has at the element's block version.
+    let specs = crate::connectors::builtin_at(&o.block_type, el.attr("V").unwrap_or(""))
+        .expect("lift only manages builtin types");
     let spec_keys: BTreeSet<&str> = specs.iter().map(|s| s.key).collect();
     let real_keys: BTreeSet<String> = ports(el).into_iter().map(|p| p.key).collect();
     let real_keys_ref: BTreeSet<&str> = real_keys.iter().map(String::as_str).collect();

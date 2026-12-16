@@ -61,6 +61,7 @@ const fn port(key: &'static str, dir: crate::connectors::PortDir) -> PortSpec {
         key,
         name: key,
         dir,
+        since: 0,
     }
 }
 

@@ -1267,6 +1267,29 @@ tick box written `v="false"`. Each was opened and saved. The facts are in
   Matter without an online status got one. `v="false"` was dropped.
 - The first open asked about an automatic backup; answering *No* opened the copy.
 
+## Block version 179 (session 98, D46) — admitted
+
+Ran 2026-12-16 with Loxone Config 17.3.12.11 on a private prefix and display, offline. Question: does a
+compile at block version 179 come back from a save as it was written?
+
+1. **Mint.** The lighting config saved by 17.3.12.11 (every object at 179), then one block of each of the
+   68 types Lox Logic creates compiled onto it at `V="179"`, opened and saved.
+2. **Rebuild.** The house module compiled against the Miniserver's own save (firmware 17.3.12.11, every
+   object at 179), opened and saved.
+
+- **Mint.** All 68 blocks keep `V="179"`, their connector keys, UUIDs and `Nio=`; no object or wire is
+  added or removed. The `EFM` keeps its 22 connectors. `AnalogThresholdTrigger` comes back in the order
+  17.2 already writes (`Input, On, Off, Remanence, …`). The 29 parameter changes are the defaults a save
+  gives a new block (a `LightController2`'s circuit types and two moods, and values of `DayTimer`,
+  `PulseAt`, `Formula`, `Memory` and `Code16`).
+- **Rebuild.** The compile is the Miniserver's save byte for byte (1921 objects), with `Vol` on the
+  `Intercom` and the three connectors on the `EFM` under the UUIDs that save gave them. The Loxone Config
+  save of it changes no object and no parameter. It adds one wire, from `DayOfWeek` into the `AutoPilot`'s
+  `Input`: the Miniserver's save leaves that wire out (see *Program files on the Miniserver* in
+  [loxone-format.md](loxone-format.md)).
+- An `Intercom` cannot be created from source, so `Vol` rests on the two saves that added it: Loxone Config
+  17.3.11.12 (#409) and the Miniserver on firmware 17.3.12.11.
+
 ## Loxone Config 17.3.12.11 (session 97) — passed, two findings
 
 Ran 2026-12-15 with Loxone Config 17.3.11.12 and 17.3.12.11 side by side, each on a private prefix and

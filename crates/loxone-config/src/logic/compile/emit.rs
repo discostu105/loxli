@@ -18,12 +18,8 @@ pub(super) fn emit_blocks(
     } = *cx;
     let page_index = doc.index();
     // Managed blocks carry the document's block version if the builtin
-    // table is verified for it, so a GUI save has none to restamp. Otherwise they keep the version the table was first verified
-    // for, and Loxone Config migrates them on load.
-    let block_version = doc
-        .block_version()
-        .filter(|v| VERIFIED_BLOCK_VERSIONS.contains(&v.as_str()))
-        .unwrap_or_else(|| VERIFIED_BLOCK_VERSIONS[0].to_string());
+    // table is verified for it, so a GUI save has none to restamp.
+    let block_version = managed_block_version(doc);
     // A fresh VirtualIn gets the next free `VI<n>` designation, a
     // fresh virtual or Modbus object the next of its prefix — past
     // every one the torn-down base and the carried residue hold.
@@ -417,6 +413,24 @@ fn push_connectors(
         {
             // What Loxone Config places a new block with.
             co.set_attr("Def", def);
+        } else if let Some(def) = crate::connectors::added_default(&block.block_type, key) {
+            // What a newer block version adds the connector with.
+            co.set_attr("Def", def);
+        }
+        // A connector the base brought with a value the source does not
+        // state: writing another value would change it unseen.
+        if let Some(Some(base)) = plan.taken.get(key)
+            && co.attr("Def") != Some(base.as_str())
+            && !block
+                .bindings()
+                .any(|b| crate::port_names::key_or_raw(&block.block_type, &b.port) == key)
+        {
+            let name = crate::port_names::name_of(&block.block_type, key);
+            return Err(Error::Compile(format!(
+                "block `{}`: the base config gives it the connector `{name}` with the value \
+                 {base}, which the source does not state. Add `{name}: {base}` to the block.",
+                block.slug
+            )));
         }
         co.set_attr("U", &plan.ports[key]);
         el.push_child(co);

@@ -2793,6 +2793,8 @@ fn cmd_types(args: &[&str]) -> Result<ExitCode, AnyError> {
                     "label": meta.and_then(|m| m.label),
                     "min": meta.and_then(|m| m.min),
                     "max": meta.and_then(|m| m.max),
+                    "since": (spec.since != 0).then_some(spec.since),
+                    "added_default": connectors::added_default(t, spec.key),
                     "gui_default": loxone_config::gui_defaults::gui_default(t, spec.key),
                     "documented_default": meta.and_then(|m| m.default),
                     "observed_default": loxone_config::observed_defaults::observed_default(t, spec.key),
@@ -2879,6 +2881,7 @@ fn cmd_types(args: &[&str]) -> Result<ExitCode, AnyError> {
                 // documented one.
                 let mut default = port["gui_default"]
                     .as_str()
+                    .or(port["added_default"].as_str())
                     .map(str::to_string)
                     .unwrap_or_else(|| s(&port["documented_default"]));
                 if let Some(o) = port["observed_default"].as_str()
@@ -2905,6 +2908,9 @@ fn cmd_types(args: &[&str]) -> Result<ExitCode, AnyError> {
                 }
                 if port["key"] != port["name"] {
                     println!("      Stored as `{}`.", s(&port["key"]));
+                }
+                if let Some(v) = port["since"].as_u64() {
+                    println!("      From block version {v} on.");
                 }
             }
             for a in desc["attr_params"].as_array().into_iter().flatten() {

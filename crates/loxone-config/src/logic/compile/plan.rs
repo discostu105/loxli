@@ -87,6 +87,7 @@ pub(super) fn plan_blocks(
         relayout_pages: &relayout_pages,
         residue,
         opts,
+        block_version: &managed_block_version(doc),
     };
     for block in module.blocks() {
         let plan = plan_block(&pins, lock, minter, desugar_info, block)?;
@@ -104,6 +105,8 @@ struct Pins<'a> {
     relayout_pages: &'a BTreeSet<&'a str>,
     residue: &'a BTreeMap<String, Residue>,
     opts: &'a CompileOptions,
+    /// The block version the managed blocks are written at.
+    block_version: &'a str,
 }
 
 /// One block's plan: its pinned identity, then its container (object tree)
@@ -123,10 +126,44 @@ fn plan_block(
         relayout_pages,
         residue,
         opts,
+        block_version,
     } = pins;
     // Type, port names, and directions were checked by validate_ports.
     let specs = builtin(&block.block_type).expect("validate_ports admitted the type");
-    let keys: Vec<String> = specs.iter().map(|s| s.key.to_string()).collect();
+    // The connectors the block has at the version it is written at.
+    let keys: Vec<String> = specs
+        .iter()
+        .filter(|s| s.in_version(block_version))
+        .map(|s| s.key.to_string())
+        .collect();
+    for b in block.bindings() {
+        let key = crate::port_names::key_or_raw(&block.block_type, &b.port);
+        if let Some(spec) = specs.iter().find(|s| s.key == key)
+            && !spec.in_version(block_version)
+        {
+            return Err(Error::Compile(format!(
+                "block `{}`: a {} has `{}` from block version {} on, and the base config \
+                 is at {block_version}. Save the config with a newer Loxone Config first, or \
+                 remove `{}`.",
+                block.slug, block.block_type, b.port, spec.since, b.port
+            )));
+        }
+    }
+    // A connector the base has that the lock does not know (a newer block
+    // version brought it) keeps the UUID the base gave it.
+    let mut taken = BTreeMap::new();
+    if let Some(entry) = lock.objects.get_mut(&block.slug)
+        && let Some(res) = residue.get(&entry.uuid)
+    {
+        for key in &keys {
+            if !entry.ports.contains_key(key)
+                && let Some((uuid, def)) = res.base_ports.get(key)
+            {
+                entry.ports.insert(key.clone(), uuid.clone());
+                taken.insert(key.clone(), def.clone());
+            }
+        }
+    }
 
     let entry = pin_identity(lock, minter, desugar_info, block, &keys)?;
     // An object of the object tree (a VirtualIn) is appended to its
@@ -157,6 +194,7 @@ fn plan_block(
             page_uuid: uuid,
             placed: false,
             gui_defaults: entry.gui_defaults,
+            taken,
         });
     }
     let pinned_before = entry.page_uuid.clone();
@@ -226,6 +264,7 @@ fn plan_block(
         page_uuid,
         placed: true,
         gui_defaults: entry.gui_defaults,
+        taken,
     })
 }
 
