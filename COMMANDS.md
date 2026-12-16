@@ -619,7 +619,8 @@ the Automatic Designer rules changed in the app since the base:
 - Live rules that no declaration owns are listed. A push keeps them as they are.
 - Moods and rules changed in the app count as changes of the live config, also when no download has them yet.
 - Other changes since the base that the source doesn't own, a plugin or device added in Loxone Config for
-  example, are kept as they are and listed.
+  example, are kept as they are and listed. So is a connector a newer Loxone release gave a block of the
+  source, such as the Intercom's `Vol` in 17.3: the lock takes it over.
 
 It then compiles the module against the download, makes the download the new `base`, writes the lock and `out`,
 and records the rules' change time in `autopilot.changed`. Commit those files; the next push loses nothing. If the

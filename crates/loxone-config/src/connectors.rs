@@ -39,6 +39,26 @@ pub struct PortSpec {
     /// The name source writes (`Trigger`): [`crate::port_names`].
     pub name: &'static str,
     pub dir: PortDir,
+    /// The block version (`V=`) that brought the connector, 0 for one every
+    /// verified version has. Loxone Config 17.3 (179) gave the `Intercom`
+    /// its `Vol` and the `EFM` three connectors.
+    pub since: u16,
+}
+
+impl PortSpec {
+    /// A connector that block version `version` brought.
+    const fn since(self, version: u16) -> PortSpec {
+        PortSpec {
+            since: version,
+            ..self
+        }
+    }
+
+    /// Whether a block at `version` (`V=`) has the connector. A version
+    /// that is no number has only the connectors every version has.
+    pub fn in_version(&self, version: &str) -> bool {
+        self.since == 0 || version.parse::<u16>().is_ok_and(|v| v >= self.since)
+    }
 }
 
 const fn p(key: &'static str, dir: PortDir) -> PortSpec {
@@ -46,6 +66,7 @@ const fn p(key: &'static str, dir: PortDir) -> PortSpec {
         key,
         name: key,
         dir,
+        since: 0,
     }
 }
 
@@ -781,6 +802,12 @@ const EFM: &[PortSpec] = &[
     p("OGpwr", Output),
     p("OPpwr", Output),
     p("OCpwr", Input),
+    // Block version 179 (Loxone Config 17.3) adds three connectors: a save
+    // of both 17.3 releases and the Miniserver's own save write them at
+    // these places. Never wired, never given a value: Input by the
+    // inert-flag rule, like `OCpwr`.
+    p("OScpwr", Input).since(179),
+    p("OScfppwr", Input).since(179),
     p("OSpwr", Output),
     p("OEd", Output),
     p("OId", Output),
@@ -790,6 +817,7 @@ const EFM: &[PortSpec] = &[
     p("OCo2d", Output),
     p("OYd", Output),
     p("OSc", Output),
+    p("OScfp", Input).since(179),
     p("OYt", Output),
     p("Rest", Output),
     p("OutputAPI", Output),
@@ -869,6 +897,10 @@ const INTERCOM: &[PortSpec] = &[
     p("Timeout", Param),
     p("Lbr", Param),
     p("Tp", Param),
+    // From block version 179 (Loxone Config 17.3) on. Loxone Config and
+    // the Miniserver add it to an older block with `Def="50"`. The name
+    // suggests the volume; no Loxone document read so far says so.
+    p("Vol", Param).since(179),
     p("Qb", Output),
     p("Qmute", Output),
     p("Q1", Output),
@@ -1152,9 +1184,20 @@ pub const BUILTIN_TYPES: &[&str] = &[
 /// Block versions (`V=` on `<C>`) the builtin table is verified for,
 /// oldest first. Loxone Config writes every object of a document at its
 /// release's block version on save (17.0 and 17.1 write 175, 17.2 writes
-/// 178), and every builtin type keeps its connector keys and indexes across
+/// 178, 17.3 writes 179). A connector a version brought names it
+/// ([`PortSpec::since`]); every other key and index is the same across
 /// these. Compile emits the document's version when it is listed here.
-pub const VERIFIED_BLOCK_VERSIONS: &[&str] = &["175", "178"];
+pub const VERIFIED_BLOCK_VERSIONS: &[&str] = &["175", "178", "179"];
+
+/// The value Loxone Config and the Miniserver give a connector they add
+/// to an older block, as the exact `Def=` string. A block without a value
+/// for it in source gets this one, so a compile leaves it as they made it.
+pub fn added_default(block_type: &str, key: &str) -> Option<&'static str> {
+    match (block_type, key) {
+        ("Intercom", "Vol") => Some("50"),
+        _ => None,
+    }
+}
 
 /// Element-attribute parameters per block type: logic and settings Loxone
 /// stores as an attribute on the `<C>` element rather than as `Def=` on a
@@ -1826,7 +1869,9 @@ pub fn port_unit(block_type: &str, port: &str) -> Option<PortUnit> {
 
 /// Verified port tables for the block types the compiler may create.
 /// Order = connector-index order. Each spec carries the connector key
-/// and the source name of the port ([`crate::port_names`]).
+/// and the source name of the port ([`crate::port_names`]). The table
+/// holds every verified version's connectors; [`builtin_at`] gives the
+/// ones of one version.
 pub fn builtin(block_type: &str) -> Option<&'static [PortSpec]> {
     use std::collections::BTreeMap;
     use std::sync::{Mutex, OnceLock};
@@ -1849,6 +1894,17 @@ pub fn builtin(block_type: &str) -> Option<&'static [PortSpec]> {
         .expect("port table")
         .insert(block_type.to_string(), leaked);
     Some(leaked)
+}
+
+/// The ports of [`builtin`] that a block at `version` (`V=`) has.
+pub fn builtin_at(block_type: &str, version: &str) -> Option<Vec<PortSpec>> {
+    Some(
+        builtin(block_type)?
+            .iter()
+            .filter(|s| s.in_version(version))
+            .copied()
+            .collect(),
+    )
 }
 
 /// The port tables as written: connector keys only.

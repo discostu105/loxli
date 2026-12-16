@@ -26,6 +26,14 @@ every block of a 17.2 file.
 The release pin of [D22](0022-config-version-pin.md) is separate. `--accept-version` accepts a release; this
 decision only sets the `V=` of managed blocks.
 
+A connector a version brought is listed with that version (`PortSpec::since`), so the table holds every
+verified version's connectors and a block gets the ones of the version it is written at. See *Block versions*
+in [connector-db.md](../connector-db.md).
+
+Validated for 179 (Loxone Config 17.3): every creatable type minted at `V="179"` survives open+save in
+17.3.12.11 with its connector keys and indexes, and the house rebuild is the Miniserver's own save (firmware
+17.3.12.11) byte for byte. Oracle session 98.
+
 Validated for 178 (Loxone Config 17.2): all 24 builtin types minted at `V="178"` survive open+save with their
 connector keys and indexes, and the house rebuild saves with an empty semantic diff. Oracle session 14, see
 [oracle-sessions.md](../oracle-sessions.md).

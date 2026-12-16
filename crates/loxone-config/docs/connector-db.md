@@ -86,9 +86,26 @@ Loxone Config save keeps a minted instance (#320). Pairing stays in Loxone Confi
 Every `<C>` carries a block version, `V=`, one per document: Loxone
 Config writes all objects at its release's version on save. The table
 is verified for the versions in `connectors::VERIFIED_BLOCK_VERSIONS`:
-175 (17.0, 17.1) and 178 (17.2). A new release's version joins the list once Loxone Config of that
-release has opened and saved every builtin type, and a real rebuild. Until then compile writes its
-blocks at 175 and adopt refuses blocks of that version.
+175 (17.0, 17.1), 178 (17.2) and 179 (17.3). A new release's version joins the list once Loxone Config
+of that release has opened and saved every builtin type, and a real rebuild. Until then compile writes
+its blocks at 175 and adopt refuses blocks of that version.
+
+**A connector a version brought** names that version in the table (`PortSpec::since`). A block has it
+from that version on: compile writes it into a document of that version, adopt expects it on a block of
+that version, and `connectors::builtin_at` gives the connectors of one version. Binding it in a document
+of an older version is a compile error.
+
+| Type | Connector | Since | Index | Direction | Basis |
+|---|---|---|---|---|---|
+| `Intercom` | `Vol` | 179 | 8 | Param | `Def="50"` in a 17.3.11.12 save and in the Miniserver's save on firmware 17.3.12.11 |
+| `EFM` | `OScpwr`, `OScfppwr` | 179 | 7, 8 | Input | a save of 17.3.11.12 and 17.3.12.11 and the Miniserver's save; never wired, never given a value (inert-flag rule) |
+| `EFM` | `OScfp` | 179 | 18 | Input | as above |
+
+Loxone Config and the Miniserver add such a connector to an older block when they load it, at the index
+above (the new port's UUID carries it). A compile does the same for a block the base still has in the
+older shape. Where the base has the connector already, the block keeps the base's UUID for it.
+`connectors::added_default` is the value they add it with (`Vol`: 50); a block that does not bind the
+connector gets that value.
 
 ## Admitted types
 

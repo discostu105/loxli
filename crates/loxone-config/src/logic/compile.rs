@@ -134,6 +134,10 @@ struct Residue {
     /// the rebuild writes its own in the same order.
     attr_order: Vec<String>,
     co_order: Vec<String>,
+    /// Every connector's UUID and raw `Def=`, keyed by `K`. A connector the
+    /// lock does not know yet (one a newer block version brought) keeps
+    /// the UUID the base gave it.
+    base_ports: BTreeMap<String, (String, Option<String>)>,
 }
 
 impl Residue {
@@ -225,6 +229,19 @@ fn harvest_residue(el: &Element) -> Residue {
             .child_elements()
             .filter(|c| c.name == "Co" && c.attr("Inv").is_some())
             .filter_map(|co| Some((co.attr_decoded("K")?.into_owned(), co.clone())))
+            .collect(),
+        base_ports: el
+            .child_elements()
+            .filter(|c| c.name == "Co")
+            .filter_map(|co| {
+                Some((
+                    co.attr_decoded("K")?.into_owned(),
+                    (
+                        co.attr("U")?.to_string(),
+                        co.attr("Def").map(str::to_string),
+                    ),
+                ))
+            })
             .collect(),
         stale_defs: el
             .child_elements()
@@ -806,6 +823,18 @@ struct PlannedBlock {
     /// A port the source leaves out gets its GUI default
     /// ([`crate::lock::LockedObject::gui_defaults`]).
     gui_defaults: bool,
+    /// Connectors the base has that the lock did not know before this
+    /// compile, with the raw `Def=` the base gives each.
+    taken: BTreeMap<String, Option<String>>,
+}
+
+/// The block version (`V=`) managed blocks are written at: the document's
+/// if the builtin table is verified for it. Otherwise the one the table
+/// was first verified for, which Loxone Config migrates on load.
+fn managed_block_version(doc: &LoxoneDoc) -> String {
+    doc.block_version()
+        .filter(|v| VERIFIED_BLOCK_VERSIONS.contains(&v.as_str()))
+        .unwrap_or_else(|| VERIFIED_BLOCK_VERSIONS[0].to_string())
 }
 
 struct ResolvedPort {

@@ -128,6 +128,7 @@ fn merge(
         }
     };
 
+    let whole = Module::from_fragments(fragments.iter().map(|(_, _, m)| m.clone()));
     let lift = |doc: &LoxoneDoc, uuid: &str, decl: &RuleDecl| -> Option<Result<RuleDecl>> {
         let o = doc
             .objects()
@@ -145,6 +146,13 @@ fn merge(
                         .title
                         .as_ref()
                         .map(|_| o.title.clone().unwrap_or_default());
+                    // The lock names a template's block `kueche_lc`; the
+                    // source writes `kueche.lc`.
+                    let mut items = [Item::Rule(d)];
+                    whole.respell(&mut items);
+                    let [Item::Rule(d)] = items else {
+                        unreachable!("respell keeps the items")
+                    };
                     d
                 })
                 .map_err(|why| {
@@ -257,12 +265,16 @@ fn merge(
             .filter(|v| base.config_version().as_ref() == Some(v)),
         ..opts.clone()
     };
-    let source_ahead =
-        compile(base, &old, &mut lock.clone(), &base_opts)?.to_bytes() != base.to_bytes();
     let merged = load(fragments.iter().map(|(p, _, m)| (p, m)).collect())?;
     let doc = compile(live, &merged, &mut new_lock, opts)?;
     let out = doc.to_bytes();
-    if !source_ahead && !source_wins && out != live.to_bytes() {
+    let in_sync = out == live.to_bytes();
+    // A module that compiles to the live config has nothing left to push,
+    // whatever a compile against the base gives (a block version this
+    // release writes and the base's did not, say).
+    let source_ahead = !in_sync
+        && compile(base, &old, &mut lock.clone(), &base_opts)?.to_bytes() != base.to_bytes();
+    if !in_sync && !source_ahead && !source_wins {
         let d = crate::diff::diff(live, &doc);
         let what = if d.is_empty() {
             "the bytes differ".to_string()
@@ -392,10 +404,23 @@ fn live_changes(d: &DocDiff, base: &LoxoneDoc, lock: &Lockfile) -> (Vec<String>,
             ),
         );
     }
+    // A connector a newer block version brought, on a managed block whose
+    // lock entry does not know it yet: the compile takes it over. Any other
+    // value of a managed block is the source's.
+    let new_connector = |object: &str, block_type: &str, key: &str| {
+        crate::connectors::builtin(block_type)
+            .is_some_and(|specs| specs.iter().any(|s| s.key == key && s.since != 0))
+            && lock
+                .objects
+                .values()
+                .any(|o| o.uuid == object && !o.ports.contains_key(key))
+    };
     for p in d.param_changes.iter().filter(|p| !is_rule(&p.block_type)) {
         let u = p.object_uuid.as_str();
         sort(
-            managed.contains(u) || owned(u) || assigned(u, &p.port_key),
+            (managed.contains(u) && !new_connector(u, &p.block_type, &p.port_key))
+                || owned(u)
+                || assigned(u, &p.port_key),
             format!(
                 "{} {} {}: {:?} → {:?}",
                 p.block_type,

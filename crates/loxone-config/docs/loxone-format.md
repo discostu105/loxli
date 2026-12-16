@@ -101,6 +101,12 @@ rendered inline (`<Key>2B35</Key>`).
   older version on load. All 24 builtin types minted at `V="178"` survive
   a 17.2 open+save at 178 with their exact connector keys and indexes
   ([D46](decisions/0046-block-version.md)). Source: oracle session 14.
+  179 brings connectors: an `Intercom` gets `Vol` (`Def="50"`, after `Tp`)
+  and an `EFM` gets `OScpwr` and `OScfppwr` (after `OCpwr`) and `OScfp`
+  (after `OSc`). Loxone Config 17.3 and the Miniserver's firmware 17.3
+  add them to an older block they load, each under a new UUID that
+  carries the connector's index (`…-08ff…` for `Vol`). Source: oracle
+  sessions 97 and 98, and the Miniserver's save of 2026-12-15.
 - `U` — the object UUID (see below).
 - `Title` — display name. **Locale-volatile** for built-ins: saving the
   config in a differently-localized Loxone Config renamed 111 built-in
@@ -1655,6 +1661,11 @@ What the saved file changes against the ZIP it was loaded from:
   one. Connectors a type gained are added (`EFM`: three, `Intercom`:
   `Vol`). `WF`, `NumO` and the `<HCL>` times change as in a save of Loxone
   Config.
+- The wire from `DayOfWeek` into the `AutoPilot`'s `Input` (`FLG="1"`) is
+  gone, although three rules have a weekday condition. A save of Loxone
+  Config 17.3.12.11 adds it again (oracle session 98). One wire, one
+  save: whether the Miniserver leaves out every wire of that kind is not
+  known.
 
 **The Miniserver runs its own save from the next start on**
 (`Program started: /lx/prog/sps_0288_20261215223723.LoxCC` after a reboot).
