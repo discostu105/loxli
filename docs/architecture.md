@@ -102,7 +102,8 @@ or rejected. HTTP requests use Basic Auth.
 - A hash of the token needs a key of `getkey`. The key a token came with is not one: over HTTP the Miniserver
   answers 401 to such a hash and logs an authentication error.
 - `refreshjwt` answers with a new token. `killtoken` gets no answer on firmware 17.3: the Miniserver closes the
-  connection and refuses the token from then on.
+  connection and refuses the token from then on. So `revoke` logs in once more and reports the token revoked
+  only when that login is refused with 401.
 
 ## User data layout
 

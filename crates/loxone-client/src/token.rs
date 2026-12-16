@@ -614,15 +614,25 @@ fn refreshed(ts: &TokenStore, val: &serde_json::Value) -> TokenStore {
 /// Revoke `ts` on the Miniserver (`killtoken`). The token file stays.
 ///
 /// Firmware 17.3 does not answer: it closes the connection, which the token
-/// logged in, and refuses the token from then on.
+/// logged in. A closed connection alone proves nothing, so the token then
+/// counts as revoked only once a new login with it is refused.
 pub async fn kill_token(conn: &Connection, ts: &TokenStore) -> Result<()> {
     match token_command(conn, ts, "killtoken").await? {
-        Some(WsReply::Ok(_)) | None => {
-            unstored().remove(&account(conn));
-            Ok(())
-        }
-        Some(WsReply::Rejected { msg, .. }) => Err(crate::Error::Protocol(msg)),
+        Some(WsReply::Ok(_)) => {}
+        Some(WsReply::Rejected { msg, .. }) => return Err(crate::Error::Protocol(msg)),
+        None => match check_token(conn, ts).await? {
+            TokenCheck::Refused(code) if code == "401" => {}
+            TokenCheck::Refused(code) => bail!(
+                "The Miniserver closed the connection during killtoken, and the check of the \
+                 token answered {code}"
+            ),
+            TokenCheck::Valid(_) => bail!(
+                "The Miniserver closed the connection during killtoken and still accepts the token"
+            ),
+        },
     }
+    unstored().remove(&account(conn));
+    Ok(())
 }
 
 enum WsReply {
