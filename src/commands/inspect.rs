@@ -950,7 +950,11 @@ fn sensors_table(sensors: &[LiveControl], header: bool) -> String {
 pub fn cmd_weather(ctx: &RunContext, forecast: bool) -> Result<()> {
     let lox = Config::load()?.client()?;
     let Some(entries) = read_weather(&lox, forecast)? else {
-        println!("No weather data available on the Miniserver.");
+        if ctx.json {
+            println!("[]");
+        } else {
+            println!("{NO_WEATHER}");
+        }
         return Ok(());
     };
     if ctx.json {
@@ -961,14 +965,28 @@ pub fn cmd_weather(ctx: &RunContext, forecast: bool) -> Result<()> {
     Ok(())
 }
 
+const NO_WEATHER: &str =
+    "No weather data on the Miniserver. It has some only while its weather service is active.";
+
 /// The weather entries of `/data/weatheru.bin`: the current one, or with
 /// `forecast` all of them; none when the Miniserver has no weather data.
 fn read_weather(lox: &LoxClient, forecast: bool) -> Result<Option<Vec<Value>>> {
-    let data = lox.get_bytes("/data/weatheru.bin")?;
+    let data = match lox.get_bytes("/data/weatheru.bin") {
+        Ok(data) => data,
+        Err(e) if no_weather_file(&e) => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
     if data.is_empty() {
         return Ok(None);
     }
     Ok(Some(parse_weather(&data, forecast)))
+}
+
+/// The Miniserver has no weather file (404) while its weather service is not
+/// active. Its log then says `weather error authentication exception: user
+/// is not active` (firmware 17.3).
+fn no_weather_file(e: &loxone_client::Error) -> bool {
+    e.http_status().is_some_and(|s| s.status == 404)
 }
 
 fn parse_weather(data: &[u8], forecast: bool) -> Vec<Value> {
@@ -1941,6 +1959,21 @@ mod tests {
             history_json(&h),
             vec![json!({"timestamp": "2026-10-30 12:00:00", "Total": 1.5, "Power": -0.25})]
         );
+    }
+
+    #[test]
+    fn a_missing_weather_file_is_no_weather_data() {
+        let status = |status| {
+            loxone_client::Error::Status(loxone_client::HttpStatusError {
+                status,
+                path: "/data/weatheru.bin".into(),
+            })
+        };
+        use super::no_weather_file;
+        assert!(no_weather_file(&status(404)));
+        // not allowed, or a server error: still an error
+        assert!(!no_weather_file(&status(403)));
+        assert!(!no_weather_file(&status(500)));
     }
 
     #[test]
