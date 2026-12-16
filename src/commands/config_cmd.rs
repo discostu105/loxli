@@ -13,8 +13,6 @@ use crate::config_push;
 use crate::scene::Scene;
 use crate::util::json_val_str;
 use crate::{custom_changes, ftp, gitops, loxone_xml};
-use loxone_client::client::LOXONE_EPOCH_SECS;
-use loxone_client::system::{check_ll, code_of};
 use loxone_client::token;
 use loxone_config::archive;
 
@@ -373,6 +371,12 @@ pub(crate) enum TokenCmd {
     Revoke,
 }
 
+/// The token of the token file.
+fn stored_token(cfg: &Config) -> Result<token::TokenStore> {
+    token::TokenStore::load_for(&cfg.connection())
+        .ok_or_else(|| anyhow::anyhow!("No token saved. Run: loxli token fetch"))
+}
+
 pub fn cmd_token(ctx: &RunContext, action: TokenCmd) -> Result<()> {
     let cfg = Config::load()?;
     match action {
@@ -402,62 +406,35 @@ pub fn cmd_token(ctx: &RunContext, action: TokenCmd) -> Result<()> {
             }
         }
         TokenCmd::Check => {
-            let ts = token::TokenStore::load_for(&cfg.connection())
-                .ok_or_else(|| anyhow::anyhow!("No token saved. Run: loxli token fetch"))?;
-            let lox = cfg.client()?;
-            // Hash the token with the key for the check endpoint
-            let hash = token::hash_token(&ts.token, &ts.key);
-            let resp = lox.get_json(&format!("/jdev/sys/checktoken/{}/{}", hash, cfg.user))?;
-            // a Gen 1 string or a Gen 2 number; shown as text either way
-            let code = code_of(&resp).map_or_else(|| "?".to_string(), |c| c.to_string());
+            let ts = stored_token(&cfg)?;
+            let rt = tokio::runtime::Runtime::new()?;
+            let check = rt.block_on(token::check_token(&cfg.connection(), &ts))?;
+            let (valid, code) = match &check {
+                token::TokenCheck::Valid(_) => (true, "200"),
+                token::TokenCheck::Refused(code) => (false, code.as_str()),
+            };
             if ctx.json {
-                println!(
-                    "{}",
-                    serde_json::json!({"valid": code == "200", "code": code})
-                );
-            } else if code == "200" {
+                println!("{}", serde_json::json!({"valid": valid, "code": code}));
+            } else if valid {
                 println!("✓ Token is valid on the Miniserver");
             } else {
                 println!("✗ Token is not valid (code {})", code);
             }
         }
         TokenCmd::Refresh => {
-            let ts = token::TokenStore::load_for(&cfg.connection())
-                .ok_or_else(|| anyhow::anyhow!("No token saved. Run: loxli token fetch"))?;
-            let lox = cfg.client()?;
-            let hash = token::hash_token(&ts.token, &ts.key);
-            let resp = lox.get_json(&format!("/jdev/sys/refreshtoken/{}/{}", hash, cfg.user))?;
-            check_ll("refreshtoken", &resp).context("Token refresh failed")?;
-            // Update the valid_until in our local store
-            let valid_until = resp
-                .pointer("/LL/value")
-                .and_then(|v| v.get("validUntil"))
-                .and_then(|v| v.as_u64());
-            if let Some(vu) = valid_until {
-                let unix_until = if vu > 1_500_000_000 {
-                    vu
-                } else {
-                    LOXONE_EPOCH_SECS.saturating_add(vu)
-                };
-                let new_ts = token::TokenStore {
-                    token: ts.token,
-                    key: ts.key,
-                    valid_until: unix_until,
-                };
-                new_ts.save_for(&cfg.connection())?;
-                let days = unix_until.saturating_sub(unix_now()) / 86400;
-                println!("✓ Token refreshed ({} days remaining)", days);
-            } else {
-                println!("✓ Token refreshed");
-            }
+            let ts = stored_token(&cfg)?;
+            let rt = tokio::runtime::Runtime::new()?;
+            let new = rt
+                .block_on(token::refresh_token(&cfg.connection(), &ts))
+                .context("Token refresh failed")?;
+            let days = new.valid_until.saturating_sub(unix_now()) / 86400;
+            println!("✓ Token refreshed ({} days remaining)", days);
         }
         TokenCmd::Revoke => {
-            let ts = token::TokenStore::load_for(&cfg.connection())
-                .ok_or_else(|| anyhow::anyhow!("No token saved. Run: loxli token fetch"))?;
-            let lox = cfg.client()?;
-            let hash = token::hash_token(&ts.token, &ts.key);
-            let resp = lox.get_json(&format!("/jdev/sys/killtoken/{}/{}", hash, cfg.user))?;
-            check_ll("killtoken", &resp).context("Token revoke failed")?;
+            let ts = stored_token(&cfg)?;
+            let rt = tokio::runtime::Runtime::new()?;
+            rt.block_on(token::kill_token(&cfg.connection(), &ts))
+                .context("Token revoke failed")?;
             let path = cfg.token_path();
             if path.exists() {
                 fs::remove_file(&path)?;

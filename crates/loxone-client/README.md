@@ -7,7 +7,7 @@ the WebSocket state stream, FTP backups and statistics. It is the transport of t
 | Module | What |
 |:-------|:-----|
 | `LoxClient` | HTTP API: commands to controls, their states, the structure file (`LoxApp3.json`, cached 24 h), name resolution (`"Light [Kitchen]"`), retries |
-| `token` | Token auth over the WebSocket: RSA key exchange, HMAC credential hash (SHA-1 or SHA-256), `gettoken`; stored and reused |
+| `token` | Token auth over the WebSocket: RSA key exchange, HMAC credential hash (SHA-1 or SHA-256), `gettoken`; stored and reused; check, refresh and revoke |
 | `stream` | The state stream: binary event tables (values, texts, daytimers, weather) decoded to `StateEvent`s, keepalives, reconnect-friendly sessions |
 | `system` | System state: firmware, PLC state, heap, CPU, diagnostic counters, network settings, CAN bus and LAN counters, the system log |
 | `ws` | The WebSocket connector (TLS without certificate checks) |
