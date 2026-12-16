@@ -93,6 +93,17 @@ CLI commands use `reqwest::blocking`. `main()` runs on tokio because the WebSock
 WebSocket sessions reuse the stored token (`authwithtoken`) and only request a new one when it is missing, expired
 or rejected. HTTP requests use Basic Auth.
 
+`loxli token check`, `refresh` and `revoke` open a WebSocket, log in with the token and send `checktoken`,
+`refreshjwt` or `killtoken` with the token itself, encrypted (reference `communicating-1700`, *Tokens*):
+
+- Before a login the Miniserver answers 400 to these commands.
+- The first encrypted command of a session starts with `salt/<salt>/`, every later one with
+  `nextSalt/<last salt>/<new salt>/`. A second `salt/` is answered with 401.
+- A hash of the token needs a key of `getkey`. The key a token came with is not one: over HTTP the Miniserver
+  answers 401 to such a hash and logs an authentication error.
+- `refreshjwt` answers with a new token. `killtoken` gets no answer on firmware 17.3: the Miniserver closes the
+  connection and refuses the token from then on.
+
 ## User data layout
 
 ```
@@ -137,7 +148,6 @@ GET /binstatisticdata/{uuid}/{period} → binary statistics (u32 ts + f64[] valu
 GET /dev/sps/getStatistic/{uuid}/raw/{fromUtc}/{toUtc}/all/{group}[/{output}] → Statistics V2 (u32 unix ts + f64[])
 GET /data/weatheru.bin              → binary weather data (108-byte entries)
 GET /dev/fsget/{path}               → filesystem access
-GET /jdev/sys/checktoken, refreshtoken, killtoken                  → token management
 GET /jdev/sys/reboot                → reboot Miniserver
 GET /jdev/sps/restart, /jdev/sps/state → restart the program (loads sps_new.zip), PLC state (5 = running)
 GET /jdev/sys/updatetolatestrelease → firmware update
@@ -145,6 +155,7 @@ GET /jdev/sps/livelearn/listtree/techs/{-1|ms/tech[/devs]} → device search: te
 GET /jdev/sps/livelearn/search/{base}/{id}, keepalive, results, stop → device search (keepalive every 10 s)
 GET /jdev/sps/livelearn/identify/{base}/{serial|0}, identifystop    → let a device flash
 WSS /ws/rfc6455                     → WebSocket: token auth key exchange, state streaming
+WSS jdev/sys/checktoken, refreshjwt, killtoken → token management (encrypted, after authwithtoken)
 FTP /prog, /sys/custom              → config download and upload, custom changes
 UDP :7070                           → Miniserver discovery (broadcast)
 HTTP :7091/zone/{n}/{cmd}           → Music server API (unofficial)

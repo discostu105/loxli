@@ -103,8 +103,10 @@ impl TokenStore {
     }
 }
 
-/// Hash a token using HMAC-SHA256 with the token key, as required by
-/// checktoken/refreshtoken/killtoken endpoints.
+/// A token hashed with HMAC-SHA256 and a key of `getkey`. The key a token
+/// came with is not such a key: the Miniserver refuses a hash made with it.
+/// [`check_token`], [`refresh_token`] and [`kill_token`] send the token
+/// itself, encrypted.
 pub fn hash_token(token: &str, key: &str) -> String {
     let key_bytes = hex::decode(key).unwrap_or_default();
     if key_bytes.is_empty() {
@@ -258,14 +260,23 @@ fn parse_public_key(pem_in: &str) -> Result<RsaPublicKey> {
 struct SessionKey {
     key: [u8; 32],
     iv: [u8; 16],
+    /// The salt of the last encrypted command, which the next one names.
+    salt: std::sync::Mutex<Option<String>>,
 }
 
 impl SessionKey {
-    /// `cmd` as an encrypted command. The answer comes in plain text.
+    /// `cmd` as an encrypted command. The answer comes in plain text. The
+    /// first command of a session brings a salt, every later one the last
+    /// salt and a new one; the Miniserver answers 401 to a second `salt/`.
     fn command(&self, cmd: &str) -> String {
         let mut salt = [0u8; 8];
         rand::rng().fill_bytes(&mut salt);
-        let cipher = self.encrypt(&format!("salt/{}/{cmd}", hex::encode(salt)));
+        let salt = hex::encode(salt);
+        let text = match self.salt.lock().unwrap().replace(salt.clone()) {
+            None => format!("salt/{salt}/{cmd}"),
+            Some(last) => format!("nextSalt/{last}/{salt}/{cmd}"),
+        };
+        let cipher = self.encrypt(&text);
         let b64 = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, cipher);
         let b64 = b64
             .replace('+', "%2B")
@@ -317,6 +328,7 @@ async fn key_exchange(ws: &mut WsStream, pub_key: &RsaPublicKey) -> Result<Sessi
     Ok(SessionKey {
         key: aes_key,
         iv: aes_iv,
+        salt: Default::default(),
     })
 }
 
@@ -366,10 +378,10 @@ async fn request_token(
 ) -> Result<TokenStore> {
     match ask_for_token(ws, session, conn, "getjwt").await? {
         WsReply::Ok(val) => token_of(&val),
-        WsReply::Rejected(msg) if msg.starts_with("getjwt failed (401)") => bail!("{msg}"),
-        WsReply::Rejected(_) => match ask_for_token(ws, session, conn, "gettoken").await? {
+        WsReply::Rejected { code, msg } if code == "401" => bail!("{msg}"),
+        WsReply::Rejected { .. } => match ask_for_token(ws, session, conn, "gettoken").await? {
             WsReply::Ok(val) => token_of(&val),
-            WsReply::Rejected(msg) => bail!("{msg}"),
+            WsReply::Rejected { msg, .. } => bail!("{msg}"),
         },
     }
 }
@@ -427,7 +439,7 @@ async fn auth_with_token(
             }
             Ok(Some(ts))
         }
-        WsReply::Rejected(_) => Ok(None),
+        WsReply::Rejected { .. } => Ok(None),
     }
 }
 
@@ -484,6 +496,16 @@ pub async fn authenticate_ws(ws: &mut WsStream, conn: &Connection) -> Result<()>
 }
 
 pub async fn acquire_token(conn: &Connection) -> Result<TokenStore> {
+    // getkey2 and gettoken on the same connection: the key is the session's
+    let (mut ws, session) = open_session(conn).await?;
+    let ts = request_token(&mut ws, &session, conn).await?;
+    ts.save_for(conn)?;
+    Ok(ts)
+}
+
+/// A new WebSocket connection and its key for encrypted commands. Nobody is
+/// logged in on it yet.
+async fn open_session(conn: &Connection) -> Result<(WsStream, SessionKey)> {
     // 1. Fetch RSA public key via HTTP
     let pub_key = fetch_public_key(conn).await?;
 
@@ -505,17 +527,111 @@ pub async fn acquire_token(conn: &Connection) -> Result<TokenStore> {
     }
     let mut ws = ws.ok_or_else(|| crate::error::err!("WS connect failed after retries"))?;
 
-    // 3. Key exchange, then gettoken on the same connection (getkey2 is session-specific)
+    // 3. Key exchange
     let session = key_exchange(&mut ws, &pub_key).await?;
-    let ts = request_token(&mut ws, &session, conn).await?;
-    ts.save_for(conn)?;
-    Ok(ts)
+    Ok((ws, session))
+}
+
+/// What the Miniserver says about a token (`checktoken`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TokenCheck {
+    /// It accepts the token: until when (unix seconds), if the answer says.
+    Valid(Option<u64>),
+    /// It refuses the token, with this response code.
+    Refused(String),
+}
+
+/// A token command (`checktoken`, `refreshjwt`, `killtoken`) on a new
+/// WebSocket connection, logged in with the token: the Miniserver answers 400
+/// to any other command before a login. The command carries the token itself,
+/// encrypted, as firmware 11.2 and later takes it (reference
+/// `communicating-1700`, *Tokens*). A token the login refuses is a rejected
+/// reply; `None` when the Miniserver closes the connection on the command.
+async fn token_command(
+    conn: &Connection,
+    ts: &TokenStore,
+    command: &str,
+) -> Result<Option<WsReply>> {
+    let (mut ws, session) = open_session(conn).await?;
+    let login = format!("authwithtoken/{}/{}", ts.token, conn.user);
+    ws.send(Message::text(session.command(&login))).await?;
+    let mut reply = Some(ws_reply_within(&mut ws, "authwithtoken", LOGIN_TIMEOUT_SECS).await?);
+    if matches!(reply, Some(WsReply::Ok(_))) {
+        let cmd = format!("jdev/sys/{command}/{}/{}", ts.token, conn.user);
+        ws.send(Message::text(session.command(&cmd))).await?;
+        reply = ws_reply_or_close(&mut ws, command, LOGIN_TIMEOUT_SECS).await?;
+    }
+    ws.close(None).await.ok();
+    Ok(reply)
+}
+
+/// The answer to a token command that the Miniserver has to answer.
+async fn token_answer(conn: &Connection, ts: &TokenStore, command: &str) -> Result<WsReply> {
+    match token_command(conn, ts, command).await? {
+        Some(reply) => Ok(reply),
+        None => bail!("The Miniserver closed the connection during {}", command),
+    }
+}
+
+/// Ask the Miniserver whether it still accepts `ts`. The token stays as it is.
+pub async fn check_token(conn: &Connection, ts: &TokenStore) -> Result<TokenCheck> {
+    Ok(match token_answer(conn, ts, "checktoken").await? {
+        WsReply::Ok(val) => TokenCheck::Valid(
+            val.get("validUntil")
+                .and_then(|v| v.as_u64())
+                .map(loxone_to_unix),
+        ),
+        WsReply::Rejected { code, .. } => TokenCheck::Refused(code),
+    })
+}
+
+/// Extend the life of `ts` (`refreshjwt`). The Miniserver answers with a new
+/// token, which replaces `ts` in the token file.
+pub async fn refresh_token(conn: &Connection, ts: &TokenStore) -> Result<TokenStore> {
+    let val = match token_answer(conn, ts, "refreshjwt").await? {
+        WsReply::Ok(val) => val,
+        WsReply::Rejected { msg, .. } => return Err(crate::Error::Protocol(msg)),
+    };
+    let new = refreshed(ts, &val);
+    keep_token(conn, &new);
+    Ok(new)
+}
+
+/// `ts` with what the answer to a refresh changes: the token, its key and
+/// its end.
+fn refreshed(ts: &TokenStore, val: &serde_json::Value) -> TokenStore {
+    let text = |name: &str| val.get(name).and_then(|v| v.as_str()).map(str::to_string);
+    TokenStore {
+        token: text("token").unwrap_or_else(|| ts.token.clone()),
+        key: text("key").unwrap_or_else(|| ts.key.clone()),
+        valid_until: val
+            .get("validUntil")
+            .and_then(|v| v.as_u64())
+            .map_or(ts.valid_until, loxone_to_unix),
+    }
+}
+
+/// Revoke `ts` on the Miniserver (`killtoken`). The token file stays.
+///
+/// Firmware 17.3 does not answer: it closes the connection, which the token
+/// logged in, and refuses the token from then on.
+pub async fn kill_token(conn: &Connection, ts: &TokenStore) -> Result<()> {
+    match token_command(conn, ts, "killtoken").await? {
+        Some(WsReply::Ok(_)) | None => {
+            unstored().remove(&account(conn));
+            Ok(())
+        }
+        Some(WsReply::Rejected { msg, .. }) => Err(crate::Error::Protocol(msg)),
+    }
 }
 
 enum WsReply {
     Ok(serde_json::Value),
-    /// Non-200 response code, with the raw message.
-    Rejected(String),
+    /// Another response code than 200, and the answer as an error text.
+    Rejected {
+        code: String,
+        msg: String,
+    },
 }
 
 /// Read WS messages until a command response (`LL.Code`) arrives. Binary
@@ -525,6 +641,15 @@ async fn ws_reply(ws: &mut WsStream, label: &str) -> Result<WsReply> {
 }
 
 async fn ws_reply_within(ws: &mut WsStream, label: &str, secs: u64) -> Result<WsReply> {
+    match ws_reply_or_close(ws, label, secs).await? {
+        Some(reply) => Ok(reply),
+        None => bail!("The Miniserver closed the connection during {}", label),
+    }
+}
+
+/// [`ws_reply_within`]; `None` when the Miniserver closes the connection
+/// instead of answering.
+async fn ws_reply_or_close(ws: &mut WsStream, label: &str, secs: u64) -> Result<Option<WsReply>> {
     for _ in 0..10 {
         match tokio::time::timeout(Duration::from_secs(secs), ws.next()).await {
             Ok(Some(Ok(Message::Text(t)))) => {
@@ -547,20 +672,16 @@ async fn ws_reply_within(ws: &mut WsStream, label: &str, secs: u64) -> Result<Ws
                     if let Some(s) = val.as_str()
                         && let Ok(obj @ serde_json::Value::Object(_)) = serde_json::from_str(s)
                     {
-                        return Ok(WsReply::Ok(obj));
+                        return Ok(Some(WsReply::Ok(obj)));
                     }
-                    return Ok(WsReply::Ok(val));
+                    return Ok(Some(WsReply::Ok(val)));
                 }
                 if code != "0" {
-                    return Ok(WsReply::Rejected(format!(
-                        "{} failed ({}): {}",
-                        label, code, t
-                    )));
+                    let msg = format!("{} failed ({}): {}", label, code, t);
+                    return Ok(Some(WsReply::Rejected { code, msg }));
                 }
             }
-            Ok(Some(Ok(Message::Close(_)))) | Ok(None) => {
-                bail!("The Miniserver closed the connection during {}", label)
-            }
+            Ok(Some(Ok(Message::Close(_)))) | Ok(None) => return Ok(None),
             // Binary headers, pings and pongs are not the answer
             Ok(Some(Ok(_))) => continue,
             Ok(Some(Err(e))) => bail!("WS error during {}: {}", label, e),
@@ -574,7 +695,7 @@ async fn ws_reply_within(ws: &mut WsStream, label: &str, secs: u64) -> Result<Ws
 async fn ws_read_value(ws: &mut WsStream, label: &str) -> Result<serde_json::Value> {
     match ws_reply(ws, label).await? {
         WsReply::Ok(v) => Ok(v),
-        WsReply::Rejected(msg) => Err(crate::Error::Protocol(msg)),
+        WsReply::Rejected { msg, .. } => Err(crate::Error::Protocol(msg)),
     }
 }
 
@@ -612,10 +733,9 @@ mod tests {
         let s = SessionKey {
             key: [7; 32],
             iv: [9; 16],
+            salt: Default::default(),
         };
-        // also a text that fills its last block
-        for text in ["jdev/sys/getjwt/x", "0123456789abcdef", ""] {
-            let cipher = s.encrypt(text);
+        let decrypt = |cipher: &[u8]| {
             assert_eq!(cipher.len() % 16, 0);
             let aes = aes::Aes256::new(&Array::from(s.key));
             let mut last = s.iv.to_vec();
@@ -628,8 +748,43 @@ mod tests {
             }
             let plain = String::from_utf8(plain).unwrap();
             assert!(plain.ends_with('\0'));
-            assert_eq!(plain.trim_end_matches('\0'), text);
+            plain.trim_end_matches('\0').to_string()
+        };
+        // also a text that fills its last block
+        for text in ["jdev/sys/getjwt/x", "0123456789abcdef", ""] {
+            assert_eq!(decrypt(&s.encrypt(text)), text);
         }
+        // what a command carries: the first a salt, a later one the last salt too
+        let sent = |cmd: String| {
+            let b64 = cmd
+                .strip_prefix("jdev/sys/enc/")
+                .unwrap()
+                .replace("%2B", "+")
+                .replace("%2F", "/")
+                .replace("%3D", "=");
+            let cipher =
+                base64::Engine::decode(&base64::engine::general_purpose::STANDARD, b64).unwrap();
+            decrypt(&cipher)
+        };
+        let s = SessionKey {
+            salt: Default::default(),
+            ..s
+        };
+        let first = sent(s.command("authwithtoken/t/u"));
+        let salt = first
+            .strip_prefix("salt/")
+            .and_then(|f| f.strip_suffix("/authwithtoken/t/u"))
+            .expect(&first);
+        assert_eq!(salt.len(), 16);
+        let second = sent(s.command("jdev/sys/checktoken/t/u"));
+        let rest = second
+            .strip_prefix(&format!("nextSalt/{salt}/"))
+            .expect(&second);
+        let (next, cmd) = rest.split_once('/').unwrap();
+        assert_ne!(next, salt);
+        assert_eq!(cmd, "jdev/sys/checktoken/t/u");
+        let third = sent(s.command("x"));
+        assert!(third.starts_with(&format!("nextSalt/{next}/")), "{third}");
         let cmd = s.command("x");
         let sent = cmd.strip_prefix("jdev/sys/enc/").unwrap();
         assert!(!sent.contains(['/', '+', '=']), "{sent}");
@@ -643,6 +798,7 @@ mod tests {
         let mut s = SessionKey {
             key: [0; 32],
             iv: std::array::from_fn(|i| i as u8),
+            salt: Default::default(),
         };
         hex::decode_to_slice(key, &mut s.key).unwrap();
         // the standard's plain text is not text, so feed it through the IV
@@ -664,6 +820,21 @@ mod tests {
         assert_eq!(client_uuid(&conn), client_uuid(&conn));
         let other = Connection::new("http://ms", "other", "p");
         assert_ne!(client_uuid(&conn), client_uuid(&other));
+    }
+
+    #[test]
+    fn a_refresh_brings_a_new_token_and_end() {
+        let old = make_store(1);
+        // an answer without a key keeps the stored one
+        let val =
+            serde_json::json!({"token": "new", "validUntil": 600_000_000, "unsecurePass": false});
+        let new = refreshed(&old, &val);
+        assert_eq!(new.token, "new");
+        assert_eq!(new.key, old.key);
+        assert_eq!(new.valid_until, LOXONE_EPOCH_SECS + 600_000_000);
+        // an answer with the end alone keeps the token
+        let new = refreshed(&old, &serde_json::json!({"validUntil": 600_000_000}));
+        assert_eq!(new.token, old.token);
     }
 
     fn make_store(valid_until: u64) -> TokenStore {
