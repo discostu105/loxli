@@ -1968,6 +1968,7 @@ mod tests {
                 path: "/data/weatheru.bin".into(),
             })
         };
+        use super::no_weather_file;
         assert!(no_weather_file(&status(404)));
         // not allowed, or a server error: still an error
         assert!(!no_weather_file(&status(403)));
