@@ -8,7 +8,7 @@
 #   oracle.sh run <file.Loxone> [--out <saved>] [--keep]   full cycle
 #   oracle.sh up                     start Xvfb + checks
 #   oracle.sh open <file.Loxone>     open a COPY in the GUI
-#   oracle.sh save                   Ctrl+S, poll until written
+#   oracle.sh save                   Ctrl+S or the save icon, poll until written
 #   oracle.sh shot [out.png]         screenshot the framebuffer
 #   oracle.sh status                 what is running, what is open
 #   oracle.sh down                   wineserver -k + stop Xvfb
@@ -221,22 +221,38 @@ open_file() {
     note "open: $(basename "$copy")"
 }
 
+# Where the toolbar's save icon is, from the main window's corner.
+save_icon_x=127
+save_icon_y=13
+
+# The file's write time and content: a save of a file that is already this
+# release's own save writes the same bytes again.
+written() { stat -c %y "$1"; md5sum "$1" | cut -d' ' -f1; }
+
+# Loxone Config 17.3 ignores Ctrl+S under Xvfb, so after 10 s without a
+# write, click the toolbar's save icon.
 save_file() {
-    local copy sum id i
+    local copy sum id i g x y
     [ -f "$work/open.path" ] || die "nothing open (no $work/open.path)"
     copy=$(cat "$work/open.path")
-    sum=$(md5sum "$copy" | cut -d' ' -f1)
+    sum=$(written "$copy")
     id=$(main_window); [ -n "$id" ] || die "no Loxone Config window on $display"
     xd windowfocus "$id" 2>/dev/null || true
     xd key ctrl+s
     i=0
-    while [ "$(md5sum "$copy" | cut -d' ' -f1)" = "$sum" ]; do
+    while [ "$(written "$copy")" = "$sum" ]; do
         check_crash
         i=$((i + 1))
+        if [ "$i" -eq 5 ]; then
+            note "no write after Ctrl+S — clicking the save icon"
+            g=$(xd getwindowgeometry --shell "$id")
+            x=$(echo "$g" | sed -n 's/^X=//p'); y=$(echo "$g" | sed -n 's/^Y=//p')
+            xd mousemove $((x + save_icon_x)) $((y + save_icon_y)) click 1
+        fi
         if [ "$i" -gt 30 ]; then
             [ -n "$(message_box)" ] &&
-                die "file unchanged 60s after Ctrl+S — a Loxone Config message box is up; check 'oracle.sh shot'"
-            die "file unchanged 60s after Ctrl+S — check 'oracle.sh shot'"
+                die "file unchanged 60s after saving — a Loxone Config message box is up; check 'oracle.sh shot'"
+            die "file unchanged 60s after saving — check 'oracle.sh shot'"
         fi
         sleep 2
     done
