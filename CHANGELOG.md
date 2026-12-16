@@ -10,6 +10,15 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.107.0] — 2026-12-16
+
+### Added
+- **Block version 179 (Loxone Config 17.3)**: `loxli logic compile` writes its blocks at 179 into a config saved by 17.3, and `loxli logic adopt` takes blocks of that version. From 179 on an Intercom has `Vol` and an energy flow monitor three more connectors; a compile keeps them instead of removing them
+
+### Fixed
+- **`loxli config merge`** takes over a program a newer firmware saved: a connector the new version gave a block of the source (the Intercom's `Vol`) no longer stops the merge
+- **`loxli config merge`** no longer reports a conflict for a rule that switches a block of a template (`kueche.licht`)
+
 ## [0.106.3] — 2026-12-16
 
 ### Changed

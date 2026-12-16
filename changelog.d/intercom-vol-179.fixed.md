@@ -1,2 +1,0 @@
-- **`loxli config merge`** takes over a program a newer firmware saved: a connector the new version gave a block of the source (the Intercom's `Vol`) no longer stops the merge
-- **`loxli config merge`** no longer reports a conflict for a rule that switches a block of a template (`kueche.licht`)

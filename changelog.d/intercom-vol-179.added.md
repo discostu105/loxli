@@ -1,1 +1,0 @@
-- **Block version 179 (Loxone Config 17.3)**: `loxli logic compile` writes its blocks at 179 into a config saved by 17.3, and `loxli logic adopt` takes blocks of that version. From 179 on an Intercom has `Vol` and an energy flow monitor three more connectors; a compile keeps them instead of removing them
