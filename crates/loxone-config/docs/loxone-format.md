@@ -1445,7 +1445,8 @@ generator reproduces all 19 files of the evidence byte for byte
   uploaded ZIP byte for byte, `permissions.bin` and `LoxAPP3.json`
   included. **Unverified:** whether the Miniserver enforces this file
   or derives the rights from the program, so whether a stale file
-  matters.
+  matters. When it starts from a program it saved on its own, it writes
+  the file itself (*Program files on the Miniserver* below).
 
 Evidence: 19 program ZIPs of one installation, program versions 243 to
 274 (Aug 2024 – Oct 2026), 2.8 to 37.7 KB of `permissions.bin` each:
@@ -1617,6 +1618,66 @@ Evidence: three Loxone Config 17.2 saves of one installation
     `StatsType` values;
   - whether Loxone Config drops an entry when the room is removed, and
     where it puts a new entry (Lox Logic appends it).
+
+## Program files on the Miniserver: `/prog`
+
+The Miniserver keeps its programs in `/prog` as `sps_<version>_<time>`,
+with the `ControlList Version` and the local time of the save
+(`sps_0283_20261215214646.zip`). Two kinds:
+
+- **`.zip`**: a program ZIP with `sps0.LoxCC`, `LoxAPP3.json`,
+  `permissions.bin`, `Emergency.LoxCC` and `Music.json`. Loxone Config
+  writes it, and an upload as `sps_new.zip` is renamed to this form when
+  the Miniserver loads it.
+- **`.LoxCC`**: the program alone, the same blob as `sps0.LoxCC`, with no
+  ZIP around it. The Miniserver writes it when it saves the program on its
+  own.
+
+**A new firmware saves the program on its first start.** Observed on the
+update from 17.3.11.12 to 17.3.12.11 (2026-12-15); `/prog` held two older
+files of the kind, one per earlier update. The system log:
+
+```
+Program started: /lx/prog/sps_0283_20261215214646.zip
+Save program /lx/prog/sps_0283_20261215214646.zip
+Save program done: /lx/prog/sps_0288_20261215223723.LoxCC
+```
+
+What the saved file changes against the ZIP it was loaded from:
+
+- `ControlList Version` becomes the new release's (283 → 288) and the
+  project gains what a save of that release adds (`MfaM="14"`).
+  `ConfigVersion` stays.
+- The project's own `V=` becomes the block version (`179`), where Loxone
+  Config writes the release, and it gains `docType="0"` and
+  `docSubType="0"`.
+- Every object is at the block version, also the ones written at an older
+  one. Connectors a type gained are added (`EFM`: three, `Intercom`:
+  `Vol`). `WF`, `NumO` and the `<HCL>` times change as in a save of Loxone
+  Config.
+
+**The Miniserver runs its own save from the next start on**
+(`Program started: /lx/prog/sps_0288_20261215223723.LoxCC` after a reboot).
+It then also writes its own side files:
+
+- `/prog/permissions.bin` is new (37.3 KB, against 38.8 KB in the ZIP from
+  Loxone Config). After a start from a ZIP, the loose `Emergency.LoxCC` and
+  `Music.json` in `/prog` are the ZIP's entries byte for byte.
+- The structure it serves is its own: `lastModified` is the start time,
+  and the `EFM`'s states, nodes and statistics groups differ from the
+  ones served before.
+
+So the newest file of either kind is the live program. `loxli` puts a
+`.LoxCC` into a program ZIP with the other entries of the newest `.zip`
+(`archive::program_zip`): the files Loxone Config wrote, which a push
+updates for the compiled program.
+
+**Unverified:** whether the Miniserver picks the file to load by time or
+by version. In the observed case its own save was both the newest and the
+highest.
+
+`/prog` is pruned at such a start: of nine ZIPs of version 283 the newest
+stayed, and each older version kept one file.
 
 ## UUID anatomy
 

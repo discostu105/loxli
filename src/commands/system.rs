@@ -917,6 +917,8 @@ pub fn cmd_update(ctx: &RunContext, action: UpdateCmd) -> Result<()> {
                 return Ok(());
             }
             let before = lox.value("/dev/cfg/version")?;
+            // to see afterwards whether the new firmware saved the program again
+            let program_before = newest_program(&cfg);
             let val = lox.update_firmware()?;
             if !ctx.json {
                 println!(
@@ -940,15 +942,21 @@ pub fn cmd_update(ctx: &RunContext, action: UpdateCmd) -> Result<()> {
                     }
                 })?;
             let minutes = started.elapsed().as_secs() / 60;
+            let saved = saved_again(program_before.as_ref(), newest_program(&cfg));
             if ctx.json {
-                println!(
-                    "{}",
-                    serde_json::json!({ "from": before, "to": after, "minutes": minutes })
-                );
+                let mut json =
+                    serde_json::json!({ "from": before, "to": after, "minutes": minutes });
+                if let Some(s) = &saved {
+                    json["program_saved_by_miniserver"] = s.filename.as_str().into();
+                }
+                println!("{json}");
             } else {
                 println!("✓ Firmware {before} → {after} ({minutes} min). The program is running.");
                 if let Some(note) = program_note(&after, project_config_version().as_deref()) {
                     println!("{note}");
+                }
+                if let Some(s) = &saved {
+                    println!("{}", saved_note(s, project().is_some()));
                 }
             }
         }
@@ -1083,6 +1091,36 @@ fn version_key(v: &str) -> Vec<u32> {
 /// Major and minor version, the part Loxone Config and firmware must share.
 fn major_minor(v: &str) -> Vec<u32> {
     version_key(v).into_iter().take(2).collect()
+}
+
+/// The newest program file of /prog, if it can be listed.
+fn newest_program(cfg: &Config) -> Option<loxone_client::ftp::BackupInfo> {
+    loxone_client::ftp::list_backups(&cfg.connection())
+        .ok()?
+        .into_iter()
+        .next()
+}
+
+/// The program file the Miniserver saved on its own during an update: the
+/// newest one `after`, when it is not the newest from `before`. A new
+/// firmware saves the program on its first start and runs that file.
+fn saved_again(
+    before: Option<&loxone_client::ftp::BackupInfo>,
+    after: Option<loxone_client::ftp::BackupInfo>,
+) -> Option<loxone_client::ftp::BackupInfo> {
+    after.filter(|a| a.saved_by_miniserver() && before.is_some_and(|b| b.filename != a.filename))
+}
+
+fn saved_note(saved: &loxone_client::ftp::BackupInfo, project: bool) -> String {
+    let next = if project {
+        "`loxli config sync` shows how it differs from this project's base."
+    } else {
+        "`loxli config pull` takes it into the config repository."
+    };
+    format!(
+        "The new firmware saved the program again as {} (version {}) and runs that file. {next}",
+        saved.filename, saved.version
+    )
 }
 
 /// What to do about the project's program files when they were saved by a
@@ -1483,6 +1521,29 @@ mod tests {
             err.contains("still runs 17.2.8.28 after 15 minutes"),
             "{err}"
         );
+    }
+
+    #[test]
+    fn an_update_reports_the_program_the_miniserver_saved() {
+        let file = |n: &str| loxone_client::ftp::parse_backup_name(n, 0).unwrap();
+        let zip = file("sps_0283_20261215214646.zip");
+        let saved = file("sps_0288_20261215223723.LoxCC");
+        let s = saved_again(Some(&zip), Some(saved.clone())).unwrap();
+        assert_eq!(
+            saved_note(&s, true),
+            "The new firmware saved the program again as sps_0288_20261215223723.LoxCC \
+             (version 288) and runs that file. `loxli config sync` shows how it differs from \
+             this project's base."
+        );
+        assert!(
+            saved_note(&s, false)
+                .ends_with("`loxli config pull` takes it into the config repository.")
+        );
+        // nothing new, a ZIP, or an unknown state before: no note
+        assert!(saved_again(Some(&saved), Some(saved.clone())).is_none());
+        assert!(saved_again(Some(&zip), Some(zip.clone())).is_none());
+        assert!(saved_again(None, Some(saved)).is_none());
+        assert!(saved_again(Some(&zip), None).is_none());
     }
 
     #[test]

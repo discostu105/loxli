@@ -888,6 +888,7 @@ fn backups_json(backups: &[ftp::BackupInfo]) -> Vec<serde_json::Value> {
                 "version": b.version,
                 "date": b.formatted_date(),
                 "size": b.size,
+                "saved_by_miniserver": b.saved_by_miniserver(),
             })
         })
         .collect()
@@ -899,12 +900,17 @@ fn backups_table(backups: &[ftp::BackupInfo]) -> String {
     for (i, b) in backups.iter().enumerate() {
         let _ = writeln!(
             out,
-            "  {:<4} {:<8} {:<22} {} KB{}",
+            "  {:<4} {:<8} {:<22} {} KB{}{}",
             i + 1,
             b.version,
             b.formatted_date(),
             b.size / 1024,
-            if i == 0 { "  (latest)" } else { "" }
+            if i == 0 { "  (latest)" } else { "" },
+            if b.saved_by_miniserver() {
+                "  saved by the Miniserver"
+            } else {
+                ""
+            }
         );
     }
     out
@@ -914,18 +920,17 @@ fn backups_table(backups: &[ftp::BackupInfo]) -> String {
 /// `.Loxone` XML.
 fn config_download(save_as: Option<String>, extract: bool) -> Result<()> {
     let cfg = Config::load()?;
-    let backups = ftp::list_backups(&cfg.connection())?;
-    if backups.is_empty() {
-        bail!("No configs found on the Miniserver.");
+    eprintln!("Downloading the newest program file...");
+    let live = crate::live_program::download(&cfg.connection())?;
+    if let Some(note) = live.note() {
+        eprintln!("Note: {note}");
     }
-    let newest = &backups[0];
-    eprintln!(
-        "Downloading {} ({} KB)...",
-        newest.filename,
-        newest.size / 1024
-    );
-    let data = ftp::download_backup(&cfg.connection(), &newest.filename)?;
-    let out_path = save_as.unwrap_or_else(|| newest.filename.clone());
+    let data = live.zip;
+    // a program the Miniserver saved comes as a program ZIP
+    let out_path = save_as.unwrap_or_else(|| match live.info.filename.strip_suffix(".LoxCC") {
+        Some(stem) => format!("{stem}.zip"),
+        None => live.info.filename.clone(),
+    });
     fs::write(&out_path, &data)?;
     println!("Saved to {}", out_path);
 
@@ -1226,6 +1231,24 @@ mod tests {
              \x20 1    274      2026-10-30 12:00:00    4 KB  (latest)\n\
              \x20 2    273      2026-10-01 08:00:00    4 KB\n"
         );
+    }
+
+    #[test]
+    fn backups_table_marks_what_the_miniserver_saved() {
+        let files = [
+            "sps_0288_20261215223723.LoxCC",
+            "sps_0283_20261215214646.zip",
+        ]
+        .map(|n| loxone_client::ftp::parse_backup_name(n, 4096).unwrap());
+        assert_eq!(
+            backups_table(&files),
+            "  #    Version  Date                   Size\n\
+             \x20 1    288      2026-12-15 22:37:23    4 KB  (latest)  saved by the Miniserver\n\
+             \x20 2    283      2026-12-15 21:46:46    4 KB\n"
+        );
+        let json = super::backups_json(&files);
+        assert_eq!(json[0]["saved_by_miniserver"], true);
+        assert_eq!(json[1]["saved_by_miniserver"], false);
     }
 
     #[test]

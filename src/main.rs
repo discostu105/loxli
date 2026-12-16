@@ -26,6 +26,7 @@ mod hardware;
 #[cfg(any(feature = "tui", feature = "web"))]
 mod health;
 mod inventory;
+mod live_program;
 mod livelearn;
 mod logic;
 mod loxone_xml;

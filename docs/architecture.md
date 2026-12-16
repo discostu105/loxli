@@ -62,6 +62,14 @@ loxli cache info      # where it is, how old
 loxli cache refresh   # force re-fetch
 ```
 
+## The live program
+
+The program the Miniserver runs is the newest program file in `/prog` (`live_program.rs`). Mostly that is a
+program ZIP. A new firmware saves the program on its first start as a bare `.LoxCC` and runs that file from then
+on; loxli puts it into a program ZIP with the other files of the newest ZIP, so `config pull`, `sync`, `merge`,
+`push` and `download` read one form. `loxli config ls` marks such a file. The facts are in
+[loxone-format.md](../crates/loxone-config/docs/loxone-format.md), *Program files on the Miniserver*.
+
 ## Automatic rules
 
 Automatic rules (autopilot) are made in the Loxone app. There is no API to run or edit them.

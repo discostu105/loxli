@@ -132,19 +132,18 @@ pub fn pull(repo: &Path, cfg: &Config, quiet: bool) -> Result<bool> {
     if !quiet {
         eprintln!("Fetching backup list from Miniserver...");
     }
-    let backups = ftp::list_backups(&cfg.connection())?;
-    if backups.is_empty() {
-        bail!("No configs found on the Miniserver.");
-    }
-    let newest = &backups[0];
+    let live = crate::live_program::download(&cfg.connection())?;
     if !quiet {
         eprintln!(
-            "Downloading {} ({} KB)...",
-            newest.filename,
-            newest.size / 1024
+            "Downloaded {} ({} KB)",
+            live.info.filename,
+            live.info.size / 1024
         );
+        if let Some(note) = live.note() {
+            eprintln!("Note: {note}");
+        }
     }
-    let zip_data = ftp::download_backup(&cfg.connection(), &newest.filename)?;
+    let (newest, zip_data) = (&live.info, live.zip);
 
     // 2. Decompress LoxCC → XML
     let xml_data = archive::extract_and_decompress(&zip_data)?;

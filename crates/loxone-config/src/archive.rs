@@ -38,6 +38,12 @@ pub fn is_zip(data: &[u8]) -> bool {
     data.starts_with(b"PK\x03\x04")
 }
 
+/// Whether `data` is a LoxCC blob (by its magic bytes): the program file
+/// inside a backup ZIP, or one the Miniserver saved next to the ZIPs.
+pub fn is_loxcc(data: &[u8]) -> bool {
+    data.starts_with(&LOXCC_MAGIC.to_le_bytes())
+}
+
 /// Decompress a `sps0.LoxCC` binary blob into XML bytes.
 ///
 /// Format:
@@ -160,10 +166,13 @@ pub fn extract_and_decompress(zip_data: &[u8]) -> Result<Vec<u8>> {
 }
 
 /// The program file of `data`: a backup ZIP is extracted and decompressed,
-/// anything else is taken as `.Loxone` XML as it is.
+/// a LoxCC blob is decompressed, anything else is taken as `.Loxone` XML as
+/// it is.
 pub fn program_xml(data: &[u8]) -> Result<std::borrow::Cow<'_, [u8]>> {
     if is_zip(data) {
         Ok(std::borrow::Cow::Owned(extract_and_decompress(data)?))
+    } else if is_loxcc(data) {
+        Ok(std::borrow::Cow::Owned(decompress_loxcc(data)?))
     } else {
         Ok(std::borrow::Cow::Borrowed(data))
     }
@@ -241,13 +250,63 @@ pub fn stage_upload_zip_replacing(
     replace: &[(&str, &[u8])],
     now: ZipTime,
 ) -> Result<Vec<u8>> {
-    let mut template = zip::ZipArchive::new(Cursor::new(template_zip))
-        .map_err(zip_err("Invalid template ZIP archive"))?;
-    let mtime = now.to_zip()?;
     let loxcc = compress_loxcc(xml)?;
     let mut entries: Vec<(&str, &[u8])> = vec![(SPS0_ENTRY, &loxcc)];
     entries.extend_from_slice(replace);
-    for (name, _) in &entries {
+    let staged = replace_entries(template_zip, &entries, now)?;
+
+    let roundtrip = extract_and_decompress(&staged)
+        .map_err(|e| err(format!("Staged ZIP does not extract: {e}")))?;
+    if roundtrip != xml {
+        return Err(err(format!(
+            "Staged ZIP does not extract byte-identically ({} bytes in, {} bytes out)",
+            xml.len(),
+            roundtrip.len()
+        )));
+    }
+    for (name, content) in replace {
+        if read_entry(&staged, name)?.as_deref() != Some(*content) {
+            return Err(err(format!(
+                "Staged ZIP does not extract {name} byte-identically"
+            )));
+        }
+    }
+    Ok(staged)
+}
+
+/// A program ZIP for a program file the Miniserver saved on its own: a bare
+/// LoxCC blob in `/prog`, with no ZIP around it.
+///
+/// `template_zip` is a program ZIP of the same Miniserver. Every entry except
+/// `sps0.LoxCC` is copied raw, as in [`stage_upload_zip`]; `sps0.LoxCC`
+/// becomes `loxcc`, byte for byte, with the timestamp `saved` (when the
+/// Miniserver saved it).
+pub fn program_zip(template_zip: &[u8], loxcc: &[u8], saved: ZipTime) -> Result<Vec<u8>> {
+    if !is_loxcc(loxcc) {
+        return Err(err("Not a LoxCC file"));
+    }
+    let zip = replace_entries(template_zip, &[(SPS0_ENTRY, loxcc)], saved)?;
+    if read_entry(&zip, SPS0_ENTRY)?.as_deref() != Some(loxcc) {
+        return Err(err(
+            "The program ZIP does not extract sps0.LoxCC byte-identically",
+        ));
+    }
+    Ok(zip)
+}
+
+/// `template_zip` with each `(name, content)` in place of the entry of that
+/// name (in any case), which the template has exactly once: the entry keeps
+/// its name, position and compression method and gets `content` and `now`.
+/// Every other entry is copied raw.
+fn replace_entries(
+    template_zip: &[u8],
+    entries: &[(&str, &[u8])],
+    now: ZipTime,
+) -> Result<Vec<u8>> {
+    let mut template = zip::ZipArchive::new(Cursor::new(template_zip))
+        .map_err(zip_err("Invalid template ZIP archive"))?;
+    let mtime = now.to_zip()?;
+    for (name, _) in entries {
         let hits = template
             .file_names()
             .filter(|n| n.as_ref().is_ok_and(|n| n.eq_ignore_ascii_case(name)))
@@ -281,25 +340,7 @@ pub fn stage_upload_zip_replacing(
             writer.raw_copy_file(entry).map_err(&write_err)?;
         }
     }
-    let staged = writer.finish().map_err(&write_err)?.into_inner();
-
-    let roundtrip = extract_and_decompress(&staged)
-        .map_err(|e| err(format!("Staged ZIP does not extract: {e}")))?;
-    if roundtrip != xml {
-        return Err(err(format!(
-            "Staged ZIP does not extract byte-identically ({} bytes in, {} bytes out)",
-            xml.len(),
-            roundtrip.len()
-        )));
-    }
-    for (name, content) in replace {
-        if read_entry(&staged, name)?.as_deref() != Some(*content) {
-            return Err(err(format!(
-                "Staged ZIP does not extract {name} byte-identically"
-            )));
-        }
-    }
-    Ok(staged)
+    Ok(writer.finish().map_err(&write_err)?.into_inner())
 }
 
 /// The content of the entry `name` (in any case) of a ZIP; `None` when the
@@ -615,6 +656,31 @@ mod tests {
         assert_ne!(before[0].3, after[0].3);
         // every other entry is copied raw, byte for byte
         assert_eq!(before[1..], after[1..]);
+    }
+
+    #[test]
+    fn a_program_the_miniserver_saved_becomes_a_program_zip() {
+        let template = template_zip();
+        let xml = "<C Title=\"Küche\"/>".repeat(5000);
+        let saved = compress_loxcc(xml.as_bytes()).unwrap();
+        assert!(is_loxcc(&saved) && !is_zip(&saved));
+        // read on its own
+        assert_eq!(program_xml(&saved).unwrap(), xml.as_bytes());
+
+        let zip = program_zip(&template, &saved, T).unwrap();
+        assert_eq!(extract_and_decompress(&zip).unwrap(), xml.as_bytes());
+        let before = raw_entries(&template);
+        let after = raw_entries(&zip);
+        // the saved bytes as they are, in the entry's place
+        assert_eq!(read_entry(&zip, SPS0_ENTRY).unwrap().unwrap(), saved);
+        assert_eq!((&before[0].0, before[0].1), (&after[0].0, after[0].1));
+        assert_eq!(after[0].2, Some(T.to_zip().unwrap()));
+        // every other entry is copied raw, byte for byte
+        assert_eq!(before[1..], after[1..]);
+
+        // XML is not a saved program
+        assert!(program_zip(&template, xml.as_bytes(), T).is_err());
+        assert!(program_zip(&saved, &saved, T).is_err(), "no template ZIP");
     }
 
     #[test]
