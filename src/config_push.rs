@@ -34,7 +34,8 @@ pub(crate) trait Miniserver {
     fn serial(&self) -> Option<String>;
     /// Every user of the user management, with details.
     fn live_users(&self) -> Result<Vec<crate::usermgmt::User>>;
-    /// The newest config ZIP on the Miniserver: its file name and bytes.
+    /// The program the Miniserver runs: the name of its newest program file,
+    /// and the program ZIP (see `live_program`).
     fn download_newest(&self) -> Result<(String, Vec<u8>)>;
     /// The files of `/sys/custom` (name, LoxCC bytes): custom changes an
     /// upload would delete.
@@ -209,12 +210,11 @@ impl Miniserver for LiveMiniserver {
     }
 
     fn download_newest(&self) -> Result<(String, Vec<u8>)> {
-        let newest = ftp::list_backups(&self.cfg.connection())?
-            .into_iter()
-            .next()
-            .context("No configs found on the Miniserver")?;
-        let data = ftp::download_backup(&self.cfg.connection(), &newest.filename)?;
-        Ok((newest.filename, data))
+        let live = crate::live_program::download(&self.cfg.connection())?;
+        if let Some(note) = live.note() {
+            eprintln!("Note: {note}");
+        }
+        Ok((live.info.filename, live.zip))
     }
 
     fn custom_changes(&self) -> Result<Vec<(String, Vec<u8>)>> {

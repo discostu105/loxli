@@ -257,12 +257,8 @@ pub fn current_with_version(cfg: &Config, version: Option<&str>) -> Result<Snaps
 
 /// Download the newest backup via FTP (read-only) and cache it.
 pub fn download(cfg: &Config, version: Option<&str>) -> Result<Snapshot> {
-    let backups = loxone_client::ftp::list_backups(&cfg.connection())?;
-    let newest = backups
-        .first()
-        .context("no config backups on the Miniserver")?;
-    let zip = loxone_client::ftp::download_backup(&cfg.connection(), &newest.filename)?;
-    let xml = loxone_config::archive::extract_and_decompress(&zip)?;
+    let live = crate::live_program::download(&cfg.connection())?;
+    let xml = loxone_config::archive::extract_and_decompress(&live.zip)?;
     let cache = cache_path(cfg);
     // The program file names the users and their access: owner-only.
     if let Some(p) = cache.parent() {
@@ -276,7 +272,7 @@ pub fn download(cfg: &Config, version: Option<&str>) -> Result<Snapshot> {
     let _ = std::fs::write(cache.with_extension("version"), ver);
     Ok(Snapshot {
         bytes: xml,
-        label: newest.filename.clone(),
+        label: live.info.filename,
     })
 }
 

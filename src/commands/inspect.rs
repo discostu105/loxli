@@ -1417,18 +1417,19 @@ fn explain_changes(cfg: &Config, since: Option<&str>) -> Result<ChangeReport> {
     let newest = backups
         .first()
         .context("no program files in /prog on the Miniserver")?;
-    let new_xml = archive::extract_and_decompress(&ftp::download_backup(
-        &cfg.connection(),
-        &newest.filename,
-    )?)?;
+    // a ZIP, or the program the Miniserver saved on its own
+    let new_xml =
+        archive::program_xml(&ftp::download_backup(&cfg.connection(), &newest.filename)?)?
+            .into_owned();
     let base = match since {
         Some(f) => Some(snapshot::file(f)?),
         None => match backups.get(1) {
             Some(b) => Some(snapshot::Snapshot {
-                bytes: archive::extract_and_decompress(&ftp::download_backup(
+                bytes: archive::program_xml(&ftp::download_backup(
                     &cfg.connection(),
                     &b.filename,
-                )?)?,
+                )?)?
+                .into_owned(),
                 label: b.filename.clone(),
             }),
             None => None,

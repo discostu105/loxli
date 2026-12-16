@@ -131,7 +131,12 @@ fn check_file_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Parsed backup filename: `sps_<version>_<timestamp>.zip`
+/// A program file of `/prog`, by its name `sps_<version>_<timestamp>`:
+///
+/// - `.zip`: a program ZIP, as Loxone Config and an upload leave it.
+/// - `.LoxCC`: the program the Miniserver saved on its own, a bare LoxCC blob
+///   with no ZIP around it. A new firmware saves the program this way on its
+///   first start, and runs that file from then on.
 #[derive(Debug, Clone)]
 pub struct BackupInfo {
     pub filename: String,
@@ -141,6 +146,12 @@ pub struct BackupInfo {
 }
 
 impl BackupInfo {
+    /// Whether the Miniserver saved this file on its own: a bare LoxCC blob,
+    /// not a program ZIP.
+    pub fn saved_by_miniserver(&self) -> bool {
+        self.filename.ends_with(SAVED_SUFFIX)
+    }
+
     /// Format the timestamp as "YYYY-MM-DD HH:MM:SS"
     pub fn formatted_date(&self) -> String {
         if self.timestamp.len() >= 14 {
@@ -159,9 +170,15 @@ impl BackupInfo {
     }
 }
 
-/// Parse a backup filename like "sps_194_20260308182256.zip"
+/// The suffix of a program file the Miniserver saved on its own.
+const SAVED_SUFFIX: &str = ".LoxCC";
+
+/// Parse a program file name like "sps_194_20260308182256.zip" or
+/// "sps_288_20261215223723.LoxCC".
 pub fn parse_backup_name(name: &str, size: u64) -> Option<BackupInfo> {
-    let stem = name.strip_suffix(".zip")?;
+    let stem = name
+        .strip_suffix(".zip")
+        .or_else(|| name.strip_suffix(SAVED_SUFFIX))?;
     let parts: Vec<&str> = stem.splitn(3, '_').collect();
     if parts.len() != 3 || parts[0] != "sps" {
         return None;
@@ -179,7 +196,9 @@ pub fn parse_backup_name(name: &str, size: u64) -> Option<BackupInfo> {
     })
 }
 
-/// Connect to the Miniserver FTP and list backup ZIPs in /prog/.
+/// Connect to the Miniserver FTP and list the program files in /prog/,
+/// newest first: the program ZIPs and the files the Miniserver saved on its
+/// own (see [`BackupInfo`]). The first is the program the Miniserver runs.
 pub fn list_backups(conn: &Connection) -> Result<Vec<BackupInfo>> {
     list_backups_on(&Server::of(conn), conn)
 }
@@ -208,9 +227,6 @@ fn list_backups_on(server: &Server, conn: &Connection) -> Result<Vec<BackupInfo>
             continue;
         }
         let name = fields.last().unwrap();
-        if !name.ends_with(".zip") || !name.starts_with("sps_") {
-            continue;
-        }
         // Size is typically field index 4 in Unix-style listing
         let size = fields
             .get(4)
@@ -225,7 +241,8 @@ fn list_backups_on(server: &Server, conn: &Connection) -> Result<Vec<BackupInfo>
     Ok(backups)
 }
 
-/// Download a specific backup file from the Miniserver.
+/// Download a program file of /prog: a ZIP, or a bare LoxCC blob when the
+/// Miniserver saved it on its own.
 pub fn download_backup(conn: &Connection, filename: &str) -> Result<Vec<u8>> {
     download_backup_on(&Server::of(conn), conn, filename)
 }
@@ -350,6 +367,19 @@ mod tests {
         assert!(parse_backup_name("sps_abc_20260308.zip", 0).is_none());
         assert!(parse_backup_name("sps_194_short.zip", 0).is_none());
         assert!(parse_backup_name("sps_194_20260308182256.tar", 0).is_none());
+        // other files of /prog
+        assert!(parse_backup_name("Emergency.LoxCC", 0).is_none());
+        assert!(parse_backup_name("sps_new.zip", 0).is_none());
+    }
+
+    #[test]
+    fn a_program_the_miniserver_saved_is_a_program_file_too() {
+        let info = parse_backup_name("sps_0288_20261215223723.LoxCC", 204686).unwrap();
+        assert_eq!(info.version, 288);
+        assert_eq!(info.formatted_date(), "2026-12-15 22:37:23");
+        assert!(info.saved_by_miniserver());
+        let zip = parse_backup_name("sps_0283_20261215214646.zip", 301445).unwrap();
+        assert!(!zip.saved_by_miniserver());
     }
 
     use std::io::{BufRead, BufReader, Write};
@@ -359,7 +389,7 @@ mod tests {
 
     #[derive(Clone, Copy)]
     enum Fake {
-        /// Lists two backups and serves `sps_2_20260102000000.zip`.
+        /// Lists three program files and serves `sps_2_20260102000000.zip`.
         Serves,
         RejectsLogin,
         /// Logs in, then answers LIST with an error.
@@ -370,6 +400,8 @@ mod tests {
 
     const LISTING: &str = "-rw-r--r-- 1 0 0 1111 Jan 01 00:00 sps_1_20260101000000.zip\r\n\
                            -rw-r--r-- 1 0 0 2222 Jan 02 00:00 sps_2_20260102000000.zip\r\n\
+                           -rw-r--r-- 1 0 0 1500 Jan 01 12:00 sps_1_20260101120000.LoxCC\r\n\
+                           -rw-r--r-- 1 0 0 800 Jan 01 00:00 Emergency.LoxCC\r\n\
                            -rw-r--r-- 1 0 0 9 Jan 02 00:00 notes.txt\r\n";
 
     /// What a client uploaded with STOR, as (path, bytes).
@@ -482,8 +514,13 @@ mod tests {
         let names: Vec<_> = backups.iter().map(|b| b.filename.as_str()).collect();
         assert_eq!(
             names,
-            ["sps_2_20260102000000.zip", "sps_1_20260101000000.zip"]
+            [
+                "sps_2_20260102000000.zip",
+                "sps_1_20260101120000.LoxCC",
+                "sps_1_20260101000000.zip"
+            ]
         );
+        assert!(backups[1].saved_by_miniserver());
         assert_eq!(backups[0].size, 2222);
         let zip = download_backup_on(&server, &user(), names[0]).unwrap();
         assert_eq!(zip, b"bytes of /prog/sps_2_20260102000000.zip");

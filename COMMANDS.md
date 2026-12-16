@@ -370,10 +370,10 @@ holds a rule change, which suits a guard script before an upload.
 ## Loxone Config
 
 ```bash
-loxli config download                    # download latest config ZIP via FTP
+loxli config download                    # download the newest program file as a ZIP via FTP
 loxli config download --extract          # download + decompress to .Loxone XML
 loxli config download --save-as config.zip  # custom output filename
-loxli config ls                          # list all configs on the Miniserver
+loxli config ls                          # list the program files on the Miniserver
 loxli config extract config.zip          # decompress LoxCC → .Loxone XML
 loxli config extract config.zip --save-as out.Loxone
 loxli config compress out.Loxone         # compress .Loxone XML → out.LoxCC (sps0.LoxCC format)
