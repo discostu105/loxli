@@ -10,6 +10,24 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.106.3] — 2026-12-16
+
+### Changed
+- **`loxli config ls`** lists the program files the Miniserver saved on its own too, marked
+  `saved by the Miniserver` (JSON: `saved_by_miniserver`).
+- **`loxli update install`** says when the new firmware saved the program again, and how to compare it with the
+  project.
+
+### Fixed
+- **`loxli token check`** no longer reports a working token as not valid, and no longer leaves an
+  authentication error in the Miniserver's log with every call. **`loxli token refresh`** and
+  **`loxli token revoke`** are sent the same way now; a refresh stores the new token the Miniserver answers with.
+- **`loxli config pull`, `sync`, `merge`, `push` and `download`** read the program the Miniserver runs after a
+  firmware update. A new firmware saves the program on its first start as a bare `sps_*.LoxCC` and runs that
+  file; loxli only looked at the ZIPs and took the program from before the update for the live one.
+- **`loxli weather`** says that the Miniserver has no weather data when its weather service is not active.
+  It ended with `HTTP 404: /data/weatheru.bin` before. With `-o json` it prints an empty list.
+
 ## [0.106.2] — 2026-12-16
 
 ### Fixed
