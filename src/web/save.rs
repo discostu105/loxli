@@ -3,7 +3,6 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use anyhow::{Context, Result, anyhow, bail};
 use loxone_config::Project;
@@ -13,6 +12,7 @@ use super::moods;
 use super::source;
 use super::workspace::{Draft, Edit, Workspace};
 use crate::config_push::{APP_CHANGES_FILE, Miniserver, PushOptions, push_saying};
+pub use crate::project_git::{commit, git, publish};
 
 /// Marks the commits of the web UI.
 const TRAILER: &str = "Lox-Web: save";
@@ -36,26 +36,6 @@ pub struct Save {
     pub undone: bool,
     /// The source files it changed
     pub files: Vec<String>,
-}
-
-/// Run git in the project, output as it is.
-pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
-    let out = Command::new("git")
-        .current_dir(dir)
-        .args(["-c", "commit.gpgsign=false", "-c", "core.quotepath=false"])
-        .args(args)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(std::process::Stdio::null())
-        .output()
-        .context("Cannot run git")?;
-    if !out.status.success() {
-        bail!(
-            "git {}: {}",
-            args.first().unwrap_or(&""),
-            String::from_utf8_lossy(&out.stderr).trim()
-        );
-    }
-    String::from_utf8(out.stdout).context("git printed something other than text")
 }
 
 /// Files with changes that are not committed.
@@ -200,29 +180,6 @@ fn commit_save(
         message.push_str(&format!("{UNDOES}: {hash}\n"));
     }
     commit(root, &new, &message).context("The Miniserver runs the change, but it is not committed")
-}
-
-/// Commit what changed in the project, and files that may be `new`.
-pub fn commit(root: &Path, new: &[PathBuf], message: &str) -> Result<()> {
-    git(root, &["add", "--update", "--", "."])?;
-    for path in new.iter().filter(|p| p.exists()) {
-        // an ignored file is none of the repository's business
-        let _ = git(root, &["add", "--", &path.to_string_lossy()]);
-    }
-    if git(root, &["diff", "--cached", "--quiet"]).is_ok() {
-        return Ok(());
-    }
-    git(root, &["commit", "--quiet", "-m", message])?;
-    Ok(())
-}
-
-/// Push the commit, when the branch has a remote.
-pub fn publish(root: &Path) -> Result<()> {
-    if git(root, &["rev-parse", "--abbrev-ref", "@{upstream}"]).is_err() {
-        return Ok(());
-    }
-    git(root, &["push", "--quiet"]).context("The change is not on the git server yet")?;
-    Ok(())
 }
 
 /// The saves in the project's git history, newest first: at most `limit`.

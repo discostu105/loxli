@@ -546,6 +546,10 @@ pub(crate) enum ConfigCmd {
         /// last verified push (in the app, or any other program write)
         #[arg(long)]
         allow_app_changes: bool,
+        /// After a verified push, commit what it changed in the project's git
+        /// repository (lock, lox.toml, the rules' change time, the module)
+        #[arg(long)]
+        commit: bool,
     },
     /// Check that a Lox Logic project and the Miniserver agree (read-only)
     ///
@@ -572,8 +576,9 @@ pub(crate) enum ConfigCmd {
     /// `--dry-run` writes nothing.
     ///
     /// JSON fields: `outcome` (`in-sync`, `merged`, `planned`), `live`,
-    /// `rules_updated` (`rule`, `changes`), `rules_removed`, `rules_unmanaged`,
-    /// `files`, `rebased`, `source_ahead`, `recorded`.
+    /// `program`, `rules_updated` (`rule`, `changes`), `rules_removed`,
+    /// `rules_unmanaged`, `files`, `rebased`, `source_ahead`, `recorded`,
+    /// `commit`.
     Merge {
         /// Project directory (holds lox.toml)
         #[arg(default_value = ".")]
@@ -584,6 +589,9 @@ pub(crate) enum ConfigCmd {
         /// Where the download goes (default: PROJECT/backups)
         #[arg(long, value_name = "DIR")]
         backup_dir: Option<String>,
+        /// Commit what the merge changed in the project's git repository
+        #[arg(long)]
+        commit: bool,
     },
     /// Upload a config to the Miniserver via FTP (dangerous — requires --force)
     ///
@@ -736,7 +744,11 @@ pub fn cmd_config(ctx: &RunContext, action: ConfigCmd) -> Result<()> {
             discard_custom_changes,
             reboot,
             allow_app_changes,
+            commit,
         } => {
+            if commit {
+                crate::project_git::check_repository(Path::new(&project))?;
+            }
             let ms = config_push::LiveMiniserver::new(Config::load()?);
             let opts = config_push::PushOptions {
                 project: project.into(),
@@ -755,7 +767,14 @@ pub fn cmd_config(ctx: &RunContext, action: ConfigCmd) -> Result<()> {
                 } else {
                     Box::new(config_push::Seen::new(&ms)?)
                 };
-            let report = config_push::push(&*ms, &opts, ctx.quiet)?;
+            let mut report = config_push::push(&*ms, &opts, ctx.quiet)?;
+            if commit && let Some(program) = &report.program {
+                report.commit = commit_project(
+                    &opts.project,
+                    &format!("Push verified: the Miniserver runs {program}"),
+                    ctx.quiet,
+                )?;
+            }
             if ctx.json {
                 println!("{}", serde_json::to_string_pretty(&report)?);
             }
@@ -776,7 +795,11 @@ pub fn cmd_config(ctx: &RunContext, action: ConfigCmd) -> Result<()> {
             project,
             accept_version,
             backup_dir,
+            commit,
         } => {
+            if commit {
+                crate::project_git::check_repository(Path::new(&project))?;
+            }
             let ms = config_push::LiveMiniserver::new(Config::load()?);
             let opts = config_push::MergeOptions {
                 project: project.into(),
@@ -785,7 +808,18 @@ pub fn cmd_config(ctx: &RunContext, action: ConfigCmd) -> Result<()> {
                 source_wins: false,
                 accept_version,
             };
-            let report = config_push::merge(&config_push::Seen::new(&ms)?, &opts, ctx.quiet)?;
+            let mut report = config_push::merge(&config_push::Seen::new(&ms)?, &opts, ctx.quiet)?;
+            if commit && !opts.dry_run {
+                let subject = match report.outcome {
+                    "in-sync" => "Record the rules' change time",
+                    _ => "Take over changes from the Miniserver",
+                };
+                report.commit = commit_project(
+                    &opts.project,
+                    &format!("{subject}: {}", report.program),
+                    ctx.quiet,
+                )?;
+            }
             if ctx.json {
                 println!("{}", serde_json::to_string_pretty(&report)?);
             }
@@ -1207,6 +1241,22 @@ fn config_init(path: &str) -> Result<()> {
 
 fn or_dash(s: &str) -> &str {
     if s.is_empty() { "-" } else { s }
+}
+
+/// `--commit` of `config push` and `config merge`: commit the project.
+fn commit_project(dir: &Path, message: &str, quiet: bool) -> Result<Option<String>> {
+    let project_file = loxone_config::Project::find(dir)
+        .ok_or_else(|| anyhow::anyhow!("No lox.toml in {}.", dir.display()))?;
+    let project = loxone_config::Project::load(&project_file)?;
+    let hash = crate::project_git::commit_project(&project, &project_file, message)
+        .context("The project is up to date, but not committed")?;
+    if !quiet {
+        match &hash {
+            Some(h) => eprintln!("Committed {h}: {message}"),
+            None => eprintln!("Nothing to commit."),
+        }
+    }
+    Ok(hash)
 }
 
 #[cfg(test)]

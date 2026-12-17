@@ -541,6 +541,7 @@ loxli config push --accept-version 17010727  # base saved by a new Loxone Config
 loxli config push --backup-dir /tmp/push # downloads and artifacts elsewhere (default: PROJECT/backups)
 loxli config push --discard-custom-changes --force  # push although the Miniserver holds custom changes
 loxli config push --allow-app-changes --force  # push although the rules changed since the last push
+loxli config push --force --commit       # … and commit what it changed in the project's git repository
 loxli config sync                        # read-only: project, lock and Miniserver agree (exit 1 if not)
 loxli config merge                       # take over rules edited in the app, then push loses nothing
 ```
@@ -557,7 +558,11 @@ Each step stops the push when it fails:
 6. Upload it as `/prog/sps_new.zip`, restart the program and wait until it runs again (at most a minute).
 7. Download again and check that the Miniserver runs exactly the compiled file (`<stamp>-post-push.*`).
 8. Write the lock and `out`, point `base` in lox.toml at the verified download, and record the rules' change time
-   in `autopilot.changed`. Commit those files.
+   in `autopilot.changed`. Commit those files, or let `--commit` do it.
+
+`--commit` commits the project's changed files, with the lock, lox.toml and `autopilot.changed` even when they are
+new, as "Push verified: the Miniserver runs sps_…". `config merge --commit` does the same after a merge. It is
+checked first that the project is in a git repository. The commit is not pushed to a git server.
 
 If live and compiled are identical, there is nothing to push. If step 7 fails, the project is left as it was.
 
@@ -608,6 +613,7 @@ Miniserver without Automatic Designer the check is skipped.
 loxli config merge --dry-run    # show what it would take over, write nothing
 loxli config merge              # write the module, the lock, out, base and autopilot.changed
 loxli config merge -o json      # JSON report on stdout
+loxli config merge --commit     # … and commit what it changed
 ```
 
 `loxli config merge` downloads the live config (`backups/<stamp>-merge.*`) and brings the project up to date with
@@ -635,8 +641,8 @@ The merge refuses, and writes nothing, when:
 - The Miniserver holds other custom changes the download lacks (timer schedules, for example).
   Load the project from the Miniserver in Loxone Config, save it, and run the merge again.
 
-`-o json` prints `{outcome, live, rules_updated: [{rule, changes}], rules_removed, rules_unmanaged, live_kept, files,
-rebased, source_ahead, recorded}`; `outcome` is `in-sync`, `merged` or `planned` (dry run).
+`-o json` prints `{outcome, live, program, rules_updated: [{rule, changes}], rules_removed, rules_unmanaged,
+live_kept, files, rebased, source_ahead, recorded, commit}`; `outcome` is `in-sync`, `merged` or `planned` (dry run).
 
 #### Checking the project: `loxli config sync`
 
