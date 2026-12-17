@@ -61,6 +61,15 @@ pub(crate) trait Miniserver {
     fn program_starts(&self) -> Result<Vec<i64>> {
         Ok(Vec::new())
     }
+    /// The program file whose config has the SHA-256 `sha256` (hex), with
+    /// that config. The Miniserver keeps older program files in `/prog`; this
+    /// default looks at the newest only.
+    fn find_program(&self, sha256: &str) -> Result<Option<(String, Vec<u8>)>> {
+        let (name, zip) = self.download_newest()?;
+        let xml = archive::extract_and_decompress(&zip)
+            .with_context(|| format!("Cannot extract the live config {name}"))?;
+        Ok((loxone_config::lock::sha256_hex(&xml) == sha256).then_some((name, xml)))
+    }
 }
 
 /// A program with the moods and automatic rules that the app changed, as if
@@ -181,6 +190,9 @@ impl Miniserver for Seen<'_> {
     fn program_starts(&self) -> Result<Vec<i64>> {
         self.ms.program_starts()
     }
+    fn find_program(&self, sha256: &str) -> Result<Option<(String, Vec<u8>)>> {
+        self.ms.find_program(sha256)
+    }
 }
 
 /// The Miniserver of the connection settings: FTP for configs, HTTP for the
@@ -219,6 +231,10 @@ impl Miniserver for LiveMiniserver {
 
     fn custom_changes(&self) -> Result<Vec<(String, Vec<u8>)>> {
         Ok(ftp::download_custom_changes(&self.cfg.connection())?)
+    }
+
+    fn find_program(&self, sha256: &str) -> Result<Option<(String, Vec<u8>)>> {
+        crate::live_program::find_on(&self.cfg.connection(), sha256)
     }
 
     fn upload(&self, zip: &[u8]) -> Result<()> {
@@ -503,8 +519,7 @@ pub(crate) fn push_saying(
             (fs::read(&project.base)?, false)
         }
         None => {
-            let base_xml = fs::read(&project.base)
-                .with_context(|| format!("Cannot read the base {}", project.base.display()))?;
+            let base_xml = read_base(ms, &project, say)?;
             if base_xml != live_xml {
                 let drift = loxone_config::diff::diff(&parse(&base_xml)?, &parse(&live_xml)?);
                 if !drift.logic_is_empty() {
@@ -891,8 +906,7 @@ pub(crate) fn merge(ms: &dyn Miniserver, opts: &MergeOptions, quiet: bool) -> Re
         );
     }
 
-    let base_xml = fs::read(&project.base)
-        .with_context(|| format!("Cannot read the base {}", project.base.display()))?;
+    let base_xml = read_base(ms, &project, &say)?;
     let sources =
         loxone_config::cli::module_sources(&project.module).map_err(|e| anyhow!("{e}"))?;
     let plan = plan_merge(
@@ -1022,6 +1036,45 @@ pub(crate) fn plan_merge(
     merge(sources, base, live, &lock, &opts).map_err(|e| anyhow!("{e}"))
 }
 
+/// Read the base. A missing one is restored from the Miniserver: the base
+/// usually lives in `backups/`, which git leaves out, so another checkout of
+/// the project lacks it. The lockfile records the hash of the config the last
+/// compile started from, which is the base, and `/prog` keeps older program
+/// files.
+pub(crate) fn read_base(
+    ms: &dyn Miniserver,
+    project: &Project,
+    say: &dyn Fn(&str),
+) -> Result<Vec<u8>> {
+    let base = project.base.display();
+    match fs::read(&project.base) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        read => return read.with_context(|| format!("Cannot read the base {base}")),
+    }
+    let lock = load_lock(project)?;
+    let Some(sha256) = lock.target.source_config_sha256.as_deref() else {
+        bail!(
+            "The base {base} does not exist, and the lockfile records no config to find it by. \
+             Copy it from the checkout that wrote it."
+        );
+    };
+    say(&format!(
+        "The base {base} does not exist. Looking for it on the Miniserver..."
+    ));
+    let Some((name, xml)) = ms.find_program(sha256)? else {
+        bail!(
+            "The base {base} does not exist, and no program file on the Miniserver is the \
+             config the lockfile records. Copy it from the checkout that wrote it."
+        );
+    };
+    if let Some(dir) = project.base.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    fs::write(&project.base, &xml).with_context(|| format!("Cannot write the base {base}"))?;
+    say(&format!("Restored the base {base} from {name}."));
+    Ok(xml)
+}
+
 pub(crate) fn load_lock(project: &Project) -> Result<Lockfile> {
     Ok(if project.lock.exists() {
         Lockfile::load(&project.lock)?
@@ -1061,7 +1114,8 @@ pub(crate) struct SyncReport {
 /// - `app-changes`: the rules' change time is the recorded one.
 ///
 /// A live config that differs from the base is saved under `backups/` to
-/// review. Nothing else is written.
+/// review, and a missing base is restored from the Miniserver (see
+/// [`read_base`]). Nothing else is written.
 pub(crate) fn sync(ms: &dyn Miniserver, project_dir: &Path) -> Result<SyncReport> {
     let project_file = Project::find(project_dir).ok_or_else(|| {
         anyhow!(
@@ -1071,8 +1125,7 @@ pub(crate) fn sync(ms: &dyn Miniserver, project_dir: &Path) -> Result<SyncReport
     })?;
     let project = Project::load(&project_file)?;
     check_target(ms, &project, &project_file)?;
-    let base_xml = fs::read(&project.base)
-        .with_context(|| format!("Cannot read the base {}", project.base.display()))?;
+    let base_xml = read_base(ms, &project, &|msg| eprintln!("{msg}"))?;
     let base_doc = parse(&base_xml)?;
     let (name, live_zip) = ms.download_newest()?;
     let live_xml = archive::extract_and_decompress(&live_zip)
@@ -2210,6 +2263,49 @@ mod tests {
             fs::read_to_string(dir.path().join("lox.toml")).unwrap(),
             toml
         );
+    }
+
+    /// The base path of the project in `dir`.
+    fn base_path(dir: &Path) -> PathBuf {
+        Project::load(&dir.join("lox.toml")).unwrap().base
+    }
+
+    /// Another checkout of the project: `backups/` is not in git, so the base
+    /// is missing. The Miniserver still holds it.
+    #[test]
+    fn a_missing_base_is_restored_from_the_miniserver() {
+        let dir = project();
+        let ms = FakeMiniserver::new(config_zip(&base(dir.path())));
+        push(&ms, &options(dir.path(), true), true).unwrap();
+        let base = base_path(dir.path());
+        let pushed = fs::read(&base).unwrap();
+        fs::remove_file(&base).unwrap();
+
+        let report = sync(&ms, dir.path()).unwrap();
+        assert!(report.in_sync, "{}", report.text());
+        assert_eq!(fs::read(&base).unwrap(), pushed);
+
+        fs::remove_file(&base).unwrap();
+        let report = merge(&ms, &merge_options(dir.path(), false), true).unwrap();
+        assert_eq!(report.outcome, "in-sync");
+        assert_eq!(fs::read(&base).unwrap(), pushed);
+    }
+
+    #[test]
+    fn a_missing_base_the_miniserver_lacks_stops() {
+        let dir = project();
+        let ms = FakeMiniserver::new(config_zip(&base(dir.path())));
+        push(&ms, &options(dir.path(), true), true).unwrap();
+        let base = base_path(dir.path());
+        fs::remove_file(&base).unwrap();
+        *ms.current.borrow_mut() = config_zip(b"<C Type=\"Document\"/>");
+
+        let err = sync(&ms, dir.path()).err().unwrap();
+        assert!(
+            format!("{err:#}").contains("no program file on the Miniserver"),
+            "{err:#}"
+        );
+        assert!(!base.exists());
     }
 
     #[test]

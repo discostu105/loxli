@@ -653,6 +653,11 @@ push and exits 1 when a check fails:
 
 `-o json` prints `{in_sync, base, live, saved, checks: [{name, ok, detail}]}`.
 
+`base` usually lives in `backups/`, which git leaves out, so another checkout of the project lacks it. `config
+sync`, `config merge` and `config push` then restore it from the Miniserver: `/prog` keeps older program files, and
+the lockfile records the hash of the config the last compile started from. When no program file matches, copy the
+base from the checkout that wrote it.
+
 #### The app catalogue and permissions
 
 The upload ZIP also holds `LoxAPP3.json`, the catalogue the app shows. The Miniserver never rebuilds it, so the push

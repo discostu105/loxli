@@ -37,6 +37,9 @@ impl Miniserver for Live {
     fn custom_changes(&self) -> Result<Vec<(String, Vec<u8>)>> {
         self.ms.custom_changes()
     }
+    fn find_program(&self, sha256: &str) -> Result<Option<(String, Vec<u8>)>> {
+        self.ms.find_program(sha256)
+    }
     fn upload(&self, zip: &[u8]) -> Result<()> {
         self.ms.upload(zip)
     }
