@@ -1,0 +1,1 @@
+- **`loxli health`** and **`loxli hw status`** show `&` in device names and types instead of `&amp;`.

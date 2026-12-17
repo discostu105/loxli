@@ -292,7 +292,7 @@ pub fn cmd_extensions(ctx: &RunContext) -> Result<()> {
     use quick_xml::events::Event;
 
     fn xattr(e: &quick_xml::events::BytesStart, name: &str) -> String {
-        crate::xml::raw_attr(e, name).unwrap_or_default()
+        crate::xml::attr_or_raw(e, name).unwrap_or_default()
     }
 
     let mut reader = Reader::from_str(&status_xml);
@@ -452,7 +452,7 @@ pub fn cmd_health(ctx: &RunContext, device_type: Option<String>, problems: bool)
     use quick_xml::events::Event;
 
     fn xattr(e: &quick_xml::events::BytesStart, name: &str) -> String {
-        crate::xml::raw_attr(e, name).unwrap_or_default()
+        crate::xml::attr_or_raw(e, name).unwrap_or_default()
     }
 
     #[derive(Clone)]
