@@ -23,7 +23,9 @@ fn crypto() -> rustls::crypto::CryptoProvider {
 fn make_tls_config() -> Arc<ClientConfig> {
     let _ = crypto().install_default();
     // No roots: the verifier below accepts every certificate.
-    let mut tls = ClientConfig::builder()
+    let mut tls = ClientConfig::builder_with_provider(Arc::new(crypto()))
+        .with_safe_default_protocol_versions()
+        .expect("ring has cipher suites for TLS 1.2 and 1.3")
         .with_root_certificates(rustls::RootCertStore::empty())
         .with_no_client_auth();
     tls.dangerous()
