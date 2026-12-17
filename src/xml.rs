@@ -11,15 +11,27 @@ pub fn tag(e: &BytesStart) -> String {
 
 /// The attribute `name` with its entities resolved (`&amp;` → `&`), or as
 /// written when one cannot be (a bare `&`). For answers that may not escape
-/// what they write.
+/// what they write, and are shown in a terminal: line breaks and tabs become
+/// spaces, other control characters (a resolved `&#27;` starts an escape
+/// sequence) and bidi overrides are dropped.
 pub fn attr_or_raw(e: &BytesStart, name: &str) -> Option<String> {
     e.attributes()
         .flatten()
         .find(|a| a.key.as_ref() == name)
         .map(|a| {
-            a.normalized_value(XmlVersion::default())
+            let value = a
+                .normalized_value(XmlVersion::default())
                 .map(|v| v.to_string())
-                .unwrap_or_else(|_| a.value.to_string())
+                .unwrap_or_else(|_| a.value.to_string());
+            value
+                .chars()
+                .filter_map(|c| match c {
+                    '\n' | '\r' | '\t' => Some(' '),
+                    '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => None,
+                    c if c.is_control() => None,
+                    c => Some(c),
+                })
+                .collect()
         })
 }
 
@@ -77,6 +89,18 @@ mod tests {
                 Some("Door & Window Contact Air")
             );
         });
+    }
+
+    /// A resolved `&#27;` would start an escape sequence in the terminal.
+    #[test]
+    fn control_characters_are_dropped() {
+        first(
+            r#"<Device Name="a&#27;[31mb&#155;c&#x202E;d" Place="x&#10;y"/>"#,
+            |e| {
+                assert_eq!(attr_or_raw(e, "Name").as_deref(), Some("a[31mbcd"));
+                assert_eq!(attr_or_raw(e, "Place").as_deref(), Some("x y"));
+            },
+        );
     }
 
     #[test]
