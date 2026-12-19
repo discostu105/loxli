@@ -156,8 +156,8 @@ fn what_the_mood_editor_was_never_seen_to_do_is_refused() {
             "not a circuit kind",
         ),
         (
-            "l1 = LightController2(\"L1\", Circuit6: \"dimmer\")\n",
-            "Circuit1 … Circuit5",
+            "l1 = LightController2(\"L1\", Circuit19: \"dimmer\")\n",
+            "Circuit1 … Circuit18",
         ),
         (
             "l1 = LightController2(\"L1\", Circuit1: \"dimmer\")\n\
@@ -361,11 +361,79 @@ fn a_circuit_name_needs_its_circuit_and_a_text() {
     assert!(e.contains("is not a name"), "{e}");
     let e = build(
         &base(),
-        "l1 = LightController2(\"L1\", Circuit6: \"lumitech\", CircuitName6: \"Hue\")\n",
+        "l1 = LightController2(\"L1\", Circuit19: \"lumitech\")\n",
         &mut lock,
     )
     .unwrap_err();
-    assert!(e.contains("Circuit1 … Circuit5"), "{e}");
+    assert!(e.contains("Circuit1 … Circuit18"), "{e}");
+}
+
+const UPPER: &str = "l1 = LightController2(\"L1\", Circuit2: \"dimmer\", CircuitName2: \"Zwei\", \
+                     Circuit6: \"lumitech\", CircuitName6: \"Sechs\", Circuit7: \"dimmer\", \
+                     CircuitName7: \"Sieben\", Circuit18: \"switch\", CircuitName18: \"Achtzehn\")\n\
+                     hue = And(In1: l1.AQ6)\n\
+                     moods abend\n\
+                     \t\"Viel Licht\": AQ2 100%, AQ6 temp(100%, 2700K), AQ7 80%, AQ18 on\n\
+                     \t\"Kino\": AQ6 temp(30%, 3000K), AQ7 25%\n\
+                     end\n\
+                     l1.moods = abend\n";
+
+#[test]
+fn the_circuits_past_the_fifth_are_written_like_the_first() {
+    let mut lock = Lockfile::new();
+    let out = build(&base(), UPPER, &mut lock).unwrap();
+    let el = controller(&out, "L1");
+    // In index order, as the mood editor writes them.
+    let attrs = names(&out, "L1");
+    let at = |name: &str| attrs.iter().position(|a| a == name).unwrap();
+    assert!(at("PresM1") < at("NameAI5"), "{attrs:?}");
+    assert!(at("PresM5") < at("NameAI6"), "{attrs:?}");
+    assert!(at("PresM6") < at("NameAI17"), "{attrs:?}");
+    assert_eq!(el.attr("NameAI5"), Some("Sechs"));
+    assert_eq!(el.attr("PresM5"), Some("65535"));
+    assert_eq!(el.attr("NameAI6"), Some("Sieben"));
+    assert_eq!(el.attr("NameAI17"), Some("Achtzehn"));
+    assert_eq!(el.attr("PresM17"), Some("65535"));
+    // A typed name sets the circuit's bit: 2, 6, 7 and 18.
+    assert_eq!(
+        el.attr("COName"),
+        Some(
+            ((1 << 1) + (1 << 5) + (1 << 6) + (1 << 17))
+                .to_string()
+                .as_str()
+        )
+    );
+    // The kind is the prefix of the circuit's value in every mood.
+    assert_eq!(
+        column(&out, "L1", 6),
+        [LUMITECH + 201_002_700, LUMITECH + 200_303_000, LUMITECH]
+    );
+    assert_eq!(
+        column(&out, "L1", 7),
+        [(1 << 28) + 80, (1 << 28) + 25, 1 << 28]
+    );
+    assert_eq!(column(&out, "L1", 18), [1, 0, 0]);
+
+    let again = build(&out, UPPER, &mut lock).unwrap();
+    assert_eq!(again.to_bytes(), out.to_bytes());
+
+    use loxone_config::logic::{DecompileOptions, DecompileScope, decompile};
+    let (m, _) = decompile(
+        &out,
+        &DecompileOptions {
+            scope: DecompileScope::ManagedOnly,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let text = m.to_text();
+    for want in [
+        "Circuit6: \"lumitech\"",
+        "Circuit7: \"dimmer\"",
+        "Circuit18: \"switch\"",
+    ] {
+        assert!(text.contains(want), "{want}: {text}");
+    }
 }
 
 #[test]

@@ -19,7 +19,8 @@ The Miniserver serves the `LoxAPP3.json` of the upload as it is (see
 - **What the compile changes, nothing else.** An entry changes where the live and compiled objects differ
   in name, room, category or favourite flag. An entry goes when the compile deletes or hides its object,
   unless another entry names it (a central block's list). Staleness from an older push stays: fixing it
-  would mean trusting the rules for every entry.
+  would mean trusting the rules for every entry. One case goes all the same: the entry of a control that
+  is in neither program ([D142](0142-circuits-6-to-18.md)).
 - **New entries only for evidenced types.** These are push buttons, digital virtual inputs, memory flags,
   pulses at a time, digital day timers and info displays of sensors and inputs. A new entry is written
   only where Loxone Config would list it: a room and a category the catalogue knows, or a virtual input a

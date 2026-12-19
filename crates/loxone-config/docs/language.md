@@ -2020,7 +2020,8 @@ relais.I <- licht.AQ2
 hue = Code16("Hue", Code: file("hue.c"), In1: licht.AQ3)
 ```
 
-`Circuit<n>:` declares the circuit behind `AQ<n>` the way the mood editor's *Lichtkreise* tab does:
+`Circuit<n>:` declares the circuit behind `AQ<n>` the way the mood editor's *Lichtkreise* tab does. A
+controller has 18 circuits, `Circuit1` … `Circuit18`:
 
 - **`"switch"`** (*Schalter*), **`"dimmer"`** (*Dimmer 0-100%*) or **`"lumitech"`** (*Lumitech DMX*).
   The kind is stored in every mood's value of that circuit, the off mood's included. Changing it
@@ -2044,7 +2045,7 @@ hue = Code16("Hue", Code: file("hue.c"), In1: licht.AQ3)
   - a switch or dimmer `AQ<n>` that drives nothing, or something other than an actuator;
   - `AQ<n>` driving more than one object, one of them an actuator;
   - a colour actuator (smart actuator circuits stay with Loxone Config);
-  - the other kinds of the editor, and `Circuit6` and above.
+  - the other kinds of the editor.
 
 `loxl decompile` and `loxl adopt` lift the named switch, dimmer and Lumitech circuits of a managed
 controller. The names stay with the controller: they are not written as `CircuitName<n>:`.

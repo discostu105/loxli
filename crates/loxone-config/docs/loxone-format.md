@@ -182,6 +182,10 @@ rendered inline (`<Key>2B35</Key>`).
     holds the UUID of the energy flow monitor the meter belongs to.
     `StatsType=` is 8 on every corpus meter. Source: corpus, oracle
     session 43.
+  - A `MeterDig` takes a wired power (live, house config, 2026-12-19).
+    With `Ppwr` wired from a formula and `A` wired from a block that is
+    on, the power output followed the formula as it changed. With `A` a
+    constant instead (`Def="1"`, no wire) the power stayed 0.
   - `DayTimer` keeps the texts the app shows for on and off in `On=` and
     `Off=` (*Bezeichnung Ein*/*Aus*); a save writes both, empty when
     unset. Source: oracle session 43.
@@ -1371,6 +1375,9 @@ notifications, for a `recipients` declaration ([D51](decisions/0051-push-notific
   byte (Config 17.2, one save, 2026-10-29). **Unverified:** what a revoke
   writes. Lox Logic removes `TIM=`, then a `<PRM>` left with only `REF=`,
   then a list left empty.
+- **A right on no object.** A `<PRM REF=>` that names no object opens in
+  Loxone Config 17.3 without a message, and a save keeps it with its
+  list's `NUM=` (oracle session 100).
 - **Full access is no access right.** A user in the full access group
   without a `TIM=` right on a Code Touch is refused there (live
   Miniserver, FW 17.x).
@@ -1611,6 +1618,12 @@ Evidence: three Loxone Config 17.2 saves of one installation
     everything they hold is what the live program derives. That also
     holds for an entry that lacks a circuit the live program names
     already. An entry with anything else stays, and the push says so.
+  - **A control of neither program.** In the installation above every
+    control of the catalogue is an object of the program (148 of 148).
+    An entry whose `uuidAction` is an object of neither the live nor the
+    compiled program goes, unless another entry names it. An earlier
+    push leaves such an entry when a central block still lists the
+    deleted control.
   Evidence: hiding these objects per save and showing them again gives
   back Loxone Config's entries byte for byte (120 of 140), except the 20
   with an icon. Of the 140, 51 are named by a central block or the energy
@@ -2028,6 +2041,21 @@ its own evidence; these are leads, marked by how far they hold.
       `1` for one), next to the first-save lists. The editor then shows
       *Dimmer 0-100%* with the mood's 80 % and *Schalter* with *Ein*. A
       recompile onto that save is byte-identical.
+    - **Circuits 6 to 18** (session 99, Config 17.3): the *Lichtkreise*
+      tab lists `Lc1` to `Lc18`. Circuits 6, 7, 8, 12 and 18 written
+      like the first five (`NameAI5=` … `NameAI17=`, `PresM`, the mood
+      prefix in `Q6` … `Q18`) survive a save, and the editor shows their
+      names, kinds and mood values. A name typed for `Lc9` wrote
+      `NameAI8="…" PresM8="65535"` between the attributes of circuits 8
+      and 12, and bit 8 of `COName=`. Live (house config, 2026-12-19): a
+      controller with eight circuits, six of them prefix 5, set each
+      output from its moods.
+    - **A pulse at a circuit input** (`Lc<n>`, live, house config,
+      2026-12-19, Lumitech circuits): a pulse of up to 0.1 s switched
+      the circuit, off to on and on to off. Pulses of 0.4 s and 1 s
+      counted as a long click and stepped the brightness instead. A
+      circuit switched on this way came back with its last value, or
+      after a program restart as the RGB value `100100100`.
   - **Activation.** The Miniserver recalls a mood live with
     `changeTo/<SID>`.
 - **Only eight Program blocks run.** Reported: the Miniserver executes

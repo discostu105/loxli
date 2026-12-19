@@ -1789,9 +1789,28 @@ pub fn message_params(block_type: &str) -> &'static [&'static str] {
 
 /// Circuit parameters of a LightController2: `Circuit<n>:` declares the
 /// kind of the circuit behind output `AQ<n>`, as the mood editor's
-/// *Lichtkreise* tab sets it. Only the circuits whose `NameAI`/`PresM`
-/// attributes real configs show are offered (`AQ1` … `AQ5`).
-pub const CIRCUIT_PARAMS: &[&str] = &["Circuit1", "Circuit2", "Circuit3", "Circuit4", "Circuit5"];
+/// *Lichtkreise* tab sets it. A controller has 18 circuits (`AQ1` …
+/// `AQ18`).
+pub const CIRCUIT_PARAMS: &[&str] = &[
+    "Circuit1",
+    "Circuit2",
+    "Circuit3",
+    "Circuit4",
+    "Circuit5",
+    "Circuit6",
+    "Circuit7",
+    "Circuit8",
+    "Circuit9",
+    "Circuit10",
+    "Circuit11",
+    "Circuit12",
+    "Circuit13",
+    "Circuit14",
+    "Circuit15",
+    "Circuit16",
+    "Circuit17",
+    "Circuit18",
+];
 
 /// The circuit number `Circuit<n>:` declares on `block_type`, if it is a
 /// circuit parameter.
@@ -1811,6 +1830,19 @@ pub const CIRCUIT_NAME_PARAMS: &[&str] = &[
     "CircuitName3",
     "CircuitName4",
     "CircuitName5",
+    "CircuitName6",
+    "CircuitName7",
+    "CircuitName8",
+    "CircuitName9",
+    "CircuitName10",
+    "CircuitName11",
+    "CircuitName12",
+    "CircuitName13",
+    "CircuitName14",
+    "CircuitName15",
+    "CircuitName16",
+    "CircuitName17",
+    "CircuitName18",
 ];
 
 /// The circuit number `CircuitName<n>:` names on `block_type`, if it is a
