@@ -173,7 +173,7 @@ pub fn parse_status(xml: &str) -> Vec<LiveDevice> {
     use quick_xml::Reader;
     use quick_xml::events::Event;
     fn attr(e: &quick_xml::events::BytesStart, name: &str) -> Option<String> {
-        crate::xml::raw_attr(e, name)
+        crate::xml::attr_or_raw(e, name)
             .map(|v| v.trim().to_string())
             .filter(|s| !s.is_empty())
     }

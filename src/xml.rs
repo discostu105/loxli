@@ -9,12 +9,30 @@ pub fn tag(e: &BytesStart) -> String {
     e.name().as_ref().to_string()
 }
 
-/// The attribute `name` as written, entities unresolved.
-pub fn raw_attr(e: &BytesStart, name: &str) -> Option<String> {
+/// The attribute `name` with its entities resolved (`&amp;` → `&`), or as
+/// written when one cannot be (a bare `&`). For answers that may not escape
+/// what they write, and are shown in a terminal: line breaks and tabs become
+/// spaces, other control characters (a resolved `&#27;` starts an escape
+/// sequence) and bidi overrides are dropped.
+pub fn attr_or_raw(e: &BytesStart, name: &str) -> Option<String> {
     e.attributes()
         .flatten()
         .find(|a| a.key.as_ref() == name)
-        .map(|a| a.value.to_string())
+        .map(|a| {
+            let value = a
+                .normalized_value(XmlVersion::default())
+                .map(|v| v.to_string())
+                .unwrap_or_else(|_| a.value.to_string());
+            value
+                .chars()
+                .filter_map(|c| match c {
+                    '\n' | '\r' | '\t' => Some(' '),
+                    '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => None,
+                    c if c.is_control() => None,
+                    c => Some(c),
+                })
+                .collect()
+        })
 }
 
 /// The attribute `name` as XML defines its value: entities resolved (`&amp;`
@@ -62,18 +80,41 @@ mod tests {
         }
     }
 
+    /// An answer that does not escape `&` keeps it.
+    #[test]
+    fn a_bare_ampersand_stays() {
+        first(r#"<Device Type="Door & Window Contact Air"/>"#, |e| {
+            assert_eq!(
+                attr_or_raw(e, "Type").as_deref(),
+                Some("Door & Window Contact Air")
+            );
+        });
+    }
+
+    /// A resolved `&#27;` would start an escape sequence in the terminal.
+    #[test]
+    fn control_characters_are_dropped() {
+        first(
+            r#"<Device Name="a&#27;[31mb&#155;c&#x202E;d" Place="x&#10;y"/>"#,
+            |e| {
+                assert_eq!(attr_or_raw(e, "Name").as_deref(), Some("a[31mbcd"));
+                assert_eq!(attr_or_raw(e, "Place").as_deref(), Some("x y"));
+            },
+        );
+    }
+
     #[test]
     fn reads_the_tag_and_attributes_with_umlauts_and_entities() {
         let xml =
             r#"<?xml version="1.0"?><TreeDevice Name="Küche &amp; Bad" Place=" EG " Empty=""/>"#;
         first(xml, |e| {
             assert_eq!(tag(e), "TreeDevice");
-            assert_eq!(raw_attr(e, "Name").as_deref(), Some("Küche &amp; Bad"));
+            assert_eq!(attr_or_raw(e, "Name").as_deref(), Some("Küche & Bad"));
             assert_eq!(attr(e, "Name").as_deref(), Some("Küche & Bad"));
-            assert_eq!(raw_attr(e, "Place").as_deref(), Some(" EG "));
-            assert_eq!(raw_attr(e, "Empty").as_deref(), Some(""));
-            assert_eq!(raw_attr(e, "Missing"), None);
-            assert_eq!(raw_attr(e, "name"), None, "names are case-sensitive");
+            assert_eq!(attr_or_raw(e, "Place").as_deref(), Some(" EG "));
+            assert_eq!(attr_or_raw(e, "Empty").as_deref(), Some(""));
+            assert_eq!(attr_or_raw(e, "Missing"), None);
+            assert_eq!(attr_or_raw(e, "name"), None, "names are case-sensitive");
             assert_eq!(
                 attrs(e),
                 [
@@ -89,6 +130,7 @@ mod tests {
     fn an_unknown_entity_keeps_the_raw_value_in_attrs() {
         first(r#"<output name="a &unknown; b"/>"#, |e| {
             assert_eq!(attr(e, "name"), None);
+            assert_eq!(attr_or_raw(e, "name").as_deref(), Some("a &unknown; b"));
             assert_eq!(
                 attrs(e),
                 [("name".to_string(), "a &unknown; b".to_string())]

@@ -207,7 +207,7 @@ pub fn parse_status_xml(xml: &str) -> Vec<Device> {
     use quick_xml::Reader;
     use quick_xml::events::Event;
     fn attr(e: &quick_xml::events::BytesStart, name: &str) -> Option<String> {
-        crate::xml::raw_attr(e, name)
+        crate::xml::attr_or_raw(e, name)
             .map(|v| clean(&v))
             .filter(|s| !s.is_empty())
     }
@@ -433,6 +433,15 @@ pub fn group_log<'a>(lines: impl IntoIterator<Item = &'a LogLine>) -> Vec<LogGro
 #[cfg(test)]
 mod group_tests {
     use super::*;
+
+    #[test]
+    fn device_types_and_names_resolve_entities() {
+        let xml = r#"<Status><AirDevice Name="Window contact Bath" Place="Bath" Type="Door &amp; Window Contact Air" Battery="8"/></Status>"#;
+        let d = &parse_status_xml(xml)[0];
+        assert_eq!(d.kind, "Door & Window Contact Air");
+        assert_eq!(d.name, "Window contact Bath");
+        assert_eq!(d.battery, Some(8));
+    }
 
     #[test]
     fn lines_that_differ_in_numbers_are_one_group() {
