@@ -603,19 +603,6 @@ pub(crate) fn push_saying(
         app_changes,
         fixpoint: None,
     };
-    if compiled == live_xml {
-        say("Nothing to push: the Miniserver already runs the compiled module.");
-        if opts.force {
-            record_app_changes(ms, &project.root, say)?;
-        }
-        return Ok(report);
-    }
-    report.changes = change_lines(&live_xml, &compiled)?;
-    say("Changes (live → compiled):");
-    for line in &report.changes {
-        say(&format!("  {line}"));
-    }
-    report.compiled = Some(compiled_path.clone());
     let (live_doc, compiled_doc) = (parse(&live_xml)?, parse(&compiled)?);
     let catalogue = match app_catalogue::update(&live_zip, &live_doc, &compiled_doc) {
         Ok(catalogue) => catalogue,
@@ -626,6 +613,25 @@ pub(crate) fn push_saying(
             None
         }
     };
+    if compiled == live_xml {
+        // The catalogue can still lack what the program has: a circuit an
+        // earlier push named.
+        if catalogue.as_ref().is_none_or(|c| c.content.is_none()) {
+            say("Nothing to push: the Miniserver already runs the compiled module.");
+            if opts.force {
+                record_app_changes(ms, &project.root, say)?;
+            }
+            return Ok(report);
+        }
+        say("The Miniserver already runs the compiled module. Its app catalogue is behind it.");
+    } else {
+        report.changes = change_lines(&live_xml, &compiled)?;
+        say("Changes (live → compiled):");
+        for line in &report.changes {
+            say(&format!("  {line}"));
+        }
+    }
+    report.compiled = Some(compiled_path.clone());
     if let Some(c) = &catalogue {
         report.app_catalogue_updated = c.updated.clone();
         report.app_catalogue_stale = c.stale.clone();
@@ -3073,6 +3079,126 @@ mod tests {
         );
         // The fake serves what it was given: the updated catalogue.
         assert_eq!(report.app_catalogue_rebuilt, Some(false));
+    }
+
+    /// A light controller with a switched and a Lumitech circuit, as
+    /// Loxone Config stores one.
+    fn light_controller(names: &str) -> String {
+        let list = |tag: &str, n: usize| {
+            (0..n)
+                .map(|i| format!("{tag}0000000-0000-00{i:02x}-ffff504f94112233"))
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        let co = |i: usize, k: &str| {
+            format!("<Co K=\"{k}\" U=\"1f000000-0000-00{i:02x}-{i:02x}ff504f94112233\"/>")
+        };
+        let cos: String = ["Reset", "Step", "AQ1", "AQ2", "AQ19", "AQ20"]
+            .iter()
+            .enumerate()
+            .map(|(i, k)| co(i, k))
+            .collect();
+        let (off, on) = (5u32 << 28, (5u32 << 28) + 201_002_700);
+        format!(
+            "\t\t\t<C Type=\"LightController2\" U=\"0f000000-0000-0004-ffff504f94112233\" \
+             Title=\"Licht\" {names} SpStates=\"{}\" uuidSeqencing=\"{}\" uuidSeqenceIx=\"{}\">\
+             {cos}<COHist TRK_NE=\"20\"/><LightscenesC>\
+             <LightsceneC Title=\"Aus\" Q1=\"0\" Q2=\"{off}\"/>\
+             <LightsceneC Title=\"Bewegung\" Move=\"true\" Q1=\"1\" Q2=\"{on}\"/></LightscenesC>\
+             <IoData Visu=\"true\" Pr=\"0f000000-0000-00a1-ffff504f94112233\" \
+             Cr=\"0f000000-0000-00b1-ffff504f94112233\"/></C>\r\n",
+            list("e", 13),
+            list("a", 20),
+            list("b", 20),
+        )
+    }
+
+    #[test]
+    fn push_uploads_a_catalogue_that_is_behind_the_program() {
+        use std::io::Write;
+        let dir = project();
+        // The program has a light controller with a named Lumitech circuit.
+        let page = "U=\"30000004-0000-0040-ffff504f94112233\" Title=\"Pool\">\r\n";
+        let pool = String::from_utf8(base(dir.path())).unwrap();
+        let with =
+            |names: &str| pool.replacen(page, &format!("{page}{}", light_controller(names)), 1);
+        let named = with("NameAI0=\"Spots\" NameAI1=\"Hue\"");
+        assert_ne!(named, pool);
+        fs::write(dir.path().join("pool.Loxone"), &named).unwrap();
+        // The catalogue lists the controller as it was before the name.
+        let unnamed = parse(with("NameAI0=\"Spots\"").as_bytes()).unwrap();
+        let hidden = parse(
+            with("NameAI0=\"Spots\"")
+                .replace(
+                    "<IoData Visu=\"true\" Pr=\"0f000000-0000-00a1",
+                    "<IoData Visu=\"false\" Pr=\"0f000000-0000-00a1",
+                )
+                .as_bytes(),
+        )
+        .unwrap();
+        let stale = loxone_config::catalogue::update(
+            "\u{feff}{\"lastModified\":\"2026-10-29 17:15:28\",\
+             \"rooms\":{\"0f000000-0000-00a1-ffff504f94112233\":{\"name\":\"Garten\"}},\
+             \"cats\":{\"0f000000-0000-00b1-ffff504f94112233\":{\"name\":\"Licht\"}},\
+             \"controls\":{}}",
+            &hidden,
+            &unnamed,
+            "2026-10-29 17:15:28",
+        )
+        .unwrap();
+        assert!(stale.left.is_empty(), "{:?}", stale.left);
+        let stale = stale.text;
+        assert!(stale.contains("/AI1") && !stale.contains("/AI2"), "{stale}");
+        let zip_of = |program: &[u8]| {
+            let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            let opts = zip::write::SimpleFileOptions::default();
+            w.start_file("sps0.LoxCC", opts).unwrap();
+            w.write_all(&archive::compress_loxcc(program).unwrap())
+                .unwrap();
+            w.start_file(app_catalogue::MEMBER, opts).unwrap();
+            w.write_all(stale.as_bytes()).unwrap();
+            w.finish().unwrap().into_inner()
+        };
+        let ms = FakeMiniserver::new(zip_of(named.as_bytes()));
+        // The first push brings the project's own changes and the circuit.
+        let first = push(&ms, &options(dir.path(), true), true).unwrap();
+        assert_eq!(first.outcome, "pushed");
+        assert!(!first.changes.is_empty());
+        let circuits = |r: &PushReport| -> Vec<String> {
+            r.app_catalogue_updated
+                .iter()
+                .map(|e| e.change.clone())
+                .collect()
+        };
+        assert_eq!(circuits(&first), ["circuits: Spots, Hue"]);
+
+        // The same program with the old catalogue, as a push of an earlier
+        // loxli left it: only the catalogue goes up.
+        let program = archive::extract_and_decompress(&ms.current.borrow()).unwrap();
+        *ms.current.borrow_mut() = zip_of(&program);
+        let report = push(&ms, &options(dir.path(), true), true).unwrap();
+        assert_eq!(report.outcome, "pushed");
+        assert!(report.changes.is_empty());
+        assert_eq!(circuits(&report), ["circuits: Spots, Hue"]);
+        assert_eq!(*ms.restarts.borrow(), 2);
+        let live = ms.current.borrow().clone();
+        assert_eq!(archive::extract_and_decompress(&live).unwrap(), program);
+        let uploaded = app_catalogue::parse(
+            &archive::read_entry(&live, app_catalogue::MEMBER)
+                .unwrap()
+                .unwrap(),
+        )
+        .unwrap();
+        let entry = &uploaded["controls"]["U:0f000000-0000-0004-ffff504f94112233"];
+        let picker = &entry["subControls"]["0f000000-0000-0004-ffff504f94112233/AI2"];
+        assert_eq!(picker["name"], "Hue");
+        assert_eq!(picker["details"]["pickerType"], "Lumitech");
+        assert!(entry["details"]["masterValue"].is_string());
+
+        // Then nothing is left.
+        let again = push(&ms, &options(dir.path(), true), true).unwrap();
+        assert_eq!(again.outcome, "nothing-to-push");
+        assert_eq!(*ms.restarts.borrow(), 2);
     }
 
     #[test]

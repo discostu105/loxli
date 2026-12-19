@@ -2030,7 +2030,15 @@ hue = Code16("Hue", Code: file("hue.c"), In1: licht.AQ3)
   That suits logic that drives the lights, such as a program block.
 - **The name.** A circuit without one is named after the actuator `AQ<n>` drives: a relay or Tree
   actuator, wired directly or through an `OutputRef`. A name the circuit has already, from Loxone
-  Config or an earlier compile, stays. A Lumitech circuit that drives no actuator stays unnamed.
+  Config or an earlier compile, stays.
+- **`CircuitName<n>:`** names the circuit `Circuit<n>:` declares, as typing a name into the editor
+  does: `Circuit3: "lumitech", CircuitName3: "Hue Esstisch"`. It replaces the name the circuit has.
+  Without the parameter the name stays.
+- **A Lumitech circuit that drives no actuator** has no name until `CircuitName<n>:` gives it one.
+  Name it:
+  - The app shows a named circuit with its own colour picker. `loxli config push` writes that entry.
+  - The Miniserver leaves an unnamed Lumitech circuit off in the movement mood, while every other
+    mood sets it. `loxl lint` reports this as `unnamed-circuit`.
 - A controller without moods first gets the stock moods, as with a claim.
 - Refused:
   - a switch or dimmer `AQ<n>` that drives nothing, or something other than an actuator;
@@ -2039,7 +2047,7 @@ hue = Code16("Hue", Code: file("hue.c"), In1: licht.AQ3)
   - the other kinds of the editor, and `Circuit6` and above.
 
 `loxl decompile` and `loxl adopt` lift the named switch, dimmer and Lumitech circuits of a managed
-controller.
+controller. The names stay with the controller: they are not written as `CircuitName<n>:`.
 
 `loxl diff` shows a changed kind as `circuit AQ<n>`.
 
@@ -2237,6 +2245,10 @@ the circuit as a switch, so `AQ1 40%` turns the light on and does not dim it. A 
 from source has no actuators. Declare the circuit (`Circuit1: "dimmer"`), assign the actuator in
 Loxone Config, or write `on`.
 
+`unnamed-circuit` reports a Lumitech circuit without a name that the movement mood gives a value. The
+Miniserver leaves such a circuit off in that mood: a light behind it stays dark when someone walks
+in. Name the circuit (`CircuitName2: "Hue Esstisch"`).
+
 A finding that is deliberate stays out of the report with an allow comment on the line right above
 the declaration:
 
@@ -2251,7 +2263,7 @@ constant, template, signal or `defaults`. Inside a template body it covers that 
 instance. An allow that covers no finding, names no kind or stands above no declaration is reported
 as `unused-allow`. Outside a project the kinds that need the compiled config or the lockfile
 (`dead-outputs`, `tile-broadcast`, `tile-dead-command`, `no-access-right`, `no-actuator`,
-`implicit-zero`, `stale-lifecycle`) are not judged.
+`unnamed-circuit`, `implicit-zero`, `stale-lifecycle`) are not judged.
 
 `implicit-zero` reports a block that already existed and has a port at 0 only because nothing sets it:
 the compiled config has no `Def=` and no wire there, the source no value, and Loxone Config places the

@@ -1802,6 +1802,26 @@ pub fn circuit_param(block_type: &str, key: &str) -> Option<usize> {
     key.strip_prefix("Circuit")?.parse().ok()
 }
 
+/// Circuit name parameters of a LightController2: `CircuitName<n>:` gives
+/// the circuit `Circuit<n>:` declares its name, as typing one into the mood
+/// editor does.
+pub const CIRCUIT_NAME_PARAMS: &[&str] = &[
+    "CircuitName1",
+    "CircuitName2",
+    "CircuitName3",
+    "CircuitName4",
+    "CircuitName5",
+];
+
+/// The circuit number `CircuitName<n>:` names on `block_type`, if it is a
+/// circuit name parameter.
+pub fn circuit_name_param(block_type: &str, key: &str) -> Option<usize> {
+    if block_type != "LightController2" || !CIRCUIT_NAME_PARAMS.contains(&key) {
+        return None;
+    }
+    key.strip_prefix("CircuitName")?.parse().ok()
+}
+
 /// The circuit kinds source can declare and the mood prefix each stores
 /// (`Q<n> >> 28`): the editor's *Schalter*, *Dimmer 0-100%* and
 /// *Lumitech DMX*.

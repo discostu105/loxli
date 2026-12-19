@@ -375,6 +375,29 @@ fn check_block(module: &Module, block: &super::ast::BlockDecl) -> Result<()> {
                 }
             }
         }
+        // A light controller's circuit name (`CircuitName2: "Hue"`).
+        if let Some(n) = crate::connectors::circuit_name_param(&block.block_type, key) {
+            let fits = match resolved {
+                Some(Value::Str(name)) => !name.trim().is_empty(),
+                Some(_) => false,
+                None => true, // a template parameter, checked where it is bound
+            };
+            if !fits {
+                return Err(Error::Compile(format!(
+                    "block `{}`: `{key}: {v}` is not a name. Write `{key}: \"…\"`, \
+                     the name of the circuit behind AQ{n}",
+                    block.slug
+                )));
+            }
+            if !block.params().any(|(k, _)| k == format!("Circuit{n}")) {
+                return Err(Error::Compile(format!(
+                    "block `{}`: `{key}:` names the circuit `Circuit{n}:` declares, and \
+                     the block has none. Add `Circuit{n}: \"switch\"`, `\"dimmer\"` or `\"lumitech\"`",
+                    block.slug
+                )));
+            }
+            continue;
+        }
         // A light controller's circuit kind (`Circuit1: "dimmer"`).
         if let Some(n) = crate::connectors::circuit_param(&block.block_type, key) {
             let kinds = crate::connectors::CIRCUIT_KINDS;

@@ -1582,15 +1582,35 @@ Evidence: three Loxone Config 17.2 saves of one installation
     the actuator an `OutputRef` on the output names (2200/6500 without),
     states `color` (`AQ<n>`), `sequence`/`sequenceColorIdx`
     (`uuidSeqencing[n-1]`/`uuidSeqenceIx[n-1]`); without a capability a
-    `Switch` (`active`: `AQ<n>`). With two circuits or more a master:
+    `Switch` (`active`: `AQ<n>`), or, when every mood's `Q<n>` has
+    prefix 5, a `ColorPickerV2` with
+    `{"pickerType":"Lumitech","TWMin":1000,"TWMax":16000}` and the
+    colour states (one controller with one such circuit, written by
+    Loxone Config 17.2). With two circuits or more a master:
     `Master-Schalter` (`Switch`, `AQ20`) over switches only, else
     `Master-Helligkeit` (`Dimmer`: `position` `AQ20`, `min`/`max`
     `SpStates[7]`/`[8]`, `step` `Step`); `Master-Farbe` (`ColorPickerV2`
     `Rgb` over the circuits' widest range, `AQ19`, the sequence lists'
-    19th) when every circuit is a colour. Not derived: a circuit
-    without a capability whose moods carry values other than `0`/`1` (a
-    Lumitech output, one of 23 in the house), one an analog `OutputRef`
-    takes, other capabilities.
+    19th) when every circuit is a colour. A Lumitech circuit counts as
+    a colour for the masters. No save of Loxone Config shows the masters
+    next to one. Live on a Miniserver (17.3, 2026-12-19) after a push
+    wrote them, for a switch with a Lumitech circuit and for two
+    Lumitech circuits:
+    - The circuit's `color` state reads `temp(40,3000)`, and
+      `U/AI<n>/temp(…)` sets the output.
+    - `Master-Helligkeit` reports a `position`, and `U/masterValue/30`
+      dims both Lumitech circuits to 30 %.
+    - `Master-Farbe` reports `hsv(0,0,60)`, and `U/masterColor/temp(…)`
+      and `hsv(…)` set both circuits.
+
+    How the app draws these controls was not recorded. Not derived: a circuit without a capability whose moods mix prefixes or
+    carry values other than `0`/`1` under prefix 0, one an analog
+    `OutputRef` takes, other capabilities.
+  - **A listed light controller's circuits.** A push that names a
+    circuit rewrites the entry's `details` and `subControls`, when
+    everything they hold is what the live program derives. That also
+    holds for an entry that lacks a circuit the live program names
+    already. An entry with anything else stays, and the push says so.
   Evidence: hiding these objects per save and showing them again gives
   back Loxone Config's entries byte for byte (120 of 140), except the 20
   with an icon. Of the 140, 51 are named by a central block or the energy
@@ -1995,6 +2015,13 @@ its own evidence; these are leads, marked by how far they hold.
     - Editing a name sets bit `n-1` of `COName=` (Lc2 and Lc3 renamed:
       `COName="6"`), written after `SpStates=`. An unwired circuit can be
       named (`NameAI2="Spot"`, with `PresM2`).
+    - **The movement mood and an unnamed Lumitech circuit** (live, house
+      config, 2026-12-19): the mood a movement switches on (`SID="777"`,
+      `Move="true"`) left an unnamed prefix 5 circuit off, on four
+      controllers. Its `Q<n>` held the same value as a user mood that set
+      the output. With `NameAI<n-1>=`, `PresM<n-1>="65535"` and the
+      `COName=` bit the movement mood set it too. The Miniserver takes
+      `<uuid>/AI<n>/temp(…)` and `hsv(…)` for the circuit either way.
     - Circuits written into a compiled file before its first save (session
       46): the save keeps `NameAI`/`PresM` and every mood prefix, and adds
       `COName` with a bit per circuit it did not name itself (`3` for two,

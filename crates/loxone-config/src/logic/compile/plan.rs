@@ -403,6 +403,7 @@ pub(super) fn collect_params(module: &Module) -> Result<Params> {
                 || crate::logic::calendar::is_switches(&block.block_type, k)
                 || crate::logic::calendar::is_date_key(&block.block_type, k)
                 || crate::connectors::circuit_param(&block.block_type, k).is_some()
+                || crate::connectors::circuit_name_param(&block.block_type, k).is_some()
             {
                 continue;
             }
