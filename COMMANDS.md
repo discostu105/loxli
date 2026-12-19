@@ -672,7 +672,13 @@ updates it for the controls it changes:
 - New names, rooms, categories and favourites, deleted and hidden controls.
 - New entries for push buttons, digital virtual inputs, memory flags, pulses at a time, digital day timers and
   sensor info displays that have a room and a category.
+- The circuits of a light controller that is listed already: a circuit the push names gets its switch or colour
+  picker, and the controller its masters. A Lumitech circuit gets a colour picker. An entry that holds something
+  loxli can't derive from the live program stays as it is, and the push says so.
 - `lastModified` is set to the push time, so the app reloads.
+
+When the Miniserver already runs the compiled program and only the catalogue is behind, the push uploads the
+catalogue. That happens once after an earlier loxli named a circuit without listing it.
 
 Other block types, a room the catalogue doesn't list and icons wait for a save from Loxone Config. Step 7 checks
 that the Miniserver serves the uploaded catalogue.

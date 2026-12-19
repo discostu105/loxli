@@ -30,7 +30,8 @@ Oracle sessions 45 and 46 and the corpus show what the editor writes
 - The actuator comes from the wires: exactly one object consumes `AQ<n>`, an `Actor` or `TreeAactor`,
   directly or through an `OutputRef`. No actuator, several, an untitled one or a colour actuator
   (`CCap=`) is refused by name.
-- `CapAI=` and `COName=` are never written.
+- `CapAI=` and `COName=` are never written. ([D141](0141-named-lumitech-circuits.md) writes `COName=` for a
+  name from source.)
 - `lint` warns (`no-actuator`) when a mood sets a percentage on a circuit that is not a dimmer.
 - Decompile lifts `Circuit<n>:` from a named circuit with prefix 0 or 1. `loxl coverage` counts
   `NameAI<n>`/`PresM<n>` as owned by the circuit's parameter.

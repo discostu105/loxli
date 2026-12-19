@@ -23,7 +23,8 @@ The entry format is in [loxone-format.md](../loxone-format.md#the-app-catalogue-
 Not listed:
 
 - A controller that drives Lumitech outputs, whose kind the block does not carry. It stays for a save
-  ("Lox Logic does not write this kind of LightController2 entry").
+  ("Lox Logic does not write this kind of LightController2 entry"). Since
+  [D141](0141-named-lumitech-circuits.md) the moods' prefix tells the kind, and the entry is written.
 - A controller minted from source. It has no named circuits until a save.
 
 Not derived: the alarm, smoke alarm, irrigation and room controller entries. The corpus has one sample

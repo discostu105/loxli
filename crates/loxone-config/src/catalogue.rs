@@ -254,6 +254,20 @@ pub fn update(
                 }
             }
         }
+        // A light controller's circuits: `details` (the masters) and
+        // `subControls`.
+        if let (Some(el_now), Some(el_was)) = (shown, was.shown(&uuid))
+            && el_now.attr("Type") == Some("LightController2")
+        {
+            match circuits(body, entry, &fields, value, (el_was, &was), (el_now, &now)) {
+                Circuits::Same => {}
+                Circuits::Carry(spans, what) => {
+                    edits.extend(spans);
+                    applied.push(change(what));
+                }
+                Circuits::Leave(what) => left.push(change(what)),
+            }
+        }
         if new.favorite != old.favorite
             && let Some(m) = field("isFavorite")
         {
@@ -368,6 +382,103 @@ pub fn update(
         applied,
         left,
     })
+}
+
+/// What a compile changes about the circuits of a listed light controller.
+enum Circuits {
+    Same,
+    /// The text edits, and what they carry over
+    Carry(Vec<(Range<usize>, String)>, String),
+    /// What stays as it is until Loxone Config saves the project
+    Leave(String),
+}
+
+/// The circuits of a listed light controller against its entry: the
+/// `details` (the masters) and `subControls` Loxone Config would write for
+/// `now`, when the entry has others. They are written only when the entry
+/// holds nothing but what Lox Logic derives from `was`, the live program:
+/// then it reads this controller the way Loxone Config does. An entry may
+/// lack a circuit the live program has (a name an earlier push wrote).
+fn circuits(
+    body: &str,
+    entry: &Member,
+    fields: &[Member],
+    listed: &Value,
+    was: (&Element, &Objects),
+    now: (&Element, &Objects),
+) -> Circuits {
+    let names = |el: &Element| -> Vec<String> {
+        (0..18)
+            .filter_map(|i| el.attr_decoded(&format!("NameAI{i}")))
+            .map(|n| n.into_owned())
+            .collect()
+    };
+    let parts = |(el, objs): (&Element, &Objects)| -> Option<(String, String, Value, Value)> {
+        let co = |k: &str| {
+            el.child_elements()
+                .find(|c| c.name == "Co" && c.attr("K") == Some(k))
+                .and_then(|c| c.attr("U"))
+                .map(str::to_string)
+        };
+        let (details, _, subs) = light_controller(el, &co, objs)?;
+        let subs = format!("{{{subs}}}");
+        let parsed = (
+            serde_json::from_str(&details).ok()?,
+            serde_json::from_str(&subs).ok()?,
+        );
+        Some((details, subs, parsed.0, parsed.1))
+    };
+    let what = format!("circuits: {}", names(now.0).join(", "));
+    let Some((details, subs, new_details, new_subs)) = parts(now) else {
+        // A circuit Lox Logic writes no entry for.
+        return if names(was.0) == names(now.0) {
+            Circuits::Same
+        } else {
+            Circuits::Leave(what)
+        };
+    };
+    let empty = Value::Object(serde_json::Map::new());
+    let have_details = listed.get("details").unwrap_or(&empty);
+    let have_subs = listed.get("subControls").unwrap_or(&empty);
+    if *have_details == new_details && *have_subs == new_subs {
+        return Circuits::Same;
+    }
+    let within = |have: &Value, derived: &Value| {
+        have.as_object().is_some_and(|h| {
+            h.iter()
+                .all(|(k, v)| derived.get(k).is_some_and(|d| d == v))
+        })
+    };
+    let derived = parts(was);
+    let read_alike = derived
+        .as_ref()
+        .is_some_and(|(_, _, d, s)| within(have_details, d) && within(have_subs, s));
+    let field = |k: &str| fields.iter().find(|m| m.key == k);
+    let (true, Some(details_at)) = (read_alike, field("details")) else {
+        // An entry Lox Logic does not explain stays; say so when the
+        // compile changes the circuits.
+        let changed = derived.is_none_or(|(_, _, d, s)| d != new_details || s != new_subs);
+        return if changed {
+            Circuits::Leave(what)
+        } else {
+            Circuits::Same
+        };
+    };
+    let mut spans = Vec::new();
+    if *have_details != new_details {
+        spans.push((details_at.value.clone(), details));
+    }
+    match field("subControls") {
+        Some(_) if *have_subs == new_subs => {}
+        Some(m) => spans.push((m.value.clone(), subs)),
+        None => {
+            // Loxone Config writes them last.
+            let close = entry.value.end - 1;
+            debug_assert_eq!(&body[close..entry.value.end], "}");
+            spans.push((close..close, format!(r#","subControls":{subs}"#)));
+        }
+    }
+    Circuits::Carry(spans, what)
 }
 
 /// The operating modes the compile adds, renames or deletes, in
@@ -1010,7 +1121,8 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
 #[derive(Clone, Copy, PartialEq)]
 enum Circuit {
     Switch,
-    /// A colour picker: `Rgb` or `TunableWhite`, the actuator's range.
+    /// A colour picker: `Rgb` or `TunableWhite` with the actuator's range,
+    /// or `Lumitech`.
     Color(&'static str, (u32, u32)),
 }
 
@@ -1020,11 +1132,12 @@ enum Circuit {
 /// actuator's `CCap=`: `31` RGB, `80` tunable white) and the colour
 /// range from the actuator itself (`TWMIN`/`TWMAX`, else 2200–6500 K);
 /// without a capability a switch, when its moods only switch it (`0`/`1`)
-/// and nothing analog takes the output. With two circuits or more a
-/// master: a switch over switches, else a dimmer, and a master colour
-/// when every circuit is a colour. Unknown and not written: other
-/// capabilities, a circuit whose moods carry colour values without one (a
-/// Lumitech output), a controller without its special states.
+/// and nothing analog takes the output, or a Lumitech colour, when its
+/// moods all carry the Lumitech prefix (1000–16000 K, seen on one
+/// controller). With two circuits or more a master: a switch over
+/// switches, else a dimmer, and a master colour when every circuit is a
+/// colour. Unknown and not written: other capabilities, other circuits
+/// without one, a controller without its special states.
 fn light_controller(
     el: &Element,
     co: &dyn Fn(&str) -> Option<String>,
@@ -1068,10 +1181,18 @@ fn light_controller(
                 let switched = moods
                     .iter()
                     .all(|m| m.attr(&q).is_none_or(|v| v == "0" || v == "1"));
-                if !switched || objs.analog_sink.contains(&output.to_ascii_lowercase()) {
+                let lumitech = moods.iter().all(|m| {
+                    m.attr(&q)
+                        .and_then(|v| v.parse::<u32>().ok())
+                        .is_some_and(|v| v >> 28 == crate::connectors::LUMITECH_PREFIX)
+                });
+                if lumitech {
+                    Circuit::Color("Lumitech", (1000, 16000))
+                } else if !switched || objs.analog_sink.contains(&output.to_ascii_lowercase()) {
                     return None;
+                } else {
+                    Circuit::Switch
                 }
-                Circuit::Switch
             }
         };
         circuits.push((i, name.into_owned(), kind));
@@ -1984,8 +2105,8 @@ mod tests {
         let one = lc(r#"NameAI1="B""#, "1", "").unwrap();
         assert!(!one.contains("master"));
 
-        // Not known: a mood giving a switched output a colour (Lumitech),
-        // an analog output on a switched circuit, another capability.
+        // Not known: a mood giving a switched output a value, an analog
+        // output on a switched circuit, another capability.
         assert_eq!(lc(r#"NameAI1="B""#, "50", ""), None);
         assert_eq!(
             lc(
@@ -1996,6 +2117,96 @@ mod tests {
             None
         );
         assert_eq!(lc(r#"NameAI0="A" CapAI0="7""#, "1", ""), None);
+    }
+
+    /// A controller with a switched circuit and a Lumitech one, whose
+    /// moods carry the Lumitech prefix on `Q2`.
+    fn lumitech(names: &str) -> String {
+        let list = |tag: &str, n: usize| {
+            (0..n)
+                .map(|i| format!("{tag}0000000-0000-00{i:02x}-ffff000000000000"))
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        let (off, on) = (5u32 << 28, (5u32 << 28) + 201_002_700);
+        format!(
+            r#"<C Type="LightController2" U="{NEW}" Title="Licht" {names} SpStates="{}" uuidSeqencing="{}" uuidSeqenceIx="{}">{}<COHist TRK_NE="20"/><LightscenesC><LightsceneC Title="Aus" Q1="0" Q2="{off}"/><LightsceneC Title="Bewegung" Move="true" Q1="1" Q2="{on}"/></LightscenesC><IoData Visu="true" Pr="{ROOM}" Cr="{CAT}"/></C>"#,
+            list("e", 13),
+            list("a", 20),
+            list("b", 20),
+            cos(&["Reset", "Step", "AQ1", "AQ2", "AQ19", "AQ20"]),
+        )
+    }
+
+    #[test]
+    fn a_named_lumitech_circuit_is_a_colour_picker() {
+        let e = entry_of(
+            "LightController2",
+            &lumitech(r#"NameAI0="Spots" NameAI1="Hue""#),
+        )
+        .unwrap();
+        assert!(e.ends_with(
+            r#""0f000000-0000-0004-ffff000000000000/AI2":{"name":"Hue","type":"ColorPickerV2","uuidAction":"0f000000-0000-0004-ffff000000000000/AI2","defaultRating":0,"isFavorite":false,"isSecured":false,"restrictions":0,"details":{"pickerType":"Lumitech","TWMin":1000,"TWMax":16000},"states":{"color":"1f000000-0000-0003-03ff000000000000","sequence":"a0000000-0000-0001-ffff000000000000","sequenceColorIdx":"b0000000-0000-0001-ffff000000000000"}}}}"#
+        ));
+        // Next to a switch: the master is a dimmer, as with any colour.
+        assert!(e.contains(r#""name":"Master-Helligkeit","type":"Dimmer""#));
+        assert!(!e.contains("masterColor"));
+        // A mood without the prefix: not a Lumitech circuit.
+        let mixed = lumitech(r#"NameAI0="Spots" NameAI1="Hue""#).replace(
+            &format!(r#"Q2="{}"/><LightsceneC Title="Bew"#, 5u32 << 28),
+            r#"Q2="0"/><LightsceneC Title="Bew"#,
+        );
+        assert_eq!(entry_of("LightController2", &mixed), None);
+    }
+
+    #[test]
+    fn a_listed_controller_gets_the_circuits_a_compile_names() {
+        let unnamed = lumitech(r#"NameAI0="Spots""#);
+        let named = lumitech(r#"NameAI0="Spots" NameAI1="Hue""#);
+        let (was, now) = (doc("Licht", ROOM, &unnamed), doc("Licht", ROOM, &named));
+        let key = format!(",\"U:{NEW}\":");
+        let listed = |xml: &str| {
+            catalogue(&format!(
+                "{key}{}",
+                entry_of("LightController2", xml).unwrap()
+            ))
+        };
+        let cat = listed(&unnamed);
+        assert!(!cat.contains("/AI2") && !cat.contains("masterValue"));
+
+        // Named by this compile, and named by an earlier push the
+        // catalogue missed: both give Loxone Config's entry.
+        for live in [&was, &now] {
+            let u = update(&cat, live, &now, NOW).unwrap();
+            assert_eq!(whats(&u), (vec!["circuits: Spots, Hue"], vec![]));
+            assert_eq!(u.text, listed(&named).replace("2026-10-29 17:15:28", NOW));
+        }
+        // Up to date: nothing to write.
+        let u = update(&listed(&named), &now, &now, NOW).unwrap();
+        assert_eq!(u.text, listed(&named));
+        assert!(u.applied.is_empty() && u.left.is_empty());
+
+        // An entry Lox Logic does not explain stays, and the push says so
+        // when the compile changes the circuits.
+        let other = cat.replace(
+            r#""name":"Spots","type":"Switch""#,
+            r#""name":"Spots","type":"Dimmer""#,
+        );
+        assert_ne!(other, cat);
+        let u = update(&other, &was, &now, NOW).unwrap();
+        assert_eq!(whats(&u), (vec![], vec!["circuits: Spots, Hue"]));
+        assert_eq!(u.text, other);
+        let u = update(&other, &now, &now, NOW).unwrap();
+        assert!(u.applied.is_empty() && u.left.is_empty());
+
+        // A circuit Lox Logic writes no entry for: named, so reported.
+        let odd = doc(
+            "Licht",
+            ROOM,
+            &lumitech(r#"NameAI0="Spots" NameAI1="Hue" CapAI1="7""#),
+        );
+        let u = update(&cat, &was, &odd, NOW).unwrap();
+        assert_eq!(whats(&u), (vec![], vec!["circuits: Spots, Hue"]));
     }
 
     #[test]

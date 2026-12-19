@@ -280,3 +280,114 @@ fn decompile_lifts_a_named_lumitech_circuit() {
     assert!(l1.contains("Circuit3: \"lumitech\""), "{l1}");
     assert!(!l1.contains("Circuit1:"), "{l1}");
 }
+
+const NAMED: &str = "l1 = LightController2(\"L1\", Circuit1: \"lumitech\", Circuit2: \"lumitech\", \
+                     CircuitName2: \"Hue Esstisch\")\n\
+                     hue = And(In1: l1.AQ1, In2: l1.AQ2)\n\
+                     moods farben\n\
+                     \t\"Viel Licht\": AQ1 temp(100%, 3500K), AQ2 temp(100%, 2700K)\n\
+                     end\n\
+                     l1.moods = farben\n";
+
+#[test]
+fn source_names_a_circuit_without_an_actuator() {
+    let mut lock = Lockfile::new();
+    let out = build(&base(), NAMED, &mut lock).unwrap();
+    let el = controller(&out, "L1");
+    // Typed into the mood editor: the name, the presence flag and the
+    // circuit's bit in `COName=`.
+    assert_eq!(el.attr("NameAI0"), None);
+    assert_eq!(el.attr("NameAI1"), Some("Hue Esstisch"));
+    assert_eq!(el.attr("PresM1"), Some("65535"));
+    assert_eq!(el.attr("COName"), Some("2"));
+    assert_eq!(el.attr("CapAI1"), None);
+
+    let again = build(&out, NAMED, &mut lock).unwrap();
+    assert_eq!(again.to_bytes(), out.to_bytes());
+
+    // Another name replaces it in place; the bit stays.
+    let renamed = build(
+        &out,
+        &NAMED.replace("Hue Esstisch", "Tisch & Bank"),
+        &mut lock,
+    )
+    .unwrap();
+    let el = controller(&renamed, "L1");
+    assert_eq!(el.attr_decoded("NameAI1").as_deref(), Some("Tisch & Bank"));
+    assert_eq!(el.attr("COName"), Some("2"));
+    assert_eq!(names(&renamed, "L1"), names(&out, "L1"));
+
+    // Without the parameter the name stays.
+    let kept = build(
+        &renamed,
+        &NAMED.replace(", CircuitName2: \"Hue Esstisch\"", ""),
+        &mut lock,
+    )
+    .unwrap();
+    assert_eq!(kept.to_bytes(), renamed.to_bytes());
+}
+
+#[test]
+fn a_source_name_wins_over_the_actuators() {
+    let mut lock = Lockfile::new();
+    let src = DIM.replace(
+        "Circuit2: \"switch\"",
+        "Circuit2: \"switch\", CircuitName2: \"Spots\"",
+    );
+    let out = build(&base(), &src, &mut lock).unwrap();
+    let el = controller(&out, "L1");
+    assert_eq!(el.attr("NameAI0"), Some("Aktor (Relais) 2"));
+    assert_eq!(el.attr("NameAI1"), Some("Spots"));
+    // Only the typed name sets its bit.
+    assert_eq!(el.attr("COName"), Some("2"));
+}
+
+#[test]
+fn a_circuit_name_needs_its_circuit_and_a_text() {
+    let mut lock = Lockfile::new();
+    let e = build(
+        &base(),
+        "l1 = LightController2(\"L1\", CircuitName2: \"Hue\")\n",
+        &mut lock,
+    )
+    .unwrap_err();
+    assert!(e.contains("Add `Circuit2: \"switch\"`"), "{e}");
+    let e = build(
+        &base(),
+        "l1 = LightController2(\"L1\", Circuit2: \"lumitech\", CircuitName2: \"\")\n",
+        &mut lock,
+    )
+    .unwrap_err();
+    assert!(e.contains("is not a name"), "{e}");
+    let e = build(
+        &base(),
+        "l1 = LightController2(\"L1\", Circuit6: \"lumitech\", CircuitName6: \"Hue\")\n",
+        &mut lock,
+    )
+    .unwrap_err();
+    assert!(e.contains("Circuit1 … Circuit5"), "{e}");
+}
+
+#[test]
+fn an_unnamed_lumitech_circuit_in_the_movement_mood_is_flagged() {
+    use loxone_config::logic::LintKind;
+    let mut lock = Lockfile::new();
+    let module = |src: &str| Module::parse(&format!("{HEAD}{src}")).unwrap();
+    let out = build(&base(), NAMED, &mut lock).unwrap();
+    let findings = lint_circuits(&module(NAMED), &lock, &out).unwrap();
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(findings[0].kind, LintKind::UnnamedCircuit);
+    assert_eq!(
+        findings[0].detail,
+        "AQ1 is a Lumitech circuit without a name: the movement mood \"Viel Licht\" leaves it \
+         off. Name it with `CircuitName1: \"…\"`"
+    );
+
+    let both = NAMED.replace(
+        "CircuitName2:",
+        "CircuitName1: \"Hue Insel\", CircuitName2:",
+    );
+    let out = build(&out, &both, &mut lock).unwrap();
+    let findings = lint_circuits(&module(&both), &lock, &out).unwrap();
+    assert!(findings.is_empty(), "{findings:?}");
+}

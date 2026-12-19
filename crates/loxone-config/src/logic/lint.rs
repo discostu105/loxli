@@ -54,6 +54,9 @@ pub enum LintKind {
     /// A mood that dims a lighting circuit without an actuator: the
     /// Miniserver switches such a circuit, so any percentage turns it on.
     NoActuator,
+    /// A Lumitech circuit without a name that the movement mood gives a
+    /// value: the Miniserver leaves such a circuit off in that mood.
+    UnnamedCircuit,
     /// A `# lint: allow` comment that covers no finding.
     UnusedAllow,
     /// A port of an existing block that is 0 only because nothing sets
@@ -82,6 +85,7 @@ impl LintKind {
             LintKind::UnusedDefault => "unused-default",
             LintKind::UnitSuffix => "unit-suffix",
             LintKind::NoActuator => "no-actuator",
+            LintKind::UnnamedCircuit => "unnamed-circuit",
             LintKind::UnusedAllow => "unused-allow",
             LintKind::ImplicitZero => "implicit-zero",
             LintKind::StaleLifecycle => "stale-lifecycle",
@@ -90,7 +94,7 @@ impl LintKind {
     }
 
     /// Every kind.
-    pub const ALL: [LintKind; 16] = [
+    pub const ALL: [LintKind; 17] = [
         LintKind::UnusedExtern,
         LintKind::UnusedLet,
         LintKind::UnusedTemplate,
@@ -103,6 +107,7 @@ impl LintKind {
         LintKind::UnusedDefault,
         LintKind::UnitSuffix,
         LintKind::NoActuator,
+        LintKind::UnnamedCircuit,
         LintKind::UnusedAllow,
         LintKind::ImplicitZero,
         LintKind::StaleLifecycle,
@@ -1454,6 +1459,7 @@ fn needs_project(kind: LintKind) -> bool {
             | LintKind::TileDeadCommand
             | LintKind::NoAccessRight
             | LintKind::NoActuator
+            | LintKind::UnnamedCircuit
             | LintKind::ImplicitZero
             | LintKind::StaleLifecycle
     )
@@ -1516,6 +1522,10 @@ pub fn lint_stale_lifecycle(module: &Module, lock: &Lockfile) -> Vec<LintFinding
 /// treats the circuit as a switch, and 20 %, 40 % and 60 % all read 1
 /// (a live test). A controller created from source has no actuators. One
 /// finding per circuit, naming the moods.
+///
+/// Also a Lumitech circuit without a name that the movement mood gives a
+/// value: the Miniserver leaves it off in that mood, while every other
+/// mood sets it (a live test).
 pub fn lint_circuits(
     module: &Module,
     lock: &Lockfile,
@@ -1540,9 +1550,42 @@ pub fn lint_circuits(
         let Some(moods) = crate::moods::Moods::read(el) else {
             continue;
         };
+        // The moods a movement switches on (`Move="true"`), by position.
+        let movement: Vec<bool> = el
+            .child_elements()
+            .filter(|c| c.name == "LightscenesC")
+            .flat_map(|s| s.child_elements())
+            .filter(|c| c.name == "LightsceneC")
+            .map(|m| m.attr("Move") == Some("true"))
+            .collect();
         for n in 0..moods.moods.iter().map(|m| m.qs.len()).max().unwrap_or(0) {
             if el.attr(&format!("NameAI{n}")).is_some() {
                 continue;
+            }
+            let lit: Vec<String> = moods
+                .moods
+                .iter()
+                .zip(&movement)
+                .filter(|(m, moves)| {
+                    **moves
+                        && m.qs.get(n).is_some_and(|&q| {
+                            q >> 28 == crate::connectors::LUMITECH_PREFIX
+                                && crate::moods::decode(q) != crate::moods::MoodValue::Off
+                        })
+                })
+                .map(|(m, _)| format!("\"{}\"", m.name))
+                .collect();
+            if !lit.is_empty() {
+                findings.push(LintFinding {
+                    kind: LintKind::UnnamedCircuit,
+                    slug: c.slug.clone(),
+                    detail: format!(
+                        "AQ{0} is a Lumitech circuit without a name: the movement mood {1} \
+                         leaves it off. Name it with `CircuitName{0}: \"…\"`",
+                        n + 1,
+                        lit.join(", ")
+                    ),
+                });
             }
             let dims: Vec<String> = moods
                 .moods

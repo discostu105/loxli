@@ -26,7 +26,7 @@
 //! moods "Viel Licht" and "Aus" and their behaviour defaults ([`seed`]).
 
 use super::ast::{Module, MoodLine, MoodSetting, MoodsClaim, MoodsDecl, Value};
-use crate::connectors::{CIRCUIT_KINDS, LUMITECH_PREFIX, circuit_param};
+use crate::connectors::{CIRCUIT_KINDS, LUMITECH_PREFIX, circuit_name_param, circuit_param};
 use crate::doc::LoxoneDoc;
 use crate::error::{Error, Result};
 use crate::moods::{MoodValue, Moods, OFF_SID, encode, settings};
@@ -127,13 +127,25 @@ pub(crate) fn apply(
 /// The circuits a managed controller declares (`Circuit<n>:`).
 struct Declared {
     slug: String,
-    /// Circuit number, mood prefix, and the name a circuit without one
-    /// takes.
-    circuits: Vec<(usize, u32, Option<String>)>,
+    circuits: Vec<Circuit>,
+}
+
+/// A declared circuit.
+struct Circuit {
+    /// The circuit behind `AQ<n>`
+    n: usize,
+    /// The mood prefix of its kind
+    prefix: u32,
+    /// The name to write: the one source gives (`CircuitName<n>:`), or the
+    /// one a circuit without a name takes
+    name: Option<String>,
+    /// Source gives the name, as typing it into the mood editor does
+    typed: bool,
 }
 
 /// The declared circuits of every managed LightController2, by controller
-/// UUID. A circuit without a name yet is named by [`circuit_name`].
+/// UUID. A circuit takes the name source gives it (`CircuitName<n>:`). One
+/// without a name yet is named by [`circuit_name`].
 fn circuits(
     doc: &LoxoneDoc,
     module: &Module,
@@ -166,6 +178,12 @@ fn circuits(
             .find(|o| &o.uuid == uuid)
             .and_then(|o| doc.element_at(&o.path))
             .expect("a compiled managed block");
+        let mut typed: BTreeMap<usize, String> = BTreeMap::new();
+        for (k, v) in b.params() {
+            if let Some(n) = circuit_name_param(&b.block_type, k) {
+                typed.insert(n, module.resolve_value(v)?.to_string());
+            }
+        }
         let mut circuits = Vec::new();
         for (n, v) in kinds {
             let kind = module.resolve_value(v)?;
@@ -174,12 +192,22 @@ fn circuits(
                 .find(|(k, _)| *k == kind)
                 .map(|(_, p)| *p)
                 .expect("validate admitted only circuit kinds");
-            let name = if el.attr(&format!("NameAI{}", n - 1)).is_some() {
-                None // the controller's own: an earlier compile or Loxone Config named it
-            } else {
-                circuit_name(doc, &objects, &feeds, el, n, prefix).map_err(|m| fail(n, m))?
+            let have = el.attr_decoded(&format!("NameAI{}", n - 1));
+            let name = match (typed.get(&n), have) {
+                (Some(name), Some(have)) if have == name.as_str() => None,
+                (Some(name), _) => Some(name.clone()),
+                // The controller's own: an earlier compile or Loxone Config named it.
+                (None, Some(_)) => None,
+                (None, None) => {
+                    circuit_name(doc, &objects, &feeds, el, n, prefix).map_err(|m| fail(n, m))?
+                }
             };
-            circuits.push((n, prefix, name));
+            circuits.push(Circuit {
+                n,
+                prefix,
+                name,
+                typed: typed.contains_key(&n),
+            });
         }
         out.insert(
             uuid.clone(),
@@ -195,9 +223,9 @@ fn circuits(
 /// The name a declared circuit without one takes: the title of the
 /// actuator `AQ<n>` drives, directly or through an `OutputRef`, as the
 /// mood editor names it (oracle sessions 33 and 45). A Lumitech circuit's
-/// value is meant for logic: one that drives no actuator stays unnamed,
-/// like such circuits in the house config. Anything else the editor was
-/// never seen to name is refused.
+/// value is meant for logic: one that drives no actuator has no title to
+/// take and stays unnamed until source names it. Anything else the editor
+/// was never seen to name is refused.
 fn circuit_name<'a>(
     doc: &LoxoneDoc,
     objects: &'a [crate::doc::ObjectSummary],
@@ -271,12 +299,49 @@ fn circuit_name<'a>(
 /// Write the declared circuits onto the controller the way the mood
 /// editor does (oracle session 45): a circuit without a name gets
 /// `NameAI<n-1>=` and `PresM<n-1>="65535"`, placed in index order before
-/// the sequencing lists; a circuit whose kind changes gets its new prefix
-/// in every mood, with the value cleared, as the editor's *Typ* does.
+/// the sequencing lists; a name from source sets the circuit's bit in
+/// `COName=`, as a typed one does; a circuit whose kind changes gets its
+/// new prefix in every mood, with the value cleared, as the editor's *Typ*
+/// does.
 fn write_circuits(el: &mut Element, d: &Declared) {
-    for &(n, prefix, ref name) in &d.circuits {
+    for &Circuit {
+        n,
+        prefix,
+        ref name,
+        typed,
+    } in &d.circuits
+    {
         let i = n - 1;
-        if let Some(name) = name {
+        if typed {
+            let bit = 1u32 << i;
+            let have: u32 = el.attr("COName").and_then(|v| v.parse().ok()).unwrap_or(0);
+            if have & bit == 0 {
+                let value = (have | bit).to_string();
+                if el.attr("COName").is_some() {
+                    el.set_attr("COName", &value);
+                } else {
+                    // Loxone Config writes it after the special states.
+                    let at = el
+                        .attrs
+                        .iter()
+                        .position(|a| a.name == "SpStates")
+                        .map_or(el.attrs.len(), |p| p + 1);
+                    el.attrs.insert(
+                        at,
+                        crate::xml::Attr {
+                            name: "COName".into(),
+                            value,
+                        },
+                    );
+                }
+            }
+        }
+        let key = format!("NameAI{i}");
+        if let Some(name) = name
+            && el.attr(&key).is_some()
+        {
+            el.set_attr(&key, name);
+        } else if let Some(name) = name {
             // After the attributes of the circuits before it, else
             // before the first attribute that follows the circuits.
             let after = el.attrs.iter().rposition(|a| {
