@@ -76,6 +76,36 @@ pub(crate) fn newest(
     })
 }
 
+/// The program file of a Miniserver whose config has the SHA-256 `sha256`.
+pub(crate) fn find_on(conn: &Connection, sha256: &str) -> Result<Option<(String, Vec<u8>)>> {
+    let files = ftp::list_backups(conn)?;
+    find(&files, sha256, |name| Ok(ftp::download_backup(conn, name)?))
+}
+
+/// The first of `files` (newest first) whose config has the SHA-256 `sha256`
+/// (hex), with that config. A file the Miniserver saved itself is a bare
+/// LoxCC, the others are program ZIPs. One that cannot be read is skipped.
+pub(crate) fn find(
+    files: &[BackupInfo],
+    sha256: &str,
+    mut fetch: impl FnMut(&str) -> Result<Vec<u8>>,
+) -> Result<Option<(String, Vec<u8>)>> {
+    for file in files {
+        let data = fetch(&file.filename)?;
+        let xml = if file.saved_by_miniserver() {
+            archive::decompress_loxcc(&data)
+        } else {
+            archive::extract_and_decompress(&data)
+        };
+        if let Ok(xml) = xml
+            && loxone_config::lock::sha256_hex(&xml) == sha256
+        {
+            return Ok(Some((file.filename.clone(), xml)));
+        }
+    }
+    Ok(None)
+}
+
 /// When the Miniserver saved `file`, from its name.
 fn saved_at(file: &BackupInfo) -> ZipTime {
     let part = |from: usize, len: usize| file.timestamp.get(from..from + len)?.parse::<u16>().ok();
@@ -168,6 +198,36 @@ mod tests {
         let err = newest(&files, |_| Ok(saved.clone())).err().unwrap();
         assert!(format!("{err:#}").contains("no program ZIP"), "{err:#}");
         assert!(newest(&[], |_| unreachable!()).is_err());
+    }
+
+    /// A missing base: the program file it came from, by the hash of its config.
+    #[test]
+    fn a_program_is_found_by_the_hash_of_its_config() {
+        let files = [
+            file("sps_0288_20261215223723.LoxCC"),
+            file("sps_0283_20261215214646.zip"),
+            file("sps_0274_20261104224235.zip"),
+        ];
+        let mut fetched = Vec::new();
+        let mut fetch = |name: &str| {
+            fetched.push(name.to_string());
+            Ok(match name {
+                "sps_0288_20261215223723.LoxCC" => archive::compress_loxcc(b"<saved/>").unwrap(),
+                "sps_0283_20261215214646.zip" => zip(b"<pushed/>"),
+                _ => b"not a program".to_vec(),
+            })
+        };
+        let sha = |xml: &[u8]| loxone_config::lock::sha256_hex(xml);
+        let found = find(&files, &sha(b"<pushed/>"), &mut fetch).unwrap();
+        assert_eq!(
+            found,
+            Some(("sps_0283_20261215214646.zip".into(), b"<pushed/>".to_vec()))
+        );
+        let found = find(&files, &sha(b"<saved/>"), &mut fetch).unwrap();
+        assert_eq!(found.unwrap().1, b"<saved/>");
+        assert_eq!(find(&files, &sha(b"<other/>"), &mut fetch).unwrap(), None);
+        // stops at the match; the unreadable file is skipped
+        assert_eq!(fetched.len(), 2 + 1 + 3);
     }
 
     #[test]
