@@ -1,3 +1,0 @@
-- **`CircuitName<n>:`** names a light controller's circuit from source: `Circuit2: "lumitech", CircuitName2: "Hue Esstisch"`. A Lumitech circuit that drives a program block, for Hue lamps for example, has no actuator to take a name from
-- **`loxli config push`** gives a named Lumitech circuit its own colour picker in the app, also on a light controller the app lists already. When only the app catalogue is behind the program, the push uploads the catalogue
-- **`loxl lint`** reports `unnamed-circuit`: the Miniserver leaves a Lumitech circuit without a name off in the movement mood
