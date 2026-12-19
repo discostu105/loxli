@@ -10,6 +10,15 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.108.0] — 2026-12-19
+
+### Added
+- **`loxli config sync`, `config merge` and `config push`** restore a missing base from the Miniserver. The base usually lives in `backups/`, which git leaves out, so another checkout of the project lacked it. The Miniserver keeps older program files, and the lockfile records which one the base is.
+- **`loxli config push --commit`** and **`loxli config merge --commit`** commit what they changed in the project's git repository, naming the program file the Miniserver runs. The JSON reports gain `program` and `commit`.
+
+### Fixed
+- **`loxli health`** and **`loxli hw status`** show `&` in device names and types instead of `&amp;`.
+
 ## [0.107.0] — 2026-12-16
 
 ### Added

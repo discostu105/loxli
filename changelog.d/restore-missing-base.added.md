@@ -1,1 +1,0 @@
-- **`loxli config sync`, `config merge` and `config push`** restore a missing base from the Miniserver. The base usually lives in `backups/`, which git leaves out, so another checkout of the project lacked it. The Miniserver keeps older program files, and the lockfile records which one the base is.

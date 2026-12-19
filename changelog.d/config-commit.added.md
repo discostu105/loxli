@@ -1,1 +1,0 @@
-- **`loxli config push --commit`** and **`loxli config merge --commit`** commit what they changed in the project's git repository, naming the program file the Miniserver runs. The JSON reports gain `program` and `commit`.
