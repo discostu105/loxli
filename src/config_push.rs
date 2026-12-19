@@ -393,6 +393,12 @@ pub(crate) struct PushReport {
     pub outcome: &'static str,
     /// The live config before the push (extracted)
     pub live: PathBuf,
+    /// The program file the Miniserver runs after the push
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program: Option<String>,
+    /// The commit of `--commit`
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
     /// Live differed from the base outside the logic, so the module was
     /// compiled against the live download
     pub rebased: bool,
@@ -578,6 +584,8 @@ pub(crate) fn push_saying(
     let mut report = PushReport {
         outcome: "nothing-to-push",
         live: live_path,
+        program: None,
+        commit: None,
         rebased,
         kept_as_live,
         changes: Vec::new(),
@@ -778,6 +786,7 @@ pub(crate) fn push_saying(
     ));
     report.outcome = "pushed";
     report.verified = Some(post_path);
+    report.program = Some(post_name);
     Ok(report)
 }
 
@@ -810,6 +819,11 @@ pub(crate) struct MergeReport {
     pub outcome: &'static str,
     /// The live config, as downloaded
     pub live: PathBuf,
+    /// Its program file on the Miniserver
+    pub program: String,
+    /// The commit of `--commit`
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
     pub rules_updated: Vec<RuleUpdate>,
     /// Declarations of rules deleted in the app, removed from source
     pub rules_removed: Vec<String>,
@@ -924,6 +938,8 @@ pub(crate) fn merge(ms: &dyn Miniserver, opts: &MergeOptions, quiet: bool) -> Re
     let mut report = MergeReport {
         outcome: "in-sync",
         live: live_path.clone(),
+        program: name.clone(),
+        commit: None,
         rules_updated: plan
             .updated
             .iter()

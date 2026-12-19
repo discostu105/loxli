@@ -33,6 +33,7 @@ mod loxone_xml;
 mod mcp;
 mod nfc_learn;
 mod otel;
+mod project_git;
 mod push_users;
 mod run_context;
 mod scene;
