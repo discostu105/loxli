@@ -416,14 +416,13 @@ fn check_block(module: &Module, block: &super::ast::BlockDecl) -> Result<()> {
             continue;
         }
         if block.block_type == "LightController2"
-            && let Some(n) = key
+            && key
                 .strip_prefix("Circuit")
-                .and_then(|n| n.parse::<usize>().ok())
+                .is_some_and(|n| n.parse::<usize>().is_ok())
         {
             return Err(Error::Compile(format!(
-                "block `{}`: `{key}:` cannot be set from source: no real config shows \
-                 circuit AQ{n}'s settings yet, so Lox Logic offers Circuit1 … Circuit5. \
-                 Set it up in Loxone Config's mood editor",
+                "block `{}`: `{key}:` names no circuit: a light controller has \
+                 Circuit1 … Circuit18, one per output AQ1 … AQ18",
                 block.slug
             )));
         }

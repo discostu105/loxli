@@ -61,6 +61,31 @@ pub fn update(
     compiled: &LoxoneDoc,
     last_modified: &str,
 ) -> Result<Update, String> {
+    let mut out = update_once(catalogue, live, compiled, last_modified)?;
+    let referred = |c: &Change| c.what.ends_with(REFERRED);
+    if out.applied.is_empty() || !out.left.iter().any(referred) {
+        return Ok(out);
+    }
+    // A list rewritten in this update (a central block's members) may
+    // have been the last to name a deleted control.
+    let again = update_once(&out.text, compiled, compiled, last_modified)?;
+    let gone: BTreeSet<&str> = again.applied.iter().map(|c| c.uuid.as_str()).collect();
+    out.left
+        .retain(|c| !(referred(c) && gone.contains(c.uuid.as_str())));
+    out.applied.extend(again.applied);
+    out.text = again.text;
+    Ok(out)
+}
+
+/// What another entry of the catalogue keeps from being deleted.
+const REFERRED: &str = "other entries refer to it";
+
+fn update_once(
+    catalogue: &str,
+    live: &LoxoneDoc,
+    compiled: &LoxoneDoc,
+    last_modified: &str,
+) -> Result<Update, String> {
     let body = catalogue.strip_prefix(BOM).unwrap_or(catalogue);
     let root: Value =
         serde_json::from_str(body).map_err(|e| format!("{MEMBER} is not valid JSON: {e}"))?;
@@ -129,10 +154,12 @@ pub fn update(
             } else {
                 "deleted"
             };
-            if was.shown(&uuid).is_none() {
+            if was.shown(&uuid).is_none() && (was.all.contains(&uuid) || now.all.contains(&uuid)) {
                 // Not the compile's doing.
                 continue;
             }
+            // In neither config: an earlier push deleted the object and
+            // left the entry, because another one named it.
             // Another entry naming the control (a central block's list,
             // say) would dangle.
             let outside = [&body[..entry.span.start], &body[entry.span.end..]];
@@ -140,7 +167,7 @@ pub fn update(
                 .iter()
                 .any(|t| t.to_ascii_lowercase().contains(&uuid))
             {
-                left.push(change(format!("{what}: other entries refer to it")));
+                left.push(change(format!("{what}: {REFERRED}")));
             } else {
                 removed.insert(idx);
                 applied.push(change(what.to_string()));
@@ -2347,6 +2374,27 @@ mod tests {
         )
         .unwrap();
         assert_eq!(u.text, cat);
+
+        // A deleted member goes with the list that named it, in the push
+        // that deletes it or in a later one.
+        let cat = catalogue(&entry(&format!(
+            "[{{\"id\":0,\"uuid\":\"{BUTTON}\"}},{{\"id\":1,\"uuid\":\"{b}\"}}]"
+        )));
+        let with = doc("Licht", ROOM, &el(&format!("{BUTTON},{b}")));
+        let mut dangling = with.clone();
+        dangling.remove_by_uuid(BUTTON);
+        let mut without = doc("Licht", ROOM, &el(b));
+        without.remove_by_uuid(BUTTON);
+        for live in [&with, &dangling] {
+            let u = update(&cat, live, &without, NOW).unwrap();
+            assert_eq!(whats(&u).0, ["members 2 → 1", "deleted"]);
+            assert!(whats(&u).1.is_empty(), "{:?}", u.left);
+            assert!(!u.text.contains(BUTTON), "{}", u.text);
+        }
+        // While the list names it, the entry stays.
+        let u = update(&cat, &with, &dangling, NOW).unwrap();
+        assert_eq!(whats(&u).1, ["deleted: other entries refer to it"]);
+        assert_eq!(u.text, cat);
     }
 
     #[test]
@@ -2427,7 +2475,12 @@ mod tests {
 
     #[test]
     fn a_deleted_control_goes_unless_another_entry_names_it() {
-        let live = doc("Licht", ROOM, "");
+        // The central block is in the config, hidden from the app.
+        let live = doc(
+            "Licht",
+            ROOM,
+            "<C Type=\"CentralLight\" U=\"0f000000-0000-0099-ffff000000000000\" Title=\"Zentral\"/>",
+        );
         let mut compiled = live.clone();
         compiled.remove_by_uuid(BUTTON);
         let u = update(&catalogue(""), &live, &compiled, NOW).unwrap();
@@ -2444,6 +2497,16 @@ mod tests {
         let u = update(&cat, &live, &compiled, NOW).unwrap();
         assert_eq!(whats(&u).1, ["deleted: other entries refer to it"]);
         assert_eq!(u.text, cat);
+
+        // The next push finds the object gone from both configs. The
+        // entry stays while the central block lists it, and goes after.
+        let u = update(&cat, &compiled, &compiled, NOW).unwrap();
+        assert_eq!(whats(&u).1, ["deleted: other entries refer to it"]);
+        assert_eq!(u.text, cat);
+        let u = update(&catalogue(""), &compiled, &compiled, NOW).unwrap();
+        assert_eq!(whats(&u).0, ["deleted"]);
+        assert!(!u.text.contains(BUTTON));
+        assert!(u.text.contains(&format!("\"U:{INPUT}\"")));
     }
 
     #[test]

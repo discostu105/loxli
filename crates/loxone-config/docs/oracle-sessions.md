@@ -1091,6 +1091,30 @@ set (`AQ1 80%`, `AQ2 on`), and `Circuit1: "dimmer"` on `L2` with relay Q4, opene
   Compiled again onto the save, the file came back byte-identical.
 
 Not tested: whether the Miniserver dims such a circuit. That needs an upload.
+
+## Circuits 6 to 18, a right on no object (sessions 99 and 100, D142) — passed, two findings
+
+Ran 2026-12-19 with Loxone Config 17.3.12.11 under `oracle.sh`, offline, in a reflink clone of the oracle
+prefix on its own display. The base was the redacted library config `examples/library/lighting`.
+
+Session 99: a probe page with one minted controller `L1`. It declared circuits 1, 2, 3, 6, 7, 8, 12 and 18
+(switch, dimmer and Lumitech, each named) and two moods with values on circuits 2, 3, 6, 7, 8, 12 and 18.
+Opened and saved, then edited in the mood editor and saved again.
+
+- The semantic diff was empty. `NameAI5`, `NameAI6`, `NameAI7`, `NameAI11`, `NameAI17`, their `PresM`,
+  `COName="133351"` and every mood's `Q1` … `Q18` came back as written. The save raised `V=` to 179,
+  wrote `WF="16384"` and added `SpStates=`, as a first save does.
+- The *Lichtkreise* tab listed `Lc1` to `Lc18` with the eight names and kinds (*Schalter*,
+  *Dimmer 0-100%*, *Lumitech DMX*). The *Stimmungen* tab showed the probe mood's values on them: 40, 80
+  and 25 on the dimmers, *Ein* on circuit 8, a colour on the Lumitech ones.
+- **Finding:** a name typed for `Lc9` wrote `NameAI8="Spot neun" PresM8="65535"` between circuit 8 and
+  circuit 12, and raised `COName=` by bit 8 to `133607`. It dropped `WF=`, as in session 45.
+- Compiled again onto the first save, the file came back byte-identical.
+
+Session 100: the first save of session 99 with one `<PRM REF=… ACT="3"/>` added by hand to a user's list,
+its `REF=` naming no object, and `NUM=` raised to 2. Opened and saved.
+
+- **Finding:** no message. The save kept the entry and `NUM="2"`, and the semantic diff was empty.
 ## Central block members, alarm members, energy units (sessions 47 to 50, #278, #253) — passed, findings
 
 Ran 2026-11-01 with Loxone Config 17.2 under `oracle.sh`, offline, on a private prefix and display. Each probe was

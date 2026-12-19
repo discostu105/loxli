@@ -1,6 +1,6 @@
 # D96: Light controller circuits from source
 
-Status: accepted (2026-11-01), amended 2026-12-06 (Lumitech circuits)
+Status: accepted (2026-11-01), amended 2026-12-06 (Lumitech circuits) and 2026-12-19 (circuits 6 to 18, [D142](0142-circuits-6-to-18.md))
 
 ## Context
 
@@ -21,7 +21,7 @@ Oracle sessions 45 and 46 and the corpus show what the editor writes
 
 ## Decision
 
-- `Circuit1:` … `Circuit5:` on a managed `LightController2` take `"switch"`, `"dimmer"` or `"lumitech"`
+- `Circuit1:` … `Circuit18:` on a managed `LightController2` take `"switch"`, `"dimmer"` or `"lumitech"`
   (prefix 5, see *Lumitech circuits*).
 - A declared circuit gets `NameAI<n-1>=` with the actuator's title and `PresM<n-1>="65535"` when it has no
   name yet. A name already there stays: Loxone Config or the user gave it.
@@ -55,7 +55,6 @@ circuit without a smart actuator outputs only 1 or 0.
 
 - The prefixes of *Dimmer 0-10V*, *Dimmer 1-10V*, *RGB* and *Smart-Aktor* are not confirmed, so those
   kinds are refused.
-- No real config shows the circuit settings of `AQ6` and up, so `Circuit6:` and up are refused.
 - Dimming on a Miniserver is not tested: uploads were not allowed. #284 stays open for it.
 
 ## Rejected
