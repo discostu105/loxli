@@ -10,6 +10,17 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.110.0] — 2026-12-19
+
+### Added
+- **Light controller circuits 6 to 18** can be declared in Lox Logic: `Circuit6: "lumitech"`,
+  `CircuitName6: "Decke"` and so on, up to `Circuit18`. A room with more than five lights now fits one
+  controller, so one mood sets all of them
+
+### Fixed
+- **`loxli config push`** removes the app entry of a deleted control once nothing else lists it. Before,
+  a control that a central block still listed when it was deleted stayed in the app for good
+
 ## [0.109.0] — 2026-12-19
 
 ### Added
