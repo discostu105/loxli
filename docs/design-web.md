@@ -1,22 +1,60 @@
 # Design: `loxli web`
 
-`loxli web serve` is a web UI for changing how a house behaves: what a wall switch does, what color a mood has, when a
-blind closes. The user guide is [guides/web.md](guides/web.md). This page says what it is for, what was decided and
-why, and [what comes next](#roadmap).
+`loxli web serve` is a web UI for a Loxone house: to see what happens in it, to switch things, and to change how it
+behaves. The user guide is [guides/web.md](guides/web.md). This page says what it is for, how it is structured, what
+was decided and why, and [what comes next](#roadmap). [`design-web-mockups.html`](design-web-mockups.html) is a
+clickable mockup of the structure, with example data.
 
 ## What it is for
 
 People think in rooms, buttons, lights and moods. Blocks and wires are how Loxone implements that. So the pages show
 the house first, and logic and source are another view of the same thing.
 
-1. **Change something easily.** By tapping, by asking the assistant, or in the source. All three make the same change.
-2. **Understand.** Why did the light go on? What else switches it?
-3. **See before it happens.** Every change can be looked at first, and undone after.
+Every page answers one of three questions:
+
+1. **What is happening?** Live values, what switched, where the power goes. You can switch things from here.
+2. **Is it healthy, and why did that happen?** The Miniserver, its devices, and the cause of every event.
+3. **What should it do?** What a wall switch does, what color a mood has, when a blind closes.
+
+The first two only read the house and switch it. The third changes the Miniserver's program, and that is kept apart:
+see [Structure](#structure).
 
 The phone comes first. Everything that matters works there.
 
-Controlling the house is not the goal, because the Loxone app does that. loxli switches things where it helps to change
-them: to try a mood, or when somebody asks the assistant.
+loxli does not replace the Loxone app. It switches what its pages show, with the same risk rules as `loxli tui`.
+Firmware updates and restarts stay with Loxone Config.
+
+## Structure
+
+The navigation has two groups. A person always knows which one they are in.
+
+| Group | Section | What it holds |
+|:------|:--------|:--------------|
+| See and switch | **Home** | What needs attention, pinned controls, the rooms, energy now, what just happened |
+| | **House** | Every control, by room, category or type, with its live value. A room and a control open from here |
+| | **Activity** | What switched and what caused it |
+| | **Energy** | Where the power comes from and where it goes |
+| | **System** | The Miniserver, its devices, bus and network, the log |
+| Change the program | **Config** | Wall switches, automations, moods, the settings of lights and blinds, logic, source, the draft and the saves |
+
+The rules that keep the two apart:
+
+- **Only Config changes the program.** No other page has an editor. A control has a *Change in Config* button that
+  opens its settings there.
+- **Config looks different.** Its top bar is tinted in the color of unsaved changes and says that you edit the
+  draft, not the house.
+- **Switching is not changing.** Turning a light on is instant and belongs to the first group. It never touches the
+  draft.
+- **The draft follows you.** While something is unsaved, a bar says so on every page, and leads to Config.
+- **Activity and System link, they do not edit.** A save shows in the activity. The program's mistakes show on Home.
+  Both lead into Config.
+
+A control has three views: **Now** (its state, and the means to switch it), **History** (its values and events) and
+**Why** (what caused the last change, what else can switch it, what it switches). On the phone the five sections
+without Energy are the tab bar. Energy opens from Home.
+
+Desktop keys follow `loxli tui` where a browser allows it: the number keys go to the sections, `Ctrl K` finds
+something, `/` filters.
 
 ## Principles
 
@@ -35,6 +73,10 @@ them: to try a mood, or when somebody asks the assistant.
 |:---------|:----|:---------|
 | No drawing of blocks and wires | It would take most of the work, and the assistant makes it unnecessary | A copy of Loxone Config |
 | The house is the first page | A first mockup opened on logic and diffs, and felt like a tool for reviewing code | Pages of Loxone Config, or diffs, as the start |
+| Config is its own section | It must be clear whether a page changes the Miniserver's program or only reads and switches the house | Editors on the pages of rooms and controls, which is how it was until v0.110 |
+| The pages switch controls | The terminal UI does, and looking at a light without being able to switch it sends people to another app | Leaving all switching to the Loxone app |
+| Switching uses the risk rules of `actions.rs` | The CLI, the TUI and the MCP server already agree on them | Rules of its own |
+| Pins are kept in the browser | They are a convenience of one person on one device | Pins on the server, for everybody |
 | Needs a Lox Logic project to change things | One place to write to. Without a project, loxli shows the house | Writing to the Miniserver's program directly |
 | Own assistant loop, in Rust, with any model behind an OpenAI-compatible API | One binary, and only tools that we define. It has no shell | Claude Code as a child process |
 | The assistant may apply changes, within limits the server checks | Asking for every harmless change is annoying | A branch per conversation, which only a person merges |
@@ -50,6 +92,8 @@ them: to try a mood, or when somebody asks the assistant.
 - **Server** (`src/web/`): axum, behind the cargo feature `web`. It holds one connection to the Miniserver (`hub.rs`)
   and passes on new values as server-sent events.
 - **Pages** (`web/`): React and TypeScript, built into `src/web/dist/`.
+- **Switching** (`act.rs`): one control, one action. What `actions.rs` calls risky, and a switch named like a door or
+  an alarm, is refused until the page has asked.
 - **Draft** (`workspace.rs`): the changed files. Every change must compile before it gets into the draft.
 - **Save** (`save.rs`): look for changes from outside, compile, upload, restart, check, commit, push to the git server.
 - **Assistant** (`ai/`): its tools edit a copy of the draft. `redact.rs` hides secrets from the model.
@@ -72,18 +116,25 @@ them: to try a mood, or when somebody asks the assistant.
 In this order. When a step is done, remove it here and describe it in the [guide](guides/web.md). When plans change,
 change them here.
 
-1. **What looks wrong, beyond the wiring.** System lists what `loxli config lint` finds. Still missing: what only a
-   look at the day shows, such as a blind that opens two minutes before it closes.
-2. **Go back in time.** Watch the house as it was at 14:10. This needs recorded values, not only activity.
-3. **Suggestions.** A quiet list, such as "this motion sensor has not seen anything for 12 days". No notifications,
+1. **Do from the search.** `on kitchen` switches, as the palette of the terminal UI does. Mark several controls on
+   House and switch them at once.
+2. **The day as a picture.** One lane per room: when its lights were on, its blinds closed, somebody there. The same
+   picture shows the recorded past, the simulated rest of the day, and a draft against what is. Dragging over it shows
+   the house at that time. This needs recorded values, not only activity.
+3. **Energy over time.** Today's curve, the last 7 and 30 days, own power against the grid.
+4. **System in parts.** Devices as a grid by signal and battery, bus and network as their own view.
+5. **What looks wrong, beyond the wiring.** What only a look at the day shows, such as a blind that opens two minutes
+   before it closes.
+6. **Suggestions.** A quiet list, such as "this motion sensor has not seen anything for 12 days". No notifications,
    and no changes that nobody asked for. This needs a few weeks of recorded activity.
-4. **Other households.** Make a Lox Logic project from a Miniserver that has none, in the browser.
+7. **Other households.** Make a Lox Logic project from a Miniserver that has none, in the browser.
 
 Small things, whenever they fit:
 
-- Switch the operating mode (Home shows it; switching it is for the Loxone app for now)
+- Switch the operating mode (Home shows it)
 - On Logic: compare before and after with a slider, and change the values of a block
 - Logic and source next to each other on wide screens
+- A read-only mode that switches nothing
 
-Not planned: several Miniservers, users and roles, energy dashboards (Home shows the energy now, nothing more),
-firmware updates and restarts, and a full replacement of the Loxone app.
+Not planned: users and roles, firmware updates and restarts, and a full replacement of the Loxone app. Several
+Miniservers may come as a read-only overview, as Sites in the terminal UI.

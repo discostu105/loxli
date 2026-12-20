@@ -6,7 +6,7 @@ import { choose, commandText, differ, flexOf, full, inUse, partLines, partName, 
 import type { Chosen, Flex, Key, Panel, Part, Switches, Target, Tile } from './keys'
 import { FindKey } from './pressed'
 import { go, useHash } from './router'
-import { Icon, Section, Wait } from './ui'
+import { Icon, Link, Section, Wait } from './ui'
 
 interface Props {
   draft: number
@@ -105,14 +105,16 @@ function Tiles({ panel, flex, busy, open }: Drawn & { flex: Flex }) {
   )
 }
 
-export function Panels({ panels, all, busy }: { panels: Panel[]; all: Switches; busy: boolean }) {
+/** `view`: only show them. A tap leads to the switch in Config. */
+export function Panels({ panels, all, busy, view }: { panels: Panel[]; all: Switches; busy: boolean; view?: boolean }) {
   const [open, setOpen] = useState<Part>()
+  const pick = view ? (x: Part) => go(`/switches#${x.panel.id}`) : setOpen
   // a link may ask for a switch, a key or a tile
   const hash = useHash()
   const asked = wanted(panels, hash)
   const id = asked?.panel.id
   useEffect(() => {
-    if (!asked) return
+    if (!asked || view) return
     document.getElementById(asked.panel.id)?.scrollIntoView({ block: 'center' })
     const part = asked.key || asked.tile
     if (part && busy) return
@@ -124,7 +126,7 @@ export function Panels({ panels, all, busy }: { panels: Panel[]; all: Switches; 
     <>
       {panels.map((p) => {
         const flex = flexOf(p)
-        const drawn = { panel: p, busy, open: setOpen }
+        const drawn = { panel: p, busy, open: pick }
         const every = parts(p)
         // what the drawing has no room for: every part of a panel with tiles, and the keys that have no place
         const rows = flex ? every : p.face?.kind === 'touch' ? every.filter((x) => !x.key?.at) : p.face ? [] : every
@@ -139,7 +141,7 @@ export function Panels({ panels, all, busy }: { panels: Panel[]; all: Switches; 
             {p.face?.kind === 'touch' && <Touch {...drawn} />}
             {p.face?.kind === 'buttons' && <Rockers {...drawn} />}
             {rows.map((x) => (
-              <button key={x.key?.uuid ?? x.tile!.index} className="row ky" disabled={busy} onClick={() => setOpen(x)}>
+              <button key={x.key?.uuid ?? x.tile!.index} className="row ky" disabled={busy} onClick={() => pick(x)}>
                 {x.tile && (
                   <span className="no" aria-hidden="true">
                     {tiles.indexOf(x) + 1}
@@ -149,7 +151,7 @@ export function Panels({ panels, all, busy }: { panels: Panel[]; all: Switches; 
                   <b>{partName(x)}</b>
                   <Does part={x} />
                 </div>
-                <Icon name="pen" />
+                {!view && <Icon name="pen" />}
               </button>
             ))}
           </div>
@@ -206,8 +208,15 @@ export function RoomSwitches({ room, draft, busy }: Props & { room: string }) {
   const here = data?.panels.filter((p) => p.room === room && inUse(p)) ?? []
   if (!data || !here.length) return null
   return (
-    <Section title="Wall switches">
-      <Panels panels={here} all={data} busy={busy} />
+    <Section
+      title="Wall switches"
+      end={
+        <Link to="/switches" className="lk">
+          Change in Config
+        </Link>
+      }
+    >
+      <Panels panels={here} all={data} busy={busy} view />
     </Section>
   )
 }

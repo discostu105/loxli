@@ -162,6 +162,15 @@ export function mood(c: Part, v: Values): string | undefined {
   return moods?.find((m) => m.id === active[0])?.name
 }
 
+/** The moods of a light, as the Miniserver lists them. */
+export function moodsOf(c: Part, v: Values): { id: number; name: string; off: boolean }[] {
+  const moods = (list(c, 'moodList', v) ?? []) as { id: number; name: string }[]
+  return moods.filter((m) => typeof m?.name === 'string').map((m) => ({ id: m.id, name: m.name, off: m.id === MOOD_OFF }))
+}
+
+/** How bright a dimmer is, 0 to 100. */
+export const level = (c: Part, v: Values) => num(c, 'position', v)
+
 /** The color a light shows, as CSS. */
 export function color(c: Control, v: Values): string {
   for (const s of [c, ...c.subs]) {

@@ -7,41 +7,71 @@ nav_order: 2
 
 # Web UI
 
-> **Status: in progress.** You can change the moods of lights, wall switches, blinds and automations, edit the source,
-> and ask the assistant for anything else.
+> **Status: in progress.** You can see and switch the house, and change the moods of lights, wall switches, blinds and
+> automations, edit the source, and ask the assistant for anything else.
 
 ```bash
 loxli web serve      # open http://127.0.0.1:8480
 ```
 
-The web UI works on phone and desktop:
+The web UI works on phone and desktop. It has two parts, and it always shows which one you are in:
 
-- **Home**: the operating mode, sunrise and sunset, the rooms, which lights are on, where the power goes now, and what
-  needs attention: smoke, stale air, devices with problems, low batteries, errors in the Miniserver's log, mistakes in
-  the program. With the assistant on, it suggests questions to ask.
+- **See and switch**: Home, House, Activity, Energy and System. Here you look at the house and switch it. Nothing
+  you do here changes the program.
+- **Change the program**: Config. Only here you change what the Miniserver does. Its top bar is amber and says
+  *You edit the draft, not the house*. The number next to Config counts what you changed and have not saved.
+
+The pages to see and switch:
+
+- **Home**: the operating mode, sunrise and sunset, what needs attention (smoke, stale air, devices with problems,
+  low batteries, errors in the Miniserver's log, mistakes in the program), your pinned controls, the rooms, where
+  the power goes now, and what switched just now. With the assistant on, it suggests questions to ask.
+- **House**: every control, with a switch in its row. Type to filter, show only what is on, and group by room,
+  category or kind.
 - **A room**: its lights, blinds and sensors, live, and its devices. Temperature, humidity and CO₂ sensors that record
   statistics show their day as small curves, one under the other.
-- **A control**: what it does now (a light or switch that is on says since when), what switched it last, and what else can switch it. From there you get to the key,
-  automation or settings, to change them. It also lists the saves that changed it. A control that records statistics
-  shows its values over a day or a month.
+- **A control**: three views. *Now* shows what it does and lets you switch it: the moods of a light, a dimmer's
+  level, a blind's position. *History* shows what switched it and, with statistics, its values over a day or a month.
+  *Why* shows what switched it last and what else can switch it. *Change in Config* opens its settings, and *Pin to
+  Home* puts it on Home.
 - **Activity**: everything that switched, what caused it, and what was saved.
+- **Energy**: where the power comes from and where it goes, as a picture, and every meter. A house without solar,
+  grid or battery meters does not have this page.
+- **System**: how the Miniserver is (firmware, program, CPU, memory, SD card, clock), devices that are offline, have a
+  low battery or a weak radio signal, new errors on the bus and network, and the [log](#system). **Devices** is a
+  tab of it: which ones work and which do not, what a device switches and what uses its sensors. *Make it flash*
+  helps to find it. That needs a user with the rights Device management and Expert mode.
+
+Config has tabs:
+
+- **Overview**: what you changed and have not saved, whether somebody else changed the program, and
+  [what looks wrong in it](#system).
 - **Wall switches**: what each key does.
 - **Automations**: what the house does by itself.
-- **Devices**: which ones work and which do not. A device shows what it switches and what uses its sensors. *Make it
-  flash* helps to find it. That needs a user with the rights Device management and Expert mode.
-- **System**: how the Miniserver is (firmware, program, CPU, memory, SD card, clock), devices that are offline, have a
-  low battery or a weak radio signal, new errors on the bus and network, and the [log](#system).
+- **Lights and blinds**: the moods of a light, when a blind moves, and their settings.
 - **Logic**: the pages of Loxone Config, to look at. Tap a block to see its wires and settings. A wire lights up
   when its value is on, as far as the app shows that value. Your unsaved changes are marked.
+- **Source**: the program as Lox Logic.
 - **Changes**: what you changed and have not saved, what that does over a day, and [the saves](#what-was-saved).
   *Source* compares all changed files with what they were. F7 goes to the next change.
 
-At the top, *Control*, *Logic* and *Source* show the same thing in another way: as you use it, on its page of Loxone
-Config, or as Lox Logic. Select another block, or put the cursor somewhere else in the source, and they follow. For a
-room, they show its controls, its pages and its files.
+In Config, *Settings*, *Logic* and *Source* at the top show the same thing in another way: as you use it, on its page
+of Loxone Config, or as Lox Logic. Select another block, or put the cursor somewhere else in the source, and they
+follow.
 
-The search at the bottom finds rooms, controls, devices, blocks, pages and lines of source. What you changed and have not saved
-has a dot. **Changes** links to its block and its lines.
+The search at the bottom finds rooms, controls, devices, blocks, pages and lines of source. What you changed and have
+not saved has a dot. **Changes** links to its block and its lines.
+
+## Switching the house
+
+Lights, dimmers, blinds and plain switches switch at once. A short note shows the `loxli` command that does the
+same, to copy. A door opener, a gate, an alarm or anything named like one asks first. These are the rules of the
+command line and the terminal UI.
+
+Pinned controls are remembered by the browser, so each phone has its own.
+
+On a keyboard: `1` to `6` open the six sections and `/` goes to the search. On a control, `n`, `c` and `w` show Now,
+History and Why, and `e` opens it in Config.
 
 ## Changing moods
 
@@ -401,15 +431,15 @@ only warnings or errors. Lines that say the same, apart from numbers, show as on
 *Same lines as one* to see each. It needs a user with administrator rights. Without them, the log stays empty and Home does
 not count its errors.
 
-**What looks wrong in the program** lists what `loxli config lint` finds: logic that gets signals but switches
+**What looks wrong in the program**, on the overview of Config, lists what `loxli config lint` finds: logic that gets signals but switches
 nothing, a blind whose motor nothing moves, references to what is gone, inputs nobody uses, a name twice in a room.
-Home names only the first kinds, the ones worth a look; the rest are small and stay here.
+Home names only the first kinds, the ones worth a look; the rest are small and stay there.
 
 Home points out what is worth a look: the two errors in the log of the last 24 hours that came most often, batteries under 20 %, weak radio, a busy
 Miniserver, a full memory, an SD card with errors, and a clock that is more than a minute off. Firmware updates and
 restarts stay with Loxone Config and the Loxone app.
 
-**Energy now** on Home shows what the house uses, what the solar panels make, what goes to or comes from the grid, the
+**Energy now** on Home and the Energy page show what the house uses, what the solar panels make, what goes to or comes from the grid, the
 battery, and the three meters that use the most. It comes from the Energy Flow Monitor, or from meters named like PV,
 grid or battery. A house without them does not show it.
 

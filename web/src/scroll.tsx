@@ -28,6 +28,8 @@ export function useKeyboard() {
       const open = v && v.scale === 1 && innerHeight - v.height > 100
       if (open) root.setProperty('--room', `${Math.round(v.height)}px`)
       else root.removeProperty('--room')
+      // the tab bar would take what little room is left
+      document.documentElement.toggleAttribute('data-kb', !!open)
       // Safari moves the page up instead
       if (open && v.offsetTop) scrollTo(0, 0)
     }

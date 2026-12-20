@@ -21,6 +21,8 @@ const PATHS = {
   find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.500 4.500',
   tap: 'M9 11V6a2 2 0 0 1 4 0v5l4.500 1.200c1 .3 1.600 1.200 1.400 2.200L18 20h-8l-4-5c-.8-1.200.6-2.600 1.800-1.800L9 14z',
   down: 'M7 10l5 5 5-5',
+  up: 'M7 14l5-5 5 5',
+  star: 'M12 4l2.500 5 5.500.8-4 3.900.9 5.500-4.900-2.600-4.900 2.600.9-5.500-4-3.900 5.500-.8z',
   close: 'M6 6l12 12M18 6L6 18',
   panel: 'M4 5h16v14H4zM9.500 5v14M16 10l-2 2 2 2',
   pen: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3',
@@ -122,22 +124,23 @@ export function Window({ at }: { at: number }) {
   )
 }
 
-export function ControlRow({ c, house, sub }: { c: Control; house: House; sub?: string }) {
+/** A control and its state. `quick` is what to do with it, next to the link. */
+export function ControlRow({ c, house, sub, quick }: { c: Control; house: House; sub?: string; quick?: ReactNode }) {
   const kind = kindOf(c)
   const atlas = useAtlas()
   return (
-    <Row
-      to={`/control/${c.uuid}`}
-      lead={kind === 'light' ? <Lamp c={c} house={house} /> : <Icon name={kind} />}
-      title={c.name}
-      sub={sub}
-      end={
-        <>
-          <span className={`lv ${(kind === 'light' || kind === 'switch') && isOn(c, house.values) ? 'on' : ''}`}>{state(c, house.values)}</span>
-          {atlas?.changed(c.uuid) && <Mark />}
-        </>
-      }
-    />
+    <div className="row rq">
+      <Link to={`/control/${c.uuid}`} className="rql">
+        {kind === 'light' ? <Lamp c={c} house={house} /> : <Icon name={kind} />}
+        <div>
+          <b>{c.name}</b>
+          {sub && <span className="m">{sub}</span>}
+        </div>
+        <span className={`lv ${(kind === 'light' || kind === 'switch') && isOn(c, house.values) ? 'on' : ''}`}>{state(c, house.values)}</span>
+        {atlas?.changed(c.uuid) && <Mark />}
+      </Link>
+      {quick}
+    </div>
   )
 }
 

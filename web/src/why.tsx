@@ -5,6 +5,7 @@ import type { Automations } from './autos'
 import { causeIcon, leadsOf, sourcesOf, type KeyAt, type Lead } from './causes'
 import type { Switches } from './keys'
 import { cause, kindOf, type Activity, type Device, type End, type House, type Why } from './model'
+import { go } from './router'
 import { KeyEditor } from './switches'
 import { when } from './time'
 import { Icon, Link, Row, Section, type IconName } from './ui'
@@ -15,15 +16,20 @@ export interface Edit {
   autos?: Automations
   busy: boolean
   open: (k: KeyAt) => void
+  /** To the settings of the control */
+  settings: () => void
   dialog: ReactNode
 }
 
-export function useWays(draft: number, busy: boolean): Edit {
+/** `config`: only show the ways, and change them there, in Config. */
+export function useWays(draft: number, busy: boolean, config?: string): Edit {
   const { data: switches } = useLoad<Switches>('switches', draft)
   const { data: autos } = useLoad<Automations>('automations', draft)
   const [key, open] = useState<KeyAt>()
+  if (config) return { switches, autos, busy: false, open: () => go(config), settings: () => go(config), dialog: null }
   const dialog = key && switches && <KeyEditor key={key.key.uuid} panel={key.panel} k={key.key} all={switches} close={() => open(undefined)} />
-  return { switches, autos, busy, open, dialog }
+  const settings = () => document.getElementById('settings')?.scrollIntoView({ behavior: 'smooth' })
+  return { switches, autos, busy, open, settings, dialog }
 }
 
 function LeadTo({ lead, edit }: { lead: Lead; edit: Edit }) {
@@ -33,9 +39,9 @@ function LeadTo({ lead, edit }: { lead: Lead; edit: Edit }) {
         {lead.label}
       </Link>
     )
-  const go = () => (lead.key ? edit.open(lead.key) : document.getElementById('settings')?.scrollIntoView({ behavior: 'smooth' }))
+  const change = () => (lead.key ? edit.open(lead.key) : edit.settings())
   return (
-    <button className="lk" disabled={!!lead.key && edit.busy} onClick={go}>
+    <button className="lk" disabled={!!lead.key && edit.busy} onClick={change}>
       {lead.label}
     </button>
   )

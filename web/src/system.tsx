@@ -260,7 +260,7 @@ function LogView() {
 const SHOW_LINT = 8
 
 /** What looks wrong in the program: warnings first. */
-function Program() {
+export function Program() {
   const { data } = useLint()
   const atlas = useAtlas()
   const [all, setAll] = useState(false)
@@ -323,7 +323,6 @@ export function SystemPage() {
           </div>
         </div>
       )}
-      <Program />
       <LogView />
       <p className="m">Firmware updates and restarts stay with Loxone Config and the Loxone app.</p>
     </>

@@ -9,6 +9,8 @@ export function Dialog(p: {
   doneText?: string
   ready?: boolean
   extra?: ReactNode
+  /** What kind of dialog it is, above its title */
+  kind?: string
   close: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -41,7 +43,7 @@ export function Dialog(p: {
         }}
       >
         <header>
-          <span className="m">Edit</span>
+          <span className="m">{p.kind ?? 'Edit'}</span>
           <button type="button" className="ib" aria-label="Close" onClick={p.close}>
             <Icon name="close" />
           </button>

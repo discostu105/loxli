@@ -110,7 +110,7 @@ fn lamp(c: &Value, name: &str) -> Result<Value> {
 
 /// What the model wants, if a thing of this type can do it. `moods` is the
 /// mood list of a light, as the Miniserver has it.
-fn action(typ: &str, what: &str, value: &str, moods: &str) -> Result<Action> {
+pub(in crate::web) fn action(typ: &str, what: &str, value: &str, moods: &str) -> Result<Action> {
     let number = || {
         let v = value.trim_end_matches(['%', '°', 'C', ' ']);
         (v.replace(',', ".").parse::<f64>().ok())
