@@ -5,11 +5,15 @@ RUN git clone --depth 1 --branch 1.7.7 https://github.com/tsl0922/ttyd.git /ttyd
 
 FROM rust:1-bookworm AS build
 WORKDIR /src
+RUN apt-get update && apt-get install -y --no-install-recommends jq
+COPY Cargo.toml Cargo.lock ./
+COPY src/ src/
+COPY crates/ crates/
 COPY . .
 ENV CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2
-RUN cargo build --locked --bin loxli && cargo test --locked --bin loxli --no-run && \
+RUN cargo build --locked --bin loxli && cargo test --locked --bin loxli --no-run --message-format=json > /tmp/tests.json && \
     cp target/debug/loxli /loxli && \
-    find target/debug/deps -type f -executable -name 'loxli-*' -exec cp {} /web-demo \; && \
+    cp "$(jq -r 'select(.profile.test == true and .target.name == "loxli" and .executable != null) | .executable' /tmp/tests.json)" /web-demo && \
     /web-demo --list --ignored | grep -Fx 'web::tests::demo: test'
 
 FROM debian:bookworm-slim
