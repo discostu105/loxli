@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>loxli web shell mockup</title>
+<meta name="claude:search" content="A clickable mockup of a new navigation and structure for the loxli web UI, a browser front-end for a Loxone smart home. You move between Home, House, Activity, Behavior, Energy and System, switch example lights and blinds, scrub a day timeline, and review a draft before saving. It uses example data and shows as a desktop app or a phone frame, in a dark or light theme.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: the real app's shell (rail on wide, tab bar on narrow) with five destinations plus Energy.
+   Tokens are the ones of web/src/style.css, plus semantic colors for state and energy. */
+:root {
+  --font: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --page: #f5f7f3; --card: #fdfefc; --up: #eef2ec; --field: #fff;
+  --edge: #0c1a0c1a; --edge2: #0c1a0c2e;
+  --ink: #121813; --ink2: #58635a;
+  --acc: #3a8526; --acctx: #fff; --accink: #2d7319; --wash: #4da43520;
+  --warn: #8a5900; --warnw: #eda1001f; --crit: #b92d3b; --critw: #b92d3b17;
+  --lamp: #d89614; --lampw: #f2b03a40;
+  --pv: #b98200; --grid: #2f6fc4; --bat: #0f8f7c;
+  --night: #1a2a4a12; --shade: #5a6f8a;
+  --pop: 0 24px 70px #0c1a0c44;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --page: #161b1b; --card: #1e2424; --up: #262d2d; --field: #131818;
+    --edge: #ffffff14; --edge2: #ffffff24;
+    --ink: #ecf0ee; --ink2: #a2aeaa;
+    --acc: #69c350; --acctx: #0c1c08; --accink: #8fdc78; --wash: #69c35021;
+    --warn: #f2b866; --warnw: #f2b8661c; --crit: #f08a8a; --critw: #e985851c;
+    --lamp: #f4c56a; --lampw: #f4c56a33;
+    --pv: #e8b93e; --grid: #7db2ee; --bat: #45c4b0;
+    --night: #00000038; --shade: #8ea3bd;
+    --pop: 0 24px 70px #000b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+  --page: #161b1b; --card: #1e2424; --up: #262d2d; --field: #131818;
+  --edge: #ffffff14; --edge2: #ffffff24;
+  --ink: #ecf0ee; --ink2: #a2aeaa;
+  --acc: #69c350; --acctx: #0c1c08; --accink: #8fdc78; --wash: #69c35021;
+  --warn: #f2b866; --warnw: #f2b8661c; --crit: #f08a8a; --critw: #e985851c;
+  --lamp: #f4c56a; --lampw: #f4c56a33;
+  --pv: #e8b93e; --grid: #7db2ee; --bat: #45c4b0;
+  --night: #00000038; --shade: #8ea3bd;
+  --pop: 0 24px 70px #000b;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 26px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 650; text-wrap: balance; }
+h2 { font-size: 13px; font-weight: 600; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.06em; }
+a { color: inherit; text-decoration: none; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.m { color: var(--ink2); }
+.s { font-size: 13px; }
+.tn { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sp { flex: 1; }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+kbd { font: 600 11px var(--mono); border: 1px solid var(--edge2); border-bottom-width: 2px; border-radius: 5px; padding: 1px 5px; color: var(--ink2); background: var(--card); }
+
+/* the bar of the mockup itself, outside the app */
+.mk { flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--edge); font-size: 13px; }
+.mk b { font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 99px; background: var(--warnw); color: var(--warn); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.seg { display: inline-flex; background: var(--up); border-radius: 9px; padding: 2px; gap: 2px; }
+.seg button { padding: 4px 11px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--ink2); white-space: nowrap; }
+.seg button[aria-pressed='true'] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px #0002; }
+.stage { flex: 1; min-height: 0; display: flex; justify-content: center; padding: 12px; }
+.dev { container: dev / inline-size; position: relative; width: 100%; height: 100%; border: 1px solid var(--edge2); border-radius: 14px; overflow: hidden; background: var(--page); }
+.dev.phone { width: 390px; max-height: 820px; border-radius: 30px; }
+@media (max-width: 700px) { .stage { padding: 0; } .dev, .dev.phone { width: 100%; max-height: none; border: 0; border-radius: 0; } .mk .seg.device { display: none; } }
+
+/* shell */
+.app { display: grid; grid-template-columns: auto minmax(0, 1fr); height: 100%; }
+.rail { display: none; flex-direction: column; gap: 2px; width: 216px; padding: 14px 10px; border-right: 1px solid var(--edge); background: linear-gradient(180deg, var(--wash), transparent 300px); }
+.logo { font-weight: 700; font-size: 19px; letter-spacing: -0.03em; padding: 2px 10px 12px; display: flex; gap: 9px; align-items: center; }
+.logo::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 16px var(--acc); }
+.find { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 0 11px; margin-bottom: 10px; border: 1px solid var(--edge2); border-radius: 11px; background: var(--field); color: var(--ink2); font-size: 14px; }
+.find:hover { border-color: var(--acc); }
+.ri { display: flex; align-items: center; gap: 11px; min-height: 38px; padding: 0 11px; border-radius: 10px; color: var(--ink2); font-weight: 500; }
+.ri:hover { background: var(--up); color: var(--ink); }
+.ri.on { background: var(--wash); color: var(--ink); }
+.ri.on svg { color: var(--accink); }
+.ri kbd { margin-left: auto; opacity: 0.7; }
+.rf { margin-top: auto; padding: 10px 11px 2px; font-size: 13px; color: var(--ink2); display: flex; flex-direction: column; gap: 4px; }
+.live { display: inline-flex; align-items: center; gap: 7px; }
+.live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--acc); }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.top { flex: none; display: flex; align-items: center; gap: 4px; min-height: 50px; padding: 4px 8px 4px 16px; border-bottom: 1px solid var(--edge); }
+.top .t { font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ib { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 11px; color: var(--ink2); flex: none; }
+.ib:hover { background: var(--up); color: var(--ink); }
+.ib.act { color: var(--lamp); }
+.page { --w: 1020px; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 20px max(16px, (100% - var(--w)) / 2) 40px; scrollbar-width: thin; scrollbar-color: var(--edge2) transparent; }
+.page > * { flex: none; }
+.tabs { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--edge); padding: 4px 4px 6px; background: var(--card); }
+.tabs a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 2px; font-size: 11px; font-weight: 500; color: var(--ink2); border-radius: 10px; }
+.tabs a.on { color: var(--accink); }
+.draft { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 16px; background: var(--warnw); border-top: 1px solid var(--edge); font-size: 14px; }
+.draft b { color: var(--warn); font-weight: 600; }
+.draft .dotw { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
+
+/* parts */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--edge2); background: var(--card); font-weight: 550; font-size: 14px; white-space: nowrap; }
+.btn:hover { border-color: var(--acc); }
+.btn.pri { background: var(--acc); color: var(--acctx); border-color: transparent; }
+.btn.sm { min-height: 30px; padding: 0 10px; font-size: 13px; }
+.btn.danger { color: var(--crit); }
+.lk { color: var(--accink); font-weight: 550; font-size: 13.5px; }
+.lk:hover { text-decoration: underline; }
+.card { background: var(--card); border: 1px solid var(--edge); border-radius: 14px; overflow: hidden; }
+.card > .hd { display: flex; align-items: center; gap: 10px; padding: 12px 14px 4px; }
+.pad { padding: 14px; }
+.cols, .split { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 14px; }
+.head > div:first-child { flex: 1; min-width: 220px; }
+.sub { display: flex; gap: 2px; border-bottom: 1px solid var(--edge); overflow-x: auto; scrollbar-width: none; }
+.sub button { padding: 8px 12px; font-weight: 550; font-size: 14px; color: var(--ink2); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.sub button[aria-selected='true'] { color: var(--ink); border-color: var(--acc); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.inp { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--edge2); background: var(--field); min-width: 0; }
+.inp:focus { outline: 0; border-color: var(--acc); box-shadow: 0 0 0 3px var(--wash); }
+.fc { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--edge2); font-size: 13px; font-weight: 500; color: var(--ink2); white-space: nowrap; }
+.fc[aria-pressed='true'] { background: var(--wash); border-color: var(--acc); color: var(--ink); }
+
+/* rows of controls */
+.grp { padding: 10px 14px 4px; font-size: 12px; font-weight: 600; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.06em; display: flex; gap: 8px; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 10px 4px 14px; border-top: 1px solid var(--edge); }
+.row:first-child, .grp + .row { border-top: 0; }
+.row:hover { background: var(--up); }
+.rmain { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; align-self: stretch; }
+.rn { display: flex; flex-direction: column; min-width: 0; }
+.rn b { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rn small { color: var(--ink2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--edge2); flex: none; }
+.on > .rmain .dot, .dot.on { background: var(--lamp); box-shadow: 0 0 10px var(--lamp); }
+.dot.warn { background: var(--warn); } .dot.crit { background: var(--crit); } .dot.ok { background: var(--acc); }
+.val { font-size: 14px; color: var(--ink2); min-width: 64px; text-align: right; }
+.on > .val { color: var(--ink); font-weight: 550; }
+.val.bad { color: var(--warn); font-weight: 600; }
+.quick { width: 76px; display: flex; justify-content: flex-end; gap: 4px; flex: none; }
+.sw { width: 44px; height: 26px; border-radius: 99px; background: var(--edge2); position: relative; transition: background 0.15s; flex: none; }
+.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 3px #0005; transition: transform 0.15s; }
+.sw[aria-checked='true'] { background: var(--acc); }
+.sw[aria-checked='true']::after { transform: translateX(18px); }
+.mini { width: 34px; height: 30px; border-radius: 8px; border: 1px solid var(--edge2); display: grid; place-items: center; font-size: 12px; background: var(--card); }
+.mini:hover { border-color: var(--acc); }
+.spark { width: 64px; height: 24px; flex: none; }
+.spark path.l { fill: none; stroke: var(--accink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.spark path.a { fill: var(--wash); }
+.bulk { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--wash); border-bottom: 1px solid var(--edge); font-size: 14px; flex-wrap: wrap; }
+input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--acc); flex: none; }
+
+/* attention */
+.att { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--edge); border-left: 3px solid var(--warn); }
+.att:first-of-type { border-top: 0; }
+.att.crit { border-left-color: var(--crit); }
+.att:hover { background: var(--up); }
+.pill { font-size: 11.5px; font-weight: 650; padding: 1px 8px; border-radius: 99px; background: var(--warnw); color: var(--warn); white-space: nowrap; }
+.pill.crit { background: var(--critw); color: var(--crit); }
+.pill.ok { background: var(--wash); color: var(--accink); }
+
+/* tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tile { background: var(--card); border: 1px solid var(--edge); border-radius: 13px; padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+a.tile:hover, button.tile:hover { border-color: var(--acc); }
+.tile b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .big { font-size: 21px; font-weight: 650; letter-spacing: -0.01em; }
+.tile.on { background: linear-gradient(160deg, var(--lampw), var(--card) 70%); }
+.tile.st { border-left: 3px solid var(--acc); }
+.tile.st.warn { border-left-color: var(--warn); } .tile.st.crit { border-left-color: var(--crit); }
+.lights { display: flex; gap: 4px; min-height: 10px; }
+
+/* events */
+.ev { display: flex; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--edge); align-items: baseline; }
+.ev:first-child { border-top: 0; }
+.ev:hover { background: var(--up); }
+.ev time { color: var(--ink2); font-size: 13px; width: 40px; flex: none; }
+.ev div { min-width: 0; }
+.ev small { display: block; color: var(--ink2); font-size: 12.5px; }
+.ev.new { animation: flash 1.6s ease-out; }
+@keyframes flash { from { background: var(--wash); } }
+
+/* the lenses of a thing */
+.now { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+.now .state { font-size: 34px; font-weight: 650; letter-spacing: -0.02em; }
+input[type='range'].sl { width: 100%; accent-color: var(--acc); height: 28px; }
+.chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.link { flex: 1; min-width: 150px; border: 1px solid var(--edge2); border-radius: 12px; padding: 10px 12px; background: var(--card); display: flex; flex-direction: column; gap: 2px; }
+.link small { color: var(--ink2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+.link b { font-weight: 600; }
+.link.end { border-color: var(--lamp); background: linear-gradient(160deg, var(--lampw), var(--card) 80%); }
+.arr { align-self: center; color: var(--ink2); font-size: 18px; }
+pre.code { margin: 0; padding: 14px; overflow-x: auto; font: 12.5px/1.6 var(--mono); background: var(--field); }
+pre.code .k { color: var(--accink); } pre.code .c { color: var(--ink2); } pre.code mark { background: var(--warnw); color: inherit; border-radius: 3px; padding: 0 2px; }
+.blocks { display: flex; align-items: center; gap: 0; padding: 18px 14px; overflow-x: auto; }
+.blk { border: 1.5px solid var(--edge2); border-radius: 8px; padding: 8px 12px; font-size: 13px; background: var(--card); white-space: nowrap; }
+.blk.hot { border-color: var(--lamp); }
+.wire { width: 34px; height: 2px; background: var(--edge2); flex: none; }
+.wire.hot { background: var(--lamp); box-shadow: 0 0 8px var(--lamp); }
+.setting { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-top: 1px solid var(--edge); }
+select.inp { padding-right: 8px; }
+
+/* charts */
+.chart { position: relative; padding: 4px 0 0 44px; }
+.chart svg { display: block; width: 100%; height: 170px; overflow: visible; }
+.chart .yl { position: absolute; left: 0; width: 38px; text-align: right; font-size: 11.5px; color: var(--ink2); transform: translateY(-50%); }
+.chart .xl { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink2); padding-top: 4px; }
+.chart .gl { stroke: var(--edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart path { vector-effect: non-scaling-stroke; fill: none; stroke-width: 2; stroke-linejoin: round; }
+.chart .endp { position: absolute; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--card); transform: translate(-50%, -50%); }
+.chart .endl { position: absolute; transform: translate(-100%, -150%); font-size: 12px; font-weight: 650; padding-right: 8px; white-space: nowrap; }
+.lg { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--ink2); }
+.lg i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 150px; padding: 0 2px; }
+.bars > div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; min-width: 0; }
+.bars i { display: block; border-radius: 2px 2px 0 0; }
+.meter { height: 6px; border-radius: 3px; background: var(--edge); overflow: hidden; flex: 1; min-width: 40px; }
+.meter i { display: block; height: 100%; border-radius: 3px; background: var(--acc); }
+
+/* the day ribbon */
+.rib { display: grid; grid-template-columns: 92px minmax(0, 1fr); }
+.rib .lab { height: 36px; display: flex; align-items: center; font-size: 13px; font-weight: 500; padding-left: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-top: 1px solid var(--edge); }
+.track { position: relative; }
+.track svg { display: block; width: 100%; }
+.track input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); pointer-events: none; transform: translateX(-1px); }
+.cursor::before { content: attr(data-t); position: absolute; top: -22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--page); font-size: 11.5px; font-weight: 650; padding: 1px 6px; border-radius: 5px; white-space: nowrap; }
+.track:focus-within .cursor { box-shadow: 0 0 0 2px var(--wash); }
+.hours { position: relative; height: 20px; font-size: 11px; color: var(--ink2); }
+.hours span { position: absolute; top: 3px; transform: translateX(-50%); }
+.lane-l { fill: var(--lamp); } .lane-b { fill: var(--shade); opacity: 0.55; } .lane-p { fill: var(--ink2); opacity: 0.45; }
+.lane-was { fill: none; stroke: var(--lamp); stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+.lane-night { fill: var(--night); } .lane-fut { fill: var(--card); opacity: 0.55; }
+.lane-sep { stroke: var(--edge); vector-effect: non-scaling-stroke; } .lane-now { stroke: var(--acc); stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+/* energy flow */
+.flow { display: block; width: 100%; max-width: 380px; margin: 0 auto; }
+.flow text { fill: var(--ink); font: 600 13px var(--font); text-anchor: middle; }
+.flow text.l { fill: var(--ink2); font-weight: 500; font-size: 11.5px; }
+.flow circle { fill: var(--card); stroke-width: 2.5; }
+.flow path { fill: none; stroke-width: 3; stroke-linecap: round; opacity: 0.2; }
+.flow path.go { opacity: 1; stroke-dasharray: 2 10; animation: run var(--d, 1s) linear infinite; }
+@keyframes run { to { stroke-dashoffset: -12; } }
+
+/* wall switch */
+.face { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 190px; padding: 8px; border-radius: 16px; background: var(--up); border: 1px solid var(--edge2); flex: none; }
+.face button { aspect-ratio: 1; border-radius: 10px; background: var(--card); border: 1px solid var(--edge2); display: grid; place-items: center; font-weight: 650; color: var(--ink2); }
+.face button[aria-pressed='true'] { border-color: var(--acc); color: var(--ink); box-shadow: 0 0 0 3px var(--wash); }
+.swrow { display: flex; gap: 18px; flex-wrap: wrap; padding: 14px; }
+.sw-d { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 10px; }
+.swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--edge2); flex: none; }
+
+/* log */
+.logl { display: flex; gap: 10px; padding: 7px 14px; border-top: 1px solid var(--edge); font: 12.5px/1.5 var(--mono); align-items: baseline; }
+.logl:first-child { border-top: 0; }
+.logl .lv { width: 44px; flex: none; font-weight: 600; } .logl .lv.warn { color: var(--warn); } .logl .lv.err { color: var(--crit); }
+.logl .x { margin-left: auto; color: var(--ink2); white-space: nowrap; }
+.logl span:nth-child(3) { overflow-wrap: anywhere; }
+
+/* overlays */
+.ov { position: absolute; inset: 0; z-index: 20; background: #0007; display: flex; align-items: flex-start; justify-content: center; padding: 8% 14px 14px; }
+.dlg { width: min(560px, 100%); max-height: 100%; overflow-y: auto; background: var(--card); border: 1px solid var(--edge2); border-radius: 16px; box-shadow: var(--pop); }
+.dlg .pad { display: flex; flex-direction: column; gap: 12px; }
+.pal input { width: 100%; height: 52px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--edge); background: none; font-size: 16px; outline: 0; }
+.pr { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 16px; }
+.pr.pk { background: var(--wash); }
+.pr small { display: block; color: var(--ink2); font-size: 12.5px; }
+.pr .do { margin-left: auto; }
+.toast { position: absolute; z-index: 30; left: 50%; bottom: 78px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); background: var(--ink); color: var(--page); border-radius: 12px; padding: 9px 12px 9px 14px; display: flex; align-items: center; gap: 12px; font-size: 13.5px; box-shadow: var(--pop); }
+.toast code { font: 12px var(--mono); opacity: 0.8; display: block; overflow-wrap: anywhere; }
+.toast button { font-weight: 650; font-size: 13px; text-decoration: underline; white-space: nowrap; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; font-size: 14px; }
+@container dev (min-width: 860px) {
+  .rail { display: flex; }
+  .tabs { display: none; }
+  .top .onphone { display: none; }
+  .cols { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .split { grid-template-columns: 1fr 1fr; }
+}
+@container dev (max-width: 480px) { .row .spark { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="mk">
+  <b>loxli web</b><span class="m">new shell, clickable mockup</span>
+  <span class="chip">Example data</span>
+  <span class="sp"></span>
+  <span class="seg device" role="group" aria-label="Device">
+    <button id="dv-desktop" aria-pressed="true" data-a="device" data-v="desktop">Desktop</button>
+    <button id="dv-phone" aria-pressed="false" data-a="device" data-v="phone">Phone</button>
+  </span>
+  <button class="btn sm" id="theme" data-a="theme">Light or dark</button>
+  <button class="btn sm" data-a="help">Keys <kbd>?</kbd></button>
+</header>
+<div class="stage">
+  <div class="dev" id="dev">
+    <div class="app">
+      <nav class="rail" id="rail" aria-label="Main"></nav>
+      <div class="main">
+        <div class="top" id="top"></div>
+        <main class="page" id="page"></main>
+        <div id="draft"></div>
+        <nav class="tabs" id="tabs" aria-label="Main"></nav>
+      </div>
+    </div>
+    <div id="ov"></div>
+    <div id="toast"></div>
+  </div>
+</div>
+
+<script>
+// ---------- helpers ----------
+const $ = (s, r = document) => r.querySelector(s)
+const esc = (s) => String(s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m])
+const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+const I = {
+  home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z',
+  house: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  activity: 'M3 12h4l3-8 4 16 3-8h4',
+  behavior: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
+  energy: 'M13 3L5 14h6l-1 7 8-11h-6z',
+  system: 'M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z',
+  find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+  star: 'M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z',
+  back: 'M15 5l-7 7 7 7',
+  chat: 'M5 5h14v10H9l-4 4z',
+  go: 'M9 5l7 7-7 7',
+  x: 'M6 6l12 12M18 6L6 18',
+}
+const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`
+
+// ---------- the example house ----------
+const SUNRISE = 468, SUNSET = 972
+let now = 19 * 60 + 24
+const C = [
+  { id: 'worktop', n: 'Worktop light', r: 'Kitchen', t: 'dimmer', v: 80, off: 'Never' },
+  { id: 'kitchen-ceiling', n: 'Ceiling light', r: 'Kitchen', t: 'light', v: 1, off: 'Never' },
+  { id: 'kitchen-blind', n: 'Blind', r: 'Kitchen', t: 'blind', v: 100 },
+  { id: 'kitchen-temp', n: 'Temperature', r: 'Kitchen', t: 'temp', v: 21.4 },
+  { id: 'living-light', n: 'Lighting', r: 'Living room', t: 'moods', v: 'Evening', moods: ['Bright', 'Reading', 'Evening', 'Cinema', 'Off'], off: 'Never' },
+  { id: 'living-blind-s', n: 'Blind south', r: 'Living room', t: 'blind', v: 100 },
+  { id: 'living-blind-w', n: 'Blind west', r: 'Living room', t: 'blind', v: 60 },
+  { id: 'living-temp', n: 'Temperature', r: 'Living room', t: 'temp', v: 22.1 },
+  { id: 'living-co2', n: 'CO₂', r: 'Living room', t: 'co2', v: 1180 },
+  { id: 'bed-light', n: 'Bedside light', r: 'Bedroom', t: 'dimmer', v: 0, off: 'Never' },
+  { id: 'bed-blind', n: 'Blind', r: 'Bedroom', t: 'blind', v: 100 },
+  { id: 'bed-temp', n: 'Temperature', r: 'Bedroom', t: 'temp', v: 19.3 },
+  { id: 'bath-light', n: 'Mirror light', r: 'Bath', t: 'light', v: 0, off: '30 min' },
+  { id: 'bath-hum', n: 'Humidity', r: 'Bath', t: 'hum', v: 58 },
+  { id: 'office-light', n: 'Desk light', r: 'Office', t: 'light', v: 0, off: 'Never' },
+  { id: 'office-temp', n: 'Temperature', r: 'Office', t: 'temp', v: 20.8 },
+  { id: 'hall-light', n: 'Hall light', r: 'Hall', t: 'light', v: 0, off: '5 min', was: '15 min' },
+  { id: 'hall-motion', n: 'Motion', r: 'Hall', t: 'motion', v: 0 },
+  { id: 'front-door', n: 'Front door', r: 'Hall', t: 'door', v: 0 },
+  { id: 'garage-door', n: 'Garage door', r: 'Garage', t: 'gate', v: 0 },
+  { id: 'path-lights', n: 'Path lights', r: 'Garden', t: 'light', v: 1, off: 'Never' },
+  { id: 'irrigation', n: 'Irrigation', r: 'Garden', t: 'switch', v: 0 },
+]
+const byId = (id) => C.find((c) => c.id === id)
+const ROOMS = [...new Set(C.map((c) => c.r))]
+const CAT = { light: 'Lighting', dimmer: 'Lighting', moods: 'Lighting', blind: 'Shading', temp: 'Climate', co2: 'Climate', hum: 'Climate', motion: 'Presence', door: 'Access', gate: 'Access', switch: 'Garden' }
+const TYPE = { light: 'Switches', dimmer: 'Dimmers', moods: 'Lighting controllers', blind: 'Blinds', temp: 'Temperature sensors', co2: 'Air sensors', hum: 'Air sensors', motion: 'Motion sensors', door: 'Doors', gate: 'Gates', switch: 'Switches' }
+const sensor = (c) => ['temp', 'co2', 'hum', 'motion'].includes(c.t)
+const lamp = (c) => ['light', 'dimmer', 'moods'].includes(c.t)
+const switchable = (c) => lamp(c) || c.t === 'switch'
+const risky = (c) => c.t === 'door' || c.t === 'gate'
+const isOn = (c) => (c.t === 'moods' ? c.v !== 'Off' : switchable(c) ? !!c.v : false)
+const bad = (c) => c.t === 'co2' && c.v > 1000
+function val(c) {
+  switch (c.t) {
+    case 'light': case 'switch': return c.v ? 'On' : 'Off'
+    case 'dimmer': return c.v ? `${c.v} %` : 'Off'
+    case 'moods': return c.v
+    case 'blind': return c.v === 0 ? 'Open' : c.v === 100 ? 'Closed' : `${c.v} % closed`
+    case 'temp': return `${c.v.toFixed(1)} °C`
+    case 'co2': return `${c.v} ppm`
+    case 'hum': return `${c.v} %`
+    case 'motion': return c.v ? 'Motion' : 'Quiet'
+    case 'door': return c.v ? 'Unlocked' : 'Locked'
+    case 'gate': return c.v ? 'Open' : 'Closed'
+  }
+}
+
+// what happened, newest first
+const EV = [
+  { m: 1161, id: 'worktop', text: 'Worktop light on, 80 %', cause: 'Key 2, Kitchen door switch', k: 'light' },
+  { m: 1158, id: 'living-light', text: 'Living room lighting: mood Evening', cause: 'Somebody, in the Loxone app', k: 'light' },
+  { m: 1159, id: 'hall-light', text: 'Hall light off', cause: 'By itself, 15 min after the last motion', k: 'light' },
+  { m: 1142, id: 'hall-light', text: 'Hall light on', cause: 'Motion in Hall, darker than 80 lx', k: 'light' },
+  { m: 1085, id: 'kitchen-ceiling', text: 'Ceiling light on', cause: 'Key 1, Kitchen door switch', k: 'light' },
+  { m: 1025, text: 'Saved: Kitchen key 2 toggles the worktop light', cause: 'You, in loxli web', k: 'save' },
+  { m: 975, id: 'path-lights', text: 'Path lights on', cause: 'Automation: path lights from sunset to 23:00', k: 'light' },
+  { m: 972, id: 'living-blind-s', text: 'Blind south closed', cause: 'Automation: blinds close at sunset', k: 'blind' },
+  { m: 972, id: 'living-blind-w', text: 'Blind west 60 % closed', cause: 'Automation: blinds close at sunset', k: 'blind' },
+  { m: 842, text: 'Garden valve went offline', cause: 'Air device, last seen 14:02', k: 'system' },
+]
+EV.sort((a, b) => b.m - a.m)
+const SAVES = [
+  { when: 'Today 17:05', title: 'Kitchen key 2 toggles the worktop light', by: 'You, in loxli web', v: 273 },
+  { when: 'Yesterday 21:40', title: 'Mood Evening: floor lamp 40 % to 25 %', by: 'The assistant, asked by you', v: 272 },
+  { when: 'Dec 17', title: 'Changed in Loxone Config: 2 blocks on page Heating', by: 'Found before a save, taken over', v: 271 },
+  { when: 'Dec 14', title: 'Bedroom blind opens at 06:30 on weekdays', by: 'You, in loxli web', v: 270 },
+]
+const ATT = [
+  { cls: '', pill: 'Air', text: 'Stale air in Living room', sub: 'CO₂ 1180 ppm, above 1000 since 18:50', to: '#c-living-co2' },
+  { cls: 'crit', pill: 'Offline', text: 'Garden valve does not answer', sub: 'Air device, last seen 14:02', to: '#system', tab: 'devices' },
+  { cls: '', pill: 'Battery', text: 'Window sensor Bath: battery 14 %', sub: 'About two weeks left', to: '#system', tab: 'devices' },
+  { cls: '', pill: 'Bus', text: '2 link errors on the Tree bus', sub: 'New since 19:02, branch 2', to: '#system', tab: 'bus' },
+]
+const DAY = {
+  Kitchen: { l: [[392, 455], [722, 768], [1085, 1322]], b: [[0, 405], [1010, 1440]], p: [[388, 458], [718, 772], [1080, 1330]] },
+  'Living room': { l: [[985, 1385]], b: [[0, 440], [972, 1440]], p: [[540, 600], [820, 900], [980, 1390]] },
+  Bedroom: { l: [[378, 400], [1340, 1395]], b: [[0, 390], [972, 1440]], p: [[0, 385], [1335, 1440]] },
+  Bath: { l: [[380, 402], [1165, 1172], [1350, 1368]], b: [], p: [[380, 404], [1164, 1173], [1350, 1370]] },
+  Office: { l: [[480, 505], [930, 1140]], b: [[0, 470]], p: [[478, 720], [775, 1142]] },
+  Hall: { l: [[385, 402], [455, 472], [716, 733], [1076, 1093], [1142, 1159], [1330, 1347]], b: [], p: [[385, 387], [455, 457], [716, 718], [1076, 1078], [1142, 1144], [1330, 1332]] },
+  Garden: { l: [[975, 1380]], b: [], p: [] },
+}
+const E = { pv: 0, grid: 420, bat: 1080, soc: 64, home: 1500 }
+const DEV = [
+  ['Garden valve', 'Air', 'crit', 'Offline since 14:02'], ['Window sensor Bath', 'Air', 'warn', 'Battery 14 %'], ['Window sensor Office', 'Air', 'warn', 'Weak signal'],
+  ['Kitchen door switch', 'Tree', 'ok', 'OK'], ['Kitchen motion', 'Tree', 'ok', 'OK'], ['Living room switch', 'Tree', 'ok', 'OK'], ['Dimmer Living room', 'Tree', 'ok', 'OK'],
+  ['Bath switch', 'Tree', 'ok', 'OK'], ['Hall motion', 'Tree', 'ok', 'OK'], ['Office switch', 'Tree', 'ok', 'OK'], ['Bedroom switch', 'Tree', 'ok', 'OK'],
+  ['Window sensor Bedroom', 'Air', 'ok', 'Battery 81 %'], ['Smoke detector Hall', 'Air', 'ok', 'Battery 92 %'], ['Weather station', 'Tree', 'ok', 'OK'],
+  ['Blind motor south', 'Tree', 'ok', 'OK'], ['Blind motor west', 'Tree', 'ok', 'OK'], ['Wallbox', 'LAN', 'ok', 'OK'], ['Heat pump', 'LAN', 'ok', 'OK'],
+]
+const LOG = [
+  ['19:02', 'warn', 'Tree: link error on branch 2', 2], ['17:05', 'info', 'Program started, version 273', 1], ['17:05', 'info', 'Program saved by user loxli', 1],
+  ['14:02', 'err', 'Air: device Garden valve is offline', 1], ['08:14', 'warn', 'Login failed for user admin from 192.168.1.57', 3], ['06:00', 'info', 'Statistics written', 1],
+]
+const LINT = [
+  ['Bath fan timer gets signals but switches nothing', 'Page Bath, block Fan timer'],
+  ['Input I7 on the Kitchen door switch is not used', 'Page Kitchen'],
+  ['The name Ceiling light is twice in Office', 'Page Office'],
+]
+const SWITCHES = [
+  { n: 'Kitchen door switch', r: 'Kitchen', keys: ['Toggles Ceiling light', 'Toggles Worktop light', 'Blind up', 'Blind down'] },
+  { n: 'Living room switch', r: 'Living room', keys: ['Next mood', 'All lights off in the room', 'Blind south up', 'Blind south down'] },
+  { n: 'Bedroom switch', r: 'Bedroom', keys: ['Toggles Bedside light', 'All lights off in the house', 'Blind up', 'Blind down'] },
+]
+SWITCHES.forEach((s) => (s.was = [...s.keys]))
+const KEYOPTS = ['Toggles Ceiling light', 'Toggles Worktop light', 'Toggles Bedside light', 'Next mood', 'All lights off in the room', 'All lights off in the house', 'Blind up', 'Blind down', 'Blind south up', 'Blind south down', 'Nothing']
+const AUTOS = [
+  { n: 'Blinds close at sunset', sub: 'Living room, Bedroom · today at 16:12', on: 1 },
+  { n: 'Bedroom blind opens at 06:30', sub: 'Monday to Friday', on: 1 },
+  { n: 'Hall light with motion', sub: 'On when darker than 80 lx, off by itself', on: 1, to: '#c-hall-light' },
+  { n: 'Path lights from sunset to 23:00', sub: 'Garden', on: 1, to: '#c-path-lights' },
+  { n: 'All lights off when nobody is home', sub: 'After 30 min without presence', on: 1 },
+  { n: 'Ventilation up when the air is stale', sub: 'CO₂ above 1000 ppm · not connected to a fan yet', on: 0 },
+]
+AUTOS.forEach((a) => (a.was = a.on))
+const MOODS = [
+  ['Bright', ['#fff4dc', '#fff4dc', '#ffe9c0']], ['Reading', ['#ffe2a8', '#3a3a3a', '#ffd990']], ['Evening', ['#ffb45e', '#ff9a3c', '#5a3a1a']], ['Cinema', ['#1a2440', '#101010', '#101010']],
+]
+
+// ---------- state ----------
+const S = {
+  group: 'room', filter: '', fOn: false, fBad: false, selMode: false, sel: new Set(),
+  pins: ['worktop', 'living-light', 'living-blind-s', 'front-door'],
+  lens: 'now', act: 'live', actK: 'all', paused: false, beh: 'switches', sys: 'overview', per: 'today', cmp: false, hper: '24 h',
+  scrub: 14 * 60 + 10, withDraft: false, swi: 0, key: 1, logq: '', loglv: 'all',
+  draft: [{ key: 'hall-light.off', title: 'Hall light turns off after 5 min', sub: 'was 15 min', to: '#c-hall-light' }],
+  ov: null, pq: '', pk: 0,
+}
+function route() {
+  const h = location.hash.slice(1) || 'home'
+  if (h.startsWith('c-')) return { p: 'control', id: h.slice(2) }
+  if (h.startsWith('room-')) return { p: 'house', room: ROOMS.find((r) => slug(r) === h.slice(5)) }
+  return { p: ['home', 'house', 'activity', 'behavior', 'energy', 'system'].includes(h) ? h : 'home' }
+}
+const NAV = [['home', 'Home'], ['house', 'House'], ['activity', 'Activity'], ['behavior', 'Behavior'], ['energy', 'Energy'], ['system', 'System']]
+
+// ---------- acting ----------
+function cmd(c, what) {
+  const room = ` -r "${c.r}"`
+  if (c.t === 'blind') return `loxli blind "${c.n}" ${what === 'open' ? 'up' : what === 'close' ? 'down' : `pos ${c.v}`}${room}`
+  if (c.t === 'moods') return `loxli mood "${c.n}" "${c.v}"${room}`
+  if (c.t === 'dimmer' && c.v) return `loxli dim "${c.n}" ${c.v}${room}`
+  if (risky(c)) return `loxli ${c.v ? 'open' : 'close'} "${c.n}"${room} --yes`
+  return `loxli ${isOn(c) ? 'on' : 'off'} "${c.n}"${room}`
+}
+function log(c, cause, k) {
+  const state = c.t === 'moods' ? `: mood ${c.v}` : ` ${val(c).toLowerCase()}`
+  EV.unshift({ m: now, id: c.id, text: `${c.r === 'Living room' && c.t === 'moods' ? 'Living room lighting' : c.n}${state}`, cause, k: k ?? (c.t === 'blind' ? 'blind' : risky(c) ? 'access' : 'light'), fresh: true })
+}
+function apply(c, what, v) {
+  if (what === 'toggle') {
+    if (c.t === 'dimmer') { if (c.v) c.last = c.v; c.v = c.v ? 0 : c.last || 80 }
+    else if (c.t === 'moods') c.v = c.v === 'Off' ? 'Evening' : 'Off'
+    else c.v = c.v ? 0 : 1
+  } else if (what === 'on') { if (!isOn(c)) return apply(c, 'toggle') }
+  else if (what === 'off') { if (isOn(c)) return apply(c, 'toggle') }
+  else if (what === 'open') c.v = c.t === 'blind' ? 0 : 1
+  else if (what === 'close') c.v = c.t === 'blind' ? 100 : 0
+  else if (what === 'set') c.v = v
+}
+function act(id, what, v, quiet) {
+  const c = byId(id)
+  const run = () => {
+    apply(c, what, v)
+    log(c, 'You, in loxli web')
+    if (!quiet) toast(`${c.n}: ${val(c)}`, cmd(c, what))
+    render()
+  }
+  if (risky(c)) {
+    const verb = c.t === 'door' ? (c.v ? 'Lock' : 'Unlock') : c.v ? 'Close' : 'Open'
+    S.ov = { type: 'confirm', title: `${verb} the ${c.n.toLowerCase()}?`, body: 'Doors and gates always ask first. Lights, blinds and moods switch at once.', ok: verb, run: () => { c.v = c.v ? 0 : 1; log(c, 'You, in loxli web'); toast(`${c.n}: ${val(c)}`, cmd(c)); } }
+    renderOv()
+  } else run()
+}
+function setDraft(key, title, sub, to, same) {
+  S.draft = S.draft.filter((d) => d.key !== key)
+  if (!same) S.draft.push({ key, title, sub, to })
+}
+let toastT
+function toast(text, code, btn = code ? 'Copy command' : '') {
+  $('#toast').innerHTML = `<div class="toast" role="status"><div>${esc(text)}${code ? `<code>${esc(code)}</code>` : ''}</div>${btn ? `<button data-a="copy" data-v="${esc(code)}">${btn}</button>` : ''}</div>`
+  clearTimeout(toastT)
+  toastT = setTimeout(() => ($('#toast').innerHTML = ''), 5200)
+}
+
+// ---------- drawing ----------
+function series(seed, n, end, amp) {
+  const f = (i) => Math.sin((i / n) * 6.283 - 2) * 0.6 + Math.sin(i * 0.9 + seed) * 0.15 + Math.sin(i * 0.23 + seed * 2) * 0.25
+  return Array.from({ length: n }, (_, i) => end + amp * (f(i) - f(n - 1)))
+}
+const seedOf = (id) => [...id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 17
+const AMP = { temp: 1.2, co2: 320, hum: 9 }
+function path(vals, lo, hi, w, h) {
+  return vals.map((v, i) => `${i ? 'L' : 'M'}${((i / (vals.length - 1)) * w).toFixed(1)} ${(h - ((v - lo) / (hi - lo)) * h).toFixed(1)}`).join('')
+}
+function spark(c) {
+  const v = series(seedOf(c.id), 32, c.v, AMP[c.t])
+  const lo = Math.min(...v), hi = Math.max(...v), pad = (hi - lo) * 0.15 || 1
+  const d = path(v, lo - pad, hi + pad, 64, 24)
+  return `<svg class="spark" viewBox="0 0 64 24" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${d}L64 24L0 24Z"/><path class="l" d="${d}"/></svg>`
+}
+/** A chart with its labels as text beside it, so they stay sharp at every width. */
+function chart({ lines, lo, hi, fmt, xl, end }) {
+  const W = 600, H = 170
+  const ticks = [0, 1, 2, 3].map((i) => lo + ((hi - lo) * i) / 3)
+  const ypx = (v) => (1 - (v - lo) / (hi - lo)) * H
+  return `<div class="chart">
+    ${ticks.map((t) => `<span class="yl tn" style="top:${4 + ypx(t)}px">${fmt(t)}</span>`).join('')}
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Chart">
+      ${ticks.map((t) => `<line class="gl" x1="0" x2="${W}" y1="${ypx(t)}" y2="${ypx(t)}"/>`).join('')}
+      ${lines.map((l) => {
+        const d = path(l.v, lo, hi, W * (l.to ?? 1), H)
+        return `${l.fill ? `<path d="${d}L${W * (l.to ?? 1)} ${H}L0 ${H}Z" style="fill:${l.fill};stroke:none"/>` : ''}<path d="${d}" style="stroke:${l.c}${l.dash ? ';stroke-dasharray:4 4;opacity:.7' : ''}"/>`
+      }).join('')}
+    </svg>
+    ${end ? `<span class="endp" style="left:calc(44px + (100% - 44px) * ${end.x});top:${4 + ypx(end.v)}px;background:${end.c}"></span><span class="endl tn" style="left:calc(44px + (100% - 44px) * ${end.x});top:${4 + ypx(end.v)}px">${end.label}</span>` : ''}
+    <div class="xl">${xl.map((x) => `<span>${x}</span>`).join('')}</div>
+  </div>`
+}
+const sub = (list, cur, a) => `<div class="sub" role="tablist">${list.map(([k, t]) => `<button role="tab" aria-selected="${k === cur}" data-a="${a}" data-v="${k}">${t}</button>`).join('')}</div>`
+const seg = (list, cur, a) => `<span class="seg">${list.map((k) => `<button aria-pressed="${k === cur}" data-a="${a}" data-v="${k}">${k}</button>`).join('')}</span>`
+
+function quick(c) {
+  if (switchable(c)) return `<button class="sw" role="switch" aria-checked="${isOn(c)}" aria-label="${esc(c.n)} in ${esc(c.r)}" data-a="toggle" data-v="${c.id}"></button>`
+  if (c.t === 'blind') return `<button class="mini" aria-label="Open ${esc(c.n)}" data-a="open" data-v="${c.id}">▲</button><button class="mini" aria-label="Close ${esc(c.n)}" data-a="close" data-v="${c.id}">▼</button>`
+  if (risky(c)) return `<button class="btn sm" data-a="toggle" data-v="${c.id}">${c.t === 'door' ? (c.v ? 'Lock' : 'Unlock') : c.v ? 'Close' : 'Open'}</button>`
+  return ''
+}
+function row(c, where) {
+  return `<div class="row ${isOn(c) ? 'on' : ''}">
+    ${S.selMode && switchable(c) ? `<input type="checkbox" id="sel-${c.id}" aria-label="Select ${esc(c.n)}" data-i="sel" data-v="${c.id}" ${S.sel.has(c.id) ? 'checked' : ''}>` : ''}
+    <a class="rmain" href="#c-${c.id}"><i class="dot ${bad(c) ? 'warn' : ''}"></i><span class="rn"><b>${esc(c.n)}</b><small>${esc(where ?? c.r)}</small></span></a>
+    ${c.t in AMP ? spark(c) : ''}
+    <span class="val tn ${bad(c) ? 'bad' : ''}">${val(c)}</span>
+    <span class="quick">${quick(c)}</span>
+  </div>`
+}
+const evRow = (e) => `<a class="ev ${e.fresh ? 'new' : ''}" href="${e.id ? `#c-${e.id}` : e.k === 'save' ? '#activity' : '#system'}" ${e.id ? 'data-lens="why"' : e.k === 'save' ? 'data-tab="act:saves"' : 'data-tab="sys:devices"'}><time class="tn">${hm(e.m)}</time><div><b style="font-weight:550">${esc(e.text)}</b><small>${esc(e.cause)}</small></div></a>`
+const kw = (w) => (w >= 1000 ? `${(w / 1000).toFixed(1)} kW` : `${Math.round(w)} W`)
+
+// ---------- pages ----------
+function Home() {
+  const lit = C.filter((c) => lamp(c) && isOn(c)).length
+  return `<div class="head"><div><h1>Home</h1><p class="m">At home · sunset was at ${hm(SUNSET)} · ${lit} ${lit === 1 ? 'light' : 'lights'} on</p></div></div>
+  <div class="cols"><div class="stack">
+    <section class="card"><div class="hd"><h2>Needs attention</h2><span class="pill">${ATT.length}</span></div>
+      ${ATT.map((a) => `<a class="att ${a.cls}" href="${a.to}" ${a.tab ? `data-tab="sys:${a.tab}"` : ''}><span class="pill ${a.cls}">${a.pill}</span><span class="rn" style="flex:1"><b>${a.text}</b><small>${a.sub}</small></span>${ic('go')}</a>`).join('')}
+    </section>
+    <section class="stack" style="gap:10px"><h2>Pinned</h2><div class="tiles">
+      ${S.pins.map(byId).map((c) => `<div class="tile ${isOn(c) ? 'on' : ''}"><a href="#c-${c.id}"><b>${esc(c.n)}</b><div class="m s">${esc(c.r)}</div></a><div style="display:flex;align-items:center;gap:8px"><span class="big tn" style="font-size:17px">${val(c)}</span><span class="sp"></span>${quick(c)}</div></div>`).join('')}
+    </div></section>
+    <section class="stack" style="gap:10px"><h2>Rooms</h2><div class="tiles">
+      ${ROOMS.map((r) => {
+        const cs = C.filter((c) => c.r === r), t = cs.find((c) => c.t === 'temp'), on = cs.filter((c) => lamp(c) && isOn(c))
+        return `<a class="tile ${on.length ? 'on' : ''}" href="#room-${slug(r)}"><b>${r}</b><span class="m s tn">${t ? val(t) : cs.length + ' controls'}</span><span class="lights">${on.map(() => '<i class="dot on"></i>').join('')}${cs.some(bad) ? '<span class="pill">Air</span>' : ''}</span></a>`
+      }).join('')}
+    </div></section>
+  </div><div class="stack">
+    <section class="card"><div class="hd"><h2>Energy now</h2><span class="sp"></span><a class="lk" href="#energy">Open</a></div>
+      <div class="pad" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        ${[['House uses', kw(E.home), 'var(--acc)'], ['Solar', E.pv ? kw(E.pv) : 'None, sun is down', 'var(--pv)'], ['From battery', `${kw(E.bat)} · ${E.soc} %`, 'var(--bat)'], ['From grid', kw(E.grid), 'var(--grid)']].map(([l, v, c]) => `<div><div class="m s"><i class="dot" style="display:inline-block;background:${c};width:8px;height:8px;margin-right:6px"></i>${l}</div><b class="tn">${v}</b></div>`).join('')}
+      </div></section>
+    <section class="card"><div class="hd"><h2>Just now</h2><span class="live s m">Live</span><span class="sp"></span><a class="lk" href="#activity">All activity</a></div>
+      ${EV.slice(0, 5).map(evRow).join('')}</section>
+  </div></div>`
+}
+
+function House(room) {
+  const q = S.filter.trim().toLowerCase()
+  const list = C.filter((c) => (!room || c.r === room) && (!q || `${c.n} ${c.r} ${CAT[c.t]}`.toLowerCase().includes(q)) && (!S.fOn || isOn(c)) && (!S.fBad || bad(c)))
+  const key = { room: (c) => c.r, category: (c) => CAT[c.t], type: (c) => TYPE[c.t] }[S.group]
+  const groups = [...new Set(list.map(key))]
+  const sel = [...S.sel]
+  return `<div class="head"><div><h1>${room ?? 'House'}</h1><p class="m">${list.length} of ${C.length} controls${room ? ` · <a class="lk" href="#house">All rooms</a>` : ''}</p></div></div>
+  <div class="tools">
+    <input class="inp" id="flt" style="flex:1;min-width:160px" placeholder="Filter by name, room or kind" aria-label="Filter controls" value="${esc(S.filter)}" data-i="filter">
+    <button class="fc" aria-pressed="${S.fOn}" data-a="fOn">On now</button>
+    <button class="fc" aria-pressed="${S.fBad}" data-a="fBad">Needs attention</button>
+    <button class="fc" aria-pressed="${S.selMode}" data-a="selMode">Select several</button>
+    <span class="sp"></span>
+    ${seg(['room', 'category', 'type'], S.group, 'group')}
+  </div>
+  <section class="card">
+    ${S.selMode ? `<div class="bulk"><b>${sel.length} selected</b><span class="sp"></span><button class="btn sm" data-a="bulk" data-v="on" ${sel.length ? '' : 'disabled'}>Turn on</button><button class="btn sm" data-a="bulk" data-v="off" ${sel.length ? '' : 'disabled'}>Turn off</button><button class="btn sm" data-a="selAll">All shown</button></div>` : ''}
+    ${groups.map((g) => `<div class="grp">${g}<span class="m" style="font-weight:500">${list.filter((c) => key(c) === g).length}</span></div>${list.filter((c) => key(c) === g).map((c) => row(c, S.group === 'room' ? CAT[c.t] : c.r)).join('')}`).join('') || '<p class="pad m">Nothing matches. Clear the filter to see every control.</p>'}
+  </section>`
+}
+
+function Control(c) {
+  if (!c) return '<p class="m">This control is not in the example house. <a class="lk" href="#house">Open House</a></p>'
+  const pinned = S.pins.includes(c.id)
+  const last = EV.find((e) => e.id === c.id)
+  return `<div class="head"><div><h1>${esc(c.n)}</h1><p class="m"><a class="lk" href="#room-${slug(c.r)}">${esc(c.r)}</a> · ${CAT[c.t]}</p></div>
+    <button class="btn sm" data-a="pin" data-v="${c.id}" aria-pressed="${pinned}">${ic('star')}${pinned ? 'Pinned to Home' : 'Pin to Home'}</button></div>
+  ${sub([['now', 'Now'], ['history', 'History'], ['why', 'Why'], ['behavior', 'Behavior']], S.lens, 'lens')}
+  ${{ now: LensNow, history: LensHistory, why: LensWhy, behavior: LensBehavior }[S.lens](c, last)}`
+}
+function LensNow(c, last) {
+  let ctl = ''
+  if (c.t === 'dimmer') ctl = `<input class="sl" type="range" id="dim" min="0" max="100" step="5" value="${c.v}" aria-label="Brightness" data-i="set" data-v="${c.id}">`
+  else if (c.t === 'blind') ctl = `<input class="sl" type="range" id="pos" min="0" max="100" step="5" value="${c.v}" aria-label="How far closed" data-i="set" data-v="${c.id}"><div class="tools"><button class="btn" data-a="open" data-v="${c.id}">▲ Open</button><button class="btn" data-a="close" data-v="${c.id}">▼ Close</button></div>`
+  else if (c.t === 'moods') ctl = `<div class="tools">${c.moods.map((m) => `<button class="fc" aria-pressed="${m === c.v}" data-a="mood" data-v="${c.id}:${m}">${m}</button>`).join('')}</div>`
+  else if (c.t in AMP) ctl = LensHistory(c, null, true)
+  return `<section class="card"><div class="now">
+      <div style="display:flex;align-items:center;gap:14px"><div><div class="state tn">${val(c)}</div>
+        <p class="m s">${last ? `Since ${hm(last.m)} · ${esc(last.cause)}` : sensor(c) ? 'Live value from the Miniserver' : 'No change recorded in the last 30 days'}</p></div>
+        <span class="sp"></span>${c.t === 'blind' || c.t === 'moods' ? '' : quick(c)}</div>
+      ${ctl}
+    </div></section>
+  ${sensor(c) ? '' : `<p class="m s">The same from a terminal: <code class="mono">${esc(cmd(c))}</code> · <button class="lk" data-a="copy" data-v="${esc(cmd(c))}">Copy</button></p>`}`
+}
+function LensHistory(c, _last, bare) {
+  if (c.t in AMP) {
+    const n = S.hper === '24 h' ? 48 : S.hper === '7 days' ? 84 : 90
+    const v = series(seedOf(c.id), n, c.v, AMP[c.t]), w = series(seedOf(c.id) + 5, n, c.v - AMP[c.t] * 0.3, AMP[c.t])
+    const all = S.cmp ? [...v, ...w] : v, lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * 0.12
+    const unit = c.t === 'temp' ? ' °C' : c.t === 'co2' ? ' ppm' : ' %'
+    const ch = chart({
+      lines: [...(S.cmp ? [{ v: w, c: 'var(--ink2)', dash: 1 }] : []), { v, c: 'var(--accink)', fill: 'var(--wash)' }],
+      lo: lo - pad, hi: hi + pad, fmt: (t) => (c.t === 'temp' ? t.toFixed(1) : Math.round(t)),
+      xl: S.hper === '24 h' ? ['19:24', '01:00', '07:00', '13:00', 'now'] : S.hper === '7 days' ? ['Dec 13', 'Dec 15', 'Dec 17', 'Dec 19', 'now'] : ['Nov 20', 'Nov 30', 'Dec 10', 'now'],
+      end: { x: 1, v: c.v, c: 'var(--accink)', label: val(c) },
+    })
+    const tools = `<div class="tools">${seg(['24 h', '7 days', '30 days'], S.hper, 'hper')}<label class="s" style="display:flex;gap:7px;align-items:center"><input type="checkbox" id="cmp" data-i="cmp" ${S.cmp ? 'checked' : ''}>Compare with the ${S.hper} before</label></div>`
+    if (bare) return `${tools}${ch}`
+    return `<section class="card"><div class="pad stack" style="gap:12px">${tools}${ch}
+      <div class="lg"><span><i style="background:var(--accink)"></i>${esc(c.n)} in${unit}</span>${S.cmp ? '<span><i style="background:var(--ink2)"></i>The period before</span>' : ''}</div></div></section>`
+  }
+  const d = DAY[c.r]?.l ?? []
+  const mins = lamp(c) ? d.reduce((a, [s, e]) => a + Math.max(0, Math.min(e, now) - s), 0) : 0
+  const evs = EV.filter((e) => e.id === c.id)
+  return `${lamp(c) ? `<section class="card"><div class="hd"><h2>Today</h2><span class="sp"></span><span class="s m tn">On for ${Math.floor(mins / 60)} h ${mins % 60} min</span></div><div class="pad">${ribbonSvg([c.r], false, true)}<div class="hours" style="margin:0">${hours()}</div></div></section>` : ''}
+  <section class="card"><div class="hd"><h2>Every change</h2><span class="sp"></span><span class="s m">Kept for 30 days</span></div>${evs.map(evRow).join('') || '<p class="pad m">Nothing switched it in the last 30 days.</p>'}</section>`
+}
+const WHY = {
+  worktop: [['Wall switch', 'Key 2, Kitchen door switch', 'Pressed at 19:21'], ['Logic', 'Lighting controller Kitchen', 'Circuit 2 toggles']],
+  'hall-light': [['Sensor', 'Motion in Hall', 'Seen at 19:02'], ['Sensor', 'Brightness 12 lx', 'Below the limit of 80 lx'], ['Logic', 'Lighting controller Hall', 'Off 15 min after the last motion']],
+  'living-light': [['App', 'Somebody, in the Loxone app', 'At 19:18'], ['Logic', 'Lighting controller Living room', 'Mood Evening']],
+  'living-blind-s': [['Clock', 'Sunset at 16:12', 'Computed for today'], ['Automation', 'Blinds close at sunset', 'Living room, Bedroom']],
+}
+function LensWhy(c, last) {
+  if (sensor(c)) return `<section class="card"><div class="pad stack" style="gap:8px"><b>${esc(c.n)} is a sensor. Nothing switches it.</b><p class="m">It is used by: ${c.t === 'co2' ? 'the automation Ventilation up when the air is stale, and the attention list on Home' : c.t === 'motion' ? 'Hall light with motion, and All lights off when nobody is home' : 'the room controller of ' + c.r}.</p></div></section>`
+  const steps = WHY[c.id] ?? (last ? [['Cause', last.cause, `At ${hm(last.m)}`]] : [['Cause', 'Nothing recorded', 'No change in the last 30 days']])
+  return `<section class="stack" style="gap:10px"><h2>Why it is ${val(c).toLowerCase()}</h2><div class="chain">
+      ${steps.map(([k, t, s]) => `<div class="link"><small>${k}</small><b>${esc(t)}</b><span class="m s">${esc(s)}</span></div><span class="arr" aria-hidden="true">→</span>`).join('')}
+      <div class="link end"><small>${CAT[c.t]}</small><b>${esc(c.n)}</b><span class="s tn">${val(c)}</span></div></div></section>
+  <section class="card"><div class="hd"><h2>What else can switch it</h2></div>${others(c).map(([t, s]) => `<div class="ev"><div><b style="font-weight:550">${t}</b><small>${s}</small></div></div>`).join('')}</section>`
+}
+function others(c) {
+  if (c.t === 'blind') return [['Blinds close at sunset', 'Automation, every day'], ['Keys 3 and 4 on the wall switch', 'Up and down'], ['Wind above 40 km/h', 'Opens to protect the blind']]
+  if (risky(c)) return [['The Loxone app', 'With the visualization password'], ['The NFC Code Touch', 'Tags and codes']]
+  return [['The wall switch in ' + c.r, 'A key toggles it'], ['All lights off when nobody is home', 'Automation, after 30 min'], ['The Loxone app and loxli', 'Anybody with access']]
+}
+function LensBehavior(c) {
+  if (sensor(c)) return `<section class="card"><div class="pad m">A sensor has no behavior to change. Open <button class="lk" data-a="lens" data-v="why">Why</button> to see what uses it.</div></section>`
+  const id = `${slug(c.r).replace(/-/g, '_')}_${slug(c.n).replace(/-/g, '_')}`
+  const set = lamp(c)
+    ? `<div class="setting"><label for="off"><b style="font-weight:550">Turns off by itself after</b></label><select class="inp" id="off" data-i="autooff" data-v="${c.id}">${['Never', '5 min', '15 min', '30 min'].map((o) => `<option ${o === c.off ? 'selected' : ''}>${o}</option>`).join('')}</select>${c.was && c.was !== c.off ? `<span class="pill">Not saved · was ${c.was}</span>` : ''}</div>`
+    : ''
+  const changed = c.was && c.was !== c.off
+  const tm = { Never: 0, '5 min': 300, '15 min': 900, '30 min': 1800 }[c.off] ?? 0
+  return `<section class="card"><div class="hd"><h2>What it does</h2></div>
+      ${others(c).slice(0, 2).map(([t, s]) => `<div class="ev"><div><b style="font-weight:550">${t}</b><small>${s}</small></div><span class="sp"></span><a class="lk" href="#behavior">Change</a></div>`).join('')}
+      ${set}</section>
+  <div class="split">
+    <section class="card"><div class="hd"><h2>Logic</h2><span class="sp"></span><span class="s m">Page ${esc(c.r)}</span></div>
+      <div class="blocks"><span class="blk">Key</span><span class="wire ${isOn(c) ? 'hot' : ''}"></span><span class="blk ${isOn(c) ? 'hot' : ''}">${c.t === 'blind' ? 'Automatic blind' : risky(c) ? 'Door controller' : 'Lighting controller'}</span><span class="wire ${isOn(c) ? 'hot' : ''}"></span><span class="blk ${isOn(c) ? 'hot' : ''}">${esc(c.n)}</span></div>
+      <p class="pad m s" style="padding-top:0">A wire lights up while its value is on.</p></section>
+    <section class="card"><div class="hd"><h2>Source</h2><span class="sp"></span><span class="s m mono">logic/${slug(c.r)}.loxl</span></div>
+<pre class="code"><span class="k">page</span> "${esc(c.r)}"
+
+<span class="k">extern</span> key = TreeSensor(title: "Key 2") <span class="c"># periphery</span>
+${id} = ${c.t === 'blind' ? 'AutoJalousie' : risky(c) ? 'DoorController' : 'LightController2'}(
+	${c.t === 'blind' ? 'Up' : 'NextMood'}: key,
+${lamp(c) ? `	${changed ? '<mark>' : ''}MotionExtend: ${tm},${changed ? '</mark>' : ''}\n` : ''})</pre></section>
+  </div>`
+}
+
+function hours() { return [0, 6, 12, 18, 24].map((h) => `<span style="left:${(h / 24) * 100}%;transform:translateX(${h === 0 ? 0 : h === 24 ? -100 : -50}%)">${String(h).padStart(2, '0')}:00</span>`).join('') }
+function hallDraft() { return S.withDraft && S.draft.some((d) => d.key === 'hall-light.off') }
+function ribbonSvg(rooms, draft, single) {
+  const H = 36, h = rooms.length * H
+  const lanes = rooms.map((r, i) => {
+    const y = i * H, d = DAY[r] ?? { l: [], b: [], p: [] }
+    const rect = (cls, [s, e], dy, hh) => `<rect class="${cls}" x="${s}" y="${y + dy}" width="${e - s}" height="${hh}"/>`
+    let lights = d.l.map((x) => rect('lane-l', x, 12, 14)).join('')
+    if (draft && r === 'Hall') lights = d.l.map(([s, e]) => rect('lane-was', [s, e], 12, 14) + rect('lane-l', [s, s + 7], 12, 14)).join('')
+    return `${i ? `<line class="lane-sep" x1="0" x2="1440" y1="${y}" y2="${y}"/>` : ''}${d.b.map((x) => rect('lane-b', x, 4, 4)).join('')}${lights}${d.p.map((x) => rect('lane-p', x, 30, 3)).join('')}`
+  }).join('')
+  return `<svg viewBox="0 0 1440 ${h}" height="${h}" preserveAspectRatio="none" role="img" aria-label="${single ? 'When it was on today' : 'The day in every room'}">
+    <rect class="lane-night" x="0" y="0" width="${SUNRISE}" height="${h}"/><rect class="lane-night" x="${SUNSET}" y="0" width="${1440 - SUNSET}" height="${h}"/>
+    ${lanes}<rect class="lane-fut" x="${now}" y="0" width="${1440 - now}" height="${h}"/><line class="lane-now" x1="${now}" x2="${now}" y1="0" y2="${h}"/></svg>`
+}
+function at(t) {
+  const on = (r) => { const d = DAY[r].l; return (hallDraft() && r === 'Hall' ? d.map(([s]) => [s, s + 7]) : d).some(([s, e]) => t >= s && t < e) }
+  const lit = Object.keys(DAY).filter(on), shut = Object.keys(DAY).filter((r) => DAY[r].b.some(([s, e]) => t >= s && t < e)), here = Object.keys(DAY).filter((r) => DAY[r].p.some(([s, e]) => t >= s && t < e))
+  return `<h2>${t > now ? 'Expected' : 'The house'} at ${hm(t)}</h2>
+    <p><b style="font-weight:550">Lights on:</b> ${lit.join(', ') || 'none'}</p>
+    <p><b style="font-weight:550">Blinds closed:</b> ${shut.join(', ') || 'none'}</p>
+    <p><b style="font-weight:550">Somebody in:</b> ${here.join(', ') || 'no room'}</p>
+    <p class="m s">${t < SUNRISE || t > SUNSET ? 'It is dark outside.' : 'It is day outside.'} ${t > now ? 'From the simulator, for the rest of today.' : 'From recorded values.'}</p>`
+}
+function Activity() {
+  const tabs = sub([['live', 'Live'], ['day', 'The day'], ['saves', 'Saves']], S.act, 'act')
+  let body
+  if (S.act === 'live') {
+    const list = EV.filter((e) => S.actK === 'all' || e.k === S.actK)
+    body = `<div class="tools">${[['all', 'Everything'], ['light', 'Lights'], ['blind', 'Blinds'], ['access', 'Doors'], ['save', 'Saves'], ['system', 'Devices']].map(([k, t]) => `<button class="fc" aria-pressed="${S.actK === k}" data-a="actK" data-v="${k}">${t}</button>`).join('')}<span class="sp"></span><button class="btn sm" data-a="pause">${S.paused ? 'Resume' : 'Pause'}</button></div>
+      <section class="card"><div class="hd"><h2>Today</h2><span class="${S.paused ? 'm s' : 'live m s'}">${S.paused ? 'Paused' : 'Live'}</span></div>${list.map(evRow).join('') || '<p class="pad m">Nothing of this kind today.</p>'}</section>
+      <p class="m s">Tap an entry to see why it happened.</p>`
+  } else if (S.act === 'day') {
+    const rooms = Object.keys(DAY), has = S.draft.some((d) => d.key === 'hall-light.off')
+    body = `<div class="tools"><span class="seg"><button aria-pressed="${!hallDraft()}" data-a="wd" data-v="0">As it is</button><button aria-pressed="${hallDraft()}" data-a="wd" data-v="1" ${has ? '' : 'disabled'}>With your changes</button></span>
+        ${hallDraft() ? '<span class="pill">Hall light: on for 1 h less a day</span>' : has ? '' : '<span class="m s">Change something to compare its day here.</span>'}</div>
+      <div class="cols"><section class="card" style="overflow:visible"><div class="rib" style="padding:26px 14px 0 0">
+          <div>${rooms.map((r, i) => `<div class="lab" ${i ? '' : 'style="border-top:0"'}>${r}</div>`).join('')}</div>
+          <div><div class="track">${ribbonSvg(rooms, hallDraft())}<div class="cursor" id="cur" data-t="${hm(S.scrub)}" style="left:${(S.scrub / 1440) * 100}%"></div>
+            <input type="range" id="scrub" min="0" max="1439" step="5" value="${S.scrub}" aria-label="Time of day" data-i="scrub"></div>
+            <div class="hours">${hours()}</div></div></div>
+        <div class="pad lg"><span><i style="background:var(--lamp);height:8px"></i>Light on</span><span><i style="background:var(--shade)"></i>Blind closed</span><span><i style="background:var(--ink2)"></i>Somebody there</span><span><i style="background:var(--acc)"></i>Now, ${hm(now)}</span>${hallDraft() ? '<span><i style="border:1px dashed var(--lamp);height:8px;background:none"></i>As it is now</span>' : ''}</div></section>
+        <section class="card"><div class="pad stack" style="gap:8px" id="at">${at(S.scrub)}</div></section></div>
+      <p class="m s">Drag over the day, or use the arrow keys. Left of the green line is recorded, right of it is simulated.</p>`
+  } else body = savesList()
+  return `<div class="head"><div><h1>Activity</h1><p class="m">What switched, what caused it, and what was saved</p></div></div>${tabs}${body}`
+}
+const savesList = () => `<section class="card">${SAVES.map((s, i) => `<div class="ev"><time class="tn" style="width:104px">${s.when}</time><div><b style="font-weight:550">${esc(s.title)}</b><small>${esc(s.by)} · program version ${s.v}</small></div><span class="sp"></span><button class="btn sm" data-a="undo" data-v="${i}">Undo</button></div>`).join('')}</section>`
+
+function Behavior() {
+  const tabs = sub([['switches', 'Wall switches'], ['autos', 'Automations'], ['moods', 'Moods'], ['files', 'Pages and files']], S.beh, 'beh')
+  let body
+  if (S.beh === 'switches') {
+    const s = SWITCHES[S.swi], k = S.key - 1
+    body = `<div class="tools">${SWITCHES.map((x, i) => `<button class="fc" aria-pressed="${i === S.swi}" data-a="swi" data-v="${i}">${x.n}</button>`).join('')}<span class="sp"></span><button class="btn sm" data-a="note" data-v="Press a key on the wall. loxli finds it from what it switched.">Find a key by pressing it</button></div>
+      <section class="card"><div class="swrow"><div class="face" role="group" aria-label="${s.n}">${s.keys.map((_, i) => `<button aria-pressed="${i === k}" aria-label="Key ${i + 1}" data-a="key" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>
+        <div class="sw-d"><div><b>Key ${k + 1}</b><div class="m s">${s.n} · ${s.r}</div></div>
+          <label for="keydoes" class="s m">A press</label><select class="inp" id="keydoes" data-i="keydoes">${KEYOPTS.map((o) => `<option ${o === s.keys[k] ? 'selected' : ''}>${o}</option>`).join('')}</select>
+          ${s.keys[k] !== s.was[k] ? `<span class="pill" style="align-self:flex-start">Not saved · was: ${s.was[k]}</span>` : ''}
+          <div class="stack" style="gap:4px">${s.keys.map((d, i) => `<div class="s ${i === k ? '' : 'm'}"><span class="tn">${i + 1}</span> · ${d}</div>`).join('')}</div></div></div></section>`
+  } else if (S.beh === 'autos')
+    body = `<section class="card">${AUTOS.map((a, i) => `<div class="row"><${a.to ? `a href="${a.to}" data-lens="behavior"` : 'div'} class="rmain"><span class="rn"><b>${a.n}</b><small>${a.sub}</small></span></${a.to ? 'a' : 'div'}>${a.on !== a.was ? '<span class="pill">Not saved</span>' : ''}<button class="sw" role="switch" aria-checked="${!!a.on}" aria-label="${a.n}" data-a="auto" data-v="${i}"></button></div>`).join('')}</section>
+      <button class="btn" style="align-self:flex-start" data-a="note" data-v="Describe it in your own words. The assistant builds it into the draft.">Add an automation</button>`
+  else if (S.beh === 'moods')
+    body = `<p class="m">Living room · tap Try to see a mood on the real lamps. They go back by themselves.</p><div class="tiles">${MOODS.map(([n, cols]) => `<div class="tile"><b>${n}</b><div style="display:flex;gap:6px">${cols.map((c) => `<i class="swatch" style="background:${c}"></i>`).join('')}</div><div class="tools"><button class="btn sm" data-a="mood" data-v="living-light:${n}">Try</button><button class="btn sm" data-a="note" data-v="The mood editor stays as it is today.">Edit</button></div></div>`).join('')}</div>`
+  else
+    body = `<div class="split"><section class="card"><div class="hd"><h2>Pages of Loxone Config</h2></div>${['Kitchen', 'Living room', 'Bedroom', 'Hall', 'Heating', 'Energy'].map((p, i) => `<button class="row" style="width:100%" data-a="note" data-v="Opens the Logic view of this page, as today."><span class="rmain"><span class="rn"><b>${p}</b><small>${[14, 22, 9, 7, 31, 12][i]} blocks</small></span></span>${p === 'Hall' && S.draft.some((d) => d.key.startsWith('hall')) ? '<span class="pill">Changed</span>' : ''}${ic('go')}</button>`).join('')}</section>
+      <section class="card"><div class="hd"><h2>Source files</h2></div>${['logic/kitchen.loxl', 'logic/living-room.loxl', 'logic/bedroom.loxl', 'logic/hall.loxl', 'logic/heating.loxl', 'moods/living-room.loxl'].map((f) => `<button class="row" style="width:100%" data-a="note" data-v="Opens the Source editor on this file, as today."><span class="rmain"><span class="rn"><b class="mono">${f}</b></span></span>${f.includes('hall') && S.draft.some((d) => d.key.startsWith('hall')) ? '<span class="pill">Changed</span>' : ''}${ic('go')}</button>`).join('')}</section></div>`
+  return `<div class="head"><div><h1>Behavior</h1><p class="m">What the house does: by a key, by the clock, by itself</p></div></div>${tabs}${body}`
+}
+
+const pvAt = (m) => (m > SUNRISE && m < SUNSET ? 2800 * Math.sin((Math.PI * (m - SUNRISE)) / (SUNSET - SUNRISE)) ** 1.3 : 0)
+const g = (m, c, w, a) => a * Math.exp(-(((m - c) / w) ** 2))
+const useAt = (m) => 420 + g(m, 420, 50, 1500) + g(m, 745, 40, 1300) + g(m, 1130, 90, 1150) + 90 * Math.sin(m / 23)
+function Energy() {
+  const line = (x1, y1, x2, y2, w, c) => `<path d="M${x1} ${y1}L${x2} ${y2}" class="${w > 20 ? 'go' : ''}" style="stroke:${c};--d:${Math.max(0.25, 900 / Math.max(w, 60)).toFixed(2)}s"/>`
+  const node = (x, y, l, v, c) => `<circle cx="${x}" cy="${y}" r="34" style="stroke:${c}"/><text x="${x}" y="${y + 5}">${v}</text><text class="l" x="${x}" y="${y + 52}">${l}</text>`
+  const steps = 96, upto = Math.round((now / 1440) * steps)
+  const pv = Array.from({ length: upto + 1 }, (_, i) => pvAt(i * 15)), use = Array.from({ length: upto + 1 }, (_, i) => useAt(i * 15))
+  use[upto] = E.home
+  let body
+  if (S.per === 'today')
+    body = `${chart({ lines: [{ v: pv, c: 'var(--pv)', fill: 'color-mix(in srgb, var(--pv) 22%, transparent)', to: now / 1440 }, { v: use, c: 'var(--accink)', to: now / 1440 }], lo: 0, hi: 3000, fmt: (t) => `${t / 1000} kW`, xl: ['00:00', '06:00', '12:00', '18:00', '24:00'], end: { x: now / 1440, v: E.home, c: 'var(--accink)', label: kw(E.home) } })}
+      <div class="lg"><span><i style="background:var(--accink)"></i>The house uses</span><span><i style="background:var(--pv)"></i>Solar makes</span></div>`
+  else {
+    const n = S.per === '7 days' ? 7 : 30
+    const days = Array.from({ length: n }, (_, i) => [5 + 4 * Math.abs(Math.sin(i * 1.7 + 1)), 4 + 5 * Math.abs(Math.sin(i * 0.9 + 2))])
+    body = `<div class="bars" role="img" aria-label="Energy per day, solar and grid">${days.map(([s, gr]) => `<div title="Solar ${s.toFixed(1)} kWh, grid ${gr.toFixed(1)} kWh"><i style="height:${gr * 6.5}px;background:var(--grid)"></i><i style="height:${s * 6.5}px;background:var(--pv);border-radius:0"></i></div>`).join('')}</div>
+      <div class="xl" style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink2)"><span>${n === 7 ? 'Dec 14' : 'Nov 21'}</span><span>today</span></div>
+      <div class="lg"><span><i style="background:var(--pv);height:8px"></i>From solar, kWh a day</span><span><i style="background:var(--grid);height:8px"></i>From the grid</span></div>`
+  }
+  const top = [['Heat pump', 820], ['Kitchen', 310], ['Office', 140], ['Living room', 120], ['Everything else', E.home - 1390]]
+  return `<div class="head"><div><h1>Energy</h1><p class="m">Where the power comes from and where it goes</p></div></div>
+  <div class="cols"><div class="stack">
+    <section class="card"><div class="hd"><h2>${S.per === 'today' ? 'Today' : 'The last ' + S.per}</h2><span class="sp"></span>${seg(['today', '7 days', '30 days'], S.per, 'per')}</div><div class="pad stack" style="gap:12px">${body}</div></section>
+    <div class="tiles">${[['Used', '14.2 kWh'], ['From solar', '8.7 kWh'], ['Own power', '61 %'], ['From the grid', '5.5 kWh']].map(([l, v]) => `<div class="tile"><span class="m s">${l} today</span><span class="big tn">${v}</span></div>`).join('')}</div>
+  </div><div class="stack">
+    <section class="card"><div class="hd"><h2>Now</h2><span class="live m s">Live</span></div><div class="pad">
+      <svg class="flow" viewBox="0 0 360 290" role="img" aria-label="Power flow: battery ${kw(E.bat)} and grid ${kw(E.grid)} into the house, which uses ${kw(E.home)}">
+        ${line(180, 80, 180, 180, E.pv, 'var(--pv)')}${line(84, 150, 150, 200, E.grid, 'var(--grid)')}${line(276, 150, 210, 200, E.bat, 'var(--bat)')}
+        ${node(180, 44, 'Solar', E.pv ? kw(E.pv) : '0 W', 'var(--pv)')}${node(54, 130, 'Grid', kw(E.grid), 'var(--grid)')}${node(306, 130, `Battery ${E.soc} %`, kw(E.bat), 'var(--bat)')}${node(180, 222, 'House', kw(E.home), 'var(--acc)')}
+      </svg><p class="m s" style="text-align:center">The sun set at ${hm(SUNSET)}. The battery lasts until about 23:40.</p></div></section>
+    <section class="card"><div class="hd"><h2>Uses the most now</h2></div><div class="pad stack" style="gap:10px">${top.map(([n, w]) => `<div style="display:flex;align-items:center;gap:10px"><span style="width:110px" class="s">${n}</span><span class="meter"><i style="width:${(w / 820) * 100}%"></i></span><span class="tn s" style="width:52px;text-align:right">${kw(w)}</span></div>`).join('')}</div></section>
+  </div></div>`
+}
+
+function System() {
+  const tabs = sub([['overview', 'Overview'], ['devices', 'Devices'], ['bus', 'Bus and network'], ['log', 'Log'], ['program', 'Program'], ['history', 'History']], S.sys, 'sys')
+  const sp = (seed, end) => { const v = series(seed, 32, end, 8), lo = Math.min(...v) - 3, hi = Math.max(...v) + 3, d = path(v, lo, hi, 64, 24); return `<svg class="spark" style="width:100%" viewBox="0 0 64 24" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${d}L64 24L0 24Z"/><path class="l" d="${d}"/></svg>` }
+  let body
+  if (S.sys === 'overview')
+    body = `<div class="tiles">
+        <div class="tile st"><span class="m s">Miniserver</span><b>Firmware 16.1.11.6</b><span class="s m">Up for 23 days</span></div>
+        <div class="tile st"><span class="m s">Program</span><b>Version 273</b><span class="s m">Saved today at 17:05</span></div>
+        <div class="tile st"><span class="m s">CPU</span><span class="big tn">12 %</span>${sp(3, 12)}</div>
+        <div class="tile st"><span class="m s">Memory</span><span class="big tn">41 %</span>${sp(8, 41)}</div>
+        <div class="tile st"><span class="m s">SD card</span><b>No errors</b><span class="s m">Tested at 19:20</span></div>
+        <div class="tile st"><span class="m s">Clock</span><b>In sync</b><span class="s m">0.3 s off</span></div>
+        <button class="tile st crit" data-a="sys" data-v="devices"><span class="m s">Devices</span><b>1 offline, 2 to watch</b><span class="s m">${DEV.length} in total</span></button>
+        <button class="tile st warn" data-a="sys" data-v="bus"><span class="m s">Bus and network</span><b>2 new link errors</b><span class="s m">Tree, branch 2</span></button>
+      </div>`
+  else if (S.sys === 'devices')
+    body = `<div class="lg"><span><i style="background:var(--acc);height:8px"></i>Works</span><span><i style="background:var(--warn);height:8px"></i>Worth a look</span><span><i style="background:var(--crit);height:8px"></i>Does not answer</span></div>
+      <div class="tiles">${DEV.map(([n, kind, st, word]) => `<button class="tile st ${st === 'ok' ? '' : st}" data-a="note" data-v="${esc(n)}: opens the device with what it switches, as today. Make it flash helps to find it."><b>${n}</b><span class="s m">${kind}</span><span class="s" style="font-weight:550;color:${st === 'ok' ? 'var(--ink2)' : st === 'warn' ? 'var(--warn)' : 'var(--crit)'}">${word}</span></button>`).join('')}</div>`
+  else if (S.sys === 'bus')
+    body = `<section class="card">${[['Tree bus, branch 1', 'No new errors', 'ok'], ['Tree bus, branch 2', '2 link errors since 19:02', 'warn'], ['Air', '1 device does not answer', 'crit'], ['Link bus', 'No new errors', 'ok'], ['Network', '100 Mbit, no new errors', 'ok']].map(([n, w, st]) => `<div class="row"><span class="rmain"><i class="dot ${st}"></i><span class="rn"><b>${n}</b><small>${w}</small></span></span></div>`).join('')}</section>
+      <p class="m s">Only errors that are new since you opened loxli count. Lost buffers are left out, they are routine.</p>`
+  else if (S.sys === 'log') {
+    const q = S.logq.toLowerCase(), list = LOG.filter(([, lv, t]) => (S.loglv === 'all' || lv === S.loglv || (S.loglv === 'warn' && lv === 'err')) && (!q || t.toLowerCase().includes(q)))
+    body = `<div class="tools"><input class="inp" id="logq" style="flex:1;min-width:160px" placeholder="Find lines" aria-label="Find lines in the log" value="${esc(S.logq)}" data-i="logq">${[['all', 'Everything'], ['warn', 'Warnings and errors'], ['err', 'Errors']].map(([k, t]) => `<button class="fc" aria-pressed="${S.loglv === k}" data-a="loglv" data-v="${k}">${t}</button>`).join('')}</div>
+      <section class="card">${list.map(([t, lv, text, n]) => `<div class="logl"><span class="m">${t}</span><span class="lv ${lv}">${lv === 'err' ? 'error' : lv}</span><span>${esc(text)}</span>${n > 1 ? `<span class="x">${n} times</span>` : ''}</div>`).join('') || '<p class="pad m">No line matches.</p>'}</section>`
+  } else if (S.sys === 'program')
+    body = `<section class="card"><div class="hd"><h2>What looks wrong in the program</h2><span class="pill">${LINT.length}</span></div>${LINT.map(([t, s]) => `<button class="att" style="width:100%" data-a="note" data-v="Opens the block in the Logic view, as today."><span class="rn" style="flex:1"><b>${t}</b><small>${s}</small></span>${ic('go')}</button>`).join('')}</section>`
+  else body = savesList()
+  return `<div class="head"><div><h1>System</h1><p class="m">Is the Miniserver healthy, and everything connected to it</p></div></div>${tabs}${body}`
+}
+
+// ---------- shell ----------
+let lastHash = null
+function render() {
+  const r = route(), cur = r.p === 'control' ? 'house' : r.p
+  const c = r.p === 'control' ? byId(r.id) : null
+  const act = document.activeElement, fid = act && act.id && $('#page').contains(act) ? act.id : null, caret = fid && act.selectionStart
+  $('#rail').innerHTML = `<a class="logo" href="#home"><span>loxli</span></a>
+    <button class="find" data-a="pal">${ic('find')}<span>Find or do</span><span class="sp"></span><kbd>Ctrl K</kbd></button>
+    ${NAV.map(([k, t], i) => `<a class="ri ${k === cur ? 'on' : ''}" href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(k)}<span>${t}</span><kbd>${i + 1}</kbd></a>`).join('')}
+    <div class="rf"><span class="live">Live · ${hm(now)}</span><span>At home</span></div>`
+  $('#top').innerHTML = `${r.p === 'control' || r.room ? `<button class="ib" aria-label="Back" data-a="back">${ic('back')}</button>` : ''}
+    <span class="t">${c ? esc(c.n) : r.room ?? NAV.find(([k]) => k === cur)[1]}</span><span class="sp"></span>
+    <span class="live s m onphone" style="margin-right:6px">${hm(now)}</span>
+    <button class="ib onphone" aria-label="Find or do" data-a="pal">${ic('find')}</button>
+    <button class="ib" aria-label="Assistant" data-a="note" data-v="The assistant opens here, as today. It knows what you are looking at.">${ic('chat')}</button>`
+  $('#page').innerHTML = { home: Home, house: () => House(r.room), control: () => Control(c), activity: Activity, behavior: Behavior, energy: Energy, system: System }[r.p]()
+  EV.forEach((e) => (e.fresh = false))
+  const n = S.draft.length
+  $('#draft').innerHTML = n ? `<div class="draft"><i class="dotw"></i><span><b>${n} ${n === 1 ? 'change' : 'changes'} not saved</b></span><span class="sp"></span><button class="btn sm" data-a="review">Review</button><button class="btn sm pri" data-a="save">Save</button></div>` : ''
+  $('#tabs').innerHTML = NAV.filter(([k]) => k !== 'energy').map(([k, t]) => `<a class="${k === cur ? 'on' : ''}" href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(k)}${t}</a>`).join('')
+  if (location.hash !== lastHash) { $('#page').scrollTop = 0; lastHash = location.hash }
+  if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); if (caret != null && el.setSelectionRange && el.type === 'text') el.setSelectionRange(caret, caret) } }
+}
+
+function palette(q) {
+  q = q.trim().toLowerCase()
+  const out = []
+  const verb = /^(on|off|open|close|toggle)\s+(.*)/.exec(q), term = (verb ? verb[2] : q).split(/\s+/).filter(Boolean)
+  const hit = (s) => term.every((w) => s.toLowerCase().includes(w))
+  if (!q) return [...NAV.map(([k, t]) => ({ icon: k, title: t, sub: 'Go to', run: () => (location.hash = k) })), { icon: 'energy', title: 'on worktop', sub: 'Try typing a command like this one', fill: 'on worktop' }]
+  for (const c of C.filter((c) => hit(`${c.n} ${c.r}`))) {
+    const can = switchable(c) ? ['on', 'off', 'toggle'] : c.t === 'blind' || risky(c) ? ['open', 'close'] : []
+    if (!verb) out.push({ icon: 'go', title: c.n, sub: `${c.r} · ${val(c)}`, run: () => (location.hash = `c-${c.id}`) })
+    const v = verb ? verb[1] : switchable(c) ? (isOn(c) ? 'off' : 'on') : null
+    if (v && can.includes(v)) out.push({ icon: 'energy', title: `${{ on: 'Turn on', off: 'Turn off', toggle: 'Toggle', open: 'Open', close: 'Close' }[v]} ${c.n}`, sub: `${c.r} · ${risky(c) ? 'asks first' : 'runs at once'}`, doit: 1, run: () => act(c.id, risky(c) ? 'toggle' : v) })
+  }
+  if (!verb) {
+    ROOMS.filter(hit).forEach((r) => out.push({ icon: 'house', title: r, sub: 'Room', run: () => (location.hash = `room-${slug(r)}`) }))
+    NAV.filter(([, t]) => hit(t)).forEach(([k, t]) => out.push({ icon: k, title: t, sub: 'Go to', run: () => (location.hash = k) }))
+  }
+  return [...out.slice(0, 7), { icon: 'chat', title: 'Ask the assistant', sub: q, run: () => toast('The assistant opens with your question, as today.') }]
+}
+function renderOv() {
+  const o = S.ov
+  if (!o) return ($('#ov').innerHTML = '')
+  let inner
+  if (o.type === 'pal') {
+    const res = palette(S.pq)
+    S.pk = Math.min(S.pk, res.length - 1)
+    inner = `<div class="dlg pal" role="dialog" aria-label="Find or do"><input id="pq" placeholder="Find a room or control, or type: on worktop" aria-label="Find or do" autocomplete="off" value="${esc(S.pq)}" data-i="pq">
+      <div id="pres">${res.map((r, i) => `<button class="pr ${i === S.pk ? 'pk' : ''}" data-a="prun" data-v="${i}">${ic(r.icon)}<span><b style="font-weight:550">${esc(r.title)}</b><small>${esc(r.sub)}</small></span>${r.doit ? '<span class="pill ok do">Do</span>' : ''}</button>`).join('')}</div></div>`
+  } else if (o.type === 'confirm')
+    inner = `<div class="dlg" role="alertdialog" aria-label="${esc(o.title)}"><div class="pad"><h1 style="font-size:20px">${esc(o.title)}</h1><p class="m">${esc(o.body)}</p><div class="tools" style="justify-content:flex-end"><button class="btn" data-a="close-ov">Cancel</button><button class="btn pri" id="ok" data-a="ok">${esc(o.ok)}</button></div></div></div>`
+  else if (o.type === 'review')
+    inner = `<div class="dlg" role="dialog" aria-label="Your changes"><div class="pad"><h1 style="font-size:20px">Your changes</h1>
+      <div class="card">${S.draft.map((d, i) => `<div class="ev"><div><b style="font-weight:550">${esc(d.title)}</b><small>${esc(d.sub)}</small></div><span class="sp"></span><button class="ib" aria-label="Take back: ${esc(d.title)}" data-a="undraft" data-v="${i}">${ic('x')}</button></div>`).join('') || '<p class="pad m">Nothing left to save.</p>'}</div>
+      <p class="m s">A save uploads the program and restarts it. That takes about 20 seconds. Every save can be undone.</p>
+      <div class="tools"><button class="btn" data-a="seeday">See what it does over a day</button><span class="sp"></span><button class="btn" data-a="close-ov">Close</button><button class="btn pri" data-a="save" ${S.draft.length ? '' : 'disabled'}>Save</button></div></div></div>`
+  else
+    inner = `<div class="dlg" role="dialog" aria-label="Keys"><div class="pad"><h1 style="font-size:20px">Keys</h1><p class="m s">The same as in <span class="mono">loxli tui</span>, where a browser allows it.</p>
+      <div class="keys">${[['1 to 6', 'Home, House, Activity, Behavior, Energy, System'], ['Ctrl K or :', 'Find something, or do something'], ['/', 'Filter the list on House'], ['Space', 'On a control: switch it'], ['w', 'On a control: why is it like this'], ['c', 'On a control: its history'], ['b', 'On a control: its behavior'], ['y', 'On a control: copy the loxli command'], ['*', 'On a control: pin it to Home'], ['Esc', 'One step back'], ['?', 'This list']].map(([k, t]) => `<span><kbd>${k}</kbd></span><span>${t}</span>`).join('')}</div>
+      <div class="tools" style="justify-content:flex-end"><button class="btn" data-a="close-ov">Close</button></div></div></div>`
+  $('#ov').innerHTML = `<div class="ov" data-a="close-ov">${inner}</div>`
+  const f = $('#pq') || $('#ok') || $('#ov button')
+  f?.focus()
+  if (f?.id === 'pq') f.setSelectionRange(S.pq.length, S.pq.length)
+}
+const closeOv = () => { S.ov = null; renderOv() }
+function save() {
+  if (!S.draft.length) return
+  SAVES.unshift({ when: `Today ${hm(now)}`, title: S.draft.map((d) => d.title).join(', '), by: 'You, in loxli web', v: SAVES[0].v + 1 })
+  EV.unshift({ m: now, text: `Saved: ${S.draft.map((d) => d.title).join(', ')}`, cause: 'You, in loxli web', k: 'save', fresh: true })
+  C.forEach((c) => c.was && (c.was = c.off)); SWITCHES.forEach((s) => (s.was = [...s.keys])); AUTOS.forEach((a) => (a.was = a.on))
+  S.draft = []; S.withDraft = false; S.ov = null
+  renderOv(); render(); toast('Saved. The program restarted and runs.', '', '')
+}
+
+// ---------- events ----------
+const A = {
+  device: (v) => { $('#dev').classList.toggle('phone', v === 'phone'); $('#dv-desktop').setAttribute('aria-pressed', v !== 'phone'); $('#dv-phone').setAttribute('aria-pressed', v === 'phone') },
+  theme: () => { const d = document.documentElement, dark = d.dataset.theme ? d.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; d.dataset.theme = dark ? 'light' : 'dark' },
+  help: () => { S.ov = { type: 'help' }; renderOv() },
+  pal: () => { S.ov = { type: 'pal' }; S.pq = ''; S.pk = 0; renderOv() },
+  prun: (v) => { const r = palette(S.pq)[+v]; if (r.fill) { S.pq = r.fill; S.pk = 0; return renderOv() } closeOv(); r.run() },
+  'close-ov': (_, el, e) => { if (e.target === el) closeOv() },
+  ok: () => { const o = S.ov; closeOv(); o.run(); render() },
+  back: () => history.length > 1 ? history.back() : (location.hash = 'house'),
+  toggle: (v) => act(v, 'toggle'), open: (v) => act(v, 'open'), close: (v) => act(v, 'close'),
+  mood: (v) => { const [id, m] = v.split(':'); act(id, 'set', m) },
+  pin: (v) => { S.pins = S.pins.includes(v) ? S.pins.filter((p) => p !== v) : [...S.pins, v]; render() },
+  copy: (v) => { navigator.clipboard?.writeText(v).then(() => toast('Copied.'), () => toast('Select the command to copy it.')) },
+  note: (v) => toast(v),
+  lens: (v) => { S.lens = v; render() }, act: (v) => { S.act = v; render() }, beh: (v) => { S.beh = v; render() }, sys: (v) => { S.sys = v; render() },
+  group: (v) => { S.group = v; render() }, per: (v) => { S.per = v; render() }, hper: (v) => { S.hper = v; render() }, actK: (v) => { S.actK = v; render() }, loglv: (v) => { S.loglv = v; render() },
+  fOn: () => { S.fOn = !S.fOn; render() }, fBad: () => { S.fBad = !S.fBad; render() },
+  selMode: () => { S.selMode = !S.selMode; S.sel.clear(); render() },
+  selAll: () => { document.querySelectorAll('[data-i="sel"]').forEach((el) => S.sel.add(el.dataset.v)); render() },
+  bulk: (v) => { const ids = [...S.sel]; ids.forEach((id) => { const c = byId(id); apply(c, v); log(c, 'You, in loxli web') }); toast(`${ids.length} of ${ids.length} switched ${v}.`); S.sel.clear(); S.selMode = false; render() },
+  pause: () => { S.paused = !S.paused; render() },
+  wd: (v) => { S.withDraft = v === '1'; render() },
+  swi: (v) => { S.swi = +v; S.key = 1; render() }, key: (v) => { S.key = +v; render() },
+  auto: (v) => { const a = AUTOS[+v]; a.on = a.on ? 0 : 1; setDraft(`auto.${v}`, `${a.n}: ${a.on ? 'on' : 'off'}`, a.on ? 'was off' : 'was on', '#behavior', a.on === a.was); render() },
+  review: () => { S.ov = { type: 'review' }; renderOv() },
+  undraft: (v) => {
+    const d = S.draft[+v]
+    C.forEach((c) => d.key === `${c.id}.off` && (c.off = c.was)); SWITCHES.forEach((s, i) => s.keys.forEach((_, k) => d.key === `key.${i}.${k}` && (s.keys[k] = s.was[k]))); AUTOS.forEach((a, i) => d.key === `auto.${i}` && (a.on = a.was))
+    S.draft.splice(+v, 1); renderOv(); render()
+  },
+  seeday: () => { S.act = 'day'; S.withDraft = true; closeOv(); location.hash = 'activity'; render() },
+  save,
+  undo: (v) => toast(`Undone: ${SAVES[+v].title}. It is in your draft now, to save.`),
+}
+const IN = {
+  filter: (v) => { S.filter = v; render() },
+  logq: (v) => { S.logq = v; render() },
+  sel: (_, el) => { el.checked ? S.sel.add(el.dataset.v) : S.sel.delete(el.dataset.v); render() },
+  cmp: (_, el) => { S.cmp = el.checked; render() },
+  pq: (v) => { S.pq = v; S.pk = 0; const res = palette(v); $('#pres').innerHTML = res.map((r, i) => `<button class="pr ${i === 0 ? 'pk' : ''}" data-a="prun" data-v="${i}">${ic(r.icon)}<span><b style="font-weight:550">${esc(r.title)}</b><small>${esc(r.sub)}</small></span>${r.doit ? '<span class="pill ok do">Do</span>' : ''}</button>`).join('') },
+  scrub: (v) => { S.scrub = +v; const c = $('#cur'); c.style.left = `${(v / 1440) * 100}%`; c.dataset.t = hm(+v); $('#at').innerHTML = at(+v) },
+  autooff: (v, el) => { const c = byId(el.dataset.v); c.was ??= c.off; c.off = v; setDraft(`${c.id}.off`, `${c.n} turns off ${v === 'Never' ? 'only by hand' : 'after ' + v}`, `was ${c.was === 'Never' ? 'never by itself' : c.was}`, `#c-${c.id}`, v === c.was); render() },
+  keydoes: (v) => { const s = SWITCHES[S.swi], k = S.key - 1; s.keys[k] = v; setDraft(`key.${S.swi}.${k}`, `${s.n}, key ${k + 1}: ${v}`, `was: ${s.was[k]}`, '#behavior', v === s.was[k]); render() },
+}
+let down = false
+addEventListener('pointerdown', () => (down = true)); addEventListener('pointerup', () => (down = false)); addEventListener('pointercancel', () => (down = false))
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[data-lens], a[data-tab]')
+  if (link?.dataset.lens) S.lens = link.dataset.lens
+  if (link?.dataset.tab) { const [k, v] = link.dataset.tab.split(':'); S[k] = v }
+  const el = e.target.closest('[data-a]')
+  if (el && !el.disabled) A[el.dataset.a](el.dataset.v, el, e)
+})
+document.addEventListener('input', (e) => {
+  const el = e.target.closest('[data-i]')
+  if (!el || el.tagName === 'SELECT' || el.type === 'checkbox') return
+  if (el.dataset.i === 'set') return // sliders act when let go
+  IN[el.dataset.i](el.value, el)
+})
+document.addEventListener('change', (e) => {
+  const el = e.target.closest('[data-i]')
+  if (!el) return
+  if (el.dataset.i === 'set') return act(el.dataset.v, 'set', +el.value)
+  if (el.tagName === 'SELECT' || el.type === 'checkbox') IN[el.dataset.i](el.value, el)
+})
+addEventListener('hashchange', render)
+addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); return A.pal() }
+  if (S.ov?.type === 'pal') {
+    const res = palette(S.pq)
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.pk = (S.pk + (e.key === 'ArrowDown' ? 1 : -1) + res.length) % res.length; document.querySelectorAll('.pr').forEach((el, i) => el.classList.toggle('pk', i === S.pk)); document.querySelector('.pr.pk')?.scrollIntoView({ block: 'nearest' }) }
+    if (e.key === 'Enter') { e.preventDefault(); A.prun(S.pk) }
+  }
+  if (e.key === 'Escape') { if (S.ov) return closeOv(); if (document.activeElement?.id === 'flt' && S.filter) { S.filter = ''; return render() } document.activeElement?.blur(); if (route().p === 'control' || route().room) A.back(); return }
+  if (S.ov || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return
+  const r = route(), c = r.p === 'control' && byId(r.id)
+  if (/^[1-6]$/.test(e.key)) location.hash = NAV[e.key - 1][0]
+  else if (e.key === '?') A.help()
+  else if (e.key === ':') { e.preventDefault(); A.pal() }
+  else if (e.key === '/') { e.preventDefault(); if (r.p === 'house') $('#flt').focus(); else A.pal() }
+  else if (c && e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') { e.preventDefault(); if (!sensor(c)) act(c.id, c.t === 'blind' ? (c.v ? 'open' : 'close') : 'toggle') }
+  else if (c && { w: 'why', c: 'history', b: 'behavior', n: 'now' }[e.key]) A.lens({ w: 'why', c: 'history', b: 'behavior', n: 'now' }[e.key])
+  else if (c && e.key === 'y') A.copy(cmd(c))
+  else if (c && e.key === '*') A.pin(c.id)
+})
+
+// ---------- the house lives ----------
+const SCRIPT = [
+  () => { byId('hall-motion').v = 1; const c = byId('hall-light'); c.v = 1; log(c, 'Motion in Hall, darker than 80 lx') },
+  () => { const c = byId('bath-light'); c.v = 1; log(c, 'Key 1, Bath switch') },
+  () => { byId('hall-motion').v = 0; byId('living-co2').v += 12 },
+  () => { const c = byId('hall-light'); c.v = 0; log(c, 'By itself, 15 min after the last motion') },
+  () => { const c = byId('bath-light'); c.v = 0; log(c, 'Key 1, Bath switch') },
+  () => { byId('kitchen-temp').v += 0.1; byId('living-co2').v -= 8 },
+]
+let tick = 0
+setInterval(() => {
+  now += 1
+  E.home = 1380 + Math.round(Math.random() * 260); E.grid = 380 + Math.round(Math.random() * 80); E.bat = E.home - E.grid
+  if (!S.paused) SCRIPT[tick++ % SCRIPT.length]()
+  const a = document.activeElement
+  if (down || S.ov || (a && /INPUT|SELECT/.test(a.tagName))) return
+  render()
+}, 6000)
+
+render()
+</script>
+</body>
+</html>
