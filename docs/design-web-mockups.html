@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>loxli web shell mockup</title>
-<meta name="claude:search" content="A clickable mockup of a new navigation and structure for the loxli web UI, a browser front-end for a Loxone smart home. You move between Home, House, Activity, Behavior, Energy and System, switch example lights and blinds, scrub a day timeline, and review a draft before saving. It uses example data and shows as a desktop app or a phone frame, in a dark or light theme.">
+<meta name="claude:search" content="A clickable mockup of a new navigation and structure for the loxli web UI, a browser front-end for a Loxone smart home. You move between Home, House, Activity, Energy and System to see and switch an example house, and open a separate Config section to change what it does, with a draft to review before saving. It uses example data and shows as a desktop app or a phone frame, in a dark or light theme.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -93,6 +93,17 @@ kbd { font: 600 11px var(--mono); border: 1px solid var(--edge2); border-bottom-
 .ri.on { background: var(--wash); color: var(--ink); }
 .ri.on svg { color: var(--accink); }
 .ri kbd { margin-left: auto; opacity: 0.7; }
+.rg { padding: 12px 11px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink2); }
+.ri em { font-style: normal; font-size: 11.5px; font-weight: 650; padding: 0 7px; border-radius: 99px; background: var(--warnw); color: var(--warn); margin-left: auto; }
+.ri em + kbd { margin-left: 0; }
+.ri.cfg.on { background: var(--warnw); }
+.ri.cfg.on svg, .tabs a.cfg.on { color: var(--warn); }
+.tabs a.cfg { border-left: 1px solid var(--edge); border-radius: 0; }
+.incfg .top { background: var(--warnw); border-bottom-color: var(--warn); }
+.mode { margin-left: 10px; font-size: 12px; font-weight: 600; color: var(--warn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn.cfg { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.cfgc { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.incfg .sub button[aria-selected='true'] { border-color: var(--warn); }
 .rf { margin-top: auto; padding: 10px 11px 2px; font-size: 13px; color: var(--ink2); display: flex; flex-direction: column; gap: 4px; }
 .live { display: inline-flex; align-items: center; gap: 7px; }
 .live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--acc); }
@@ -332,7 +343,8 @@ const I = {
   home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z',
   house: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   activity: 'M3 12h4l3-8 4 16 3-8h4',
-  behavior: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
+  config: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   energy: 'M13 3L5 14h6l-1 7 8-11h-6z',
   system: 'M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z',
   find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
@@ -458,8 +470,8 @@ const KEYOPTS = ['Toggles Ceiling light', 'Toggles Worktop light', 'Toggles Beds
 const AUTOS = [
   { n: 'Blinds close at sunset', sub: 'Living room, Bedroom · today at 16:12', on: 1 },
   { n: 'Bedroom blind opens at 06:30', sub: 'Monday to Friday', on: 1 },
-  { n: 'Hall light with motion', sub: 'On when darker than 80 lx, off by itself', on: 1, to: '#c-hall-light' },
-  { n: 'Path lights from sunset to 23:00', sub: 'Garden', on: 1, to: '#c-path-lights' },
+  { n: 'Hall light with motion', sub: 'On when darker than 80 lx, off by itself', on: 1, to: '#cfg-hall-light' },
+  { n: 'Path lights from sunset to 23:00', sub: 'Garden', on: 1, to: '#cfg-path-lights' },
   { n: 'All lights off when nobody is home', sub: 'After 30 min without presence', on: 1 },
   { n: 'Ventilation up when the air is stale', sub: 'CO₂ above 1000 ppm · not connected to a fan yet', on: 0 },
 ]
@@ -472,18 +484,20 @@ const MOODS = [
 const S = {
   group: 'room', filter: '', fOn: false, fBad: false, selMode: false, sel: new Set(),
   pins: ['worktop', 'living-light', 'living-blind-s', 'front-door'],
-  lens: 'now', act: 'live', actK: 'all', paused: false, beh: 'switches', sys: 'overview', per: 'today', cmp: false, hper: '24 h',
+  lens: 'now', act: 'live', actK: 'all', paused: false, beh: 'overview', sys: 'overview', per: 'today', cmp: false, hper: '24 h',
   scrub: 14 * 60 + 10, withDraft: false, swi: 0, key: 1, logq: '', loglv: 'all',
-  draft: [{ key: 'hall-light.off', title: 'Hall light turns off after 5 min', sub: 'was 15 min', to: '#c-hall-light' }],
+  draft: [{ key: 'hall-light.off', title: 'Hall light turns off after 5 min', sub: 'was 15 min', to: '#cfg-hall-light' }],
   ov: null, pq: '', pk: 0,
 }
 function route() {
   const h = location.hash.slice(1) || 'home'
   if (h.startsWith('c-')) return { p: 'control', id: h.slice(2) }
   if (h.startsWith('room-')) return { p: 'house', room: ROOMS.find((r) => slug(r) === h.slice(5)) }
-  return { p: ['home', 'house', 'activity', 'behavior', 'energy', 'system'].includes(h) ? h : 'home' }
+  if (h.startsWith('cfg-')) return { p: 'config', id: h.slice(4) }
+  return { p: ['home', 'house', 'activity', 'config', 'energy', 'system'].includes(h) ? h : 'home' }
 }
-const NAV = [['home', 'Home'], ['house', 'House'], ['activity', 'Activity'], ['behavior', 'Behavior'], ['energy', 'Energy'], ['system', 'System']]
+// reading and operating first, then the one place that changes the program
+const NAV = [['home', 'Home'], ['house', 'House'], ['activity', 'Activity'], ['energy', 'Energy'], ['system', 'System'], ['config', 'Config']]
 
 // ---------- acting ----------
 function cmd(c, what) {
@@ -586,7 +600,7 @@ function row(c, where) {
     <span class="quick">${quick(c)}</span>
   </div>`
 }
-const evRow = (e) => `<a class="ev ${e.fresh ? 'new' : ''}" href="${e.id ? `#c-${e.id}` : e.k === 'save' ? '#activity' : '#system'}" ${e.id ? 'data-lens="why"' : e.k === 'save' ? 'data-tab="act:saves"' : 'data-tab="sys:devices"'}><time class="tn">${hm(e.m)}</time><div><b style="font-weight:550">${esc(e.text)}</b><small>${esc(e.cause)}</small></div></a>`
+const evRow = (e) => `<a class="ev ${e.fresh ? 'new' : ''}" href="${e.id ? `#c-${e.id}` : e.k === 'save' ? '#config' : '#system'}" ${e.id ? 'data-lens="why"' : e.k === 'save' ? 'data-tab="beh:history"' : 'data-tab="sys:devices"'}><time class="tn">${hm(e.m)}</time><div><b style="font-weight:550">${esc(e.text)}</b><small>${esc(e.cause)}</small></div></a>`
 const kw = (w) => (w >= 1000 ? `${(w / 1000).toFixed(1)} kW` : `${Math.round(w)} W`)
 
 // ---------- pages ----------
@@ -642,9 +656,9 @@ function Control(c) {
   const pinned = S.pins.includes(c.id)
   const last = EV.find((e) => e.id === c.id)
   return `<div class="head"><div><h1>${esc(c.n)}</h1><p class="m"><a class="lk" href="#room-${slug(c.r)}">${esc(c.r)}</a> · ${CAT[c.t]}</p></div>
-    <button class="btn sm" data-a="pin" data-v="${c.id}" aria-pressed="${pinned}">${ic('star')}${pinned ? 'Pinned to Home' : 'Pin to Home'}</button></div>
-  ${sub([['now', 'Now'], ['history', 'History'], ['why', 'Why'], ['behavior', 'Behavior']], S.lens, 'lens')}
-  ${{ now: LensNow, history: LensHistory, why: LensWhy, behavior: LensBehavior }[S.lens](c, last)}`
+    <div class="tools">${sensor(c) ? '' : `<a class="btn sm cfg" href="#cfg-${c.id}">${ic('edit')}Change in Config</a>`}<button class="btn sm" data-a="pin" data-v="${c.id}" aria-pressed="${pinned}">${ic('star')}${pinned ? 'Pinned to Home' : 'Pin to Home'}</button></div></div>
+  ${sub([['now', 'Now'], ['history', 'History'], ['why', 'Why']], S.lens, 'lens')}
+  ${{ now: LensNow, history: LensHistory, why: LensWhy }[S.lens](c, last)}`
 }
 function LensNow(c, last) {
   let ctl = ''
@@ -702,16 +716,17 @@ function others(c) {
   if (risky(c)) return [['The Loxone app', 'With the visualization password'], ['The NFC Code Touch', 'Tags and codes']]
   return [['The wall switch in ' + c.r, 'A key toggles it'], ['All lights off when nobody is home', 'Automation, after 30 min'], ['The Loxone app and loxli', 'Anybody with access']]
 }
-function LensBehavior(c) {
-  if (sensor(c)) return `<section class="card"><div class="pad m">A sensor has no behavior to change. Open <button class="lk" data-a="lens" data-v="why">Why</button> to see what uses it.</div></section>`
+function ConfigControl(c) {
+  if (!c || sensor(c)) return `<section class="card"><div class="pad m">There is nothing to change here. <a class="lk" href="#config">Back to Config</a></div></section>`
   const id = `${slug(c.r).replace(/-/g, '_')}_${slug(c.n).replace(/-/g, '_')}`
   const set = lamp(c)
     ? `<div class="setting"><label for="off"><b style="font-weight:550">Turns off by itself after</b></label><select class="inp" id="off" data-i="autooff" data-v="${c.id}">${['Never', '5 min', '15 min', '30 min'].map((o) => `<option ${o === c.off ? 'selected' : ''}>${o}</option>`).join('')}</select>${c.was && c.was !== c.off ? `<span class="pill">Not saved · was ${c.was}</span>` : ''}</div>`
     : ''
   const changed = c.was && c.was !== c.off
   const tm = { Never: 0, '5 min': 300, '15 min': 900, '30 min': 1800 }[c.off] ?? 0
-  return `<section class="card"><div class="hd"><h2>What it does</h2></div>
-      ${others(c).slice(0, 2).map(([t, s]) => `<div class="ev"><div><b style="font-weight:550">${t}</b><small>${s}</small></div><span class="sp"></span><a class="lk" href="#behavior">Change</a></div>`).join('')}
+  return `<div class="head"><div><h1>${esc(c.n)}</h1><p class="m"><a class="lk" href="#config" data-tab="beh:controls">Config</a> · ${esc(c.r)} · <a class="lk" href="#c-${c.id}">See it live</a></p></div></div>
+  <section class="card"><div class="hd"><h2>What it does</h2></div>
+      ${others(c).slice(0, 2).map(([t, s], i) => `<div class="ev"><div><b style="font-weight:550">${t}</b><small>${s}</small></div><span class="sp"></span><a class="lk" href="#config" data-tab="beh:${i || c.t === 'blind' ? 'autos' : 'switches'}">Change</a></div>`).join('')}
       ${set}</section>
   <div class="split">
     <section class="card"><div class="hd"><h2>Logic</h2><span class="sp"></span><span class="s m">Page ${esc(c.r)}</span></div>
@@ -752,14 +767,14 @@ function at(t) {
     <p class="m s">${t < SUNRISE || t > SUNSET ? 'It is dark outside.' : 'It is day outside.'} ${t > now ? 'From the simulator, for the rest of today.' : 'From recorded values.'}</p>`
 }
 function Activity() {
-  const tabs = sub([['live', 'Live'], ['day', 'The day'], ['saves', 'Saves']], S.act, 'act')
+  const tabs = sub([['live', 'Live'], ['day', 'The day']], S.act, 'act')
   let body
   if (S.act === 'live') {
     const list = EV.filter((e) => S.actK === 'all' || e.k === S.actK)
     body = `<div class="tools">${[['all', 'Everything'], ['light', 'Lights'], ['blind', 'Blinds'], ['access', 'Doors'], ['save', 'Saves'], ['system', 'Devices']].map(([k, t]) => `<button class="fc" aria-pressed="${S.actK === k}" data-a="actK" data-v="${k}">${t}</button>`).join('')}<span class="sp"></span><button class="btn sm" data-a="pause">${S.paused ? 'Resume' : 'Pause'}</button></div>
       <section class="card"><div class="hd"><h2>Today</h2><span class="${S.paused ? 'm s' : 'live m s'}">${S.paused ? 'Paused' : 'Live'}</span></div>${list.map(evRow).join('') || '<p class="pad m">Nothing of this kind today.</p>'}</section>
       <p class="m s">Tap an entry to see why it happened.</p>`
-  } else if (S.act === 'day') {
+  } else {
     const rooms = Object.keys(DAY), has = S.draft.some((d) => d.key === 'hall-light.off')
     body = `<div class="tools"><span class="seg"><button aria-pressed="${!hallDraft()}" data-a="wd" data-v="0">As it is</button><button aria-pressed="${hallDraft()}" data-a="wd" data-v="1" ${has ? '' : 'disabled'}>With your changes</button></span>
         ${hallDraft() ? '<span class="pill">Hall light: on for 1 h less a day</span>' : has ? '' : '<span class="m s">Change something to compare its day here.</span>'}</div>
@@ -771,15 +786,32 @@ function Activity() {
         <div class="pad lg"><span><i style="background:var(--lamp);height:8px"></i>Light on</span><span><i style="background:var(--shade)"></i>Blind closed</span><span><i style="background:var(--ink2)"></i>Somebody there</span><span><i style="background:var(--acc)"></i>Now, ${hm(now)}</span>${hallDraft() ? '<span><i style="border:1px dashed var(--lamp);height:8px;background:none"></i>As it is now</span>' : ''}</div></section>
         <section class="card"><div class="pad stack" style="gap:8px" id="at">${at(S.scrub)}</div></section></div>
       <p class="m s">Drag over the day, or use the arrow keys. Left of the green line is recorded, right of it is simulated.</p>`
-  } else body = savesList()
-  return `<div class="head"><div><h1>Activity</h1><p class="m">What switched, what caused it, and what was saved</p></div></div>${tabs}${body}`
+  }
+  return `<div class="head"><div><h1>Activity</h1><p class="m">What switched and what caused it</p></div></div>${tabs}${body}`
 }
 const savesList = () => `<section class="card">${SAVES.map((s, i) => `<div class="ev"><time class="tn" style="width:104px">${s.when}</time><div><b style="font-weight:550">${esc(s.title)}</b><small>${esc(s.by)} · program version ${s.v}</small></div><span class="sp"></span><button class="btn sm" data-a="undo" data-v="${i}">Undo</button></div>`).join('')}</section>`
 
-function Behavior() {
-  const tabs = sub([['switches', 'Wall switches'], ['autos', 'Automations'], ['moods', 'Moods'], ['files', 'Pages and files']], S.beh, 'beh')
+function Config(id) {
+  if (id) return ConfigControl(byId(id))
+  const tabs = sub([['overview', 'Overview'], ['switches', 'Wall switches'], ['autos', 'Automations'], ['moods', 'Moods'], ['controls', 'Lights and blinds'], ['files', 'Program'], ['history', 'History']], S.beh, 'beh')
+  const n = S.draft.length
   let body
-  if (S.beh === 'switches') {
+  if (S.beh === 'overview')
+    body = `<div class="cols"><div class="stack">
+      <section class="card cfgc"><div class="hd"><h2>Your draft</h2>${n ? `<span class="pill">${n} not saved</span>` : ''}</div>
+        ${S.draft.map((d, i) => `<div class="ev"><div><b style="font-weight:550">${esc(d.title)}</b><small>${esc(d.sub)}</small></div><span class="sp"></span><button class="ib" aria-label="Take back: ${esc(d.title)}" data-a="undraft" data-v="${i}">${ic('x')}</button></div>`).join('') || '<p class="pad m">Nothing changed. The house runs the saved program.</p>'}
+        ${n ? `<div class="setting"><button class="btn" data-a="seeday">See what it does over a day</button><span class="sp"></span><button class="btn pri" data-a="save">Save to the Miniserver</button></div>` : ''}</section>
+      <div class="tiles">${[['switches', 'Wall switches', `${SWITCHES.length} switches, ${SWITCHES.length * 4} keys`], ['autos', 'Automations', `${AUTOS.filter((a) => a.on).length} of ${AUTOS.length} on`], ['moods', 'Moods', `${MOODS.length} in Living room`], ['controls', 'Lights and blinds', `${C.filter((c) => !sensor(c)).length} with settings`], ['files', 'Program', `${LINT.length} things look wrong`], ['history', 'History', `${SAVES.length} saves`]].map(([k, t, s]) => `<button class="tile" data-a="beh" data-v="${k}"><b>${t}</b><span class="m s">${s}</span></button>`).join('')}</div>
+    </div><div class="stack">
+      <section class="card"><div class="hd"><h2>On the Miniserver</h2></div><div class="pad stack" style="gap:8px">
+        <p><b style="font-weight:550">Program version ${SAVES[0].v}</b><br><span class="m s">Saved ${SAVES[0].when.toLowerCase()}</span></p>
+        <p><span class="pill ok">In step</span> <span class="m s">Nothing changed in Loxone Config or the Loxone app since.</span></p>
+        <p class="m s">loxli checks this again before every save and never overwrites what somebody else changed.</p></div></section>
+      <section class="card"><div class="pad stack" style="gap:8px"><b>How Config works</b>
+        <p class="m s">Changes collect in a draft. Nothing reaches the house until you save. A save restarts the program, which takes about 20 seconds, and every save can be undone.</p>
+        <p class="m s">The assistant writes into the same draft.</p></div></section>
+    </div></div>`
+  else if (S.beh === 'switches') {
     const s = SWITCHES[S.swi], k = S.key - 1
     body = `<div class="tools">${SWITCHES.map((x, i) => `<button class="fc" aria-pressed="${i === S.swi}" data-a="swi" data-v="${i}">${x.n}</button>`).join('')}<span class="sp"></span><button class="btn sm" data-a="note" data-v="Press a key on the wall. loxli finds it from what it switched.">Find a key by pressing it</button></div>
       <section class="card"><div class="swrow"><div class="face" role="group" aria-label="${s.n}">${s.keys.map((_, i) => `<button aria-pressed="${i === k}" aria-label="Key ${i + 1}" data-a="key" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>
@@ -788,14 +820,19 @@ function Behavior() {
           ${s.keys[k] !== s.was[k] ? `<span class="pill" style="align-self:flex-start">Not saved · was: ${s.was[k]}</span>` : ''}
           <div class="stack" style="gap:4px">${s.keys.map((d, i) => `<div class="s ${i === k ? '' : 'm'}"><span class="tn">${i + 1}</span> · ${d}</div>`).join('')}</div></div></div></section>`
   } else if (S.beh === 'autos')
-    body = `<section class="card">${AUTOS.map((a, i) => `<div class="row"><${a.to ? `a href="${a.to}" data-lens="behavior"` : 'div'} class="rmain"><span class="rn"><b>${a.n}</b><small>${a.sub}</small></span></${a.to ? 'a' : 'div'}>${a.on !== a.was ? '<span class="pill">Not saved</span>' : ''}<button class="sw" role="switch" aria-checked="${!!a.on}" aria-label="${a.n}" data-a="auto" data-v="${i}"></button></div>`).join('')}</section>
+    body = `<section class="card">${AUTOS.map((a, i) => `<div class="row"><${a.to ? `a href="${a.to}"` : 'div'} class="rmain"><span class="rn"><b>${a.n}</b><small>${a.sub}</small></span></${a.to ? 'a' : 'div'}>${a.on !== a.was ? '<span class="pill">Not saved</span>' : ''}<button class="sw" role="switch" aria-checked="${!!a.on}" aria-label="${a.n}" data-a="auto" data-v="${i}"></button></div>`).join('')}</section>
       <button class="btn" style="align-self:flex-start" data-a="note" data-v="Describe it in your own words. The assistant builds it into the draft.">Add an automation</button>`
   else if (S.beh === 'moods')
     body = `<p class="m">Living room · tap Try to see a mood on the real lamps. They go back by themselves.</p><div class="tiles">${MOODS.map(([n, cols]) => `<div class="tile"><b>${n}</b><div style="display:flex;gap:6px">${cols.map((c) => `<i class="swatch" style="background:${c}"></i>`).join('')}</div><div class="tools"><button class="btn sm" data-a="mood" data-v="living-light:${n}">Try</button><button class="btn sm" data-a="note" data-v="The mood editor stays as it is today.">Edit</button></div></div>`).join('')}</div>`
+  else if (S.beh === 'controls')
+    body = `<p class="m">Settings of lights, blinds and doors. To switch one, open it in House.</p><section class="card">${C.filter((c) => !sensor(c)).map((c) => `<a class="row" href="#cfg-${c.id}"><span class="rmain"><span class="rn"><b>${esc(c.n)}</b><small>${esc(c.r)}${lamp(c) ? ` · turns off by itself: ${c.off === 'Never' ? 'never' : 'after ' + c.off}` : ''}</small></span></span>${c.was && c.was !== c.off ? '<span class="pill">Not saved</span>' : ''}${ic('go')}</a>`).join('')}</section>`
+  else if (S.beh === 'history')
+    body = `<p class="m">Every save is a version of the program. Undo puts the version before it into your draft.</p>${savesList()}`
   else
-    body = `<div class="split"><section class="card"><div class="hd"><h2>Pages of Loxone Config</h2></div>${['Kitchen', 'Living room', 'Bedroom', 'Hall', 'Heating', 'Energy'].map((p, i) => `<button class="row" style="width:100%" data-a="note" data-v="Opens the Logic view of this page, as today."><span class="rmain"><span class="rn"><b>${p}</b><small>${[14, 22, 9, 7, 31, 12][i]} blocks</small></span></span>${p === 'Hall' && S.draft.some((d) => d.key.startsWith('hall')) ? '<span class="pill">Changed</span>' : ''}${ic('go')}</button>`).join('')}</section>
+    body = `<section class="card"><div class="hd"><h2>What looks wrong in the program</h2><span class="pill">${LINT.length}</span></div>${LINT.map(([t, s]) => `<button class="att" style="width:100%" data-a="note" data-v="Opens the block in the Logic view, as today."><span class="rn" style="flex:1"><b>${t}</b><small>${s}</small></span>${ic('go')}</button>`).join('')}</section>
+    <div class="split"><section class="card"><div class="hd"><h2>Pages of Loxone Config</h2></div>${['Kitchen', 'Living room', 'Bedroom', 'Hall', 'Heating', 'Energy'].map((p, i) => `<button class="row" style="width:100%" data-a="note" data-v="Opens the Logic view of this page, as today."><span class="rmain"><span class="rn"><b>${p}</b><small>${[14, 22, 9, 7, 31, 12][i]} blocks</small></span></span>${p === 'Hall' && S.draft.some((d) => d.key.startsWith('hall')) ? '<span class="pill">Changed</span>' : ''}${ic('go')}</button>`).join('')}</section>
       <section class="card"><div class="hd"><h2>Source files</h2></div>${['logic/kitchen.loxl', 'logic/living-room.loxl', 'logic/bedroom.loxl', 'logic/hall.loxl', 'logic/heating.loxl', 'moods/living-room.loxl'].map((f) => `<button class="row" style="width:100%" data-a="note" data-v="Opens the Source editor on this file, as today."><span class="rmain"><span class="rn"><b class="mono">${f}</b></span></span>${f.includes('hall') && S.draft.some((d) => d.key.startsWith('hall')) ? '<span class="pill">Changed</span>' : ''}${ic('go')}</button>`).join('')}</section></div>`
-  return `<div class="head"><div><h1>Behavior</h1><p class="m">What the house does: by a key, by the clock, by itself</p></div></div>${tabs}${body}`
+  return `<div class="head"><div><h1>Config</h1><p class="m">Change what the house does. Everything else in loxli only reads and switches.</p></div></div>${tabs}${body}`
 }
 
 const pvAt = (m) => (m > SUNRISE && m < SUNSET ? 2800 * Math.sin((Math.PI * (m - SUNRISE)) / (SUNSET - SUNRISE)) ** 1.3 : 0)
@@ -834,13 +871,13 @@ function Energy() {
 }
 
 function System() {
-  const tabs = sub([['overview', 'Overview'], ['devices', 'Devices'], ['bus', 'Bus and network'], ['log', 'Log'], ['program', 'Program'], ['history', 'History']], S.sys, 'sys')
+  const tabs = sub([['overview', 'Overview'], ['devices', 'Devices'], ['bus', 'Bus and network'], ['log', 'Log']], S.sys, 'sys')
   const sp = (seed, end) => { const v = series(seed, 32, end, 8), lo = Math.min(...v) - 3, hi = Math.max(...v) + 3, d = path(v, lo, hi, 64, 24); return `<svg class="spark" style="width:100%" viewBox="0 0 64 24" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${d}L64 24L0 24Z"/><path class="l" d="${d}"/></svg>` }
   let body
   if (S.sys === 'overview')
     body = `<div class="tiles">
         <div class="tile st"><span class="m s">Miniserver</span><b>Firmware 16.1.11.6</b><span class="s m">Up for 23 days</span></div>
-        <div class="tile st"><span class="m s">Program</span><b>Version 273</b><span class="s m">Saved today at 17:05</span></div>
+        <a class="tile st" href="#config"><span class="m s">Program</span><b>Version ${SAVES[0].v}</b><span class="s m">Saved ${SAVES[0].when.toLowerCase()} · open Config</span></a>
         <div class="tile st"><span class="m s">CPU</span><span class="big tn">12 %</span>${sp(3, 12)}</div>
         <div class="tile st"><span class="m s">Memory</span><span class="big tn">41 %</span>${sp(8, 41)}</div>
         <div class="tile st"><span class="m s">SD card</span><b>No errors</b><span class="s m">Tested at 19:20</span></div>
@@ -858,9 +895,7 @@ function System() {
     const q = S.logq.toLowerCase(), list = LOG.filter(([, lv, t]) => (S.loglv === 'all' || lv === S.loglv || (S.loglv === 'warn' && lv === 'err')) && (!q || t.toLowerCase().includes(q)))
     body = `<div class="tools"><input class="inp" id="logq" style="flex:1;min-width:160px" placeholder="Find lines" aria-label="Find lines in the log" value="${esc(S.logq)}" data-i="logq">${[['all', 'Everything'], ['warn', 'Warnings and errors'], ['err', 'Errors']].map(([k, t]) => `<button class="fc" aria-pressed="${S.loglv === k}" data-a="loglv" data-v="${k}">${t}</button>`).join('')}</div>
       <section class="card">${list.map(([t, lv, text, n]) => `<div class="logl"><span class="m">${t}</span><span class="lv ${lv}">${lv === 'err' ? 'error' : lv}</span><span>${esc(text)}</span>${n > 1 ? `<span class="x">${n} times</span>` : ''}</div>`).join('') || '<p class="pad m">No line matches.</p>'}</section>`
-  } else if (S.sys === 'program')
-    body = `<section class="card"><div class="hd"><h2>What looks wrong in the program</h2><span class="pill">${LINT.length}</span></div>${LINT.map(([t, s]) => `<button class="att" style="width:100%" data-a="note" data-v="Opens the block in the Logic view, as today."><span class="rn" style="flex:1"><b>${t}</b><small>${s}</small></span>${ic('go')}</button>`).join('')}</section>`
-  else body = savesList()
+  }
   return `<div class="head"><div><h1>System</h1><p class="m">Is the Miniserver healthy, and everything connected to it</p></div></div>${tabs}${body}`
 }
 
@@ -872,18 +907,20 @@ function render() {
   const act = document.activeElement, fid = act && act.id && $('#page').contains(act) ? act.id : null, caret = fid && act.selectionStart
   $('#rail').innerHTML = `<a class="logo" href="#home"><span>loxli</span></a>
     <button class="find" data-a="pal">${ic('find')}<span>Find or do</span><span class="sp"></span><kbd>Ctrl K</kbd></button>
-    ${NAV.map(([k, t], i) => `<a class="ri ${k === cur ? 'on' : ''}" href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(k)}<span>${t}</span><kbd>${i + 1}</kbd></a>`).join('')}
+    <span class="rg">See and switch</span>
+    ${NAV.map(([k, t], i) => `${k === 'config' ? '<span class="rg">Change the program</span>' : ''}<a class="ri ${k === cur ? 'on' : ''} ${k === 'config' ? 'cfg' : ''}" href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(k)}<span>${t}</span>${k === 'config' && S.draft.length ? `<em>${S.draft.length}</em>` : ''}<kbd>${i + 1}</kbd></a>`).join('')}
     <div class="rf"><span class="live">Live · ${hm(now)}</span><span>At home</span></div>`
-  $('#top').innerHTML = `${r.p === 'control' || r.room ? `<button class="ib" aria-label="Back" data-a="back">${ic('back')}</button>` : ''}
-    <span class="t">${c ? esc(c.n) : r.room ?? NAV.find(([k]) => k === cur)[1]}</span><span class="sp"></span>
+  $('#dev').classList.toggle('incfg', r.p === 'config')
+  $('#top').innerHTML = `${r.p === 'control' || r.room || r.id ? `<button class="ib" aria-label="Back" data-a="back">${ic('back')}</button>` : ''}
+    <span class="t">${c ? esc(c.n) : r.room ?? NAV.find(([k]) => k === cur)[1]}</span>${r.p === 'config' ? '<span class="mode">Editing the draft, not the house</span>' : ''}<span class="sp"></span>
     <span class="live s m onphone" style="margin-right:6px">${hm(now)}</span>
     <button class="ib onphone" aria-label="Find or do" data-a="pal">${ic('find')}</button>
     <button class="ib" aria-label="Assistant" data-a="note" data-v="The assistant opens here, as today. It knows what you are looking at.">${ic('chat')}</button>`
-  $('#page').innerHTML = { home: Home, house: () => House(r.room), control: () => Control(c), activity: Activity, behavior: Behavior, energy: Energy, system: System }[r.p]()
+  $('#page').innerHTML = { home: Home, house: () => House(r.room), control: () => Control(c), activity: Activity, config: () => Config(r.id), energy: Energy, system: System }[r.p]()
   EV.forEach((e) => (e.fresh = false))
   const n = S.draft.length
-  $('#draft').innerHTML = n ? `<div class="draft"><i class="dotw"></i><span><b>${n} ${n === 1 ? 'change' : 'changes'} not saved</b></span><span class="sp"></span><button class="btn sm" data-a="review">Review</button><button class="btn sm pri" data-a="save">Save</button></div>` : ''
-  $('#tabs').innerHTML = NAV.filter(([k]) => k !== 'energy').map(([k, t]) => `<a class="${k === cur ? 'on' : ''}" href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(k)}${t}</a>`).join('')
+  $('#draft').innerHTML = n ? `<div class="draft"><i class="dotw"></i><span><b>Config: ${n} ${n === 1 ? 'change' : 'changes'} not saved</b></span><span class="sp"></span><button class="btn sm" data-a="review">Review</button><button class="btn sm pri" data-a="save">Save</button></div>` : ''
+  $('#tabs').innerHTML = NAV.filter(([k]) => k !== 'energy').map(([k, t]) => `<a class="${k === cur ? 'on' : ''} ${k === 'config' ? 'cfg' : ''}" href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(k)}${t}</a>`).join('')
   if (location.hash !== lastHash) { $('#page').scrollTop = 0; lastHash = location.hash }
   if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); if (caret != null && el.setSelectionRange && el.type === 'text') el.setSelectionRange(caret, caret) } }
 }
@@ -924,7 +961,7 @@ function renderOv() {
       <div class="tools"><button class="btn" data-a="seeday">See what it does over a day</button><span class="sp"></span><button class="btn" data-a="close-ov">Close</button><button class="btn pri" data-a="save" ${S.draft.length ? '' : 'disabled'}>Save</button></div></div></div>`
   else
     inner = `<div class="dlg" role="dialog" aria-label="Keys"><div class="pad"><h1 style="font-size:20px">Keys</h1><p class="m s">The same as in <span class="mono">loxli tui</span>, where a browser allows it.</p>
-      <div class="keys">${[['1 to 6', 'Home, House, Activity, Behavior, Energy, System'], ['Ctrl K or :', 'Find something, or do something'], ['/', 'Filter the list on House'], ['Space', 'On a control: switch it'], ['w', 'On a control: why is it like this'], ['c', 'On a control: its history'], ['b', 'On a control: its behavior'], ['y', 'On a control: copy the loxli command'], ['*', 'On a control: pin it to Home'], ['Esc', 'One step back'], ['?', 'This list']].map(([k, t]) => `<span><kbd>${k}</kbd></span><span>${t}</span>`).join('')}</div>
+      <div class="keys">${[['1 to 6', 'Home, House, Activity, Energy, System, Config'], ['Ctrl K or :', 'Find something, or do something'], ['/', 'Filter the list on House'], ['Space', 'On a control: switch it'], ['w', 'On a control: why is it like this'], ['c', 'On a control: its history'], ['e', 'On a control: change it in Config'], ['y', 'On a control: copy the loxli command'], ['*', 'On a control: pin it to Home'], ['Esc', 'One step back'], ['?', 'This list']].map(([k, t]) => `<span><kbd>${k}</kbd></span><span>${t}</span>`).join('')}</div>
       <div class="tools" style="justify-content:flex-end"><button class="btn" data-a="close-ov">Close</button></div></div></div>`
   $('#ov').innerHTML = `<div class="ov" data-a="close-ov">${inner}</div>`
   const f = $('#pq') || $('#ok') || $('#ov button')
@@ -965,7 +1002,7 @@ const A = {
   pause: () => { S.paused = !S.paused; render() },
   wd: (v) => { S.withDraft = v === '1'; render() },
   swi: (v) => { S.swi = +v; S.key = 1; render() }, key: (v) => { S.key = +v; render() },
-  auto: (v) => { const a = AUTOS[+v]; a.on = a.on ? 0 : 1; setDraft(`auto.${v}`, `${a.n}: ${a.on ? 'on' : 'off'}`, a.on ? 'was off' : 'was on', '#behavior', a.on === a.was); render() },
+  auto: (v) => { const a = AUTOS[+v]; a.on = a.on ? 0 : 1; setDraft(`auto.${v}`, `${a.n}: ${a.on ? 'on' : 'off'}`, a.on ? 'was off' : 'was on', '#config', a.on === a.was); render() },
   review: () => { S.ov = { type: 'review' }; renderOv() },
   undraft: (v) => {
     const d = S.draft[+v]
@@ -983,8 +1020,8 @@ const IN = {
   cmp: (_, el) => { S.cmp = el.checked; render() },
   pq: (v) => { S.pq = v; S.pk = 0; const res = palette(v); $('#pres').innerHTML = res.map((r, i) => `<button class="pr ${i === 0 ? 'pk' : ''}" data-a="prun" data-v="${i}">${ic(r.icon)}<span><b style="font-weight:550">${esc(r.title)}</b><small>${esc(r.sub)}</small></span>${r.doit ? '<span class="pill ok do">Do</span>' : ''}</button>`).join('') },
   scrub: (v) => { S.scrub = +v; const c = $('#cur'); c.style.left = `${(v / 1440) * 100}%`; c.dataset.t = hm(+v); $('#at').innerHTML = at(+v) },
-  autooff: (v, el) => { const c = byId(el.dataset.v); c.was ??= c.off; c.off = v; setDraft(`${c.id}.off`, `${c.n} turns off ${v === 'Never' ? 'only by hand' : 'after ' + v}`, `was ${c.was === 'Never' ? 'never by itself' : c.was}`, `#c-${c.id}`, v === c.was); render() },
-  keydoes: (v) => { const s = SWITCHES[S.swi], k = S.key - 1; s.keys[k] = v; setDraft(`key.${S.swi}.${k}`, `${s.n}, key ${k + 1}: ${v}`, `was: ${s.was[k]}`, '#behavior', v === s.was[k]); render() },
+  autooff: (v, el) => { const c = byId(el.dataset.v); c.was ??= c.off; c.off = v; setDraft(`${c.id}.off`, `${c.n} turns off ${v === 'Never' ? 'only by hand' : 'after ' + v}`, `was ${c.was === 'Never' ? 'never by itself' : c.was}`, `#cfg-${c.id}`, v === c.was); render() },
+  keydoes: (v) => { const s = SWITCHES[S.swi], k = S.key - 1; s.keys[k] = v; setDraft(`key.${S.swi}.${k}`, `${s.n}, key ${k + 1}: ${v}`, `was: ${s.was[k]}`, '#config', v === s.was[k]); render() },
 }
 let down = false
 addEventListener('pointerdown', () => (down = true)); addEventListener('pointerup', () => (down = false)); addEventListener('pointercancel', () => (down = false))
@@ -1015,7 +1052,7 @@ addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.pk = (S.pk + (e.key === 'ArrowDown' ? 1 : -1) + res.length) % res.length; document.querySelectorAll('.pr').forEach((el, i) => el.classList.toggle('pk', i === S.pk)); document.querySelector('.pr.pk')?.scrollIntoView({ block: 'nearest' }) }
     if (e.key === 'Enter') { e.preventDefault(); A.prun(S.pk) }
   }
-  if (e.key === 'Escape') { if (S.ov) return closeOv(); if (document.activeElement?.id === 'flt' && S.filter) { S.filter = ''; return render() } document.activeElement?.blur(); if (route().p === 'control' || route().room) A.back(); return }
+  if (e.key === 'Escape') { if (S.ov) return closeOv(); if (document.activeElement?.id === 'flt' && S.filter) { S.filter = ''; return render() } document.activeElement?.blur(); if (route().p === 'control' || route().room || route().id) A.back(); return }
   if (S.ov || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return
   const r = route(), c = r.p === 'control' && byId(r.id)
   if (/^[1-6]$/.test(e.key)) location.hash = NAV[e.key - 1][0]
@@ -1023,7 +1060,8 @@ addEventListener('keydown', (e) => {
   else if (e.key === ':') { e.preventDefault(); A.pal() }
   else if (e.key === '/') { e.preventDefault(); if (r.p === 'house') $('#flt').focus(); else A.pal() }
   else if (c && e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') { e.preventDefault(); if (!sensor(c)) act(c.id, c.t === 'blind' ? (c.v ? 'open' : 'close') : 'toggle') }
-  else if (c && { w: 'why', c: 'history', b: 'behavior', n: 'now' }[e.key]) A.lens({ w: 'why', c: 'history', b: 'behavior', n: 'now' }[e.key])
+  else if (c && { w: 'why', c: 'history', n: 'now' }[e.key]) A.lens({ w: 'why', c: 'history', n: 'now' }[e.key])
+  else if (c && e.key === 'e' && !sensor(c)) location.hash = `cfg-${c.id}`
   else if (c && e.key === 'y') A.copy(cmd(c))
   else if (c && e.key === '*') A.pin(c.id)
 })
