@@ -4,119 +4,49 @@ layout: default
 nav_order: 1
 ---
 
-<div class="hero">
-  <div class="hero-badges">
-    <span class="hero-badge">Single binary</span>
-    <span class="hero-badge">No cloud</span>
-    <span class="hero-badge">MCP server</span>
-    <span class="hero-badge">One binary</span>
-  </div>
+# loxli
 
-  <h1 class="hero-title"><span class="hero-prompt">❯</span>loxli</h1>
-  <p class="hero-tagline">
-    Fast, scriptable CLI for the Loxone Miniserver.<br>
-    Control, monitor and version your smart home from the terminal.
-  </p>
+loxli is an independent, open-source tool for an existing Loxone installation. Use it to control lights and blinds, read live values, and trace the logic behind a control. Run it from a script, open the terminal dashboard, or use the web interface.
 
-  <div class="hero-buttons">
-    <a href="{{ site.baseurl }}/getting-started" class="btn-hero btn-hero-primary">Get Started</a>
-    <a href="{{ site.baseurl }}/commands/" class="btn-hero btn-hero-secondary">Command Reference</a>
-    <a href="https://github.com/discostu105/loxli" class="btn-hero btn-hero-secondary">GitHub</a>
-  </div>
+[Try the web demo](https://loxli-demo.onrender.com/){: .btn .btn-primary }
+[Try the terminal demo](https://loxli-demo.onrender.com/tui/){: .btn }
+[Install and connect]({{ '/getting-started.html' | relative_url }}){: .btn }
 
-  <figure class="hero-shot">
-    <img src="{{ site.baseurl }}/media/lox-tui-demo.gif" alt="loxli tui: rooms, live events and energy flow of a demo house" width="1280" height="720" loading="lazy">
-  </figure>
-</div>
+Both demos run loxli with a simulated house. They don't connect to your Miniserver or require Loxone credentials. The web demo is read-only. The terminal demo works best with a keyboard. The demo server may take a moment to start after being idle.
 
-<div class="features">
-  <div class="feature-card">
-    <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg></span>
-    <div class="feature-title">Script your home</div>
-    <div class="feature-desc">Use Bash, Python or cron. Chain commands with pipes and exit codes like any Unix CLI.</div>
-  </div>
-  <div class="feature-card">
-    <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></span>
-    <div class="feature-title">For AI agents</div>
-    <div class="feature-desc">JSON output, schema discovery, fuzzy matching, dry-run mode, structured errors, and an MCP server (<code>loxli mcp</code>).</div>
-  </div>
-  <div class="feature-card">
-    <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span>
-    <div class="feature-title">Terminal UI</div>
-    <div class="feature-desc"><code>loxli tui</code>: rooms, live events, energy flow, system health and the wiring behind every control.</div>
-  </div>
-  <div class="feature-card">
-    <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/></svg></span>
-    <div class="feature-title">Config as code</div>
-    <div class="feature-desc">Write logic as <code>.loxl</code> text, review it in a pull request, deploy it verified with <code>loxli config push</code>.</div>
-  </div>
-  <div class="feature-card">
-    <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg></span>
-    <div class="feature-title">Real-time streaming</div>
-    <div class="feature-desc">WebSocket state streaming with NDJSON output. Filter by room, type, or specific controls.</div>
-  </div>
-  <div class="feature-card">
-    <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
-    <div class="feature-title">OpenTelemetry</div>
-    <div class="feature-desc">Push metrics, logs, and traces to Dynatrace, Datadog, Grafana Cloud, or any OTLP backend.</div>
-  </div>
-  <div class="feature-card">
-    <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></span>
-    <div class="feature-title">Config versioning</div>
-    <div class="feature-desc">GitOps for your Miniserver: every config change as a git commit with a logic diff.</div>
-  </div>
-  <div class="feature-card">
-    <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></span>
-    <div class="feature-title">Multi-context</div>
-    <div class="feature-desc">Several Miniservers as named contexts. Switch with <code>loxli ctx use</code> or per command with <code>--ctx</code>.</div>
-  </div>
-  <div class="feature-card">
-    <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg></span>
-    <div class="feature-title">Fast</div>
-    <div class="feature-desc">About 80 ms per command once the structure is cached. One static Rust binary.</div>
-  </div>
-</div>
+## Where loxli fits
 
----
+loxli runs on your computer or a server you manage and connects directly to your Miniserver. For a real installation you need network access and a Loxone account with the appropriate permissions. Your Miniserver still runs the house logic.
 
-<div class="section-label">Quick start</div>
+loxli isn't an official Loxone product, a cloud service, or a replacement for the Miniserver. It complements the Loxone app and Loxone Config with scripting, diagnostics, and a Git workflow for selected logic. It doesn't replace Loxone Config for setting up the whole installation.
 
-## See it in action
+Not every installation has been tested. Start with read-only commands and back up your configuration before making changes.
 
-<div class="terminal">
-  <div class="terminal-header">
-    <span class="terminal-dot terminal-dot-red"></span>
-    <span class="terminal-dot terminal-dot-yellow"></span>
-    <span class="terminal-dot terminal-dot-green"></span>
-    <span class="terminal-title">Terminal</span>
-  </div>
-  <div class="terminal-body">
-<pre><code><span class="terminal-comment"># Discover your controls</span>
-<span class="terminal-prompt">$</span> loxli ls --type LightControllerV2 -o json | jq '.[].name'
+## What you can do
 
-<span class="terminal-comment"># Control devices</span>
-<span class="terminal-prompt">$</span> loxli on "Licht Wohnzimmer"
-<span class="terminal-prompt">$</span> loxli blind "Beschattung Süd" pos 50
-<span class="terminal-prompt">$</span> loxli thermostat "Heizung" temp 22.5
+| Task | Where to start |
+|:---|:---|
+| Find controls by name, read their state, and operate lights, blinds, or heating from a script. | [Command reference]({{ '/commands/' | relative_url }}) |
+| Browse rooms, watch live events and energy flow, or see what drives a control. | [Terminal UI]({{ '/guides/tui.html' | relative_url }}) |
+| Inspect rooms, events, and the logic behind a control in a browser. | [Web UI]({{ '/guides/web.html' | relative_url }}) |
+| Save Miniserver configuration to Git and see what changed. | [Config versioning]({{ '/guides/config-versioning.html' | relative_url }}) |
+| Write selected logic as `.loxl` text and review it before deployment. | [Config as code]({{ '/guides/config-as-code.html' | relative_url }}) |
+| Use JSON output in scripts, connect an MCP client, or export telemetry. | [AI agent integration]({{ '/guides/ai-agents.html' | relative_url }}) · [OpenTelemetry]({{ '/guides/opentelemetry.html' | relative_url }}) |
 
-<span class="terminal-comment"># Conditional automation</span>
-<span class="terminal-prompt">$</span> loxli if "Temperatur" gt 28 && loxli blind "Beschattung Süd" pos 70
+### Switching a light is not changing a rule
 
-<span class="terminal-comment"># Real-time monitoring</span>
-<span class="terminal-prompt">$</span> loxli stream --room "Kitchen" -o json
+A command to turn on a light asks the Miniserver to switch it once. Changing when that light responds to movement means editing the configuration. You can review the change first. The Miniserver only runs the new rule after it loads the updated configuration.
 
-<span class="terminal-comment"># GitOps config backup, and why a light is on</span>
-<span class="terminal-prompt">$</span> loxli config pull
-<span class="terminal-prompt">$</span> loxli config wiring "Licht Wohnzimmer" --trace up</code></pre>
-  </div>
-</div>
+[How the components fit together]({{ '/architecture.html' | relative_url }}) explains what runs in loxli and what runs on the Miniserver.
 
----
+## First commands
 
-<div class="section-label">More</div>
+After [installing and connecting]({{ '/getting-started.html' | relative_url }}), try these read-only commands:
 
-## Install and reference
+```sh
+loxli status
+loxli ls
+loxli energy flow
+```
 
-Install steps are in [Getting started](getting-started). The control types `loxli` supports, with their commands, are in
-the [README](https://github.com/discostu105/loxli#controlling-the-home), and every command and flag is in
-[COMMANDS.md](https://github.com/discostu105/loxli/blob/main/COMMANDS.md).
+With no Miniserver, run `loxli tui --demo` locally or use either browser demo above.
