@@ -13,3 +13,12 @@ curl -fsS "$url/api/house" | grep -q '"controls"'
 curl -fsS "$url/" >/dev/null
 curl -fsS "$url/tui/" >/dev/null
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$url/api/save")" = 405
+curl -fsS "$url/source" >/dev/null
+for endpoint in files language/check; do
+    curl -fsS -H "Origin: $url" -H 'Sec-Fetch-Site: same-origin' \
+        -H 'Content-Type: application/json' -d '{}' "$url/api/$endpoint" > /tmp/response.json
+    grep -q '"revision"' /tmp/response.json
+done
+grep -q '"problems"' /tmp/response.json
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$url/api/language/rename")" = 405
+test "$(curl -s -o /dev/null -w '%{http_code}' -X PUT "$url/api/edit")" = 405
