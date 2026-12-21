@@ -35,8 +35,9 @@ const SETTINGS: &str = "/sys/config.xml";
 
 /// Left out unless `--all` is given: large, and part of the firmware by name
 /// and size (Gen 2, firmware 17.3.12.11). Small files that may be replaceable
-/// too are kept, as is everything unknown.
-const REPLACEABLE: [(&str, Reason); 7] = [
+/// too are kept, as is everything unknown. The key of the remote connection is
+/// one the Miniserver never sends (`550 … Permission denied`).
+const REPLACEABLE: [(&str, Reason); 8] = [
     ("/temp", Reason::Temporary),
     ("/update", Reason::Firmware),
     // the web interface once more, packed
@@ -45,6 +46,7 @@ const REPLACEABLE: [(&str, Reason); 7] = [
     ("/sys/IconLibrary.zip", Reason::Firmware),
     ("/sys/licenses.txt", Reason::Firmware),
     ("/sys/licenses-mscompact.txt", Reason::Firmware),
+    ("/sys/remoteconnect/sshconnectkeyRc", Reason::Protected),
 ];
 
 /// Directories in /web that may show the directory of the same name in `/`.
@@ -63,6 +65,7 @@ pub(crate) enum Reason {
     Excluded,
     Duplicate,
     Special,
+    Protected,
 }
 
 impl Reason {
@@ -73,6 +76,7 @@ impl Reason {
             Reason::Excluded => "excluded",
             Reason::Duplicate => "second copy of the same files",
             Reason::Special => "not a regular file",
+            Reason::Protected => "the Miniserver does not send it",
         }
     }
 }

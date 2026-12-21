@@ -243,6 +243,7 @@ fn large_parts_of_the_firmware_in_sys_stay_out_and_the_rest_is_kept() {
         .with("/sys/IconLibrary.zip", b"icons")
         .with("/sys/licenses.txt", b"licences")
         .with("/sys/licenses-mscompact.txt", b"licences")
+        .with("/sys/remoteconnect/sshconnectkeyRc", b"never sent")
         .with("/sys/sys_backup.zip", b"no language")
         .with("/sys/tokens.xml", b"tokens")
         .with("/sys/addons.json", b"small, may be replaceable")
@@ -263,7 +264,7 @@ fn large_parts_of_the_firmware_in_sys_stay_out_and_the_rest_is_kept() {
             "/sys/tokens.xml",
         ]
     );
-    assert_eq!(plan.left_out.len(), 9);
+    assert_eq!(plan.left_out.len(), 10);
     assert_eq!(plan_with(&mut fake, true, &[]).unwrap().left_out, []);
 }
 

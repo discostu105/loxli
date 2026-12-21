@@ -473,7 +473,7 @@ fn refusal(e: FtpError) -> Result<String, FtpError> {
 
 /// A line of an FTP listing, `-rw-r--r-- 1 0 0 1111 Jan 01 00:00 name`.
 /// `None` for lines that name no entry: `total 12`, `.` and `..`. An error
-/// quotes the line: the exact format of a real Miniserver is not confirmed.
+/// quotes the line. A Gen 2 with firmware 17.3 sends only lines like this one.
 fn parse_list_line(line: &str) -> Result<Option<RemoteEntry>> {
     let cannot_read = || format!("Cannot read the line '{}'", line.escape_debug());
     let mut rest = line.trim_start();

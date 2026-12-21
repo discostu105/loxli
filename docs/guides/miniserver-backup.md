@@ -39,7 +39,8 @@ loxli backup create --save-as ~/backups/   # the same name in another directory
 loxli backup verify miniserver-504F94AABBCC-20261201-020304.zip
 ```
 
-- It only reads. It uses one FTP connection and reads one file after the other.
+- It only reads. It uses one FTP connection and reads one file after the other. A Gen 2 with 1,400 files (150 MB)
+  takes about half a minute.
 - It needs an administrator. FTP sends the password in plain text, so run it in the same LAN.
 - The ZIP holds password hashes, tokens and keys. Only your user can read it. It is not encrypted, so encrypt it before
   you copy it to a cloud storage or a repository.
@@ -51,8 +52,9 @@ These stay out:
 - The web interface: `/web` and `/updateweb`.
 - In `/sys`: the languages (`sys_DEU.zip` and so on), `IconLibrary.zip`, `licenses.txt` and `licenses-mscompact.txt`.
 - Temporary files: `/temp`.
+- `/sys/remoteconnect/sshconnectkeyRc`, a key the Miniserver never sends.
 
-By their names and sizes, all but the temporary files are parts of the firmware. Nobody has tested that a firmware
+By their names and sizes, all but the last two are parts of the firmware. Nobody has tested that a firmware
 install brings each of them back. `--all` reads everything. It takes `/web/stats` and `/web/data` only if they differ
 from `/stats` and `/data`.
 
