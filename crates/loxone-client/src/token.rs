@@ -182,17 +182,45 @@ impl UserSalt {
             alg: HashAlg::from_loxone(v.get("hashAlg").and_then(|a| a.as_str())),
         })
     }
+
+    /// `UPPER(alg(password + ":" + salt))`, the form in which the Miniserver
+    /// keeps a password. The salt is used as the raw hex string (not hex-decoded).
+    fn password_hash(&self, password: &str) -> String {
+        self.alg
+            .digest_upper_hex(format!("{}:{}", password, self.salt).as_bytes())
+    }
 }
 
 /// Credential hash for `gettoken`:
 /// `HMAC-alg(key, user + ":" + UPPER(alg(password + ":" + salt)))`, hex.
-/// The salt is used as the raw hex string (not hex-decoded).
 fn credential_hash(user: &str, pass: &str, s: &UserSalt) -> String {
-    let pw_hash = s
-        .alg
-        .digest_upper_hex(format!("{}:{}", pass, s.salt).as_bytes());
+    let pw_hash = s.password_hash(pass);
     s.alg
         .hmac_hex(&s.key, format!("{}:{}", user, pw_hash).as_bytes())
+}
+
+/// Hash of a new password for `updateuserpwdh`, from the answer to
+/// `jdev/sys/getkey2/{user}`, or of a new visualization password for
+/// `updateuservisupwdh`, from `jdev/sys/getvisusalt/{user}` (reference
+/// `usermanagement-1700`, *hashing*).
+///
+/// Whoever has the hash can log in with it: keep it out of logs, like the
+/// password. An answer without a salt or with an algorithm this crate does
+/// not know is an error, because the Miniserver would store a password that
+/// nobody can log in with.
+pub fn password_hash(password: &str, answer: &serde_json::Value) -> Result<String> {
+    if let Some(alg) = answer.get("hashAlg").and_then(|a| a.as_str())
+        && !["SHA1", "SHA256"]
+            .iter()
+            .any(|a| a.eq_ignore_ascii_case(alg))
+    {
+        bail!("the Miniserver hashes passwords with {alg}, which is not supported");
+    }
+    let s = UserSalt::parse(answer)?;
+    if s.salt.is_empty() {
+        bail!("the Miniserver answered without a salt for the password");
+    }
+    Ok(s.password_hash(password))
 }
 
 /// Hash for a secured command (`jdev/sps/ios/{hash}/{uuid}/{cmd}`) from the
@@ -204,9 +232,7 @@ pub fn visu_hash(visu_password: &str, getvisusalt: &serde_json::Value) -> Result
     if s.key.is_empty() {
         crate::error::bail!("getvisusalt answered without a key");
     }
-    let pw_hash = s
-        .alg
-        .digest_upper_hex(format!("{}:{}", visu_password, s.salt).as_bytes());
+    let pw_hash = s.password_hash(visu_password);
     Ok(s.alg.hmac_hex(&s.key, pw_hash.as_bytes()))
 }
 
@@ -957,6 +983,36 @@ mod tests {
     fn test_visu_hash_needs_a_key() {
         assert!(visu_hash("pw", &serde_json::json!({"salt": "00"})).is_err());
         assert!(visu_hash("pw", &serde_json::json!({"key": "zz", "salt": "00"})).is_err());
+    }
+
+    // Expected values computed independently with coreutils:
+    // printf 'correct horse:73616c7479' | sha256sum (sha1sum), upper case.
+    #[test]
+    fn a_new_password_is_hashed_with_the_users_salt() {
+        let answer = |alg: Option<&str>| {
+            let mut v = serde_json::json!({"key": "0123456789abcdef", "salt": "73616c7479"});
+            if let Some(alg) = alg {
+                v["hashAlg"] = alg.into();
+            }
+            v
+        };
+        let sha256 = "6D98AA401FF6A816BA397496E172F873B97A788B08967D43F45058B2B7E01866";
+        let sha1 = "A8C8786491492D127B2063AFDFECD270A6852A98";
+        let hash = |alg| password_hash("correct horse", &answer(alg));
+        assert_eq!(hash(Some("SHA256")).unwrap(), sha256);
+        assert_eq!(hash(Some("SHA1")).unwrap(), sha1);
+        assert_eq!(hash(None).unwrap(), sha1);
+    }
+
+    #[test]
+    fn a_password_is_not_hashed_on_a_guess() {
+        let no_salt = serde_json::json!({"key": "00", "salt": "", "hashAlg": "SHA256"});
+        let e = password_hash("correct horse", &no_salt).unwrap_err();
+        assert!(e.to_string().contains("without a salt"), "{e}");
+        let unknown = serde_json::json!({"key": "00", "salt": "ab", "hashAlg": "SHA512"});
+        let e = password_hash("correct horse", &unknown).unwrap_err();
+        assert!(e.to_string().contains("SHA512"), "{e}");
+        assert!(!e.to_string().contains("correct horse"));
     }
 
     #[test]

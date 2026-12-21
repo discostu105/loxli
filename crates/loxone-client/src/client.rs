@@ -69,8 +69,30 @@ pub fn redact_url(url: &str) -> String {
     result
 }
 
+/// Runs of 32 or more hex digits as `***`. In the Miniserver's answers these
+/// are hashes (the access code in `getuser`), salts and keys. A UUID has at
+/// most 16 digits in a row.
+fn hide_hashes(body: &str) -> String {
+    let mut out = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some(start) = rest.find(|c: char| c.is_ascii_hexdigit()) {
+        let run = rest[start..]
+            .find(|c: char| !c.is_ascii_hexdigit())
+            .unwrap_or(rest.len() - start);
+        out.push_str(&rest[..start]);
+        out.push_str(if run >= 32 {
+            "***"
+        } else {
+            &rest[start..start + run]
+        });
+        rest = &rest[start + run..];
+    }
+    out + rest
+}
+
 /// Log a response body at -vv level, truncating large responses.
 fn log_body(body: &str) {
+    let body = &hide_hashes(body);
     if body.len() > 500 {
         // Find a UTF-8 safe truncation point at or before byte 500
         let truncated = &body[..body.floor_char_boundary(500)];
@@ -1642,6 +1664,17 @@ mod tests {
         let client = LoxClient::new(mock_config(&server)).unwrap();
         let result = client.get_text("/old-path").unwrap();
         assert_eq!(result, "ok");
+    }
+
+    #[test]
+    fn logged_bodies_hide_hashes_and_keep_uuids() {
+        let hash = "6C3A7D85A4B196E37C5DADFDE7E0586ED4D7137C";
+        let body = format!(
+            r#"{{"uuid":"1a2b3c4d-0001-0001-ffff000000000001","ü":[{{"code":"{hash}"}}],"n":12}}"#
+        );
+        assert_eq!(hide_hashes(&body), body.replace(hash, "***"));
+        assert_eq!(hide_hashes(hash), "***");
+        assert_eq!(hide_hashes(""), "");
     }
 
     // ── redact_url ──────────────────────────────────────────────────────────
