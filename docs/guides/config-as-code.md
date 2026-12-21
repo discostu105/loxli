@@ -247,7 +247,8 @@ moves `base` to the download and records the change time. Commit, then push. Det
 
 {: .note }
 To keep custom changes, load the project from the Miniserver in Loxone Config and save it. The live config then
-differs from your `base`: bring the project up to date as below, then push.
+differs from your `base`: bring the project up to date as below, then push. Do the same after pairing a device with
+`loxli hw pair` or in the app.
 
 **Roll back** by uploading the download from before the push:
 

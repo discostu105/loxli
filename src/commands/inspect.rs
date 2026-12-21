@@ -1573,6 +1573,7 @@ mod tests {
             page: None,
             new: false,
             removed: false,
+            new_inside: Vec::new(),
         }
     }
 

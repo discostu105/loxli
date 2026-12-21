@@ -373,14 +373,20 @@ fn app_changes(files: &[(String, Vec<u8>)], xml: &[u8]) -> Result<Vec<AppChange>
                 Some(t) => format!("{name} ({t})"),
                 None => name.to_string(),
             },
-            lines: vec![
+            lines: std::iter::once(
                 match (c.new, is_rule) {
                     (true, _) => "+ New",
                     (_, true) => "~ Changed or deleted",
                     _ => "~ Changed",
                 }
                 .to_string(),
-            ],
+            )
+            .chain(
+                c.new_inside
+                    .iter()
+                    .map(|n| format!("+ New: {}", n.title.as_deref().unwrap_or(&n.uuid))),
+            )
+            .collect(),
             can_take: false,
         }
     }));

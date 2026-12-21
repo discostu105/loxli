@@ -100,6 +100,7 @@ loxli energy --top 5                         # the meters drawing the most power
 loxli health --problems                      # low batteries, weak signal, offline devices
 loxli hw status --problems                   # devices missing, offline, replaced or not in the program
 loxli hw search air                          # find Air devices in learn mode (pairs nothing)
+loxli hw pair B0123456 --name "Touch hall"   # pair a new device (untested on a Miniserver)
 loxli run abend                              # run a scene
 loxli stream --room "Kitchen" -o json        # state changes as they happen
 loxli otel serve --endpoint http://…         # push metrics, logs and traces via OTLP

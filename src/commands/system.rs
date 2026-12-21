@@ -709,10 +709,16 @@ pub(crate) enum HwCmd {
     /// error or Ctrl-C. Only one search runs at a time on the Miniserver: it
     /// ends a search in the Loxone App and the other way round.
     ///
-    /// JSON: one entry per base: `base`, `found` (`serial`, `type`, `base`,
-    /// `ms_serial`, `capabilities`), `cancelled`, `warnings`.
+    /// CAPABILITIES names the options `loxli hw pair` takes for the device.
+    ///
+    /// The other technologies the Miniserver offers work too, such as `link`
+    /// or `network`. This is untested on a Miniserver.
+    ///
+    /// JSON: one entry per base: `base`, `found` (`serial`, `type`, `name`,
+    /// `base`, `ms_serial`, `capabilities`, `capability_names`), `cancelled`,
+    /// `warnings`.
     Search {
-        /// `tree`, `air`, or the serial of a Tree extension or Air base
+        /// `tree`, `air`, another technology, or the serial of a base
         target: String,
         /// How long to search each base (1 to 600)
         #[arg(long, default_value_t = 60)]
@@ -728,6 +734,55 @@ pub(crate) enum HwCmd {
         /// How long the device flashes (1 to 300)
         #[arg(long, default_value_t = 10)]
         seconds: u64,
+    },
+    /// Pair a new Tree or Air device
+    ///
+    /// Untested: this follows the Loxone App and has never run against a
+    /// Miniserver.
+    ///
+    /// Put the device into learn mode first. The command searches until the
+    /// serial shows up, asks, pairs the device, ends the search and checks
+    /// the list of paired devices. It sends the pairing once and never
+    /// repeats it.
+    ///
+    /// A device takes only the options `loxli hw search` shows as its
+    /// capabilities; the others are refused. --name and --description always
+    /// work.
+    ///
+    /// Before the next `loxli config push`, load the project from the
+    /// Miniserver in Loxone Config and save it, then run `loxli config merge`.
+    ///
+    /// JSON fields: `device` (as in `loxli hw ls`), `found` (as in `loxli hw
+    /// search`), `sent`, `answer`, `warnings`, `next`.
+    Pair(crate::commands::hw::PairArgs),
+    /// Put a new device in the place of a paired one
+    ///
+    /// Untested: this follows the Loxone App and has never run against a
+    /// Miniserver.
+    ///
+    /// The same steps as `loxli hw pair`. The new device is meant to take over
+    /// the name, room and wiring of the old one. The command warns when the
+    /// two types do not match; with --yes it goes on after the warning.
+    ///
+    /// Before the next `loxli config push`, load the project from the
+    /// Miniserver in Loxone Config and save it, then run `loxli config merge`.
+    ///
+    /// JSON fields: as for `loxli hw pair`, and `replaced`.
+    Replace {
+        /// Serial of the paired device, as `loxli hw ls` shows it
+        old: String,
+        /// Serial of the new device, in learn mode
+        new: String,
+        /// Where to search: a base's serial, `tree` or `air` (default: the old
+        /// device's base)
+        #[arg(long)]
+        base: Option<String>,
+        /// How long to search each base (1 to 600)
+        #[arg(long, default_value_t = 60)]
+        seconds: u64,
+        /// Skip the confirmation prompt
+        #[arg(long, short = 'y')]
+        yes: bool,
     },
 }
 
@@ -766,6 +821,14 @@ pub fn cmd_hw(ctx: &RunContext, action: HwCmd) -> Result<()> {
         HwCmd::Identify { serial, seconds } => {
             crate::commands::hw::cmd_identify(ctx, &serial, seconds)?
         }
+        HwCmd::Pair(args) => crate::commands::hw::cmd_pair(ctx, args)?,
+        HwCmd::Replace {
+            old,
+            new,
+            base,
+            seconds,
+            yes,
+        } => crate::commands::hw::cmd_replace(ctx, &old, &new, base.as_deref(), seconds, yes)?,
     }
     Ok(())
 }

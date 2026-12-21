@@ -2888,6 +2888,133 @@ mod tests {
         assert!(tag.contains(r#"NDOC="aus der App""#), "{tag}");
     }
 
+    /// A device as the app may have paired it: no recording of one exists,
+    /// the element follows what Loxone Config saves.
+    const PAIRED_DEVICE: &str = r#"<C Type="LoxAIRDevice" V="175" U="0f000000-0000-0030-ffff504f94112233" Title="Testfenster" AirType="48" SubType="48" IP="FE80000000000000524F94FFFE000001"><C Type="Online" IName="S0" V="175" U="0f000000-0000-0031-ffff504f94112233" Title="Onlinestatus" Nio="1"><Co K="Q" U="0f000000-0000-0032-00ffaaaaaaaa000f"/></C></C>"#;
+
+    const AIR_BASE: &str = "3000000d-0000-00d0-ffff504f94112233";
+
+    fn lcc(uuid: &str, xml: &str) -> (String, Vec<u8>) {
+        (
+            format!("{uuid}.LoxCC"),
+            archive::compress_loxcc(xml.as_bytes()).unwrap(),
+        )
+    }
+
+    /// The element with `uuid` as it stands in `xml`, from its start tag to its end.
+    fn element(xml: &[u8], uuid: &str) -> String {
+        let doc = LoxoneDoc::parse(xml).unwrap();
+        let obj = doc.objects().into_iter().find(|o| o.uuid == uuid).unwrap();
+        let mut frag = LoxoneDoc::parse(xml).unwrap();
+        frag.xml.root = doc.element_at(&obj.path).unwrap().clone();
+        String::from_utf8(frag.to_bytes()).unwrap()
+    }
+
+    /// Push, both ways the commands do it: with a plain download, and with
+    /// the app's changes put into it first. Neither may upload anything.
+    fn refused(dir: &Path, ms: &FakeMiniserver) -> Vec<String> {
+        let mut said = vec![push(ms, &options(dir, true), true).unwrap_err().to_string()];
+        let seen = Seen::new(ms).unwrap();
+        said.push(
+            push(&seen, &options(dir, true), true)
+                .unwrap_err()
+                .to_string(),
+        );
+        assert!(ms.uploaded.borrow().is_none());
+        assert_eq!(ms.applies(), 0);
+        said
+    }
+
+    #[test]
+    fn push_refuses_to_delete_a_device_paired_in_the_app() {
+        // Its own file, as the app's other new objects have.
+        let dir = project();
+        let mut ms = FakeMiniserver::new(config_zip(&base(dir.path())));
+        ms.custom = Some(vec![lcc(
+            "0f000000-0000-0030-ffff504f94112233",
+            PAIRED_DEVICE,
+        )]);
+        for e in refused(dir.path(), &ms) {
+            assert!(
+                e.contains("\"Testfenster\" (LoxAIRDevice, not in the program file)"),
+                "{e}"
+            );
+        }
+    }
+
+    #[test]
+    fn push_refuses_to_delete_a_device_in_the_file_of_its_base() {
+        // The Miniserver may write the base with the new device in it instead.
+        let dir = project();
+        let xml = base(dir.path());
+        let air = element(&xml, AIR_BASE);
+        let at = air.rfind("</C>").unwrap();
+        for mark in ["", r#" WF="16777216""#] {
+            let changed = format!("{}{PAIRED_DEVICE}{}", &air[..at], &air[at..]).replacen(
+                "Title=\"Air Base Extension\"",
+                &format!("Title=\"Air Base Extension\"{mark}"),
+                1,
+            );
+            let mut ms = FakeMiniserver::new(config_zip(&xml));
+            ms.custom = Some(vec![lcc(AIR_BASE, &changed)]);
+            for e in refused(dir.path(), &ms) {
+                assert!(
+                    e.contains(
+                        "\"Air Base Extension\" (LoxAIR), with \"Testfenster\" (LoxAIRDevice) \
+                         that the program file lacks"
+                    ),
+                    "{e}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn push_never_loses_a_replaced_device() {
+        // The program's device with the new hardware's address.
+        let device = "3000000e-0000-00e0-ffff504f94112233";
+        let old_ip = r#"IP="FE80000000000000524F94FFFE000001""#;
+        let new_ip = r#"IP="FE80000000000000524F94FFFE000002""#;
+        let dir = project();
+        let xml = String::from_utf8(base(dir.path())).unwrap().replacen(
+            "AirType=\"48\"",
+            &format!("{old_ip} AirType=\"48\""),
+            1,
+        );
+        fs::write(dir.path().join("pool.Loxone"), &xml).unwrap();
+        let mut ms = FakeMiniserver::new(config_zip(xml.as_bytes()));
+        let changed = element(xml.as_bytes(), device).replacen(old_ip, new_ip, 1);
+        ms.custom = Some(vec![lcc(device, &changed)]);
+        for e in refused(dir.path(), &ms) {
+            assert!(e.contains("\"Raumklima Technik\" (LoxAIRDevice"), "{e}");
+        }
+    }
+
+    #[test]
+    fn a_device_the_miniserver_wrote_into_its_program_stops_the_push() {
+        // Then the download has the device and no custom change is pending.
+        let dir = project();
+        let xml = String::from_utf8(base(dir.path())).unwrap();
+        let at = xml.find("<C Type=\"LoxAIRDevice\"").unwrap();
+        let live = format!("{}{PAIRED_DEVICE}{}", &xml[..at], &xml[at..]);
+        let ms = FakeMiniserver::new(config_zip(live.as_bytes()));
+
+        for e in refused(dir.path(), &ms) {
+            assert!(e.contains("The live config changed since the base"), "{e}");
+            assert!(e.contains("as `base` in lox.toml"), "{e}");
+        }
+
+        // After a merge the download is the base, and the push keeps the device.
+        let merged = merge(&ms, &merge_options(dir.path(), false), true).unwrap();
+        assert_eq!(merged.outcome, "merged");
+        let report = push(&ms, &options(dir.path(), true), true).unwrap();
+        assert_eq!(report.outcome, "pushed");
+        let running = archive::extract_and_decompress(&ms.current.borrow()).unwrap();
+        let running = String::from_utf8(running).unwrap();
+        assert!(running.contains("Title=\"Testfenster\""), "{running}");
+        assert!(running.contains("FE80000000000000524F94FFFE000001"));
+    }
+
     #[test]
     fn push_refuses_a_custom_change_made_meanwhile() {
         let dir = project();
