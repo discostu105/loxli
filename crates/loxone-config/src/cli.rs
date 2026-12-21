@@ -2919,21 +2919,31 @@ fn cmd_types(args: &[&str]) -> Result<ExitCode, AnyError> {
             }
             for a in desc["attr_params"].as_array().into_iter().flatten() {
                 let a = s(a);
+                // The settings of a block's rows: one line per column.
+                let shown = match connectors::row_setting(t, &a) {
+                    Some((_, 2..)) => continue,
+                    Some((column, _)) => {
+                        format!("{column}1 … {column}{}", connectors::row_count(t))
+                    }
+                    None => a.clone(),
+                };
                 if connectors::clock_params(t).contains(&a.as_str()) {
                     // `At` on PulseAt: a time of day, stored as seconds
                     // since midnight in `Sec=`.
                     println!(
-                        "  {a:<18} attr   time of day (HH:MM[:SS]) → {}=",
+                        "  {shown:<18} attr   time of day (HH:MM[:SS]) → {}=",
                         connectors::attr_name(t, &a)
                     );
                 } else if let Some(c) = connectors::choice_values(t, &a) {
-                    println!("  {a:<18} attr   {}", connectors::choice_list(c));
+                    println!("  {shown:<18} attr   {}", connectors::choice_list(c));
                 } else if connectors::bool_params(t).contains(&a.as_str()) {
-                    println!("  {a:<18} attr   on or off");
+                    println!("  {shown:<18} attr   on or off");
                 } else if connectors::text_params(t).contains(&a.as_str()) {
-                    println!("  {a:<18} attr   text");
+                    println!("  {shown:<18} attr   text");
+                } else if let Some(u) = connectors::port_unit(t, &a) {
+                    println!("  {shown:<18} attr   in {}", u.describe());
                 } else {
-                    println!("  {a:<18} attr");
+                    println!("  {shown:<18} attr");
                 }
             }
             if !loxone_config::gui_defaults::gui_defaults(t).is_empty() {

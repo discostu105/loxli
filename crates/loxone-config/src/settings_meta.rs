@@ -50,6 +50,23 @@ pub fn documented(block_type: &str, setting: &str) -> Option<PortMeta> {
         // "Minimaler Zeitabstand [s]", 0...unbounded, saved in ms (0.03 s
         // saved as 30).
         ("VirtualUdpInCmd", "MinTime") => m(Some("ms"), Some("0"), None),
+        // Oracle session 105: the *Averaging Interval* of 15 minutes is
+        // saved as 900000, and the energy manager's table shows "Minimum
+        // run-time [min]" 10 for 600 and "Preparation time [s]" 60 for 60.
+        ("LoadShed", "Interval") => m(Some("ms"), None, None),
+        // The pane: "Load shedding delay [%]", 0...100. The table: "Power
+        // [kW]", "Maximum off time [s]", "Minimum on time [s]".
+        ("LoadShed", "ShedDelay") => m(Some("%"), Some("0"), Some("100")),
+        ("LoadShed", s) => match s.trim_end_matches(|c: char| c.is_ascii_digit()) {
+            "Power" | "MinPower" => m(Some("kW"), Some("0"), None),
+            "MaxOff" | "MinOn" => m(Some("s"), Some("0"), None),
+            _ => return None,
+        },
+        ("EnergyManager2", s) => match s.trim_end_matches(|c: char| c.is_ascii_digit()) {
+            "PrepTime" | "MinRun" | "DailyRun" => m(Some("s"), Some("0"), None),
+            "Power" | "SwitchOnPower" => m(Some("kW"), Some("0"), None),
+            _ => return None,
+        },
         _ => return None,
     })
 }

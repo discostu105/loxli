@@ -75,8 +75,10 @@ edit fields by hand otherwise: a wrong port UUID silently breaks wire identity.
                                     // permission group (`RGR=`) and, for
                                     // a room, its sort node in the folder
                                     // (`<nd>`): minted with it, written
-                                    // while the base lacks them. Absent
-                                    // on every other object.
+                                    // while the base lacks them. Also
+                                    // the ids of the rows of a new
+                                    // status monitor or energy manager.
+                                    // Absent on every other object.
       "gui_defaults": true          // created with Loxone Config's
                                     // defaults: a port the source gives
                                     // no value gets its GUI default on
@@ -257,5 +259,5 @@ older binary drops.
 | v7 | `rules`: named Automatic Designer rules |
 | v8 | `states` on objects: the special states of a new block |
 | v9 | `gui_defaults` on objects: a block created with Loxone Config's defaults |
-| v10 | `companions` on objects: the permission group and sort node of a new room or category |
+| v10 | `companions` on objects: the permission group and sort node of a new room or category, the row ids of a new status monitor or energy manager |
 | v11 | `page_renames`: pages the source renames |

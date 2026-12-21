@@ -75,6 +75,10 @@ const ALL_ZERO: &[&str] = &[
     "TimeMinmax",
     "WindowsMonitor",
     "JoinWindowSensor",
+    "StatusMonitor",
+    "EnergyManager2",
+    "MailGen",
+    "CallGen",
 ];
 
 /// Oracle session 92, in the order the save wrote the connectors.
@@ -208,6 +212,11 @@ const TABLE: &[(&str, Ports)] = &[
     ("Switch2Button", &[("Time", "0.02")]),
     ("UpDownCounter", &[("OnValue", "10"), ("OffValue", "5")]),
     ("WipingRelay", &[("TimeOn", "1")]),
+    (
+        "LoadShed",
+        &[("maxP", "20"), ("maxTp", "40"), ("Hysteresis", "1")],
+    ),
+    ("SpotOpt", &[("Tn", "4"), ("Ta", "24"), ("Mvh", "1")]),
     (
         "AlarmClock",
         &[

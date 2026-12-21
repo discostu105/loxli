@@ -427,6 +427,233 @@ fn the_older_fingerprint_is_blind_to_the_home_settings() {
     }
 }
 
+/// The rows of the block titled `title`, as `Name="value"` lists.
+fn rows(doc: &LoxoneDoc, title: &str, name: &str) -> Vec<String> {
+    let objects = doc.objects();
+    let o = objects.iter().find(|o| o.title.as_deref() == Some(title));
+    let el = doc.element_at(&o.unwrap().path).unwrap();
+    el.child_elements()
+        .filter(|c| c.name == name)
+        .map(|c| {
+            let attrs: Vec<String> = c
+                .attrs
+                .iter()
+                .filter(|a| a.name != "Id")
+                .map(|a| format!("{}={}", a.name, a.value))
+                .collect();
+            attrs.join(" ")
+        })
+        .collect()
+}
+
+/// `doc` with a row's attribute changed or removed.
+fn with_cell(
+    doc: &LoxoneDoc,
+    title: &str,
+    row: usize,
+    name: &str,
+    value: Option<&str>,
+) -> LoxoneDoc {
+    use loxone_config::xml::Node;
+    let mut doc = doc.clone();
+    let objects = doc.objects();
+    let o = objects.iter().find(|o| o.title.as_deref() == Some(title));
+    let path = o.unwrap().path.clone();
+    let el = doc.element_at_mut(&path).unwrap();
+    let row = el
+        .children
+        .iter_mut()
+        .filter_map(|c| match c {
+            Node::Element(e) if e.name == "Load" || e.name == "State" => Some(e),
+            _ => None,
+        })
+        .nth(row)
+        .unwrap();
+    match value {
+        Some(v) => row.set_attr(name, v),
+        None => {
+            row.remove_attr(name);
+        }
+    }
+    doc
+}
+
+fn lifted(doc: &LoxoneDoc) -> String {
+    let full = DecompileOptions {
+        scope: DecompileScope::Full,
+        ..Default::default()
+    };
+    decompile(doc, &full).unwrap().0.to_text()
+}
+
+/// The tables of a load manager, an energy manager and a status monitor, as
+/// Loxone Config 17.3 stores them (oracle session 105).
+const TABLES: &str = "l = LoadShed(\"L\", Mode: \"peak\", ShedDelay: 5%, Load1: \"Oven\", Power1: 3, MaxOff1: 10min, MinOn1: 2min, Load2: \"Car\", Power2: 11, Analog2: on, MinPower2: 1.4, Analog3: off)\n\
+     e = EnergyManager2(\"E\", Load1: \"Boiler\", Power1: 3, DailyRun1: 2h, Until1: \"18:00\", Load2: \"Pool\", MinRun2: 10min, Analog2: on, Until2: \"sunset\", PrepTime2: 0)\n\
+     s = StatusMonitor(\"S\", State1: \"Open\", Value1: 1, Color1: \"255,0,0\", State3: \"Closed\", Value3: 0)\n";
+
+#[test]
+fn a_table_is_written_as_a_save_does() {
+    let mut lock = Lockfile::new();
+    let out = build(&base(), TABLES, &mut lock);
+    let l = rows(&out, "L", "Load");
+    assert_eq!(l.len(), 12);
+    assert_eq!(l[0], "nm=Oven pwr=3 maxOff=600 minOn=120");
+    assert_eq!(l[1], "ioIdx=1 nm=Car pwr=11 minP=1.4 an=true anc=true");
+    assert_eq!(l[2], "ioIdx=2 pwr=0 anc=true");
+    assert_eq!(l[11], "ioIdx=11 pwr=0");
+    let e = rows(&out, "E", "Load");
+    assert_eq!(e.len(), 12);
+    assert_eq!(
+        e[0],
+        "Na=Boiler Ncu=true OIdx=0 MDay=7200 MaxPwr=3 RT=60 tpR=21"
+    );
+    assert_eq!(e[1], "Na=Pool Ncu=true An=true Anc=true OIdx=1 MinRt=600");
+    assert_eq!(e[2], "Na= OIdx=2 RT=60");
+    let s = rows(&out, "S", "State");
+    assert_eq!(s.len(), 11);
+    assert_eq!(s[0], "Na=Open OIdx=0 Val=1 Cl=255,0,0");
+    assert_eq!(s[1], "Na= OIdx=1 Cl=141,255,112");
+    assert_eq!(s[2], "Na=Closed OIdx=2 Val=0 Cl=141,255,112");
+    // The peak modes start with an interval of 15 minutes, as in the pane.
+    assert_eq!(attr(&out, "L", "pmI").as_deref(), Some("900000"));
+    assert_eq!(attr(&out, "L", "pmLd").as_deref(), Some("5"));
+
+    // The ids of the rows are in the lock: a second build is the same file.
+    let again = build(&out, TABLES, &mut lock);
+    assert_eq!(out.to_bytes(), again.to_bytes());
+    let fresh = build(&base(), TABLES, &mut lock);
+    assert_eq!(out.to_bytes(), fresh.to_bytes());
+
+    let text = lifted(&out);
+    for cell in [
+        "Mode: \"peak\"",
+        "Interval: 15min",
+        "Load1: \"Oven\"",
+        "MaxOff1: 10min",
+        "Analog2: on",
+        "MinPower2: 1.4",
+        "Analog3: off",
+        "DailyRun1: 2h",
+        "Until1: \"18:00\"",
+        "MinRun2: 10min",
+        "State1: \"Open\"",
+        "Color1: \"255,0,0\"",
+        "Value3: 0",
+    ] {
+        assert!(text.contains(cell), "{cell}\n{text}");
+    }
+    for absent in ["Load3", "Power3", "Color3", "PrepTime1", "Until2", "State2"] {
+        assert!(!text.contains(absent), "{absent}\n{text}");
+    }
+}
+
+/// The table's order is its priority. A row moved in Loxone Config stays
+/// where it is, and the source still finds it by its terminal.
+#[test]
+fn a_moved_row_stays_where_loxone_config_put_it() {
+    use loxone_config::xml::Node;
+    let mut lock = Lockfile::new();
+    let mut saved = build(&base(), TABLES, &mut lock);
+    let objects = saved.objects();
+    let o = objects.iter().find(|o| o.title.as_deref() == Some("L"));
+    let path = o.unwrap().path.clone();
+    let el = saved.element_at_mut(&path).unwrap();
+    let at: Vec<usize> = (0..el.children.len())
+        .filter(|i| matches!(&el.children[*i], Node::Element(e) if e.name == "Load"))
+        .collect();
+    el.children.swap(at[0], at[1]);
+    let out = build(
+        &saved,
+        &TABLES.replace("Power2: 11", "Power2: 7.4"),
+        &mut lock,
+    );
+    let l = rows(&out, "L", "Load");
+    assert_eq!(l[0], "ioIdx=1 nm=Car pwr=7.4 minP=1.4 an=true anc=true");
+    assert_eq!(l[1], "nm=Oven pwr=3 maxOff=600 minOn=120");
+}
+
+/// Loxone Config fills a cell from the connected object until it is set by
+/// hand. That is no setting.
+#[test]
+fn a_cell_loxone_config_filled_is_not_lifted() {
+    use loxone_config::diff;
+    let mut lock = Lockfile::new();
+    let out = build(&base(), TABLES, &mut lock);
+    let guessed = with_cell(&out, "L", 4, "an", Some("true"));
+    let guessed = with_cell(&guessed, "E", 4, "Na", Some("Heat pump"));
+    let text = lifted(&guessed);
+    assert!(!text.contains("Analog5"), "{text}");
+    assert!(!text.contains("Heat pump"), "{text}");
+    assert_eq!(
+        diff::semantic_fingerprint(&out),
+        diff::semantic_fingerprint(&guessed)
+    );
+    // A cell set by hand is a change, which the older fingerprint is blind to.
+    let changed = with_cell(&out, "E", 0, "MaxPwr", Some("4"));
+    assert_ne!(
+        diff::semantic_fingerprint(&out),
+        diff::semantic_fingerprint(&changed)
+    );
+    assert_eq!(
+        diff::semantic_fingerprint_v16(&out),
+        diff::semantic_fingerprint_v16(&changed)
+    );
+}
+
+#[test]
+fn a_wrong_cell_is_refused() {
+    for (src, says) in [
+        ("s = StatusMonitor(Color1: \"red\")\n", "is not a color"),
+        ("s = StatusMonitor(Color1: \"256,0,0\")\n", "is not a color"),
+        ("s = StatusMonitor(Value1: \"abc\")\n", "is not a number"),
+        ("l = LoadShed(Power1: \"a lot\")\n", "is not a number"),
+        ("l = LoadShed(Analog1: 1)\n", "is not on or off"),
+        ("l = LoadShed(Load13: \"x\")\n", "unknown port `Load13`"),
+        ("e = EnergyManager2(Until1: 18:00)\n", "`Until1: \"18:00\"`"),
+        ("e = EnergyManager2(Until1: \"18:30\")\n", "is not a choice"),
+    ] {
+        let e = err(src);
+        assert!(e.contains(says), "{src}{e}");
+    }
+}
+
+/// The texts and choices of the mail, the call and the spot prices.
+#[test]
+fn messages_and_prices_come_from_source() {
+    let mut lock = Lockfile::new();
+    let src = "m = MailGen(\"M\", Recipient: \"a@example.org\", Subject: \"Door <v1>\", Message: \"Open\")\n\
+               c = CallGen(\"C\", Phone: \"0043\", Language: \"german\", Message: \"Hello\")\n\
+               d = CallGen(\"D\", Phone: \"0043\", Language: \"standard\")\n\
+               p = SpotOpt(\"P\", Prices: \"spot market\", Market: \"AT\", MarketInterval: \"15 min\", Formula: \"I1*1.2\")\n";
+    let out = build(&base(), src, &mut lock);
+    for (title, name, value) in [
+        ("M", "Rcp", Some("a@example.org")),
+        ("M", "Sbj", Some("Door <v1>")),
+        ("M", "Msg", Some("Open")),
+        ("C", "Tel", Some("0043")),
+        ("C", "Lng", Some("1")),
+        ("D", "Lng", None),
+        ("P", "Mod", Some("2")),
+        ("P", "EpxM", Some("AT")),
+        ("P", "Int", Some("2")),
+        ("P", "Fm", Some("I1*1.2")),
+    ] {
+        let o = out.objects();
+        let o = o.iter().find(|o| o.title.as_deref() == Some(title));
+        let el = out.element_at(&o.unwrap().path).unwrap();
+        assert_eq!(el.attr_decoded(name).as_deref(), value, "{title}.{name}");
+    }
+    let text = lifted(&out);
+    for setting in [
+        "Language: \"german\"",
+        "Prices: \"spot market\"",
+        "Subject: \"Door <v1>\"",
+    ] {
+        assert!(text.contains(setting), "{setting}\n{text}");
+    }
+}
+
 /// A setting named like a port of its block could not be told from it.
 #[test]
 fn no_setting_has_the_name_of_a_port() {

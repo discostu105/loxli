@@ -369,6 +369,50 @@ drops a wire into one that is hidden and keeps a value on it. On these types tha
 `PulseLow` of a `Door` with *Direct*, and for the five Touch Nightlight parameters of an `AlarmClock` that has none.
 `loxl compile` refuses such a wire (`connectors::hidden_ports`).
 
+### The energy and message batch: loads, status, spot prices, mail, call
+
+Six more types, whose settings are mostly tables. Oracle session 101 gave their shapes, session 105 minted all six and
+they came back unchanged. Every direction not named in the table is one the legacy dbs agree on and Loxone's
+documentation confirms.
+
+| Type | Ports | Basis |
+|---|---|---|
+| `StatusMonitor` | Stat, 12 outputs, API | 2 instances: `Stat` sink ×2 |
+| `LoadShed` | 37: 16 inputs, 3 parameters, 17 outputs, OutputAPI | 3 instances: `cP` ×3, `EV` ×2, `Sl1`–`Sl3` sink, `AQl1`–`AQl3` source. `aPPeak` from block version 179 on |
+| `EnergyManager2` | 37: 19 inputs, 3 parameters, 14 outputs, API | 3 instances: `Gpwr`, `Ppwr` ×3, `IL1`–`IL3` sink, `OL1`–`OL3` source |
+| `SpotOpt` | 43: 26 inputs, 6 parameters, 10 outputs, OutputAPI | 8 instances: `Tr` ×6, `Var1`, `Var2` sink, `Act`, `Uc`, `Min`, `Avg`, `Low`, `vLow` source |
+| `MailGen` | Trigger, I1–I8, UserID, Td, Tu, OutputAPI | no instance; the legacy dbs and the documentation agree |
+| `CallGen` | as `MailGen`, plus the keys Q0–Q9 | no instance; the legacy dbs and the documentation agree |
+
+Three of them keep a table in child elements, one per terminal (`src/rows.rs`). The order of the elements is the
+order of the table, which is the priority: the first load of an energy manager is served first, the first load of a load
+manager is shed first, and the first state of a status monitor wins. The index names the terminal, counted from 0.
+
+| Type | Row | Attributes |
+|---|---|---|
+| `StatusMonitor` | 11 `<State>` | `Id=`, `Na=` name, `OIdx=` terminal, `Val=` value, `Cl=` color (`141,255,112` when new) |
+| `LoadShed` | 12 `<Load>` | `ioIdx=` terminal (absent on the first), `nm=` name, `pwr=` kW (always written), `minP=` kW, `maxOff=` and `minOn=` s, `an="true"` for an analog load, `anc="true"` when *Type* was set by hand |
+| `EnergyManager2` | 12 `<Load>` | `Id=`, `Na=` name, `Ncu="true"` when it was set by hand, `An=`/`Anc=` the same for *Type*, `OIdx=` terminal, `MDay=` and `MinRt=` s, `SwPwr=` and `MaxPwr=` kW, `RT=` preparation time in s (60 when new), `tpR=` |
+
+- A number that is 0 is left out, except `pwr=` and `Val=`.
+- Without the mark for *set by hand* Loxone Config fills the cell from the connected object. Such a cell is not a
+  setting: decompile leaves it out.
+- `tpR=` is *Min run-time until*: 0 sunset, 1 dusk, 2 sunrise, 3 dawn, 4 to 27 for 01:00 to 24:00.
+
+The other settings, from the pane of each type:
+
+| Type | Attribute | Values |
+|---|---|---|
+| `LoadShed` | `opMode=` | *Working mode*: 0 overload protection, 1 peak load manager, 2 both |
+| `LoadShed` | `pmI=`, `pmLd=` | *Averaging interval* in ms, 900000 when a peak mode is chosen, and *Load shedding delay* in % |
+| `SpotOpt` | `Mod=`, `EpxM=`, `Int=` | prices relative to now (0), absolute (1) or from the spot market (2); the market area (`AT`); 0 for 60 min, 2 for 15 min |
+| `SpotOpt` | `Fm=`, `Un=` | the formula on the price, `I1` when new, and the unit |
+| `MailGen` | `Rcp=`, `Sbj=`, `Msg=` | recipients, subject, message |
+| `CallGen` | `Tel=`, `Msg=`, `Lng=` | phone number, message, and the language: absent for the standard one, 1 German, 3 English, 4 Czech, 5 Spanish, 6 French, 7 Dutch, 8 Swedish, 9 Danish, 10 Norwegian, 11 Finnish, 12 Portuguese, 13 Hungarian, 14 Italian, 15 Turkish, 16 Polish, 17 Russian, 18 Ukrainian |
+
+Settings that stay with Loxone Config: the mail server of a `MailGen` (`Mlr=`), the icons of an energy manager's loads,
+the objects a `StatusMonitor` sums up (`Objects=`), and the time a `SpotOpt` fetches the prices at (`Sec=`).
+
 ### VirtualIn
 
 `Q`, `Qm` — both Output. 175 corpus instances from Config 3.x to 17;

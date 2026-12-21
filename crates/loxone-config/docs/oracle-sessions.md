@@ -1165,6 +1165,27 @@ Session 104: the property pane of each type, one field changed at a time and sav
 - **Finding — one field, two attributes.** *Sensor position* of a `JoinWindowSensor` writes `PosT=` for the first
   two choices and `PosT="2"` with `PosW="1"` for the third.
 
+## The energy and message batch: loads, status, spot prices, mail, call (session 105) — passed, findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline. The base was `examples/library/lighting`, first as it is (block
+version 178), then opened and saved once by 17.3 (block version 179). Each type was minted bare, with every
+connector wired, and with its settings, 23 blocks in the last run.
+
+- All blocks came back with identical connectors, wires, rows, row ids and settings, and the semantic diff names none of
+  them. The save adds what a new block has: `SpStates=`, `IoData`, the histories, the statistics groups of a `SpotOpt`,
+  `opMode="0"` on a `LoadShed` and `Fm="I1"` on a `SpotOpt`.
+- **Finding — the type of a load is a guess until it is set.** A `LoadShed` whose status input has an analog source gets
+  `an="true"` on its row by itself. Only a type set in the table has `anc="true"` too.
+- **Finding — an older file loses the analog loads.** On the base with block version 178 the first save drops
+  `an="true"` from every load and writes `anc="true"` on every named one. On a file 17.3 has saved, both stay as
+  written. Compile onto a file that Loxone Config 17.3 has saved.
+- Choosing a peak mode in the pane writes `pmI="900000"`. A block without it stays without it.
+- The table of the energy manager was opened with `tpR=` 1, 2, 3, 4, 15, 26 and 27: Dusk, Sunrise, Dawn, 01:00, 12:00,
+  23:00 and 24:00. 28 and 29 are dropped by a save.
+- `maxOff=` and `minOn=` were written by hand and shown as *Maximum off time [s]* and *Minimum on time [s]*.
+- No wire was dropped: the inputs a mode hides keep theirs, as do the price inputs of a `SpotOpt` on the spot market.
+- Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made from it.
+
 ## Central block members, alarm members, energy units (sessions 47 to 50, #278, #253) — passed, findings
 
 Ran 2026-11-01 with Loxone Config 17.2 under `oracle.sh`, offline, on a private prefix and display. Each probe was

@@ -338,8 +338,10 @@ fn pin_identity<'a>(
         if let Some((n, _)) = save_defaults(&block.block_type) {
             entry.states = (0..n).map(|_| minter.mint_object().to_string()).collect();
         }
-        // A room's permission group and sort node, a category's group.
-        let n = crate::logic::taxonomy::companion_count(&block.block_type);
+        // A room's permission group and sort node, a category's group, or
+        // the ids of the block's rows.
+        let n = crate::logic::taxonomy::companion_count(&block.block_type)
+            + crate::rows::of(&block.block_type).map_or(0, |r| if r.ids { r.count } else { 0 });
         entry.companions = (0..n).map(|_| minter.mint_object().to_string()).collect();
     }
     Ok(entry)

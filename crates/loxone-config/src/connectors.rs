@@ -1473,6 +1473,187 @@ const METER_P_ST: &[PortSpec] = &[
 // 154 OutputRef (all `Nio="2"`, AI fed on 151). The mirrored identity
 // itself is not a connector — it lives in the `Ref=` element attribute
 // (see `ref_link_type`).
+// The energy and message batch (oracle session 105).
+const STATUS_MONITOR: &[PortSpec] = &[
+    p("Stat", Input),
+    p("Cs1", Output),
+    p("Cs2", Output),
+    p("Cs3", Output),
+    p("Cs4", Output),
+    p("Cs5", Output),
+    p("Cs6", Output),
+    p("Cs7", Output),
+    p("Cs8", Output),
+    p("Cs9", Output),
+    p("Cs10", Output),
+    p("Csr", Output),
+    p("Txlc", Output),
+    p("API", Api),
+];
+const LOAD_SHED: &[PortSpec] = &[
+    p("cP", Input),
+    p("EV", Input),
+    p("Tr", Input),
+    p("Sl1", Input),
+    p("Sl2", Input),
+    p("Sl3", Input),
+    p("Sl4", Input),
+    p("Sl5", Input),
+    p("Sl6", Input),
+    p("Sl7", Input),
+    p("Sl8", Input),
+    p("Sl9", Input),
+    p("Sl10", Input),
+    p("Sl11", Input),
+    p("Sl12", Input),
+    p("Reset", Input),
+    p("maxP", Param),
+    p("maxTp", Param),
+    p("Hysteresis", Param),
+    p("AQl1", Output),
+    p("AQl2", Output),
+    p("AQl3", Output),
+    p("AQl4", Output),
+    p("AQl5", Output),
+    p("AQl6", Output),
+    p("AQl7", Output),
+    p("AQl8", Output),
+    p("AQl9", Output),
+    p("AQl10", Output),
+    p("AQl11", Output),
+    p("AQl12", Output),
+    p("aP", Output),
+    p("aPPeak", Output).since(179),
+    p("AvgP", Output),
+    p("TsU", Output),
+    p("maxPe", Output),
+    p("OutputAPI", Api),
+];
+const ENERGY_MANAGER2: &[PortSpec] = &[
+    p("Gpwr", Input),
+    p("Ppwr", Input),
+    p("Spwr", Input),
+    p("Soc", Input),
+    p("Prio", Input),
+    p("Recalc", Input),
+    p("IL1", Input),
+    p("IL2", Input),
+    p("IL3", Input),
+    p("IL4", Input),
+    p("IL5", Input),
+    p("IL6", Input),
+    p("IL7", Input),
+    p("IL8", Input),
+    p("IL9", Input),
+    p("IL10", Input),
+    p("IL11", Input),
+    p("IL12", Input),
+    p("Reset", Input),
+    p("O", Param),
+    p("MinSoc", Param),
+    p("MaxSpwr", Param),
+    p("OL1", Output),
+    p("OL2", Output),
+    p("OL3", Output),
+    p("OL4", Output),
+    p("OL5", Output),
+    p("OL6", Output),
+    p("OL7", Output),
+    p("OL8", Output),
+    p("OL9", Output),
+    p("OL10", Output),
+    p("OL11", Output),
+    p("OL12", Output),
+    p("ONext", Output),
+    p("OMinSoc", Output),
+    p("API", Api),
+];
+const SPOT_OPT: &[PortSpec] = &[
+    p("R", Input),
+    p("Tr", Input),
+    p("U0", Input),
+    p("U1", Input),
+    p("U2", Input),
+    p("U3", Input),
+    p("U4", Input),
+    p("U5", Input),
+    p("U6", Input),
+    p("U7", Input),
+    p("U8", Input),
+    p("U9", Input),
+    p("U10", Input),
+    p("U11", Input),
+    p("U12", Input),
+    p("U13", Input),
+    p("U14", Input),
+    p("U15", Input),
+    p("U16", Input),
+    p("U17", Input),
+    p("U18", Input),
+    p("U19", Input),
+    p("U20", Input),
+    p("U21", Input),
+    p("U22", Input),
+    p("U23", Input),
+    p("Tn", Param),
+    p("Ta", Param),
+    p("Mrt", Param),
+    p("Mvh", Param),
+    p("Var1", Param),
+    p("Var2", Param),
+    p("Act", Output),
+    p("Uc", Output),
+    p("vHigh", Output),
+    p("High", Output),
+    p("Low", Output),
+    p("vLow", Output),
+    p("Max", Output),
+    p("Min", Output),
+    p("Avg", Output),
+    p("Nv", Output),
+    p("OutputAPI", Api),
+];
+const MAIL_GEN: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("I1", Input),
+    p("I2", Input),
+    p("I3", Input),
+    p("I4", Input),
+    p("I5", Input),
+    p("I6", Input),
+    p("I7", Input),
+    p("I8", Input),
+    p("UserID", Input),
+    p("Td", Param),
+    p("Tu", Param),
+    p("OutputAPI", Api),
+];
+const CALL_GEN: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("I1", Input),
+    p("I2", Input),
+    p("I3", Input),
+    p("I4", Input),
+    p("I5", Input),
+    p("I6", Input),
+    p("I7", Input),
+    p("I8", Input),
+    p("UserID", Input),
+    p("Td", Param),
+    p("Tu", Param),
+    p("Q0", Output),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("Q5", Output),
+    p("Q6", Output),
+    p("Q7", Output),
+    p("Q8", Output),
+    p("Q9", Output),
+    p("OutputAPI", Api),
+];
+
 const INPUT_REF: &[PortSpec] = &[
     p("AI", Input),
     p("I", Input),
@@ -1625,6 +1806,12 @@ pub const BUILTIN_TYPES: &[&str] = &[
     "MeterPUni",
     "MeterPBi",
     "MeterPSt",
+    "StatusMonitor",
+    "LoadShed",
+    "EnergyManager2",
+    "SpotOpt",
+    "MailGen",
+    "CallGen",
     "VirtualIn",
     "HeatIRoomController2",
     "Irrigation",
@@ -1707,9 +1894,14 @@ pub fn attr_params(block_type: &str) -> Vec<&'static str> {
         }
         "MeterAbsSt" | "MeterPSt" => &["PwrN", "Un1", "Un2", "UnSt", "MaxLvl"],
         "EFM" => &["Un1", "Un2", "UnSt"],
+        "LoadShed" => &["Mode", "Interval", "ShedDelay"],
+        "MailGen" => &["Recipient", "Subject", "Message"],
+        "CallGen" => &["Language", "Phone", "Message"],
+        "SpotOpt" => &["Prices", "Market", "MarketInterval", "Formula", "Unit"],
         t => crate::periphery::periphery(t).map_or(&[], |p| p.settings),
     };
     let mut v = own.to_vec();
+    v.extend(crate::rows::params(block_type));
     if DESC_TYPES.contains(&block_type) {
         v.push("Desc");
     }
@@ -1750,6 +1942,10 @@ const DESC_TYPES: &[&str] = &[
     "MeterPUni",
     "MeterPBi",
     "MeterPSt",
+    "StatusMonitor",
+    "LoadShed",
+    "EnergyManager2",
+    "SpotOpt",
     "ModbusDev",
     "ModbusASensor",
     "ModbusAActor",
@@ -1797,7 +1993,8 @@ fn renamed<'a>(names: &[&str], attrs: &[&'static str], param: &'a str) -> &'a st
 /// The element attribute an attribute parameter is stored in: the
 /// parameter's own name, except where the attribute's name says nothing:
 /// `At:` on `PulseAt` is `Sec=`, the fire time in seconds since midnight,
-/// `Pulse:` its `Typ=`, and `Type:` on `Memory` is `Tp=`.
+/// `Pulse:` its `Typ=`, and `Type:` on `Memory` is `Tp=`. A setting of one
+/// of the block's rows is stored in a slot, `Load[3].nm` ([`crate::rows`]).
 pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
     match (block_type, param) {
         ("PulseAt", "At") => "Sec",
@@ -1815,7 +2012,20 @@ pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
         ("AcControl", "DefaultAirflow") => "DefAir",
         ("Radio", _) => renamed(RADIO_NAMES, RADIO_ATTRS, param),
         ("Radio2", _) => renamed(RADIO2_NAMES, RADIO2_ATTRS, param),
-        _ => param,
+        ("LoadShed", "Mode") => "opMode",
+        ("LoadShed", "Interval") => "pmI",
+        ("LoadShed", "ShedDelay") => "pmLd",
+        ("MailGen", "Recipient") => "Rcp",
+        ("MailGen", "Subject") => "Sbj",
+        ("MailGen" | "CallGen", "Message") => "Msg",
+        ("CallGen", "Language") => "Lng",
+        ("CallGen", "Phone") => "Tel",
+        ("SpotOpt", "Prices") => "Mod",
+        ("SpotOpt", "Market") => "EpxM",
+        ("SpotOpt", "MarketInterval") => "Int",
+        ("SpotOpt", "Formula") => "Fm",
+        ("SpotOpt", "Unit") => "Un",
+        _ => crate::rows::slot(block_type, param).unwrap_or(param),
     }
 }
 
@@ -1883,8 +2093,83 @@ pub fn choice_values(
             ("swing", "7"),
             ("no swing", "8"),
         ]),
+        ("LoadShed", "Mode") => {
+            Some(&[("overload", "0"), ("peak", "1"), ("peak and overload", "2")])
+        }
+        // The *Language* list. Code 2 is not in it.
+        ("CallGen", "Language") => Some(&[
+            ("standard", "0"),
+            ("german", "1"),
+            ("english", "3"),
+            ("czech", "4"),
+            ("spanish", "5"),
+            ("french", "6"),
+            ("dutch", "7"),
+            ("swedish", "8"),
+            ("danish", "9"),
+            ("norwegian", "10"),
+            ("finnish", "11"),
+            ("portuguese", "12"),
+            ("hungarian", "13"),
+            ("italian", "14"),
+            ("turkish", "15"),
+            ("polish", "16"),
+            ("russian", "17"),
+            ("ukrainian", "18"),
+        ]),
+        ("SpotOpt", "Prices") => {
+            Some(&[("relative", "0"), ("absolute", "1"), ("spot market", "2")])
+        }
+        ("SpotOpt", "MarketInterval") => Some(&[("60 min", "0"), ("15 min", "2")]),
+        ("EnergyManager2", p) if p.starts_with("Until") => Some(RUN_UNTIL),
         _ => None,
     }
+}
+
+/// By when an energy manager's load has had its daily run time: the list of
+/// the table's *Min run-time until* column (oracle session 105).
+const RUN_UNTIL: &[(&str, &str)] = &[
+    ("sunset", "0"),
+    ("dusk", "1"),
+    ("sunrise", "2"),
+    ("dawn", "3"),
+    ("01:00", "4"),
+    ("02:00", "5"),
+    ("03:00", "6"),
+    ("04:00", "7"),
+    ("05:00", "8"),
+    ("06:00", "9"),
+    ("07:00", "10"),
+    ("08:00", "11"),
+    ("09:00", "12"),
+    ("10:00", "13"),
+    ("11:00", "14"),
+    ("12:00", "15"),
+    ("13:00", "16"),
+    ("14:00", "17"),
+    ("15:00", "18"),
+    ("16:00", "19"),
+    ("17:00", "20"),
+    ("18:00", "21"),
+    ("19:00", "22"),
+    ("20:00", "23"),
+    ("21:00", "24"),
+    ("22:00", "25"),
+    ("23:00", "26"),
+    ("24:00", "27"),
+];
+
+/// Column and terminal of a setting that is a cell of the block's rows
+/// (`Power3:` on a `LoadShed`: `Power`, 3).
+pub fn row_setting<'a>(block_type: &str, param: &'a str) -> Option<(&'a str, usize)> {
+    crate::rows::slot(block_type, param)?;
+    let column = param.trim_end_matches(|c: char| c.is_ascii_digit());
+    Some((column, param[column.len()..].parse().ok()?))
+}
+
+/// How many rows a block of this type has, 0 when it has none.
+pub fn row_count(block_type: &str) -> usize {
+    crate::rows::of(block_type).map_or(0, |r| r.count)
 }
 
 /// The words of a choice parameter for messages: `"a"`, `"b"` or `"c"`.
@@ -1908,10 +2193,32 @@ pub fn text_params(block_type: &str) -> &'static [&'static str] {
         "EFM" => &["Un1", "Un2", "UnSt"],
         "Radio" => RADIO_TEXTS,
         "Radio2" => RADIO2_TEXTS,
+        "MailGen" => &["Recipient", "Subject", "Message"],
+        "CallGen" => &["Phone", "Message"],
+        "SpotOpt" => &["Market", "Formula", "Unit", "Desc"],
+        "StatusMonitor" => STATUS_TEXTS,
+        "LoadShed" | "EnergyManager2" => LOAD_TEXTS,
         t if DESC_TYPES.contains(&t) => &["Desc"],
         _ => &[],
     }
 }
+
+/// The names and colors of a status monitor's states.
+const STATUS_TEXTS: &[&str] = &[
+    "State1", "State2", "State3", "State4", "State5", "State6", "State7", "State8", "State9",
+    "State10", "State11", "Color1", "Color2", "Color3", "Color4", "Color5", "Color6", "Color7",
+    "Color8", "Color9", "Color10", "Color11", "Desc",
+];
+/// The names of the loads of a load manager or an energy manager.
+const LOAD_TEXTS: &[&str] = &[
+    "Load1", "Load2", "Load3", "Load4", "Load5", "Load6", "Load7", "Load8", "Load9", "Load10",
+    "Load11", "Load12", "Desc",
+];
+/// Which of the loads are analog.
+const LOAD_BOOLS: &[&str] = &[
+    "Analog1", "Analog2", "Analog3", "Analog4", "Analog5", "Analog6", "Analog7", "Analog8",
+    "Analog9", "Analog10", "Analog11", "Analog12",
+];
 
 /// Text attribute parameters that may be empty. A save writes `On=""` and
 /// `Off=""` on a day timer; an empty name or unit is not seen.
@@ -1985,7 +2292,9 @@ pub fn attr_save_default(block_type: &str, attr: &str) -> Option<&'static str> {
         ("Ventilation", "Exh") => Some("false"),
         ("Ventilation", "ACR") => Some("40"),
         ("VirtualIn", "Analog") => Some("false"),
-        _ => None,
+        ("LoadShed", "opMode") => Some("0"),
+        ("SpotOpt", "Fm") => Some("I1"),
+        _ => crate::rows::save_default(block_type, attr),
     }
 }
 
@@ -2012,6 +2321,7 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
         "Place" | "Category" => &["UseFav"],
         "AlarmClock" => &["AckRequired"],
         "Ventilation" => &["Extract"],
+        "LoadShed" | "EnergyManager2" => LOAD_BOOLS,
         _ => &[],
     }
 }
@@ -2100,6 +2410,11 @@ pub fn omitted_value(block_type: &str, attr: &str, value: &str) -> bool {
     (value == "false" && omitted_when_off(block_type, attr))
         || (is_zero(value) && omitted_when_zero(block_type, attr))
         || (block_type == "JoinWindowSensor" && attr == "PosW" && value == "0")
+        || (matches!(
+            (block_type, attr),
+            ("CallGen", "Lng") | ("SpotOpt", "Mod" | "Int") | ("LoadShed", "pmLd")
+        ) && is_zero(value))
+        || crate::rows::omitted(block_type, attr, value)
 }
 
 /// The connectors Loxone Config hides at the block's current settings, and
@@ -2335,6 +2650,25 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
         ],
         "Ventilation" => &["cCap", "cC", "Modes", "Exh", "ACR"],
         "PVProductionForecast" => &["Pwr"],
+        // The history size, the texts of the log, and the objects and status
+        // monitors the block sums up.
+        "StatusMonitor" => &["TRK_NE", "TRK_MAX", "linkC", "Objects"],
+        "LoadShed" => &["opMode", "pmI", "pmLd", "linkC"],
+        "EnergyManager2" => &["linkC"],
+        // The mailer: absent for Loxone's own, else `1` with a server.
+        "MailGen" => &["Mlr", "Rcp", "Sbj", "Msg"],
+        "CallGen" => &["Lng", "Tel", "Msg"],
+        // `Sec`: the second of the day the prices are fetched at.
+        "SpotOpt" => &[
+            "Un",
+            "Mod",
+            "EpxM",
+            "Sec",
+            "Int",
+            "Fm",
+            "StatsType",
+            "linkC",
+        ],
         "TpfController" => &["PRE"],
         "NfcCodeTouch" => &["Ref", "SpCdUuid", "OStr", "HSize", "AP", "NAUTT"],
         // `bpv` is set in the app's Intercom settings (live custom change,
@@ -2378,9 +2712,12 @@ pub fn carried_children(block_type: &str) -> &'static [&'static str] {
         "AlarmClock" => &["AlarmClock"],
         // The modes, fan speeds and air directions the unit offers.
         "AcControl" => &["MO", "FS", "AF"],
+        // Their rows ([`crate::rows`]).
+        "StatusMonitor" => &["State"],
+        "LoadShed" | "EnergyManager2" => &["Load"],
         // The statistics groups the meter records into (Statistics V2).
         "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
-        | "MeterPSt" => &["statGrp"],
+        | "MeterPSt" | "SpotOpt" => &["statGrp"],
         _ => &[],
     }
 }
@@ -2664,6 +3001,12 @@ fn builtin_raw(block_type: &str) -> Option<&'static [PortSpec]> {
         "MeterPUni" => Some(METER_P_UNI),
         "MeterPBi" => Some(METER_P_BI),
         "MeterPSt" => Some(METER_P_ST),
+        "StatusMonitor" => Some(STATUS_MONITOR),
+        "LoadShed" => Some(LOAD_SHED),
+        "EnergyManager2" => Some(ENERGY_MANAGER2),
+        "SpotOpt" => Some(SPOT_OPT),
+        "MailGen" => Some(MAIL_GEN),
+        "CallGen" => Some(CALL_GEN),
         "HeatIRoomController2" => Some(HEAT_I_ROOM_CONTROLLER2),
         "Irrigation" => Some(IRRIGATION),
         "Alarm" => Some(ALARM),

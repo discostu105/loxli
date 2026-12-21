@@ -2,3 +2,4 @@
 - **`loxl test`** simulates the average, both minimum and maximum blocks, the scaler, the stepper and the radio buttons
 - **`loxli logic`** also creates and adopts the garage door and gate, the door and window monitor, the combined window contact, presence, the alarm clock, the AC unit controller, room ventilation, the PV production forecast and the three pulse meters. Settings from the block's pane come from source too, for example `Connection: "controller"` on a gate. `loxl types <Type>` lists them
 - **`loxl compile`** refuses a wire into a parameter that Loxone Config hides at the block's settings, because a save would drop it
+- **`loxli logic`** also creates and adopts the energy manager, the load manager, the status monitor, the spot price optimizer, and the mail and call generators. Their tables come from source with the number of the terminal at the end of the setting, for example `Load1: "Boiler", Power1: 3, DailyRun1: 2h, Until1: "18:00"`

@@ -577,11 +577,43 @@ except a value a save writes when nothing is set.
 | `MaxPower:` | `PVProductionForecast` | kWp | Max PV power |
 | `SilentFan:`, `DefaultFan:` | `AcControl` | `"auto"`, `"silent"`, `"ultra low"` to `"very high"` | Silent Mode Fan Speed, Default Fan Speed |
 | `DefaultAirflow:` | `AcControl` | `"auto"`, `"position 1"` to `"position 5"`, `"swing"`, `"no swing"` | Default Airflow |
+| `Mode:` | `LoadShed` | `"overload"`, `"peak"`, `"peak and overload"` | Working mode |
+| `Interval:`, `ShedDelay:` | `LoadShed` | a duration, percent | Averaging interval, Load shedding delay |
+| `Prices:` | `SpotOpt` | `"relative"`, `"absolute"`, `"spot market"` | where the prices come from |
+| `Market:`, `MarketInterval:` | `SpotOpt` | text such as `"AT"`, `"60 min"` or `"15 min"` | the market area and the length of a price |
+| `Formula:`, `Unit:` | `SpotOpt` | text | the formula on the price (`I1`), the unit |
+| `Recipient:`, `Subject:`, `Message:` | `MailGen` | text | the mail; `<v1>` is the value of `In1` |
+| `Phone:`, `Message:`, `Language:` | `CallGen` | text, `"german"`, `"english"`, … | the call |
 
 ```text
 merker = Memory("Anrufer", Desc: "Letzter Anrufer", Type: "text", In: tel.TQ1)
 zaehler = MeterDig("Strom", PwrN: "Leistung", Un1: "kW", Un2: "kWh", Input: s0.Q)
 ```
+
+##### Tables
+
+Three blocks have a table with one row per terminal. Each cell is a setting with the terminal's number at the end:
+
+| Block | Cells |
+|-------|-------|
+| `EnergyManager2` | `Load1:` name, `Analog1:`, `Power1:` and `SwitchOnPower1:` in kW, `PrepTime1:`, `MinRun1:`, `DailyRun1:`, `Until1:` |
+| `LoadShed` | `Load1:` name, `Analog1:`, `Power1:` and `MinPower1:` in kW, `MaxOff1:`, `MinOn1:` |
+| `StatusMonitor` | `State1:` name, `Value1:`, `Color1:` as `"255,0,0"` |
+
+```text
+ueberschuss = EnergyManager2("Überschuss", GridPower: netz.Pf, ProductionPower: pv.Pf,
+	Load1: "Warmwasser", Power1: 3, DailyRun1: 2h, Until1: "18:00",
+	Load2: "Pool", Power2: 1.1, MinRun2: 10min)
+```
+
+- In a new block the order of the terminals is the priority: 1 is served first. A load manager sheds 1 first, and a
+  status monitor shows the first state that applies. Changing the order of an existing table stays with Loxone
+  Config, and the compile keeps it.
+- `Until1:` is `"sunset"`, `"dusk"`, `"sunrise"`, `"dawn"` or a full hour from `"01:00"` to `"24:00"`.
+- A name or a type (analog or not) that Loxone Config took from the connected object is not a setting. Decompile leaves
+  it out.
+- A load manager's analog loads need a file that Loxone Config 17.3 has saved. In an older file the next save
+  makes them digital.
 
 - `Desc:` is the name the app shows. Without it the app shows the label.
   It is written right after `Type=`, as a save writes it.

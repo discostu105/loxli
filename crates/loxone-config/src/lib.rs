@@ -85,6 +85,7 @@ pub mod port_meta;
 pub mod port_names;
 pub mod project;
 pub mod render;
+pub(crate) mod rows;
 pub(crate) mod scan;
 pub(crate) mod settings;
 pub(crate) mod settings_meta;

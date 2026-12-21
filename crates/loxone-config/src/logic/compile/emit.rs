@@ -89,7 +89,7 @@ pub(super) fn emit_blocks(
         let mut el = element_attrs(cx, lock, params, &mut fresh, block)?;
         check_hidden_ports(block, &el)?;
         push_connectors(cx, params, block, &mut el)?;
-        push_children(cx, params, block, &mut el);
+        push_children(cx, lock, params, block, &mut el);
         insert_block(doc, &page_index, cx, block, el)?;
     }
     Ok(())
@@ -308,6 +308,7 @@ fn element_attrs(
     }
     // A fresh room or category names its permission group last.
     if res.is_none()
+        && crate::logic::taxonomy::TYPES.contains(&block.block_type.as_str())
         && let Some(group) = lock
             .objects
             .get(&block.slug)
@@ -332,8 +333,13 @@ fn element_attrs(
             block.slug
         )));
     }
+    let peak = |mode: Option<&str>| matches!(mode, Some("1" | "2"));
     for param in attr_params(&block.block_type) {
         let name = attr_name(&block.block_type, param);
+        // A cell of a row is written with the rows, see `push_children`.
+        if crate::rows::is_slot(name) {
+            continue;
+        }
         // A claimed attribute the base element has is written where the
         // base has it, by the carried pass below.
         if res.is_some_and(|r| r.attrs.iter().any(|(n, _)| n == name)) {
@@ -341,6 +347,10 @@ fn element_attrs(
         }
         if let Some(v) = claimed(name) {
             el.set_attr(name, v);
+        } else if name == "pmI" && peak(el.attr("opMode")) && !peak(carried("opMode")) {
+            // Loxone Config sets the averaging interval to 15 minutes when
+            // it turns a load manager to a peak mode. Absent it would be 0.
+            el.set_attr(name, "900000");
         }
     }
     // A formula travels with its `Valid=`. Loxone Config checks a formula
@@ -467,7 +477,13 @@ fn push_connectors(
 /// The block's child elements after its connectors: a message ref's
 /// message, then the carried residue in base order or what a
 /// save gives a fresh object.
-fn push_children(cx: &Rebuild, params: &Params, block: &BlockDecl, el: &mut Element) {
+fn push_children(
+    cx: &Rebuild,
+    lock: &Lockfile,
+    params: &Params,
+    block: &BlockDecl,
+    el: &mut Element,
+) {
     let Rebuild {
         managed,
         residue,
@@ -539,6 +555,24 @@ fn push_children(cx: &Rebuild, params: &Params, block: &BlockDecl, el: &mut Elem
         display.set_attr("Unit", "<v.1>");
         display.set_attr("StateOnly", "true");
         el.push_child(display);
+    } else if let Some(rows) = crate::rows::of(&block.block_type) {
+        let ids = lock
+            .objects
+            .get(&block.slug)
+            .map_or(&[][..], |o| o.companions.as_slice());
+        for row in rows.mint(ids) {
+            el.push_child(row);
+        }
+    }
+    for param in crate::rows::params(&block.block_type) {
+        let slot = attr_name(&block.block_type, param);
+        if let Some(v) = params
+            .managed_attrs
+            .get(&(block.slug.clone(), slot.to_string()))
+        {
+            let left_out = omitted_value(&block.block_type, slot, v);
+            crate::rows::write(el, slot, (!left_out).then_some(v.as_str()));
+        }
     }
 }
 

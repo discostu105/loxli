@@ -116,6 +116,12 @@ fn since_v17(block_type: &str) -> bool {
             | "MeterPUni"
             | "MeterPBi"
             | "MeterPSt"
+            | "StatusMonitor"
+            | "LoadShed"
+            | "EnergyManager2"
+            | "MailGen"
+            | "CallGen"
+            | "SpotOpt"
     )
 }
 
@@ -130,7 +136,7 @@ fn setting_value(doc: &LoxoneDoc, o: &ObjectSummary, name: &str) -> Option<Strin
     } else {
         el
     };
-    el.attr_decoded(name).map(|v| v.into_owned())
+    crate::rows::read(el, name).map(|v| v.into_owned())
 }
 
 /// The comparison/fingerprint form of one such attribute value. `APC=`

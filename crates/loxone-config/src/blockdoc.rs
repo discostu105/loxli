@@ -212,6 +212,18 @@ pub fn summary(ty: &str) -> Option<&'static str> {
         "MeterPSt" => {
             "Pulse meter, storage: discharge and charge of a battery from two pulse inputs, with period totals."
         }
+        "StatusMonitor" => {
+            "Status monitor: shows the state of several objects and counts them per state."
+        }
+        "LoadShed" => "Load manager: locks loads by priority when the power exceeds MaxPower.",
+        "EnergyManager2" => {
+            "Energy manager: switches loads on by priority while there is surplus power."
+        }
+        "SpotOpt" => "Spot price optimizer: turns Active on in the cheapest hours of the period.",
+        "MailGen" => "Mail generator: sends an email on a rising edge of Trigger.",
+        "CallGen" => {
+            "Call generator: calls a phone number on a rising edge of Trigger and speaks a message (Caller Service)."
+        }
         "VirtualIn" => {
             "Virtual input: a switch, button or value in the app or set over the API; \
              Q is its value."
@@ -379,6 +391,12 @@ pub fn kb_page(ty: &str) -> Option<&'static str> {
         "MeterPUni" => "pulse-meter",
         "MeterPBi" => "pulse-meter-bidirectional",
         "MeterPSt" => "pulse-meter-storage",
+        "StatusMonitor" => "status-monitor",
+        "LoadShed" => "load-manager",
+        "EnergyManager2" => "energy-manager-2",
+        "SpotOpt" => "spot-price-optimizer",
+        "MailGen" => "mail-generator",
+        "CallGen" => "call-generator",
         "Code16" => "custom-script-programming",
         "AutoJalousie" => "automatic-blinds",
         "CentralShade" => "shading-overview",

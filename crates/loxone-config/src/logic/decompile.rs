@@ -1776,7 +1776,7 @@ impl Scan<'_> {
                 }
                 // A setting a save leaves out at 0 or unticked reads as
                 // such where a fresh mint would fill in something else.
-                let Some(v) = el.attr_decoded(name).or_else(|| {
+                let Some(v) = crate::rows::read(el, name).or_else(|| {
                     crate::periphery::missing_value(&o.block_type, name).map(Into::into)
                 }) else {
                     continue;
