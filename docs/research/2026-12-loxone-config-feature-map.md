@@ -182,8 +182,7 @@ Of the 33 block types a home typically uses, 28 were added on 2026-12-22. Left a
 Wallbox and Step Converter:
 
 - **Audio Player:** 29 blocks in the test corpus, but its connectors change their order between block versions 172 and
-  174, and
-  the block belongs to an Audioserver zone (`PID=`, `SPC=`, `SpCfg=`). It needs a design first.
+  174, and the block belongs to an Audioserver zone (`PID=`, `SPC=`, `SpCfg=`). It needs a design first.
 - **Wallbox:** two blocks in one corpus file. **Window, Mixing Valve, Step Converter:** none. Their connectors need a
   file with wires on them, or a look at the running simulation.
 
