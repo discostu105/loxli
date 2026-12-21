@@ -756,10 +756,7 @@ fn place_blocks(doc: &mut LoxoneDoc, lock: &mut Lockfile, cx: &Rebuild) {
             let el = doc
                 .element_at_mut(&index.by_uuid[uuid])
                 .expect("indexed path");
-            el.set_attr("Px", &at.px.to_string());
-            el.set_attr("Py", &at.py.to_string());
-            el.set_attr("Px2", &at.px2.to_string());
-            el.set_attr("Py2", &at.py2.to_string());
+            at.write_to(el);
             let entry = lock.objects.get_mut(slug).expect("planned from the lock");
             entry.layout = Some(at);
             entry.superseded_layout = base.filter(|b| !b.same_spot(&at));

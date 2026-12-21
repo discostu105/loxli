@@ -516,6 +516,13 @@ pulse on a date stays with Loxone Config.
 licht_an = PulseAt("Licht an", Pulse: "sunset", Time: 1s)
 ```
 
+`Name1:` to `Name8:` on `Radio` (`Name16:` on `Radio2`) name the outputs, as the app shows them, and
+`OffName:` names the *All off* button. They write `T1=` … on the `<C>` element:
+
+```text
+heizungsmodus = Radio(Name1: "Heizen", Name2: "Kühlen", OffName: "Automatik")
+```
+
 #### Port names
 
 A port is named by its **source name**, not by the key Loxone Config stores it under. The name is

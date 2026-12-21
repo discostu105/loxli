@@ -119,6 +119,10 @@ const DEFAULT_OUTPUTS: &[(&str, &str)] = &[
     ("UpDownCounter", "AQ"),
     ("Counter", "AQ"),
     ("HourCounter", "AQ"),
+    ("Heatcurve", "AQ"),
+    ("Radio", "AQ"),
+    ("Radio2", "AQ"),
+    ("PushDimmer", "AQ"),
     ("VirtualIn", "Q"),
     ("VirtualHttpInCmd", "AQ"),
     ("VirtualUdpInCmd", "AQ"),
@@ -154,7 +158,8 @@ fn generic(block_type: &str, key: &str) -> Option<&'static str> {
             // `I<n>` and `Input<n>` are `In<n>`; a lighting controller's
             // `AQ<n>` circuits keep their key.
             let n = key
-                .strip_prefix("Input")
+                .strip_prefix("InputTrigger ")
+                .or_else(|| key.strip_prefix("Input"))
                 .or_else(|| key.strip_prefix('I'))?;
             if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
                 return None;
@@ -180,6 +185,56 @@ fn explicit(block_type: &str, key: &str) -> Option<&'static str> {
             ("TimeHigh", "Time"),
             ("TimeWarn", "WarnBefore"),
             ("WarnTime", "WarnDuration"),
+        ],
+        "Minmax" => &[("AQmin", "Min"), ("AQmax", "Max")],
+        "TimeMinmax" => &[("AQmin", "Min"), ("AQmax", "Max")],
+        "AnalogStepper" => &[("Dir", "Direction")],
+        "LongClick" => &[
+            ("Max", "Interval"),
+            ("Time", "PulseTime"),
+            ("V1", "Value1"),
+            ("V2", "Value2"),
+            ("V3", "Value3"),
+            ("V4", "Value4"),
+        ],
+        "MultiClick" => &[
+            ("Max", "ClickTime"),
+            ("Time", "PulseTime"),
+            ("V1", "Value1"),
+            ("V2", "Value2"),
+            ("V3", "Value3"),
+            ("V4", "Value4"),
+        ],
+        "Heatcurve" => &[
+            ("Input", "Target"),
+            ("Outer", "Outdoor"),
+            ("Transconductance", "Slope"),
+            ("Translate", "Offset"),
+            ("Qe", "Invalid"),
+        ],
+        "Radio" => &[
+            ("InputTriggerP", "Next"),
+            ("InputTriggerM", "Previous"),
+            ("InputSel", "Select"),
+            ("Max", "MaxOutputs"),
+            ("Mode", "SkipOff"),
+        ],
+        "Radio2" => &[
+            ("InputTriggerP", "Next"),
+            ("InputTriggerM", "Previous"),
+            ("InputSel", "Select"),
+            ("Max", "MaxOutputs"),
+            ("Mode", "SkipOff"),
+        ],
+        "PushDimmer" => &[
+            ("InputTrigger 1", "Toggle"),
+            ("InputTriggerP", "DimUp"),
+            ("InputTriggerM", "DimDown"),
+            ("Pos", "Set"),
+            ("Switchtime", "ClickTime"),
+            ("Steptime", "StepTime"),
+            ("Wrap", "DimWrap"),
+            ("NoLast", "OnToMax"),
         ],
         "WipingRelay" => &[("TimeOn", "Time")],
         "PulseBy" => &[("Time", "PulseTime")],

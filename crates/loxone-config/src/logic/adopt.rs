@@ -28,7 +28,7 @@
 use crate::connectors::{
     VERIFIED_BLOCK_VERSIONS, attr_param, builtin, carried_attrs, carried_children, container_type,
 };
-use crate::doc::{GUI_OWNED_ATTRS, GUI_OWNED_CHILDREN, LoxoneDoc, ObjectSummary, ports};
+use crate::doc::{DocIndex, GUI_OWNED_ATTRS, GUI_OWNED_CHILDREN, LoxoneDoc, ObjectSummary, ports};
 use crate::error::{Error, Result};
 use crate::lock::{Layout, LockedExternal, LockedObject, Lockfile, sha256_hex};
 use crate::logic::ast::{
@@ -258,7 +258,9 @@ fn adopt_one_expanded(
         return super::adopt_tree::adopt_device(doc, o, slug, raw, module, lock, taken);
     }
     let el = doc.element_at(&o.path).expect("path from objects()");
-    verify_rebuildable(el, o).map_err(|why| fail(format!("cannot adopt {ident}: {why}")))?;
+    verify_rebuildable(el, o)
+        .and_then(|()| verify_nameable(el, o, &doc.index(), &objects))
+        .map_err(|why| fail(format!("cannot adopt {ident}: {why}")))?;
 
     // Lift exactly this block: every other managed-type object is excluded,
     // so wired neighbors — managed blocks included — surface as externs.
@@ -672,14 +674,18 @@ fn adopt_lift(doc: &LoxoneDoc) -> (Lift, Vec<String>) {
     // verification is element-local, so exclusions cannot invalidate other
     // blocks.
     let mut refused = Vec::new();
+    let idx = doc.index();
     for &i in &lift.managed {
         let o = &lift.objects[i];
         let el = doc.element_at(&o.path).expect("path from objects()");
-        let why = verify_rebuildable(el, o).err().or_else(|| {
-            lift.page_of(i)
-                .is_none()
-                .then(|| "it is not placed on a logic page".to_string())
-        });
+        let why = verify_rebuildable(el, o)
+            .and_then(|()| verify_nameable(el, o, &idx, &lift.objects))
+            .err()
+            .or_else(|| {
+                lift.page_of(i)
+                    .is_none()
+                    .then(|| "it is not placed on a logic page".to_string())
+            });
         if let Some(why) = why {
             refused.push(format!(
                 "cannot adopt {} \"{}\" (uuid {}): {why}; the block stays unmanaged",
@@ -916,6 +922,36 @@ fn verify_rebuildable(el: &Element, o: &ObjectSummary) -> std::result::Result<()
             el.attr("Nio").unwrap_or(""),
             specs.len()
         ));
+    }
+    Ok(())
+}
+
+/// Source must be able to name every connector that holds a value or a
+/// wire, and the other end of each wire. The lift leaves out what it cannot
+/// name, so a rebuild would lose it.
+fn verify_nameable(
+    el: &Element,
+    o: &ObjectSummary,
+    idx: &DocIndex,
+    objects: &[ObjectSummary],
+) -> std::result::Result<(), String> {
+    let unnameable = |ty: &str, key: &str| !super::decompile::is_writable(ty, key);
+    for p in ports(el).into_iter().filter(|p| !p.inv) {
+        if (p.def.is_some() || !p.inputs.is_empty()) && unnameable(&o.block_type, &p.key) {
+            return Err(format!("source cannot name its connector `{}`", p.key));
+        }
+        for input in &p.inputs {
+            let Some((uuid, key)) = idx.port_owner.get(input) else {
+                continue; // a dangling wire, which a save drops too
+            };
+            let ty = objects.iter().find(|s| s.uuid == *uuid);
+            if ty.is_some_and(|s| unnameable(&s.block_type, key)) {
+                return Err(format!(
+                    "its connector `{}` is wired from the connector `{key}`, which source cannot name",
+                    p.key
+                ));
+            }
+        }
     }
     Ok(())
 }

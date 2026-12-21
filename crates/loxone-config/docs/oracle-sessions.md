@@ -1115,6 +1115,33 @@ Session 100: the first save of session 99 with one `<PRM REF=… ACT="3"/>` adde
 its `REF=` naming no object, and `NUM=` raised to 2. Opened and saved.
 
 - **Finding:** no message. The save kept the entry and `NUM="2"`, and the semantic diff was empty.
+
+## The everyday batch: logic, buttons, dimmer (sessions 101 and 102) — passed, two findings
+
+Ran 2026-12-21 with Loxone Config 17.3.12.11 under `oracle.sh`, offline, in a copy of the oracle prefix on its
+own display. The base was `examples/library/lighting/lighting.Loxone`.
+
+Session 101: a page with one bare block (no connectors) of each candidate type, 37 in all. Opened and saved,
+then the property panes and the output dialogs were read.
+
+- Every block came back with its complete connector list, `Def=` values included. These are the shapes and
+  the GUI defaults of the tables.
+- The *Edit outputs* dialog of `Radio` and `Radio2`, with `T1=` to `T21=` set by hand: `T1=` to `T8=` (`T16=`)
+  are the output names, the next number is the name of the *All off* button.
+
+Session 102: fourteen types from source (`Xor`, `Add4`, `Average`, `Minmax`, `TimeMinmax`, `OnOffDelay`,
+`AnalogScaler`, `AnalogStepper`, `LongClick`, `MultiClick`, `Heatcurve`, `Radio`, `Radio2`, `PushDimmer`),
+each three times: every input wired and every output used, all defaults, every parameter set to another value.
+
+- All 42 blocks came back with identical connector keys, order, values, wires and UUIDs. The semantic diff
+  names none of them. The save added `IoData` and `COHist` to `Radio` and `Radio2`, and `IoData`, `PSD`,
+  `COHist` and two `SpStates=` to `PushDimmer`.
+- **Finding — an edge at 0 is absent.** A save writes no `Px=` for a block at the left edge of the page (`Px2=`
+  stays). Lox Logic read such a block as one without a position and wrote `Px="0"` back.
+- **Finding — keys with a space.** `loxl adopt` left out the wires of `InputTrigger 1` and its like, because it
+  tested the key and not the source name. No earlier type had such a key.
+- Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made
+  from it.
 ## Central block members, alarm members, energy units (sessions 47 to 50, #278, #253) — passed, findings
 
 Ran 2026-11-01 with Loxone Config 17.2 under `oracle.sh`, offline, on a private prefix and display. Each probe was

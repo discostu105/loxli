@@ -68,6 +68,11 @@ const ALL_ZERO: &[&str] = &[
     "MeterAbsUni",
     "MeterAbsBi",
     "MeterAbsSt",
+    "Xor",
+    "Add4",
+    "Average",
+    "Minmax",
+    "TimeMinmax",
 ];
 
 /// Oracle session 92, in the order the save wrote the connectors.
@@ -201,6 +206,46 @@ const TABLE: &[(&str, Ports)] = &[
     ("Switch2Button", &[("Time", "0.02")]),
     ("UpDownCounter", &[("OnValue", "10"), ("OffValue", "5")]),
     ("WipingRelay", &[("TimeOn", "1")]),
+    ("OnOffDelay", &[("TimeOn", "1"), ("TimeOff", "1")]),
+    ("AnalogScaler", &[("Src2", "10"), ("Dst2", "10")]),
+    ("AnalogStepper", &[("Step", "1"), ("Max", "10")]),
+    (
+        "LongClick",
+        &[
+            ("Max", "0.35"),
+            ("Time", "0.1"),
+            ("V1", "1"),
+            ("V2", "2"),
+            ("V3", "3"),
+            ("V4", "4"),
+        ],
+    ),
+    (
+        "MultiClick",
+        &[
+            ("Max", "0.35"),
+            ("Time", "0.1"),
+            ("V1", "1"),
+            ("V2", "2"),
+            ("V3", "3"),
+            ("V4", "4"),
+        ],
+    ),
+    (
+        "Heatcurve",
+        &[("Min", "15"), ("Max", "65"), ("Transconductance", "1.3")],
+    ),
+    ("Radio", &[("Max", "8")]),
+    ("Radio2", &[("Max", "16")]),
+    (
+        "PushDimmer",
+        &[
+            ("Max", "100"),
+            ("Switchtime", "0.4"),
+            ("Step", "0.5"),
+            ("Steptime", "0.2"),
+        ],
+    ),
 ];
 
 #[cfg(test)]

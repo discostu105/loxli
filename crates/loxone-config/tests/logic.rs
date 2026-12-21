@@ -5457,7 +5457,7 @@ fn adopted_extern_port_names_compile_back_to_their_keys() {
          \t\t\t</C>\r\n\
          \t\t</C>\r\n\
          \t\t<C Type=\"Page\" U=\"00000005-0000-0000-ffff000000000001\" Title=\"Heizung\">\r\n\
-         \t\t\t<C Type=\"AnalogScaler\" V=\"175\" U=\"00000040-0000-0000-ffff000000000001\" Title=\"Ventil\" \
+         \t\t\t<C Type=\"Heatmixer\" V=\"175\" U=\"00000040-0000-0000-ffff000000000001\" Title=\"Ventil\" \
          Px=\"100\" Py=\"300\" Px2=\"154\" Py2=\"336\">\r\n\
          \t\t\t\t<Co K=\"Input\" U=\"00000040-0000-0001-01ff000000000001\" Nc=\"1\">\r\n\
          \t\t\t\t\t<In Input=\"00000020-0000-0003-01ff000000000001\"/>\r\n\
@@ -5496,12 +5496,35 @@ fn adopted_extern_port_names_compile_back_to_their_keys() {
     assert!(lock.objects.contains_key("beide"), "{text}");
     // The externs are bound by the names a source uses.
     assert!(
-        text.contains("AnalogScaler(title: \"Ventil\", In: beide"),
+        text.contains("Heatmixer(title: \"Ventil\", In: beide"),
         "{text}"
     );
     assert!(text.contains("Set: beide"), "{text}");
     let out = compile(&base, &module, &mut lock, &opts()).unwrap_or_else(|e| panic!("{e}\n{text}"));
     assert!(loxone_config::diff::diff(&base, &out).is_empty(), "{text}");
+}
+
+/// A connector key with a space in it (`InputTrigger 1`) has a source name,
+/// so an adopted block keeps its wires.
+#[test]
+fn adopt_keeps_the_wires_of_keys_with_a_space() {
+    let src = ADOPT_SRC.to_string()
+        + "\nwahl = Radio(In2: sonne, Next: sonne, Name2: \"Urlaub\")\n\
+           anzeige = Formula(Formula: \"I1\", In1: wahl.Q2)\n";
+    let compiled = compile(
+        &base(),
+        &Module::parse(&src).unwrap(),
+        &mut Lockfile::new(),
+        &opts(),
+    )
+    .unwrap();
+    let (module, mut lock, report) = adopt(&compiled).unwrap();
+    let text = module.to_text();
+    assert!(!report.refused.iter().any(|r| r.contains("Radio")));
+    assert!(text.contains("In2: sonne"), "{text}");
+    assert!(text.contains("Name2: \"Urlaub\""), "{text}");
+    let out = compile(&compiled, &module, &mut lock, &opts()).unwrap();
+    assert_eq!(out.to_bytes(), compiled.to_bytes(), "{text}");
 }
 
 /// Loxone Config marks a formula valid when its text is edited and never

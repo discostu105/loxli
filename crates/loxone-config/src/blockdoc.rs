@@ -143,6 +143,42 @@ pub fn summary(ty: &str) -> Option<&'static str> {
             "Analog memory: a rising edge at Trigger stores Input in AQ and holds it; \
              Reset sets AQ to 0."
         }
+        "Xor" => "Exclusive or: Q is on when exactly one of I1 and I2 is on.",
+        "Add4" => "Add up to four values: AQ is the sum of Input1 to Input4.",
+        "Average" => "Average: AQ is the average of the values at Input1 to Input4.",
+        "Minmax" => {
+            "Lowest and highest: AQmin and AQmax are the lowest and highest of the values at Input1 to Input4."
+        }
+        "TimeMinmax" => {
+            "Lowest and highest since the last reset: AQmin and AQmax follow the extremes of Input until Reset."
+        }
+        "OnOffDelay" => {
+            "Switch-on and switch-off delay: Q follows InputTrigger, on after TimeOn and off after TimeOff."
+        }
+        "AnalogScaler" => {
+            "Scaler: maps Input linearly so that Src1 gives Dst1 and Src2 gives Dst2."
+        }
+        "AnalogStepper" => {
+            "Stepper: each pulse at Trigger moves AQ by Step, up or down by Dir, up to Max."
+        }
+        "LongClick" => {
+            "Long click: a button with up to four functions; Q1 to Q4 pulse by how long InputTrigger was held."
+        }
+        "MultiClick" => {
+            "Multi-click: Q1 to Q4 pulse for a single, double, triple or quadruple click at InputTrigger."
+        }
+        "Heatcurve" => {
+            "Heating curve: AQ is the flow temperature for the room target at Input and the outdoor temperature at Outer."
+        }
+        "Radio" => {
+            "Radio buttons: one of eight outputs is on at a time; AQ is its number. Names show in the app."
+        }
+        "Radio2" => {
+            "Radio buttons with 16 outputs: one is on at a time; AQ is its number. Names show in the app."
+        }
+        "PushDimmer" => {
+            "Dimmer: a click switches AQ on or off, a long click dims it between Min and Max."
+        }
         "VirtualIn" => {
             "Virtual input: a switch, button or value in the app or set over the API; \
              Q is its value."
@@ -285,6 +321,20 @@ pub fn kb_page(ty: &str) -> Option<&'static str> {
         "Counter" => "counter",
         "PulseBy" => "pulse-by",
         "AMemory" => "analogue-memory",
+        "Xor" => "exclusive-or",
+        "Add4" => "add-4-way",
+        "Average" => "average",
+        "Minmax" => "minmax",
+        "TimeMinmax" => "minmax-since-reset",
+        "OnOffDelay" => "switch-on-and-off-delay",
+        "AnalogScaler" => "scaler",
+        "AnalogStepper" => "stepper",
+        "LongClick" => "long-click",
+        "MultiClick" => "multiclick",
+        "Heatcurve" => "heating-curve",
+        "Radio" => "radio-buttons",
+        "Radio2" => "radio-buttons-16x",
+        "PushDimmer" => "dimmer",
         "Code16" => "custom-script-programming",
         "AutoJalousie" => "automatic-blinds",
         "CentralShade" => "shading-overview",

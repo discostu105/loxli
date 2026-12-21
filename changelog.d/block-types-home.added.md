@@ -1,0 +1,2 @@
+- **`loxli logic`** creates and adopts 14 more block types: exclusive or, addition of four values, average, minimum and maximum (now and since the last reset), on and off delay, scaler, stepper, long click, multi-click, heating curve, radio buttons with 8 and 16 outputs, and the dimmer. Radio buttons take their output names from source, for example `Name1: "Heating"`
+- **`loxl test`** simulates the average, both minimum and maximum blocks, the scaler, the stepper and the radio buttons

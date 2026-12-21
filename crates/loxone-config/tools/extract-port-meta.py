@@ -48,12 +48,14 @@ def builtin_ports() -> dict[str, list[tuple[str, str]]]:
     consts: dict[str, list[tuple[str, str]]] = {}
     for m in re.finditer(r"const ([A-Z0-9_]+): &\[PortSpec\] = &\[(.*?)\];", src, re.S):
         consts[m.group(1)] = re.findall(r'p\("([^"]+)", (\w+)\)', m.group(2))
-    start = src.index("pub fn builtin(")
+    start = src.index("fn builtin_raw(")
     body = src[start : src.index("\n}\n", start)]
     out: dict[str, list[tuple[str, str]]] = {}
     for arm in re.finditer(r"((?:\"\w+\"\s*\|?\s*)+)=> Some\((\w+)\)", body):
         for t in re.findall(r'"(\w+)"', arm.group(1)):
             out[t] = consts[arm.group(2)]
+    if not out:
+        sys.exit("no block types found in src/connectors.rs: has builtin_raw() moved?")
     return out
 
 
@@ -199,6 +201,8 @@ def main():
         "/// in `canvas_labels`. The settings of virtual and Modbus devices come",
         "/// from the hand-written table in `settings_meta`.",
         "pub fn port_meta(block_type: &str, port: &str) -> Option<PortMeta> {",
+        "    // The source name or the connector key, either way.",
+        "    let port = crate::port_names::key_of(block_type, port).unwrap_or(port);",
         "    let label = crate::canvas_labels::label(block_type, port);",
         "    match documented(block_type, port)",
         "        .or_else(|| crate::settings_meta::documented(block_type, port))",

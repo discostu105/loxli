@@ -180,10 +180,7 @@ fn element_attrs(
     // objects of the object tree have none.
     if plan.placed {
         let at = plan.layout.unwrap_or(Layout::at(0, 0, 0, 0));
-        el.set_attr("Px", &at.px.to_string());
-        el.set_attr("Py", &at.py.to_string());
-        el.set_attr("Px2", &at.px2.to_string());
-        el.set_attr("Py2", &at.py2.to_string());
+        at.write_to(&mut el);
     }
     // A block that existed in the base re-emits its GUI-owned display
     // state verbatim, including *absence* (some types lose `WF` on a GUI

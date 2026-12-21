@@ -616,6 +616,194 @@ const A_MEMORY: &[PortSpec] = &[
     p("AQ", Output),
 ];
 
+// The remaining simple logic blocks. Shapes are Loxone Config 17.3 saves of
+// blocks placed without connectors (oracle session 101). Directions by corpus
+// wires, else agreement of the legacy dbs without a corpus contradiction,
+// else the inert-flag rule; the canvas shows every one of them on the side
+// its direction gives (docs/connector-db.md).
+const ARITH4: &[PortSpec] = &[
+    p("Input1", Input),
+    p("Input2", Input),
+    p("Input3", Input),
+    p("Input4", Input),
+    p("AQ", Output),
+];
+const MINMAX: &[PortSpec] = &[
+    p("Reset", Input),
+    p("Input1", Input),
+    p("Input2", Input),
+    p("Input3", Input),
+    p("Input4", Input),
+    p("AQmin", Output),
+    p("AQmax", Output),
+];
+const TIME_MINMAX: &[PortSpec] = &[
+    p("Input", Input),
+    p("Reset", Input),
+    p("Remanence", Input),
+    p("AQmin", Output),
+    p("AQmax", Output),
+];
+const ON_OFF_DELAY: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("Reset", Input),
+    p("Remanence", Input),
+    p("TimeOn", Param),
+    p("TimeOff", Param),
+    p("Q", Output),
+];
+const ANALOG_SCALER: &[PortSpec] = &[
+    p("Input", Input),
+    p("Src1", Param),
+    p("Dst1", Param),
+    p("Src2", Param),
+    p("Dst2", Param),
+    p("AQ", Output),
+];
+const ANALOG_STEPPER: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("Reset", Input),
+    p("Dir", Param),
+    p("Step", Param),
+    p("Max", Param),
+    p("Remanence", Input),
+    p("AQ", Output),
+];
+const LONG_CLICK: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("Reset", Input),
+    p("Max", Input),
+    p("Remanence", Input),
+    p("Time", Input),
+    p("V1", Param),
+    p("V2", Param),
+    p("V3", Param),
+    p("V4", Param),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("AQ", Output),
+];
+const MULTI_CLICK: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("Reset", Input),
+    p("Remanence", Input),
+    p("Max", Param),
+    p("Time", Input),
+    p("V1", Param),
+    p("V2", Param),
+    p("V3", Param),
+    p("V4", Param),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("AQ", Output),
+];
+const HEATCURVE: &[PortSpec] = &[
+    p("Input", Input),
+    p("Outer", Input),
+    p("InputDisable", Input),
+    p("Min", Param),
+    p("Max", Param),
+    p("Transconductance", Param),
+    p("Translate", Param),
+    p("AQ", Output),
+    p("Qe", Output),
+];
+const RADIO: &[PortSpec] = &[
+    p("InputTrigger 1", Input),
+    p("InputTrigger 2", Input),
+    p("InputTrigger 3", Input),
+    p("InputTrigger 4", Input),
+    p("InputTrigger 5", Input),
+    p("InputTrigger 6", Input),
+    p("InputTrigger 7", Input),
+    p("InputTrigger 8", Input),
+    p("InputTriggerP", Input),
+    p("InputTriggerM", Input),
+    p("InputSel", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("Remanence", Input),
+    p("Max", Param),
+    p("Mode", Param),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("Q5", Output),
+    p("Q6", Output),
+    p("Q7", Output),
+    p("Q8", Output),
+    p("AQ", Output),
+    p("OutputAPI", Input),
+];
+const RADIO2: &[PortSpec] = &[
+    p("InputTrigger 1", Input),
+    p("InputTrigger 2", Input),
+    p("InputTrigger 3", Input),
+    p("InputTrigger 4", Input),
+    p("InputTrigger 5", Input),
+    p("InputTrigger 6", Input),
+    p("InputTrigger 7", Input),
+    p("InputTrigger 8", Input),
+    p("InputTrigger 9", Input),
+    p("InputTrigger 10", Input),
+    p("InputTrigger 11", Input),
+    p("InputTrigger 12", Input),
+    p("InputTrigger 13", Input),
+    p("InputTrigger 14", Input),
+    p("InputTrigger 15", Input),
+    p("InputTrigger 16", Input),
+    p("InputTriggerP", Input),
+    p("InputTriggerM", Input),
+    p("InputSel", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("Remanence", Input),
+    p("Max", Param),
+    p("Mode", Param),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("Q5", Output),
+    p("Q6", Output),
+    p("Q7", Output),
+    p("Q8", Output),
+    p("Q9", Output),
+    p("Q10", Output),
+    p("Q11", Output),
+    p("Q12", Output),
+    p("Q13", Output),
+    p("Q14", Output),
+    p("Q15", Output),
+    p("Q16", Output),
+    p("AQ", Output),
+    p("OutputAPI", Input),
+];
+const PUSH_DIMMER: &[PortSpec] = &[
+    p("InputTrigger 1", Input),
+    p("InputTriggerP", Input),
+    p("InputTriggerM", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("Pos", Input),
+    p("Min", Param),
+    p("Max", Param),
+    p("Remanence", Input),
+    p("Switchtime", Param),
+    p("Step", Param),
+    p("Steptime", Param),
+    p("Wrap", Param),
+    p("NoLast", Param),
+    p("AQ", Output),
+    p("Q", Output),
+    p("OutputAPI", Input),
+];
+
 // The house-control batch: eight logic types a large real config used
 // but Lox Logic could only reference. Connector set and order are
 // the Config 17.2 (V178) descriptor as the house's GUI-saved instances
@@ -1150,6 +1338,20 @@ pub const BUILTIN_TYPES: &[&str] = &[
     "Counter",
     "PulseBy",
     "AMemory",
+    "Xor",
+    "Add4",
+    "Average",
+    "Minmax",
+    "TimeMinmax",
+    "OnOffDelay",
+    "AnalogScaler",
+    "AnalogStepper",
+    "LongClick",
+    "MultiClick",
+    "Heatcurve",
+    "Radio",
+    "Radio2",
+    "PushDimmer",
     "VirtualIn",
     "HeatIRoomController2",
     "Irrigation",
@@ -1219,6 +1421,8 @@ pub fn attr_params(block_type: &str) -> Vec<&'static str> {
         "Memory" => &["Type"],
         "AutoJalousie" => &["Sun"],
         "DayTimer" => &["On", "Off"],
+        "Radio" => RADIO_NAMES,
+        "Radio2" => RADIO2_NAMES,
         "MeterDig" | "MeterAbsUni" | "MeterAbsBi" => &["PwrN", "Un1", "Un2"],
         "MeterAbsSt" => &["PwrN", "Un1", "Un2", "UnSt", "MaxLvl"],
         "EFM" => &["Un1", "Un2", "UnSt"],
@@ -1254,6 +1458,9 @@ const DESC_TYPES: &[&str] = &[
     "HeatIRoomController2",
     "StairwayLS",
     "State",
+    "Radio",
+    "Radio2",
+    "PushDimmer",
     "ModbusDev",
     "ModbusASensor",
     "ModbusAActor",
@@ -1261,6 +1468,42 @@ const DESC_TYPES: &[&str] = &[
     "VirtualUdpInCmd",
     "VirtualOutCmd",
 ];
+
+/// The names of a radio button block's outputs (`Name1:`) and of its
+/// "All off" button (`OffName:`), in the order of [`RADIO_ATTRS`]. The app
+/// offers the outputs that have a name (kb `radio-buttons`, *Max*).
+const RADIO_NAMES: &[&str] = &[
+    "Name1", "Name2", "Name3", "Name4", "Name5", "Name6", "Name7", "Name8", "OffName",
+];
+/// `T1=` to `T8=` name the outputs, `T9=` the "All off" button (the
+/// *Edit outputs* dialog of Loxone Config 17.3, oracle session 101).
+const RADIO_ATTRS: &[&str] = &["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"];
+const RADIO2_NAMES: &[&str] = &[
+    "Name1", "Name2", "Name3", "Name4", "Name5", "Name6", "Name7", "Name8", "Name9", "Name10",
+    "Name11", "Name12", "Name13", "Name14", "Name15", "Name16", "OffName",
+];
+/// On the block with 16 outputs, `T17=` names the "All off" button.
+const RADIO2_ATTRS: &[&str] = &[
+    "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12", "T13", "T14", "T15",
+    "T16", "T17",
+];
+
+/// Every text parameter of the two blocks.
+const RADIO_TEXTS: &[&str] = &[
+    "Name1", "Name2", "Name3", "Name4", "Name5", "Name6", "Name7", "Name8", "OffName", "Desc",
+];
+const RADIO2_TEXTS: &[&str] = &[
+    "Name1", "Name2", "Name3", "Name4", "Name5", "Name6", "Name7", "Name8", "Name9", "Name10",
+    "Name11", "Name12", "Name13", "Name14", "Name15", "Name16", "OffName", "Desc",
+];
+
+/// The attribute at the position `param` has among `names`, else `param`.
+fn renamed<'a>(names: &[&str], attrs: &[&'static str], param: &'a str) -> &'a str {
+    names
+        .iter()
+        .position(|n| *n == param)
+        .map_or(param, |i| attrs[i])
+}
 
 /// The element attribute an attribute parameter is stored in: the
 /// parameter's own name, except where the attribute's name says nothing:
@@ -1271,6 +1514,8 @@ pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
         ("PulseAt", "At") => "Sec",
         ("PulseAt", "Pulse") => "Typ",
         ("Memory", "Type") => "Tp",
+        ("Radio", _) => renamed(RADIO_NAMES, RADIO_ATTRS, param),
+        ("Radio2", _) => renamed(RADIO2_NAMES, RADIO2_ATTRS, param),
         _ => param,
     }
 }
@@ -1328,6 +1573,8 @@ pub fn text_params(block_type: &str) -> &'static [&'static str] {
         "MeterDig" | "MeterAbsUni" | "MeterAbsBi" => &["PwrN", "Un1", "Un2", "Desc"],
         "MeterAbsSt" => &["PwrN", "Un1", "Un2", "UnSt", "Desc"],
         "EFM" => &["Un1", "Un2", "UnSt"],
+        "Radio" => RADIO_TEXTS,
+        "Radio2" => RADIO2_TEXTS,
         t if DESC_TYPES.contains(&t) => &["Desc"],
         _ => &[],
     }
@@ -1699,6 +1946,9 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
         // A search pattern of the pulse-by dialog (corpus values such as
         // `*10001*`); where its other three patterns go is unknown.
         "PulseBy" => &["WTA"],
+        // The output names of the *Edit outputs* dialog.
+        "Radio" => RADIO_ATTRS,
+        "Radio2" => RADIO2_ATTRS,
         "TpfController" => &["PRE"],
         "NfcCodeTouch" => &["Ref", "SpCdUuid", "OStr", "HSize", "AP", "NAUTT"],
         // `bpv` is set in the app's Intercom settings (live custom change,
@@ -1997,6 +2247,19 @@ fn builtin_raw(block_type: &str) -> Option<&'static [PortSpec]> {
         "Counter" => Some(COUNTER),
         "PulseBy" => Some(PULSE_BY),
         "AMemory" => Some(A_MEMORY),
+        "Xor" => Some(GATE),
+        "Add4" | "Average" => Some(ARITH4),
+        "Minmax" => Some(MINMAX),
+        "TimeMinmax" => Some(TIME_MINMAX),
+        "OnOffDelay" => Some(ON_OFF_DELAY),
+        "AnalogScaler" => Some(ANALOG_SCALER),
+        "AnalogStepper" => Some(ANALOG_STEPPER),
+        "LongClick" => Some(LONG_CLICK),
+        "MultiClick" => Some(MULTI_CLICK),
+        "Heatcurve" => Some(HEATCURVE),
+        "Radio" => Some(RADIO),
+        "Radio2" => Some(RADIO2),
+        "PushDimmer" => Some(PUSH_DIMMER),
         "HeatIRoomController2" => Some(HEAT_I_ROOM_CONTROLLER2),
         "Irrigation" => Some(IRRIGATION),
         "Alarm" => Some(ALARM),

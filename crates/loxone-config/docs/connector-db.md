@@ -303,6 +303,33 @@ Content Loxone Config owns on these types, carried verbatim: `Tx=`, `NTXT=` and 
 a search pattern (corpus values such as `*10001*`). The block takes up to four patterns, and where the
 others are stored is unknown, so the search patterns stay with Loxone Config.
 
+### The everyday batch: logic, buttons, dimmer
+
+Fourteen types a home uses that Lox Logic could only reference. The corpus holds few of them, all in block
+versions before 175, so oracle session 101 decided each shape. A bare block of the type saved in Loxone
+Config 17.3 came back with its complete connector list. Session 102 minted all fourteen in that order,
+and they came back unchanged.
+
+| Type | Ports (element order) | Basis |
+|---|---|---|
+| `Xor` | I1, I2, Q | 1 instance: `I1`/`I2` sink, `Q` source |
+| `Add4` | Input1–4, AQ | 2 instances: every input sink, `AQ` source |
+| `Average` | Input1–4, AQ | no instance; the legacy dbs agree |
+| `Minmax` | Reset, Input1–4, AQmin, AQmax | 2 instances: `Input1`–`Input3` sink, `AQmax` source; the rest legacy dbs |
+| `TimeMinmax` | Input, Reset, Remanence, AQmin, AQmax | no instance; legacy dbs, `Remanence` inert-flag |
+| `OnOffDelay` | InputTrigger, Reset, Remanence, TimeOn(P), TimeOff(P), Q | 2 instances: `InputTrigger` sink, `Q` source, both times Def-only |
+| `AnalogScaler` | Input, Src1(P), Dst1(P), Src2(P), Dst2(P), AQ | 11 instances: `Input` sink ×11, `AQ` source ×11, the four values Def-only |
+| `AnalogStepper` | Trigger, Reset, Dir(P), Step(P), Max(P), Remanence, AQ | no instance; legacy dbs, `Remanence` inert-flag |
+| `LongClick` | InputTrigger, Reset, Max, Remanence, Time, V1–4(P), Q1–4, AQ | 6 instances: `InputTrigger` sink ×6, `Reset`, `Max` and `Time` sink ×2, `Q1`–`Q4` source |
+| `MultiClick` | InputTrigger, Reset, Remanence, Max(P), Time, V1–4(P), Q1–4, AQ | 6 instances: `InputTrigger` sink ×6, `Time` ×2, `Reset` ×1, `Q1`–`Q4` source |
+| `Heatcurve` | Input, Outer, InputDisable, Min(P), Max(P), Transconductance(P), Translate(P), AQ, Qe | no instance; the legacy dbs agree |
+| `Radio` | InputTrigger 1–8, InputTriggerP, InputTriggerM, InputSel, Reset, InputDisable, Remanence, Max(P), Mode(P), Q1–8, AQ, OutputAPI | 40 instances in 27 files: `InputSel` sink ×27, `InputTrigger 1`–`4` and `Reset` sink, `Max` Def-only ×40, `AQ` ×32 and `Q1`–`Q8` source |
+| `Radio2` | as `Radio` with 16 inputs and outputs | 1 instance, plus the shape of `Radio` |
+| `PushDimmer` | InputTrigger 1, InputTriggerP, InputTriggerM, Reset, InputDisable, Pos, Min(P), Max(P), Remanence, Switchtime(P), Step(P), Steptime(P), Wrap(P), NoLast(P), AQ, Q, OutputAPI | 2 instances: `Pos` sink ×2, `Reset` ×1, `AQ` source ×2, times and limits Def-only |
+
+The names of a `Radio`'s outputs are the attributes `T1=` to `T8=`, and `T9=` names the *All off* button; on a
+`Radio2` they are `T1=` to `T16=` and `T17=`. Lox Logic writes them as `Name1:` … and `OffName:`.
+
 ### VirtualIn
 
 `Q`, `Qm` — both Output. 175 corpus instances from Config 3.x to 17;

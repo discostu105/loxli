@@ -1065,7 +1065,7 @@ impl Scan<'_> {
                 for (fed, serves, tidx) in [("AI", "AQ", 0usize), ("I", "Q", 1)] {
                     if let (Some(f), Some(s), Some(tp)) = (rp(fed), rp(serves), tps.get(tidx))
                         && f.inputs.as_slice() == std::slice::from_ref(&tp.uuid)
-                        && is_ident(&tp.key)
+                        && is_writable(&objects[mi].block_type, &tp.key)
                     {
                         fold(&s.uuid, &tp.key);
                     }
@@ -1084,7 +1084,7 @@ impl Scan<'_> {
                     && let Some(one) = sinks.iter().next()
                     && let Some((so, sk)) = idx.port_owner.get(one)
                     && so == tgt
-                    && is_ident(sk)
+                    && is_writable(&objects[mi].block_type, sk)
                 {
                     fold(&ai.uuid, sk);
                 }
@@ -1203,8 +1203,8 @@ impl Scan<'_> {
             if !(seed[fi] || seed[ti] || page_ref(fi) || page_ref(ti)) {
                 continue;
             }
-            if !is_ident(&fk)
-                || !is_ident(&tk)
+            if !is_writable(&objects[fi].block_type, &fk)
+                || !is_writable(&objects[ti].block_type, &tk)
                 || !is_ident(&objects[fi].block_type)
                 || !is_ident(&objects[ti].block_type)
             {
@@ -1885,7 +1885,7 @@ impl Scan<'_> {
                 }));
             }
             for p in ports(el) {
-                if !is_ident(&p.key) {
+                if !is_writable(&o.block_type, &p.key) {
                     continue; // not representable, stays raw
                 }
                 if p.inv {
@@ -1908,10 +1908,10 @@ impl Scan<'_> {
                     let Some(src_slug) = slug_of.get(src_obj) else {
                         continue;
                     };
-                    if !is_ident(src_key) {
+                    let src_type = self.type_of_uuid(src_obj);
+                    if !is_writable(src_type, src_key) {
                         continue;
                     }
-                    let src_type = self.type_of_uuid(src_obj);
                     wires.push(Binding {
                         port: crate::port_names::name_of(&o.block_type, &p.key).to_string(),
                         kind: source_binding(src_type, src_slug, src_key),
@@ -2303,8 +2303,14 @@ pub(crate) fn source_binding(block_type: &str, slug: &str, key: &str) -> Binding
     }
 }
 
+/// Whether source can name the port stored under `key`: by its source name,
+/// which a key with a space in it (`InputTrigger 1`) has.
+pub(super) fn is_writable(block_type: &str, key: &str) -> bool {
+    is_ident(crate::port_names::name_of(block_type, key))
+}
+
 /// Whether `s` can be written as a language identifier
-/// (`[A-Za-z][A-Za-z0-9_]*`) — required for lifted types and port keys.
+/// (`[A-Za-z][A-Za-z0-9_]*`) — required for lifted types and port names.
 fn is_ident(s: &str) -> bool {
     match s.as_bytes().first() {
         Some(b) if b.is_ascii_alphabetic() => {
