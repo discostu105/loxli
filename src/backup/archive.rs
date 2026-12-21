@@ -246,7 +246,8 @@ impl Archive {
         match (refused, self.manifest.left_out.iter().find(left_out)) {
             (Some(f), _) => Some(format!("the Miniserver answered {}", f.answer)),
             (None, Some(l)) => Some(format!("{} was left out ({})", l.path, l.reason.text())),
-            (None, None) => None,
+            (None, None) => (self.manifest.empty_directories.iter().any(|d| d == path))
+                .then(|| "it was empty on the Miniserver".into()),
         }
     }
 

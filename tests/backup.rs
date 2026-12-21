@@ -70,6 +70,7 @@ fn backup(damaged: Option<&str>) -> tempfile::TempDir {
         "files": records,
         "unreadable": [],
         "left_out": [{ "path": "/web", "reason": "firmware" }],
+        "empty_directories": ["/docs"],
     });
     zip.start_file("manifest.json", options).unwrap();
     zip.write_all(manifest.to_string().as_bytes()).unwrap();
@@ -121,7 +122,10 @@ fn ls_shows_directories_and_then_files() {
     assert!(text.contains("      1       11 B  /log\n"), "{text}");
     assert!(text.contains("  /sys/custom\n"), "{text}");
     assert!(text.contains("4 files, "), "{text}");
-    assert!(text.contains("Left out: /web (a firmware"), "{text}");
+    assert!(
+        text.contains("Left out (part of the firmware): /web\n"),
+        "{text}"
+    );
 
     let out = loxli(&dir, &["-o", "csv", "backup", "ls", "ms.zip", "/sys"]);
     let rows: Vec<String> = stdout(&out).lines().map(String::from).collect();
@@ -132,6 +136,12 @@ fn ls_shows_directories_and_then_files() {
     let listing = json_of(&loxli(&dir, &["-o", "json", "backup", "ls", "ms.zip"]));
     assert_eq!(listing["files"][3]["path"], CUSTOM);
     assert_eq!(listing["left_out"][0]["path"], "/web");
+
+    let out = loxli(&dir, &["backup", "ls", "ms.zip", "/docs"]);
+    assert!(
+        stderr(&out).contains("was empty on the Miniserver"),
+        "{out:?}"
+    );
 }
 
 #[test]

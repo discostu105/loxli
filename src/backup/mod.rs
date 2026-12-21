@@ -33,13 +33,22 @@ const FORMAT_VERSION: u32 = 1;
 const PROGRAMS: &str = "/prog";
 const SETTINGS: &str = "/sys/config.xml";
 
-/// Left out unless `--all` is given. Only what is known to be replaceable is
-/// here (seen on a Gen 2 with firmware 17.3); every other directory is kept.
-const REPLACEABLE: [(&str, Reason); 3] = [
-    ("/update", Reason::Firmware),
-    ("/web", Reason::Firmware),
+/// Left out unless `--all` is given: large, and part of the firmware by name
+/// and size (Gen 2, firmware 17.3.12.11). Small files that may be replaceable
+/// too are kept, as is everything unknown.
+const REPLACEABLE: [(&str, Reason); 7] = [
     ("/temp", Reason::Temporary),
+    ("/update", Reason::Firmware),
+    // the web interface once more, packed
+    ("/updateweb", Reason::Firmware),
+    ("/web", Reason::Firmware),
+    ("/sys/IconLibrary.zip", Reason::Firmware),
+    ("/sys/licenses.txt", Reason::Firmware),
+    ("/sys/licenses-mscompact.txt", Reason::Firmware),
 ];
+
+/// Directories in /web that may show the directory of the same name in `/`.
+const SECOND_COPIES: [(&str, &str); 2] = [("/web/data", "/data"), ("/web/stats", "/stats")];
 
 /// Deeper than any directory of a Miniserver. A server that answers every
 /// listing with the same directory would never end.
@@ -52,15 +61,17 @@ pub(crate) enum Reason {
     Firmware,
     Temporary,
     Excluded,
+    Duplicate,
     Special,
 }
 
 impl Reason {
     pub fn text(self) -> &'static str {
         match self {
-            Reason::Firmware => "a firmware install brings it back",
+            Reason::Firmware => "part of the firmware",
             Reason::Temporary => "temporary files",
             Reason::Excluded => "excluded",
+            Reason::Duplicate => "second copy of the same files",
             Reason::Special => "not a regular file",
         }
     }
@@ -107,12 +118,31 @@ pub(crate) struct Manifest {
     pub files: Vec<FileRecord>,
     pub unreadable: Vec<Unreadable>,
     pub left_out: Vec<LeftOut>,
+    /// Directories without anything in them. That is normal for some, such as
+    /// /sys/custom when the app changed nothing.
+    pub empty_directories: Vec<String>,
 }
 
 /// Whether `path` is `dir` or in it.
 fn covers(dir: &str, path: &str) -> bool {
     path.strip_prefix(dir)
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// Whether `path` is one of the interface's languages, `/sys/sys_DEU.zip`.
+pub(crate) fn is_language_archive(path: &str) -> bool {
+    path.strip_prefix("/sys/sys_")
+        .and_then(|rest| rest.strip_suffix(".zip"))
+        .is_some_and(|lang| lang.len() == 3 && lang.bytes().all(|b| b.is_ascii_uppercase()))
+}
+
+/// Why `path` is left out by default.
+fn replaceable(path: &str) -> Option<Reason> {
+    if is_language_archive(path) {
+        return Some(Reason::Firmware);
+    }
+    let known = REPLACEABLE.iter().find(|(known, _)| *known == path)?;
+    Some(known.1)
 }
 
 /// What a backup needs of `path`, a file or directory.
@@ -202,6 +232,7 @@ pub(crate) struct PlannedFile {
 pub(crate) struct Plan {
     pub files: Vec<PlannedFile>,
     pub left_out: Vec<LeftOut>,
+    empty_directories: Vec<String>,
     /// Paths in `--exclude` that name nothing.
     pub unused_exclude: Vec<String>,
 }
@@ -209,6 +240,27 @@ pub(crate) struct Plan {
 impl Plan {
     pub fn bytes(&self) -> u64 {
         self.files.iter().map(|f| f.size).sum()
+    }
+
+    /// Take the files of [`SECOND_COPIES`] once. Only when all names and sizes
+    /// are the same: whether the directories are the same is not known.
+    fn drop_second_copies(&mut self) {
+        for (copy, original) in SECOND_COPIES {
+            let files_in = |dir: &str| -> Vec<(String, u64)> {
+                let files = self.files.iter().filter(|f| covers(dir, &f.path));
+                files
+                    .map(|f| (f.path[dir.len()..].to_string(), f.size))
+                    .collect()
+            };
+            let copied = files_in(copy);
+            if !copied.is_empty() && copied == files_in(original) {
+                self.files.retain(|f| !covers(copy, &f.path));
+                self.left_out.push(LeftOut {
+                    path: copy.into(),
+                    reason: Reason::Duplicate,
+                });
+            }
+        }
     }
 }
 
@@ -221,17 +273,17 @@ pub(crate) fn plan(
 ) -> Result<Plan> {
     let exclude = &selection.exclude;
     let left_out_for = |path: &str, kind: EntryKind| {
-        let replaceable = REPLACEABLE.iter().find(|(dir, _)| *dir == path);
         if exclude.iter().any(|e| e == path) {
             Some(Reason::Excluded)
-        } else if let (Some((_, reason)), false) = (replaceable, selection.all) {
-            Some(*reason)
+        } else if let (Some(reason), false) = (replaceable(path), selection.all) {
+            Some(reason)
         } else {
             (kind == EntryKind::Other).then_some(Reason::Special)
         }
     };
 
     let (mut files, mut left_out) = (Vec::new(), Vec::new());
+    let mut empty_directories = Vec::new();
     let mut dirs = vec![String::new()];
     let mut listed = 0;
     while let Some(dir) = dirs.pop() {
@@ -252,6 +304,9 @@ pub(crate) fn plan(
         };
         listed += 1;
         on_dir(listed);
+        if entries.is_empty() && !dir.is_empty() {
+            empty_directories.push(ftp::readable_name(&dir));
+        }
         for entry in entries {
             let remote = format!("{dir}/{}", entry.name);
             let path = ftp::readable_name(&remote);
@@ -269,7 +324,7 @@ pub(crate) fn plan(
         }
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
-    left_out.sort_by(|a, b| a.path.cmp(&b.path));
+    empty_directories.sort();
     if let Some(twice) = files.windows(2).find(|w| w[0].path == w[1].path) {
         bail!("The Miniserver lists {} twice.", twice[0].path);
     }
@@ -284,11 +339,15 @@ pub(crate) fn plan(
         .filter(|e| !left_out.iter().any(|l| covers(&l.path, e)))
         .cloned()
         .collect();
-    Ok(Plan {
+    let mut plan = Plan {
         files,
         left_out,
+        empty_directories,
         unused_exclude,
-    })
+    };
+    plan.drop_second_copies();
+    plan.left_out.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(plan)
 }
 
 /// When, and of which Miniserver, a backup is made.
@@ -344,6 +403,7 @@ pub(crate) fn create(
         files: Vec::new(),
         unreadable: Vec::new(),
         left_out: plan.left_out,
+        empty_directories: plan.empty_directories,
     };
     let mut done = 0;
     for (n, file) in plan.files.iter().enumerate() {

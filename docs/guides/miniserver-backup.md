@@ -45,9 +45,18 @@ loxli backup verify miniserver-504F94AABBCC-20261201-020304.zip
   you copy it to a cloud storage or a repository.
 - It never replaces a file, so a nightly job adds a ZIP every night. Delete old ones yourself.
 
-The firmware (`/update`), the web interface (`/web`) and temporary files (`/temp`) stay out, because a firmware
-install brings them back. `--all` reads them too. `--exclude /log` leaves out more, and you can repeat it. `/prog` and
-`/sys/config.xml` cannot be left out.
+These stay out:
+
+- The firmware: `/update`.
+- The web interface: `/web` and `/updateweb`.
+- In `/sys`: the languages (`sys_DEU.zip` and so on), `IconLibrary.zip`, `licenses.txt` and `licenses-mscompact.txt`.
+- Temporary files: `/temp`.
+
+By their names and sizes, all but the temporary files are parts of the firmware. Nobody has tested that a firmware
+install brings each of them back. `--all` reads everything. It takes `/web/stats` and `/web/data` only if they differ
+from `/stats` and `/data`.
+
+`--exclude /log` leaves out more, and you can repeat it. `/prog` and `/sys/config.xml` cannot be left out.
 
 ### When something goes wrong
 
@@ -93,13 +102,13 @@ The backup does not have the firmware. Set up the new card or Miniserver the way
 | Part | What it is good for | Putting it back |
 |:-----|:--------------------|:----------------|
 | `/prog` | The program: logic, devices, users and visualization as of the last save | [`loxli config restore`](config-versioning.md#restore-a-previous-version) from git, or `loxli config upload` with a ZIP from `/prog`. Not tested on an empty card |
-| `/sys/custom` | What the app changed since then: users, light moods, rules | Not tested. Loading an uploaded program deletes these files |
+| `/sys/custom` | What the app changed since then: users, light moods, rules. Empty when there is nothing | Not tested. Loading an uploaded program deletes these files |
 | `/sys/config.xml` | Looking up settings of the Miniserver | Not tested |
 | `/sys/cert`, `/sys/trusts` | Certificates and trusted Miniservers | Not tested. They may be tied to the old Miniserver |
 | `/sys/tokens.xml` | Logins with a token | Not tested |
 | `/stats` | The recorded statistics | Not tested |
 | `/log` | Finding out what happened before the failure | Not needed |
-| Other directories | Not known. The backup has them in case they are needed | Not tested |
+| The rest | Not known. The backup has it in case it is needed | Not tested |
 
 {: .note }
 After a firmware update the newest program in `/prog` is a bare `.LoxCC`, and `loxli config upload` takes only ZIPs. loxli

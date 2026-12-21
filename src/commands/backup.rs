@@ -22,15 +22,15 @@ pub(crate) enum BackupCmd {
     /// Download the Miniserver's files into one ZIP
     ///
     /// Reads over FTP, one file after the other, and changes nothing on the
-    /// Miniserver. Needs an administrator. The firmware (/update), the web
-    /// interface (/web) and temporary files (/temp) stay out unless --all is
-    /// given. The ZIP holds password hashes, tokens and keys.
+    /// Miniserver. Needs an administrator. Temporary files and large parts of
+    /// the firmware, such as the web interface, stay out unless --all is given.
+    /// The ZIP holds password hashes, tokens and keys.
     /// --dry-run shows what would be read, and how much.
     Create {
         /// The file to write, or a directory for it [default: miniserver-<serial>-<time>.zip in the current directory]
         #[arg(long, value_name = "PATH")]
         save_as: Option<PathBuf>,
-        /// Read every file, also what a firmware install brings back
+        /// Read every file, also temporary files and parts of the firmware
         #[arg(long)]
         all: bool,
         /// Leave out this file or directory of the Miniserver, e.g. /log (repeatable)
@@ -339,6 +339,7 @@ fn cmd_ls(ctx: &RunContext, file: &Path, path: Option<&str>) -> Result<()> {
             "files": files,
             "unreadable": manifest.unreadable,
             "left_out": manifest.left_out,
+            "empty_directories": manifest.empty_directories,
         });
         println!("{}", pretty(&listing)?);
     } else if ctx.csv {
@@ -489,16 +490,27 @@ fn files_csv<'a>(
     out
 }
 
-/// `Left out: /web (a firmware install brings it back), …`, or nothing.
+/// `Left out (part of the firmware): /update, /web`, a line per reason. The
+/// language archives are one item.
 fn left_out_text(left_out: &[LeftOut]) -> String {
-    if left_out.is_empty() {
-        return String::new();
+    let mut by_reason: Vec<(&str, Vec<String>)> = Vec::new();
+    for l in left_out {
+        let item = if backup::is_language_archive(&l.path) {
+            "/sys/sys_*.zip".into()
+        } else {
+            clean(&l.path)
+        };
+        let reason = l.reason.text();
+        match by_reason.iter_mut().find(|(known, _)| *known == reason) {
+            Some((_, items)) if items.contains(&item) => {}
+            Some((_, items)) => items.push(item),
+            None => by_reason.push((reason, vec![item])),
+        }
     }
-    let items: Vec<String> = left_out
+    by_reason
         .iter()
-        .map(|l| format!("{} ({})", clean(&l.path), l.reason.text()))
-        .collect();
-    format!("Left out: {}\n", items.join(", "))
+        .map(|(reason, items)| format!("Left out ({reason}): {}\n", items.join(", ")))
+        .collect()
 }
 
 /// A line on the terminal that is written over again. Nothing when stderr is
@@ -579,18 +591,19 @@ mod tests {
     #[test]
     fn what_is_left_out_is_named_with_its_reason() {
         let left_out = [
-            LeftOut {
-                path: "/temp".into(),
-                reason: Reason::Temporary,
-            },
-            LeftOut {
-                path: "/web".into(),
-                reason: Reason::Firmware,
-            },
-        ];
+            ("/sys/sys_DEU.zip", Reason::Firmware),
+            ("/sys/sys_ENG.zip", Reason::Firmware),
+            ("/temp", Reason::Temporary),
+            ("/web", Reason::Firmware),
+        ]
+        .map(|(path, reason)| LeftOut {
+            path: path.into(),
+            reason,
+        });
         assert_eq!(
             left_out_text(&left_out),
-            "Left out: /temp (temporary files), /web (a firmware install brings it back)\n"
+            "Left out (part of the firmware): /sys/sys_*.zip, /web\n\
+             Left out (temporary files): /temp\n"
         );
         assert_eq!(left_out_text(&[]), "");
     }

@@ -965,7 +965,7 @@ loxli backup create                      # miniserver-<serial>-<time>.zip in the
 loxli backup create --dry-run            # what it would read, and how much
 loxli backup create --save-as ~/backups/ # a directory, or a file name
 loxli backup create --exclude /log       # leave out more (repeatable)
-loxli backup create --all                # also the firmware, the web interface and temporary files
+loxli backup create --all                # also temporary files and parts of the firmware
 loxli backup verify FILE                 # every file is intact, the program opens (exit 1 if not)
 loxli backup ls FILE                     # directories and sizes
 loxli backup ls FILE /prog               # the files under a path

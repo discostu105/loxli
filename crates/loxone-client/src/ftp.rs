@@ -472,8 +472,10 @@ fn refusal(e: FtpError) -> Result<String, FtpError> {
 }
 
 /// A line of an FTP listing, `-rw-r--r-- 1 0 0 1111 Jan 01 00:00 name`.
-/// `None` for lines that name no entry: `total 12`, `.` and `..`.
+/// `None` for lines that name no entry: `total 12`, `.` and `..`. An error
+/// quotes the line: the exact format of a real Miniserver is not confirmed.
 fn parse_list_line(line: &str) -> Result<Option<RemoteEntry>> {
+    let cannot_read = || format!("Cannot read the line '{}'", line.escape_debug());
     let mut rest = line.trim_start();
     if rest.is_empty() || rest.starts_with("total ") {
         return Ok(None);
@@ -491,7 +493,7 @@ fn parse_list_line(line: &str) -> Result<Option<RemoteEntry>> {
         rest.is_empty(),
         month.starts_with(|c: char| c.is_ascii_alphabetic()),
     ) else {
-        bail!("Cannot read the line '{}'", line.escape_debug());
+        bail!("{}", cannot_read());
     };
     let kind = match mode.chars().next() {
         Some('-') => EntryKind::File,
@@ -505,7 +507,9 @@ fn parse_list_line(line: &str) -> Result<Option<RemoteEntry>> {
     if rest == "." || rest == ".." {
         return Ok(None);
     }
-    check_file_name(rest)?;
+    if check_file_name(rest).is_err() {
+        bail!("{}", cannot_read());
+    }
     Ok(Some(RemoteEntry {
         name: rest.to_string(),
         kind,
@@ -1038,6 +1042,9 @@ mod tests {
     fn a_listing_line_that_cannot_be_read_is_an_error() {
         for line in [
             "2026-01-01 00:00 12 notes.txt",
+            // the listing over HTTP looks like this
+            "- 302401 Dec 19 23:35 sps_new.zip",
+            "- 302401 Dec 19 23:35 a name with many spaces.zip",
             "-rw-r--r-- 1 0 0 many Jan 01 00:00 notes.txt",
             "-rw-r--r-- 1 0 0 12 Jan 01 00:00",
             "-rw-r--r-- 1 0 0 12 Jan 01 00:00 ../notes.txt",
@@ -1049,6 +1056,9 @@ mod tests {
             ));
             let err = ftp.list("/").unwrap_err();
             assert_eq!(err.to_string(), "Failed to list /", "{line}");
+            let cause = std::error::Error::source(&err).unwrap().to_string();
+            let shown = line.escape_debug().to_string();
+            assert!(cause.contains(&shown), "{cause}");
         }
     }
 

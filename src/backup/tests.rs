@@ -22,6 +22,7 @@ use Answer::{Breaks, Refuses, Sends};
 #[derive(Default)]
 struct Fake {
     files: BTreeMap<String, (u64, VecDeque<Answer>)>,
+    empty_dirs: Vec<&'static str>,
     unlistable: Option<&'static str>,
     listed: Vec<String>,
     read: Vec<String>,
@@ -78,8 +79,11 @@ impl Source for Fake {
             format!("{dir}/")
         };
         let mut entries: Vec<RemoteEntry> = Vec::new();
-        for (path, (size, _)) in &self.files {
-            let Some(rest) = path.strip_prefix(&prefix) else {
+        // An empty directory is a path that ends with a slash.
+        let empty: Vec<_> = self.empty_dirs.iter().map(|d| format!("{d}/")).collect();
+        let files = self.files.iter().map(|(path, (size, _))| (path, size));
+        for (path, size) in files.chain(empty.iter().map(|d| (d, &0))) {
+            let Some(rest) = path.strip_prefix(&prefix).filter(|r| !r.is_empty()) else {
                 continue;
             };
             let (name, kind) = match rest.split_once('/') {
@@ -227,6 +231,87 @@ fn the_firmware_and_temporary_files_stay_out_unless_asked_for() {
     let all = plan_with(&mut fake, true, &[]).unwrap();
     assert_eq!(all.files.len(), 9);
     assert!(all.left_out.is_empty());
+}
+
+/// The names a Gen 2 with firmware 17.3.12.11 has.
+#[test]
+fn large_parts_of_the_firmware_in_sys_stay_out_and_the_rest_is_kept() {
+    let mut fake = Fake::miniserver()
+        .with("/updateweb/commonv2.agz", b"web bundle")
+        .with("/sys/sys_DEU.zip", b"language")
+        .with("/sys/sys_ENG.zip", b"language")
+        .with("/sys/IconLibrary.zip", b"icons")
+        .with("/sys/licenses.txt", b"licences")
+        .with("/sys/licenses-mscompact.txt", b"licences")
+        .with("/sys/sys_backup.zip", b"no language")
+        .with("/sys/tokens.xml", b"tokens")
+        .with("/sys/addons.json", b"small, may be replaceable")
+        .with("/backup/sps_new.zip", b"unknown");
+    let plan = plan_all(&mut fake).unwrap();
+    let kept: Vec<_> = paths(&plan)
+        .into_iter()
+        .filter(|p| p.starts_with("/sys/") || p.starts_with("/backup/"))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            "/backup/sps_new.zip",
+            "/sys/addons.json",
+            "/sys/config.xml",
+            "/sys/custom/K\u{fc}che S\u{fc}d.LoxCC",
+            "/sys/sys_backup.zip",
+            "/sys/tokens.xml",
+        ]
+    );
+    assert_eq!(plan.left_out.len(), 9);
+    assert_eq!(plan_with(&mut fake, true, &[]).unwrap().left_out, []);
+}
+
+#[test]
+fn empty_directories_and_files_are_normal() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("ms.zip");
+    let mut fake = Fake::miniserver().with("/backup/weatheru.bin", b"");
+    fake.files
+        .retain(|path, _| !path.starts_with("/sys/custom/"));
+    fake.empty_dirs = vec!["/sys/custom", "/docs"];
+    let created = back_up(&mut fake, &target).unwrap();
+    assert!(created.verification.ok());
+    assert!(created.verification.notes.is_empty());
+    assert_eq!(created.manifest.empty_directories, ["/docs", "/sys/custom"]);
+    let empty = record("/backup/weatheru.bin", b"");
+    assert!(created.manifest.files.contains(&empty));
+    let err = Archive::open(&target)
+        .unwrap()
+        .select(Some("/sys/custom"))
+        .unwrap_err();
+    assert!(err.to_string().contains("it was empty"), "{err}");
+}
+
+#[test]
+fn all_takes_a_second_copy_of_the_statistics_once() {
+    let mut fake = Fake::miniserver()
+        .with("/stats/a.xml", b"aa")
+        .with("/stats/b/c.xml", b"c")
+        .with("/web/stats/a.xml", b"aa")
+        .with("/web/stats/b/c.xml", b"c")
+        .with("/web/data/x", b"only here");
+    let plan = plan_with(&mut fake, true, &[]).unwrap();
+    assert_eq!(
+        plan.left_out,
+        [LeftOut {
+            path: "/web/stats".into(),
+            reason: Reason::Duplicate
+        }]
+    );
+    assert!(paths(&plan).contains(&"/stats/b/c.xml"));
+    assert!(paths(&plan).contains(&"/web/data/x"));
+
+    // Another size: it may be another file, so both are read.
+    let mut fake = fake.with("/web/stats/a.xml", b"aaa");
+    let plan = plan_with(&mut fake, true, &[]).unwrap();
+    assert!(plan.left_out.is_empty());
+    assert!(paths(&plan).contains(&"/web/stats/a.xml"));
 }
 
 #[test]

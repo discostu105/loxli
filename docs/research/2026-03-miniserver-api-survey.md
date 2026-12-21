@@ -31,10 +31,18 @@ so verify a fact before you build on it. What lox implements is in [COMMANDS.md]
 | `/data/LoxApp3.json` | Structure file |
 | `/data/weatheru.bin` | Weather cache |
 | `/log/`, `/stats/`, `/web/` | Logs, statistics, web interface |
+| `/updateweb/commonv2.agz` | The web interface, packed. `/web` has a file of the same name and size. |
+| `/web/data`, `/web/stats` | Maybe the same directories as `/data` and `/stats`. Not checked. |
+| `/backup/` | `sps_new.zip`, `config.xml` and `weatheru.bin` (empty). When they are written is not known. |
+| `/sys/` | Settings (`config.xml`), tokens (`tokens.xml`), certificates, custom changes, languages (`sys_DEU.zip`), licences. |
+
+The last four rows are from a Gen 2 with firmware 17.3.12.11 (2026-12-22). `/sys/custom`, `/versions`, `/docs`,
+`/remote`, `/tools` and `/data` were empty there.
 
 - FTP reads and writes with an admin user. It sends credentials in plain text, so use it only on the LAN.
 - `GET /dev/fsget/<path>` reads a file. It doesn't work under command encryption.
-- HTTP has no endpoint to list a directory (`fslist`) or to upload a file (`fsput`).
+- `GET /dev/fslist/<path>` lists a directory, one entry per line: `- 302401 Dec 19 23:35 sps_new.zip`, `d` for a
+  directory, with `.` and `..`. HTTP has no endpoint to upload a file (`fsput`).
 - `sps0.LoxCC` starts with the magic `0xaabbccee`, then the compressed size (4 bytes), then two header
   words: the approximate uncompressed length and a value that may be a checksum. The payload is LZSS-style.
   [loxone-format.md](../../crates/loxone-config/docs/loxone-format.md) and `archive.rs` have the codec.

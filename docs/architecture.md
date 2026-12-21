@@ -79,8 +79,8 @@ session (`loxone_client::ftp::FileSession`).
   refused ends the backup, because nobody would know what is missing. A file that is refused twice is recorded.
 - A dropped connection, `421` or `530` ends the backup.
 - The archive is written as `.<name>.<pid>.partial`, read back, and gets its name only then.
-- `manifest.json` in the archive has every file with size and SHA-256, and what is missing and why. Its
-  `format_version` goes up when an older loxli could not read it.
+- `manifest.json` in the archive has every file with size and SHA-256, the empty directories, and what is missing and
+  why. Its `format_version` goes up when an older loxli could not read it.
 
 What a backup is good for is in the guide [Miniserver Backup](guides/miniserver-backup.md).
 
@@ -170,7 +170,7 @@ GET /jdev/sps/LoxAPPversion3        → structure file version check
 GET /binstatisticdata/{uuid}/{period} → binary statistics (u32 ts + f64[] values)
 GET /dev/sps/getStatistic/{uuid}/raw/{fromUtc}/{toUtc}/all/{group}[/{output}] → Statistics V2 (u32 unix ts + f64[])
 GET /data/weatheru.bin              → binary weather data (108-byte entries)
-GET /dev/fsget/{path}               → filesystem access
+GET /dev/fsget/{path}, /dev/fslist/{path} → filesystem access: read a file, list a directory
 GET /jdev/sys/reboot                → reboot Miniserver
 GET /jdev/sps/restart, /jdev/sps/state → restart the program (loads sps_new.zip), PLC state (5 = running)
 GET /jdev/sys/updatetolatestrelease → firmware update
