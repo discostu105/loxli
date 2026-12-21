@@ -12,7 +12,7 @@ mod redact;
 mod speech;
 mod store;
 mod switch;
-pub(super) use switch::action;
+pub(super) use switch::{action, sounds_risky};
 mod tools;
 
 use std::collections::BTreeMap;

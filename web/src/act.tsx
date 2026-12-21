@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, send } from './api'
 import { Dialog } from './dialog'
 import { closed, isOn, level, mood, moodsOf, type Control, type House } from './model'
@@ -112,9 +112,18 @@ export function Quick({ c, house }: { c: Control; house: House }) {
 /** A slider that sends its value when it is let go. */
 function Level({ label, value, send: put, away }: { label: string; value: number; send: (n: number) => void; away: boolean }) {
   const [at, setAt] = useState<number>()
+  // pointer up, then blur: send it once
+  const sent = useRef<number>(undefined)
   // the house answered
-  useEffect(() => setAt(undefined), [value])
-  const commit = () => at !== undefined && at !== value && put(at)
+  useEffect(() => {
+    setAt(undefined)
+    sent.current = undefined
+  }, [value])
+  const commit = () => {
+    if (at === undefined || at === value || at === sent.current) return
+    sent.current = at
+    put(at)
+  }
   return (
     <label className="slider">
       <span>

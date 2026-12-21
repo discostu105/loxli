@@ -8,7 +8,7 @@ use axum::http::StatusCode;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Api, Failure, S, ai, control, outside, refused};
+use super::{Api, Failure, S, ai, control, refused};
 use crate::actions::Action;
 
 #[derive(Deserialize)]
@@ -41,7 +41,12 @@ pub async fn act(State(app): S, Path(uuid): Path<String>, Json(body): Json<Body>
             anyhow!("This control does not exist."),
         ));
     }
-    if !app.hub.reachable() || app.saving.lock().unwrap().running {
+    if app.saving.lock().unwrap().running {
+        return Err(refused(anyhow!(
+            "A save is running. Switch again when the Miniserver is back."
+        )));
+    }
+    if !app.hub.reachable() {
         return Err(refused(anyhow!("The Miniserver is not connected.")));
     }
     let value = match &body.value {
@@ -75,14 +80,8 @@ pub async fn act(State(app): S, Path(uuid): Path<String>, Json(body): Json<Body>
     Ok(Json(json!({"ok": true, "command": command})))
 }
 
-/// Whether a person has to confirm it: what `actions.rs` calls risky, and a
-/// plain switch whose name sounds like more than a lamp.
+/// Whether a person has to confirm it: what the assistant may not switch.
 fn risky(app: &super::App, c: &Value, action: &Action) -> bool {
-    let (typ, name) = (
-        c["type"].as_str().unwrap_or_default(),
-        c["name"].as_str().unwrap_or_default(),
-    );
     // `On` stands for anything that a door opener could understand
-    let plain = matches!(typ, "Switch" | "TimedSwitch" | "Pushbutton");
-    app.hub.risky(c, &[action, &Action::On]) || plain && outside::careful(name)
+    app.hub.risky(c, &[action, &Action::On]) || ai::sounds_risky(c)
 }
