@@ -70,6 +70,20 @@ on; loxli puts it into a program ZIP with the other files of the newest ZIP, so 
 `push` and `download` read one form. `loxli config ls` marks such a file. The facts are in
 [loxone-format.md](../crates/loxone-config/docs/loxone-format.md), *Program files on the Miniserver*.
 
+## Backups
+
+`loxli backup create` (`src/backup/`) lists the directories and then reads one file after the other, all on one FTP
+session (`loxone_client::ftp::FileSession`).
+
+- An answer the Miniserver gives to one request, such as `550`, concerns that file or directory. A listing that is
+  refused ends the backup, because nobody would know what is missing. A file that is refused twice is recorded.
+- A dropped connection, `421` or `530` ends the backup.
+- The archive is written as `.<name>.<pid>.partial`, read back, and gets its name only then.
+- `manifest.json` in the archive has every file with size and SHA-256, and what is missing and why. Its
+  `format_version` goes up when an older loxli could not read it.
+
+What a backup is good for is in the guide [Miniserver Backup](guides/miniserver-backup.md).
+
 ## Automatic rules
 
 Automatic rules (autopilot) are made in the Loxone app. There is no API to run or edit them.
@@ -166,6 +180,7 @@ GET /jdev/sps/livelearn/identify/{base}/{serial|0}, identifystop    → let a de
 WSS /ws/rfc6455                     → WebSocket: token auth key exchange, state streaming
 WSS jdev/sys/checktoken, refreshjwt, killtoken → token management (encrypted, after authwithtoken)
 FTP /prog, /sys/custom              → config download and upload, custom changes
+FTP /                               → `loxli backup create`: lists and reads every directory, read-only
 UDP :7070                           → Miniserver discovery (broadcast)
 HTTP :7091/zone/{n}/{cmd}           → Music server API (unofficial)
 ```

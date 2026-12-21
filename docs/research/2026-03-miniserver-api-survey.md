@@ -14,6 +14,7 @@ so verify a fact before you build on it. What lox implements is in [COMMANDS.md]
 | Mail | `mail.loxonecloud.com/sendmail/{serial}` | Loxone Mailer Service. |
 | Push | `push.loxonecloud.com/v1/push` | Push notifications, signed with HMAC-SHA1. |
 | Phone call | `caller.loxone.com/cgi-bin/loxlive/call.pl` | Text-to-speech call. |
+| System backup | `/dev/sys/createbackup?options=` | Named in the text resources of Loxone Config 17.3. Nobody has called it, and its options and its answer are unknown. `loxli backup` reads the files over FTP instead. |
 | Auto-update | `GET /jdev/sys/autoupdate` | Starts the automatic update. lox uses `updatetolatestrelease`. |
 | Extensions, Air/Tree devices | extension and device commands | Need full access. Address a device by serial or name. |
 

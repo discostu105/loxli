@@ -125,6 +125,7 @@ language: "lxir" became Lox Logic, `.lxir` became `.loxl`). It came from github.
 | `src/commands/config_insight.rs` | Read-only `loxli config diff/show/wiring/find/lint/history` |
 | `src/config_push.rs` | `loxli config push`: drift check, compile against the live download, byte-exact staging, upload, restart, verify, move `base`, the app-changes guard; `loxli config sync`. A `Miniserver` trait with a fake for tests |
 | `src/push_users.rs` | The push's user guard: live users against the program file's users |
+| `src/backup/` | `loxli backup`: which files, the archive with its manifest, verify, extract. A `Source` trait with a fake for tests |
 | `src/config.rs` | `Config`, `GlobalConfig`: flat or multi-context config, context resolution, project-local `.lox/` |
 | `src/util.rs` | Shared helpers: `xml_attr`/`json_val_str`, `http_status`, RGB→HSV, path encoding, terminal formatting |
 | `src/actions.rs` | Writes: per-control-type commands and risk levels (CLI, TUI, MCP) |

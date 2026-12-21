@@ -1,6 +1,10 @@
-//! FTP client wrapper for Loxone Miniserver backup access
+//! FTP access to the Miniserver: the program files of `/prog`, the custom
+//! changes, and with [`FileSession`] the whole file system, read-only.
+//!
+//! FTP sends the password and the files in plain text.
 
 use crate::error::{Context, Error, Result, bail};
+use std::io::ErrorKind;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 use suppaftp::{FtpError, FtpStream, Status};
@@ -332,6 +336,232 @@ fn download_custom_changes_on(
     })
 }
 
+/// What a directory entry is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryKind {
+    File,
+    Directory,
+    /// A link, a device or another special file.
+    Other,
+}
+
+/// One entry of a directory on the Miniserver.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteEntry {
+    /// The name as [`FileSession`] takes it back. For people, and as a local
+    /// file name, use [`readable_name`].
+    pub name: String,
+    pub kind: EntryKind,
+    pub size: u64,
+}
+
+/// What came of asking for a directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DirRead {
+    /// Everything in the directory, without `.` and `..`.
+    Entries(Vec<RemoteEntry>),
+    /// The Miniserver refused the listing or gave up on it, with its answer.
+    /// The session goes on.
+    Refused(String),
+}
+
+/// What came of asking for a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FileRead {
+    /// The Miniserver sent the file and confirmed the transfer.
+    Content(Vec<u8>),
+    /// The Miniserver refused the file or gave up on it, with its answer.
+    /// The session goes on.
+    Refused(String),
+}
+
+/// One FTP session that lists directories and reads files, one after the
+/// other. It never writes.
+///
+/// An error from [`list`](Self::list) or [`read`](Self::read) is one of the
+/// connection, or a listing that cannot be read.
+pub struct FileSession {
+    ftp: FtpStream,
+}
+
+impl FileSession {
+    pub fn open(conn: &Connection) -> Result<Self> {
+        Self::open_on(&Server::of(conn), conn)
+    }
+
+    fn open_on(server: &Server, conn: &Connection) -> Result<Self> {
+        ftp_with_retry(|| {
+            let mut ftp = server.open(conn)?;
+            ftp.set_encoding(RawNames);
+            ftp.transfer_type(suppaftp::types::FileType::Binary)
+                .context("Failed to set binary transfer mode")?;
+            Ok(FileSession { ftp })
+        })
+    }
+
+    /// List `dir`. A line that cannot be read is an error, so that no file
+    /// goes missing unnoticed.
+    pub fn list(&mut self, dir: &str) -> Result<DirRead> {
+        let failed = || format!("Failed to list {}", readable_name(dir));
+        let lines = match self.ftp.list(Some(dir)) {
+            Ok(lines) => lines,
+            Err(e) => return refusal(e).map(DirRead::Refused).with_context(failed),
+        };
+        let mut entries = Vec::new();
+        for line in &lines {
+            entries.extend(parse_list_line(line).with_context(failed)?);
+        }
+        Ok(DirRead::Entries(entries))
+    }
+
+    /// Read the file at `path`. `on_bytes` gets the size of each piece as it
+    /// arrives.
+    pub fn read(&mut self, path: &str, on_bytes: &mut dyn FnMut(usize)) -> Result<FileRead> {
+        let read = self.ftp.retr(path, |stream| {
+            let mut content = Vec::new();
+            let mut buf = vec![0u8; 64 * 1024];
+            loop {
+                match stream.read(&mut buf) {
+                    Ok(0) => return Ok(content),
+                    Ok(n) => {
+                        content.extend_from_slice(&buf[..n]);
+                        on_bytes(n);
+                    }
+                    Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                    Err(e) => return Err(FtpError::ConnectionError(e)),
+                }
+            }
+        });
+        match read {
+            Ok(content) => Ok(FileRead::Content(content)),
+            Err(e) => refusal(e)
+                .map(FileRead::Refused)
+                .with_context(|| format!("Failed to download {}", readable_name(path))),
+        }
+    }
+
+    /// Log out.
+    pub fn close(mut self) {
+        self.ftp.quit().ok();
+    }
+}
+
+/// The answer of a Miniserver that said no to one request, in one line, e.g.
+/// `550 No such file`. Anything that ends the session is an error.
+fn refusal(e: FtpError) -> Result<String, FtpError> {
+    match e {
+        FtpError::UnexpectedResponse(r)
+            if !matches!(r.status, Status::NotAvailable | Status::NotLoggedIn) =>
+        {
+            Ok(String::from_utf8_lossy(&r.body)
+                .split(char::is_control)
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(" "))
+        }
+        // How a read that ran into the socket's timeout ends, on Unix and on
+        // Windows. The system's own words for it do not say what happened.
+        FtpError::ConnectionError(e)
+            if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
+        {
+            let silent = std::io::Error::new(ErrorKind::TimedOut, "no more data from the server");
+            Err(FtpError::ConnectionError(silent))
+        }
+        e => Err(e),
+    }
+}
+
+/// A line of an FTP listing, `-rw-r--r-- 1 0 0 1111 Jan 01 00:00 name`.
+/// `None` for lines that name no entry: `total 12`, `.` and `..`.
+fn parse_list_line(line: &str) -> Result<Option<RemoteEntry>> {
+    let mut rest = line.trim_start();
+    if rest.is_empty() || rest.starts_with("total ") {
+        return Ok(None);
+    }
+    // The name is all that follows the eighth field, spaces included.
+    let mut fields = [""; 8];
+    for field in &mut fields {
+        let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+        *field = &rest[..end];
+        rest = rest[end..].trim_start();
+    }
+    let [mode, _, _, _, size, month, ..] = fields;
+    let (Ok(size), false, true) = (
+        size.parse::<u64>(),
+        rest.is_empty(),
+        month.starts_with(|c: char| c.is_ascii_alphabetic()),
+    ) else {
+        bail!("Cannot read the line '{}'", line.escape_debug());
+    };
+    let kind = match mode.chars().next() {
+        Some('-') => EntryKind::File,
+        Some('d') => EntryKind::Directory,
+        _ => EntryKind::Other,
+    };
+    // a link: `name -> target`
+    if mode.starts_with('l') {
+        rest = rest.split(" -> ").next().unwrap_or(rest);
+    }
+    if rest == "." || rest == ".." {
+        return Ok(None);
+    }
+    check_file_name(rest)?;
+    Ok(Some(RemoteEntry {
+        name: rest.to_string(),
+        kind,
+        size,
+    }))
+}
+
+/// File names as the Miniserver sends them. Mostly that is UTF-8. A byte that
+/// is not becomes a private-use character, and that character the same byte
+/// again, so a file is asked for under exactly the name it was listed with.
+#[derive(Debug)]
+struct RawNames;
+
+/// Byte `b` (0x80 to 0xff) that is not UTF-8 is the character `RAW_BYTES + b`.
+const RAW_BYTES: u32 = 0xf700;
+
+fn raw_byte(c: char) -> Option<u8> {
+    let b = u8::try_from(u32::from(c).checked_sub(RAW_BYTES)?).ok()?;
+    (b >= 0x80).then_some(b)
+}
+
+impl suppaftp::Encoding for RawNames {
+    fn decode(&self, bytes: &[u8]) -> String {
+        let mut text = String::with_capacity(bytes.len());
+        for chunk in bytes.utf8_chunks() {
+            text.push_str(chunk.valid());
+            text.extend(
+                chunk
+                    .invalid()
+                    .iter()
+                    .filter_map(|b| char::from_u32(RAW_BYTES + u32::from(*b))),
+            );
+        }
+        text
+    }
+
+    fn encode(&self, text: &str) -> std::io::Result<Vec<u8>> {
+        let mut bytes = Vec::with_capacity(text.len());
+        for c in text.chars() {
+            match raw_byte(c) {
+                Some(b) => bytes.push(b),
+                None => bytes.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()),
+            }
+        }
+        Ok(bytes)
+    }
+}
+
+/// A name or path of a [`FileSession`] for people and local files: bytes that
+/// are not UTF-8 are read as Latin-1.
+pub fn readable_name(name: &str) -> String {
+    name.chars()
+        .map(|c| raw_byte(c).map_or(c, char::from))
+        .collect()
+}
+
 /// Extract the FTP hostname from config (strip scheme, port, path).
 fn ftp_host(conn: &Connection) -> String {
     let rest = conn
@@ -396,6 +626,77 @@ mod tests {
         CannotList,
         /// Accepts the connection and never says a word.
         Silent,
+        /// Lists and serves these files.
+        Files(&'static Files),
+    }
+
+    /// What each listing gets, and each request for a file, one after the
+    /// other. Paths are bytes, as FTP sends them.
+    struct Files {
+        listings: Vec<(&'static [u8], Answer)>,
+        answers: std::sync::Mutex<Vec<(&'static [u8], Answer)>>,
+    }
+
+    #[derive(Clone)]
+    enum Answer {
+        Sends(Vec<u8>),
+        /// Sends this much, then answers with an error.
+        GivesUpAfter(Vec<u8>),
+        /// Sends this much, then drops the data and the control connection.
+        HangsUpAfter(Vec<u8>),
+        /// Sends this much, then nothing for longer than a client waits.
+        StallsAfter(Vec<u8>),
+    }
+
+    fn files(
+        listings: Vec<(&'static [u8], Answer)>,
+        answers: Vec<(&'static [u8], Answer)>,
+    ) -> Fake {
+        Fake::Files(Box::leak(Box::new(Files {
+            listings,
+            answers: std::sync::Mutex::new(answers),
+        })))
+    }
+
+    impl Files {
+        /// Serves LIST and RETR; `None` hangs up.
+        fn serve(
+            &self,
+            verb: &str,
+            path: &[u8],
+            control: &mut TcpStream,
+            data: TcpListener,
+        ) -> std::io::Result<Option<()>> {
+            let answer = if verb == "LIST" {
+                let listing = self.listings.iter().find(|(dir, _)| *dir == path);
+                listing.map(|(_, answer)| answer.clone())
+            } else {
+                let mut answers = self.answers.lock().unwrap();
+                let next = answers.iter().position(|(file, _)| *file == path);
+                next.map(|i| answers.remove(i).1)
+            };
+            let Some(answer) = answer else {
+                control.write_all(b"550 No such file or directory\r\n")?;
+                return Ok(Some(()));
+            };
+            control.write_all(b"150 here it comes\r\n")?;
+            let (mut stream, _) = data.accept()?;
+            let (Answer::Sends(bytes)
+            | Answer::GivesUpAfter(bytes)
+            | Answer::HangsUpAfter(bytes)
+            | Answer::StallsAfter(bytes)) = &answer;
+            stream.write_all(bytes)?;
+            if matches!(answer, Answer::StallsAfter(_)) {
+                std::thread::sleep(Duration::from_secs(2));
+            }
+            drop(stream);
+            match answer {
+                Answer::Sends(_) => control.write_all(b"226 done\r\n")?,
+                Answer::GivesUpAfter(_) => control.write_all(b"451 read error\r\n")?,
+                Answer::HangsUpAfter(_) | Answer::StallsAfter(_) => return Ok(None),
+            }
+            Ok(Some(()))
+        }
     }
 
     const LISTING: &str = "-rw-r--r-- 1 0 0 1111 Jan 01 00:00 sps_1_20260101000000.zip\r\n\
@@ -437,12 +738,24 @@ mod tests {
         fake: Fake,
         logins: &AtomicUsize,
     ) -> std::io::Result<()> {
-        let mut lines = BufReader::new(control.try_clone()?).lines();
+        let mut lines = BufReader::new(control.try_clone()?).split(b'\n');
         control.write_all(b"220 ready\r\n")?;
         let mut data: Option<TcpListener> = None;
         while let Some(Ok(line)) = lines.next() {
-            let (verb, arg) = line.split_once(' ').unwrap_or((line.as_str(), ""));
+            let line = line.strip_suffix(b"\r").unwrap_or(&line);
+            let raw_arg = line.splitn(2, |b| *b == b' ').nth(1).unwrap_or_default();
+            let line = String::from_utf8_lossy(line);
+            let (verb, arg) = line.split_once(' ').unwrap_or((&line, ""));
             match verb {
+                "LIST" | "RETR" if matches!(fake, Fake::Files(_)) => {
+                    let Fake::Files(files) = fake else {
+                        unreachable!()
+                    };
+                    let data = data.take().expect("PASV first");
+                    if files.serve(verb, raw_arg, &mut control, data)?.is_none() {
+                        break;
+                    }
+                }
                 "USER" => control.write_all(b"331 password please\r\n")?,
                 "PASS" => {
                     logins.fetch_add(1, Ordering::SeqCst);
@@ -577,6 +890,166 @@ mod tests {
             "{:?}",
             started.elapsed()
         );
+    }
+
+    fn entry(name: &str, kind: EntryKind, size: u64) -> RemoteEntry {
+        RemoteEntry {
+            name: name.into(),
+            kind,
+            size,
+        }
+    }
+
+    fn session(fake: Fake) -> FileSession {
+        FileSession::open_on(&fake_ftp(fake).0, &user()).unwrap()
+    }
+
+    fn read(session: &mut FileSession, path: &str) -> Result<FileRead> {
+        session.read(path, &mut |_| {})
+    }
+
+    #[test]
+    fn a_session_lists_directories_and_reads_files_on_one_login() {
+        let root = "total 3\r\n\
+                    drwxr-xr-x 2 0 0 0 Jan 01 00:00 .\r\n\
+                    drwxr-xr-x 2 0 0 0 Jan 01 00:00 ..\r\n\
+                    drwxr-xr-x 2 0 0 0 Jan 01 2025 my files\r\n\
+                    lrwxrwxrwx 1 0 0 9 Jan 01 00:00 current -> /prog/one\r\n";
+        let inner = "-rw-r--r-- 1 0 0 5 Jan 01 00:00 Küche  Süd.txt\r\n";
+        let (server, logins) = fake_ftp(files(
+            vec![
+                (b"/", Answer::Sends(root.into())),
+                (b"/my files", Answer::Sends(inner.into())),
+            ],
+            vec![(
+                "/my files/Küche  Süd.txt".as_bytes(),
+                Answer::Sends(b"hello".to_vec()),
+            )],
+        ));
+        let mut ftp = FileSession::open_on(&server, &user()).unwrap();
+        assert_eq!(
+            ftp.list("/").unwrap(),
+            DirRead::Entries(vec![
+                entry("my files", EntryKind::Directory, 0),
+                entry("current", EntryKind::Other, 9),
+            ])
+        );
+        assert_eq!(
+            ftp.list("/my files").unwrap(),
+            DirRead::Entries(vec![entry("Küche  Süd.txt", EntryKind::File, 5)])
+        );
+        let mut seen = 0;
+        let content = ftp
+            .read("/my files/Küche  Süd.txt", &mut |n| seen += n)
+            .unwrap();
+        assert_eq!(content, FileRead::Content(b"hello".to_vec()));
+        assert_eq!(seen, 5);
+        ftp.close();
+        assert_eq!(logins.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_name_that_is_not_utf8_is_asked_for_byte_by_byte() {
+        let mut ftp = session(files(
+            vec![(
+                b"/",
+                Answer::Sends(b"-rw-r--r-- 1 0 0 2 Jan 01 00:00 K\xfcche.txt\r\n".to_vec()),
+            )],
+            vec![(b"/K\xfcche.txt", Answer::Sends(b"ok".to_vec()))],
+        ));
+        let DirRead::Entries(entries) = ftp.list("/").unwrap() else {
+            panic!("refused");
+        };
+        assert_eq!(readable_name(&entries[0].name), "Küche.txt");
+        assert_eq!(
+            read(&mut ftp, &format!("/{}", entries[0].name)).unwrap(),
+            FileRead::Content(b"ok".to_vec())
+        );
+    }
+
+    #[test]
+    fn the_session_goes_on_after_a_refused_file() {
+        let mut ftp = session(files(
+            vec![],
+            vec![
+                (b"/broken", Answer::GivesUpAfter(b"half".to_vec())),
+                (b"/good", Answer::Sends(b"all".to_vec())),
+            ],
+        ));
+        assert_eq!(
+            read(&mut ftp, "/gone").unwrap(),
+            FileRead::Refused("550 No such file or directory".into())
+        );
+        assert_eq!(
+            read(&mut ftp, "/broken").unwrap(),
+            FileRead::Refused("451 read error".into())
+        );
+        assert_eq!(
+            ftp.list("/gone").unwrap(),
+            DirRead::Refused("550 No such file or directory".into())
+        );
+        assert_eq!(
+            read(&mut ftp, "/good").unwrap(),
+            FileRead::Content(b"all".to_vec())
+        );
+    }
+
+    #[test]
+    fn a_connection_dropped_in_the_middle_of_a_file_is_an_error() {
+        let mut ftp = session(files(
+            vec![],
+            vec![(b"/log", Answer::HangsUpAfter(b"half".to_vec()))],
+        ));
+        let err = read(&mut ftp, "/log").unwrap_err();
+        assert_eq!(err.to_string(), "Failed to download /log");
+        assert!(read(&mut ftp, "/log").is_err(), "the session is over");
+    }
+
+    #[test]
+    fn a_server_that_stops_sending_is_an_error_that_says_so() {
+        let mut ftp = session(files(
+            vec![],
+            vec![(b"/log", Answer::StallsAfter(b"half".to_vec()))],
+        ));
+        let err = read(&mut ftp, "/log").unwrap_err();
+        let cause = std::error::Error::source(&err).unwrap().to_string();
+        assert!(cause.contains("no more data"), "{cause}");
+    }
+
+    #[test]
+    fn a_listing_that_breaks_off_is_not_taken_for_the_whole_directory() {
+        let half = b"-rw-r--r-- 1 0 0 12 Jan 01 00:00 a.txt\r\n".to_vec();
+        let mut ftp = session(files(
+            vec![
+                (b"/a", Answer::GivesUpAfter(half.clone())),
+                (b"/b", Answer::HangsUpAfter(half)),
+            ],
+            vec![],
+        ));
+        assert_eq!(
+            ftp.list("/a").unwrap(),
+            DirRead::Refused("451 read error".into())
+        );
+        let err = ftp.list("/b").unwrap_err();
+        assert_eq!(err.to_string(), "Failed to list /b");
+    }
+
+    #[test]
+    fn a_listing_line_that_cannot_be_read_is_an_error() {
+        for line in [
+            "2026-01-01 00:00 12 notes.txt",
+            "-rw-r--r-- 1 0 0 many Jan 01 00:00 notes.txt",
+            "-rw-r--r-- 1 0 0 12 Jan 01 00:00",
+            "-rw-r--r-- 1 0 0 12 Jan 01 00:00 ../notes.txt",
+            "-rw-r--r-- 1 0 0 12 Jan 01 00:00 a\\b",
+        ] {
+            let mut ftp = session(files(
+                vec![(b"/", Answer::Sends(format!("{line}\r\n").into()))],
+                vec![],
+            ));
+            let err = ftp.list("/").unwrap_err();
+            assert_eq!(err.to_string(), "Failed to list /", "{line}");
+        }
     }
 
     #[test]

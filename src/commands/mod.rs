@@ -1,4 +1,5 @@
 pub mod access;
+pub mod backup;
 pub mod completions;
 pub mod config_cmd;
 pub mod config_insight;

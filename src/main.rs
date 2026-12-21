@@ -13,6 +13,7 @@ macro_rules! println {
 
 mod actions;
 mod app_catalogue;
+mod backup;
 mod blind;
 mod commands;
 mod config;
@@ -51,6 +52,7 @@ use anyhow::{Context, Result};
 use clap::{ArgAction, Parser, Subcommand, ValueEnum};
 use clap_complete::Shell;
 use commands::access::{AccessCmd, UserCmd};
+use commands::backup::BackupCmd;
 use commands::config_cmd::{AliasCmd, CacheCmd, ConfigCmd, SceneCmd, SetupCmd, TokenCmd};
 use commands::control::{InputCmd, LightCmd, MusicCmd};
 use commands::ctx::CtxCmd;
@@ -112,6 +114,7 @@ System:
   discover, extensions         Find Miniservers, list extensions
   update, reboot               Firmware updates, reboot
   files                        Browse Miniserver filesystem
+  backup                       Full backup of the Miniserver's files
   user, access                 Users and NFC Code Touch access (admin)
   otel                         Export metrics via OpenTelemetry (OTLP)
 
@@ -639,6 +642,11 @@ Examples:\n  loxli tui\n  loxli tui --screen events\n  loxli tui -r Kitchen\n  l
         #[command(subcommand)]
         action: FilesCmd,
     },
+    /// Back up the Miniserver's files into one ZIP: create, verify, list, extract
+    Backup {
+        #[command(subcommand)]
+        action: BackupCmd,
+    },
     /// Users of the Miniserver: list, show (needs the right to manage users)
     User {
         #[command(subcommand)]
@@ -1026,6 +1034,7 @@ fn run(cli: Cli) -> Result<()> {
             demo,
         }),
         Cmd::Files { action } => commands::system::cmd_files(&ctx, action),
+        Cmd::Backup { action } => commands::backup::cmd_backup(&ctx, action),
         Cmd::User { action } => commands::access::cmd_user(&ctx, action),
         Cmd::Access { action } => commands::access::cmd_access(&ctx, action),
         Cmd::Otel { action } => otel::cmd_otel(&ctx, action),

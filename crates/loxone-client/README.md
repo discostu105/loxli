@@ -11,7 +11,7 @@ the WebSocket state stream, FTP backups and statistics. It is the transport of t
 | `stream` | The state stream: binary event tables (values, texts, daytimers, weather) decoded to `StateEvent`s, keepalives, reconnect-friendly sessions |
 | `system` | System state: firmware, PLC state, heap, CPU, diagnostic counters, network settings, CAN bus and LAN counters, the system log |
 | `ws` | The WebSocket connector (TLS without certificate checks) |
-| `ftp` | Backups (`/prog/sps_*.zip`), the program upload (`sps_new.zip`), custom changes |
+| `ftp` | Backups (`/prog/sps_*.zip`), the program upload (`sps_new.zip`), custom changes; `FileSession` lists and reads every other file |
 | `statv2`, `stats` | Statistics V2 (energy flow monitor meters), statistics and weather files |
 | `sdtest`, `time` | The SD card self-test, Loxone timestamps (seconds since 2009) |
 

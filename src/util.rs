@@ -251,7 +251,6 @@ pub fn install_tls_provider() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
-#[cfg(any(feature = "tui", feature = "web"))]
 /// Strip control characters and escape sequences; collapse newlines/tabs to spaces.
 pub fn clean(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
