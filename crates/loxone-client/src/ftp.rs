@@ -559,11 +559,18 @@ impl suppaftp::Encoding for RawNames {
 }
 
 /// A name or path of a [`FileSession`] for people and local files: bytes that
-/// are not UTF-8 are read as Latin-1.
+/// are not UTF-8 are read as Latin-1. Those that are control characters there
+/// are written as `%96`, so the name is safe to print.
 pub fn readable_name(name: &str) -> String {
-    name.chars()
-        .map(|c| raw_byte(c).map_or(c, char::from))
-        .collect()
+    let mut readable = String::with_capacity(name.len());
+    for c in name.chars() {
+        match raw_byte(c) {
+            Some(b) if char::from(b).is_control() => readable.push_str(&format!("%{b:02X}")),
+            Some(b) => readable.push(char::from(b)),
+            None => readable.push(c),
+        }
+    }
+    readable
 }
 
 /// Extract the FTP hostname from config (strip scheme, port, path).
@@ -965,6 +972,8 @@ mod tests {
             panic!("refused");
         };
         assert_eq!(readable_name(&entries[0].name), "Küche.txt");
+        let dash = suppaftp::Encoding::decode(&RawNames, b"/a\x96b");
+        assert_eq!(readable_name(&dash), "/a%96b", "no control character");
         assert_eq!(
             read(&mut ftp, &format!("/{}", entries[0].name)).unwrap(),
             FileRead::Content(b"ok".to_vec())

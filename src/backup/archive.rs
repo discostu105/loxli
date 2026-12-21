@@ -1,21 +1,34 @@
 //! Reading a backup back: verify, list, extract.
 //!
-//! The file may come from anywhere, so its paths and sizes are not trusted.
+//! The file may come from anywhere, so its paths, sizes and texts are not
+//! trusted. What this module puts into messages is safe to print.
 
 use super::{
-    FILES, FORMAT, FORMAT_VERSION, FileRecord, MANIFEST, Manifest, SETTINGS, covers, entry_name,
-    open_local, program, remote_path, sha256,
+    FILES, FORMAT, FORMAT_VERSION, FileRecord, MANIFEST, Manifest, Partial, SETTINGS, covers,
+    entry_name, open_local, program, remote_path,
 };
-use anyhow::{Context, Result, bail};
+use crate::util::clean;
+use anyhow::{Context, Result, anyhow, bail};
 use loxone_client::private_file;
 use loxone_config::{XmlDocument, archive};
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fs::File;
-use std::io::{BufReader, Read, Write};
+use std::io::{self, BufReader, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
-/// More than the manifest of a full Miniserver by far.
-const MAX_MANIFEST: u64 = 64 << 20;
+/// The most a backup may unpack to. It holds at most an SD card, and 32 GB is
+/// the largest SDHC card. All files of a Gen 2 are about 0.3 GB.
+const MAX_BYTES: u64 = 32 << 30;
+/// The most one file may have: the largest file of FAT32, the file system of
+/// SDHC cards.
+pub(super) const MAX_FILE: u64 = 4 << 30;
+/// The manifest is read into memory. This is enough for 200 000 files, and a
+/// Gen 2 has about 1500.
+const MAX_MANIFEST: u64 = 32 << 20;
+/// A program file is read into memory to open it. Real ones have about 0.3 MB.
+const MAX_PROGRAM: u64 = 64 << 20;
 
 pub(crate) struct Archive {
     zip: zip::ZipArchive<BufReader<File>>,
@@ -23,7 +36,14 @@ pub(crate) struct Archive {
     file: PathBuf,
 }
 
-/// What [`Archive::verify`] found.
+/// The fields of a manifest that say whether the others can be read.
+#[derive(Deserialize)]
+struct Head {
+    format: String,
+    format_version: u32,
+}
+
+/// What [`Archive::verify`] found. The lines are safe to print.
 #[derive(Debug, Default)]
 pub(crate) struct Verification {
     /// Files that are as the manifest says, and their size.
@@ -81,6 +101,9 @@ impl Archive {
             })?;
         let not_a_backup =
             || format!("{shown} is not a backup of `loxli backup create`: no readable {MANIFEST}");
+        // The JSON error quotes what it did not expect.
+        let not_a_manifest =
+            |e: serde_json::Error| anyhow!("{}: {}", not_a_backup(), clean(&e.to_string()));
         let mut json = Vec::new();
         zip.by_name(MANIFEST)
             .with_context(not_a_backup)?
@@ -88,14 +111,34 @@ impl Archive {
             .read_to_end(&mut json)
             .with_context(not_a_backup)?;
         // The version first: a newer manifest may have other fields.
-        let head: serde_json::Value = serde_json::from_slice(&json).with_context(not_a_backup)?;
-        if head["format"] != FORMAT {
+        let head: Head = serde_json::from_slice(&json).map_err(not_a_manifest)?;
+        if head.format != FORMAT {
             bail!("{}", not_a_backup());
         }
-        if head["format_version"].as_u64() > Some(FORMAT_VERSION.into()) {
+        if head.format_version > FORMAT_VERSION {
             bail!("{shown} was made by a newer loxli. Update loxli to read it.");
         }
-        let manifest = serde_json::from_value(head).with_context(not_a_backup)?;
+        let mut manifest: Manifest = serde_json::from_slice(&json).map_err(not_a_manifest)?;
+        let total = manifest
+            .files
+            .iter()
+            .try_fold(0u64, |sum, f| sum.checked_add(f.size));
+        if manifest.files.iter().any(|f| f.size > MAX_FILE)
+            || total.is_none_or(|bytes| bytes > MAX_BYTES)
+        {
+            bail!(
+                "{shown} claims to hold more than fits on a Miniserver's SD card. \
+                 It is damaged or was tampered with."
+            );
+        }
+        let texts = [&mut manifest.created, &mut manifest.loxli]
+            .into_iter()
+            .chain(&mut manifest.serial)
+            .chain(&mut manifest.firmware)
+            .chain(manifest.unreadable.iter_mut().map(|f| &mut f.answer));
+        for text in texts {
+            *text = clean(text);
+        }
         Ok(Archive {
             zip,
             manifest,
@@ -103,24 +146,59 @@ impl Archive {
         })
     }
 
-    /// The content of a file, if it is the one the manifest describes.
-    /// Otherwise what is wrong with it.
-    fn content(&mut self, record: &FileRecord) -> Result<Vec<u8>, String> {
-        let path = &record.path;
-        let entry = self
-            .zip
-            .by_name(&entry_name(path))
-            .map_err(|_| format!("{path} is missing"))?;
-        let mut data = Vec::new();
-        // No more than announced, whatever the ZIP unpacks to.
-        entry
-            .take(record.size.saturating_add(1))
-            .read_to_end(&mut data)
-            .map_err(|e| format!("{path} cannot be read ({e})"))?;
-        if data.len() as u64 != record.size || sha256(&data) != record.sha256 {
-            return Err(format!("{path} is not the file the manifest describes"));
+    /// Copy a file to `out` and compare it with the manifest. The inner error
+    /// says what is wrong with the file. `out` may have a part of it then, but
+    /// never more than the size in the manifest.
+    pub(super) fn copy(
+        &mut self,
+        record: &FileRecord,
+        out: &mut dyn Write,
+    ) -> io::Result<Result<(), String>> {
+        let path = clean(&record.path);
+        let Ok(mut entry) = self.zip.by_name(&entry_name(&record.path)) else {
+            return Ok(Err(format!("{path} is missing")));
+        };
+        let mut hasher = Sha256::new();
+        let mut size = 0;
+        let mut buf = vec![0; 64 * 1024];
+        loop {
+            let n = match entry.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => return Ok(Err(format!("{path} cannot be read ({e})"))),
+            };
+            size += n as u64;
+            if size > record.size {
+                break;
+            }
+            hasher.update(&buf[..n]);
+            out.write_all(&buf[..n])?;
         }
-        Ok(data)
+        if size != record.size || hex::encode(hasher.finalize()) != record.sha256 {
+            return Ok(Err(format!(
+                "{path} is not the file the manifest describes"
+            )));
+        }
+        Ok(Ok(()))
+    }
+
+    /// Check a file. A program file must also open; `Some` says whether it does.
+    fn check(&mut self, record: &FileRecord) -> Result<Option<Result<()>>, String> {
+        let failed = |e: io::Error| format!("{} cannot be read ({e})", record.path);
+        if program(&record.path).is_none() {
+            return self
+                .copy(record, &mut io::sink())
+                .map_err(failed)?
+                .map(|()| None);
+        }
+        if record.size > MAX_PROGRAM {
+            self.copy(record, &mut io::sink()).map_err(failed)??;
+            return Ok(Some(Err(anyhow!("it is larger than any program"))));
+        }
+        let mut data = Vec::new();
+        self.copy(record, &mut data).map_err(failed)??;
+        Ok(Some(opens(&data)))
     }
 
     /// Check every file against the manifest, and that the backup has what it
@@ -135,10 +213,19 @@ impl Archive {
                 v.damaged
                     .push(format!("{} is in the manifest twice", record.path));
             }
-            if !is_plain_path(&record.path) {
-                v.damaged
-                    .push(format!("'{}' is not a path on a Miniserver", record.path));
-            }
+        }
+        let paths = manifest
+            .files
+            .iter()
+            .map(|f| &f.path)
+            .chain(manifest.unreadable.iter().map(|f| &f.path))
+            .chain(manifest.left_out.iter().map(|l| &l.path))
+            .chain(&manifest.empty_directories);
+        for path in paths.filter(|p| !is_plain_path(p)) {
+            v.damaged.push(format!(
+                "'{}' is not a path on a Miniserver",
+                path.escape_debug()
+            ));
         }
         for name in self.zip.file_names() {
             let name = name.unwrap_or("a file whose name cannot be read".into());
@@ -160,8 +247,8 @@ impl Archive {
             v.incomplete.push("It has no program file".into());
         }
         for record in &manifest.files {
-            let data = match self.content(record) {
-                Ok(data) => data,
+            let opened = match self.check(record) {
+                Ok(opened) => opened,
                 Err(damage) => {
                     v.damaged.push(damage);
                     continue;
@@ -169,8 +256,8 @@ impl Archive {
             };
             v.files += 1;
             v.bytes += record.size;
-            if program(&record.path).is_some() {
-                match (opens(&data), newest == Some(&record.path)) {
+            if let Some(opened) = opened {
+                match (opened, newest == Some(&record.path)) {
                     (Ok(()), true) => v.program = Some(record.path.clone()),
                     (Ok(()), false) => {}
                     (Err(e), true) => v.incomplete.push(format!(
@@ -212,6 +299,10 @@ impl Archive {
             v.notes
                 .push(format!("The Miniserver had no {SETTINGS} to back up"));
         }
+        let lines = v.damaged.iter_mut().chain(&mut v.incomplete);
+        for line in lines.chain(&mut v.notes) {
+            *line = clean(line);
+        }
         v
     }
 
@@ -228,10 +319,11 @@ impl Archive {
             .filter(|f| covers(&path, &f.path))
             .collect();
         if files.is_empty() {
+            let shown = clean(&path);
             match self.why_missing(&path) {
-                Some(why) => bail!("The backup does not have {path}: {why}."),
+                Some(why) => bail!("The backup does not have {shown}: {why}."),
                 None => bail!(
-                    "The backup does not have {path}. `loxli backup ls {}` shows what it has.",
+                    "The backup does not have {shown}. `loxli backup ls {}` shows what it has.",
                     self.file.display()
                 ),
             }
@@ -245,7 +337,11 @@ impl Archive {
         let left_out = |l: &&super::LeftOut| covers(&l.path, path);
         match (refused, self.manifest.left_out.iter().find(left_out)) {
             (Some(f), _) => Some(format!("the Miniserver answered {}", f.answer)),
-            (None, Some(l)) => Some(format!("{} was left out ({})", l.path, l.reason.text())),
+            (None, Some(l)) => Some(format!(
+                "{} was left out ({})",
+                clean(&l.path),
+                l.reason.text()
+            )),
             (None, None) => (self.manifest.empty_directories.iter().any(|d| d == path))
                 .then(|| "it was empty on the Miniserver".into()),
         }
@@ -271,8 +367,9 @@ impl Archive {
         Ok(targets)
     }
 
-    /// Write the files, readable by the owner only. A damaged file is not
-    /// written and does not keep the others back.
+    /// Write the files, readable by the owner only. Each has a temporary name
+    /// until it was checked. A damaged file is removed and does not keep the
+    /// others back.
     pub fn extract(&mut self, targets: &[Target]) -> Result<Extracted> {
         let mut done = Extracted {
             files: 0,
@@ -280,20 +377,19 @@ impl Archive {
             damaged: Vec::new(),
         };
         for target in targets {
-            let data = match self.content(&target.record) {
-                Ok(data) => data,
-                Err(damage) => {
-                    done.damaged.push(damage);
-                    continue;
-                }
-            };
             let cannot_write = || format!("Cannot write {}", target.to.display());
             if let Some(dir) = target.to.parent() {
                 private_file::create_dir_all(dir).with_context(cannot_write)?;
             }
-            private_file::create_new(&target.to)
-                .and_then(|mut file| file.write_all(&data))
+            let partial = Partial::next_to(&target.to)?;
+            let copied = private_file::create_new(&partial.path)
+                .and_then(|mut file| self.copy(&target.record, &mut file))
                 .with_context(cannot_write)?;
+            if let Err(damage) = copied {
+                done.damaged.push(damage);
+                continue;
+            }
+            partial.keep_as(&target.to).with_context(cannot_write)?;
             done.files += 1;
             done.bytes += target.record.size;
         }
@@ -308,11 +404,13 @@ fn opens(data: &[u8]) -> Result<()> {
 }
 
 /// Whether `path` is absolute and each part of it a plain name, on every
-/// system the archive may be extracted on.
+/// system the archive may be extracted on. A control character is no part of a
+/// name: it could drive the terminal the name is printed on.
 fn is_plain_path(path: &str) -> bool {
     path.strip_prefix('/').is_some_and(|rest| {
         rest.split('/').all(|part| {
-            !matches!(part, "" | "." | "..") && !part.contains('\\') && !part.contains('\0')
+            !matches!(part, "" | "." | "..")
+                && !part.contains(|c: char| c == '\\' || c.is_control())
         })
     })
 }

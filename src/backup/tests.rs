@@ -664,6 +664,9 @@ fn extract_never_leaves_its_directory() {
         "/./evil",
         "/..\\evil",
         "/evil\0",
+        "/log/\u{1b}[2Jevil",
+        "/log/\u{9b}2Jevil",
+        "/log/evil\n",
         "evil",
     ] {
         let name = entry_name(path);
@@ -727,6 +730,145 @@ fn a_damaged_file_is_not_extracted_and_the_others_are() {
     assert_eq!(done.damaged.len(), 1);
     assert!(!to.join("log/def.log").exists());
     assert!(to.join("sys/config.xml").exists());
+}
+
+/// A LoxCC file of 300 KB that unpacks to more than 64 MB: one byte, repeated.
+fn program_bomb() -> Vec<u8> {
+    let mut data = loxcc("")[..16].to_vec();
+    data.extend([0x1f, b'a', 1, 0]);
+    data.extend(vec![255; 300_000]);
+    data.extend([0, 0]);
+    data
+}
+
+#[test]
+fn a_size_in_the_manifest_is_not_trusted() {
+    let (dir, target) = backup();
+    // More than an SD card, by one file or by the sum of all.
+    for sizes in [
+        vec![u64::MAX],
+        vec![u64::MAX, u64::MAX],
+        vec![archive::MAX_FILE + 1],
+        vec![archive::MAX_FILE; 9],
+    ] {
+        let claim = |m: &mut Manifest| {
+            for (n, size) in sizes.iter().enumerate() {
+                let mut file = record(&format!("/stats/{n}"), b"small");
+                file.size = *size;
+                m.files.push(file);
+            }
+        };
+        let tampered = rewrite(&target, claim, &[("files/stats/0", b"small")]);
+        let err = Archive::open(&tampered).err().unwrap().to_string();
+        assert!(err.contains("more than fits"), "{sizes:?}: {err}");
+    }
+
+    // A size that a file can have, over an entry that is small.
+    let claim = |m: &mut Manifest| m.files[0].size = archive::MAX_FILE;
+    let mut archive = Archive::open(&rewrite(&target, claim, &[])).unwrap();
+    let wrong = ["/log/def.log is not the file the manifest describes"];
+    assert_eq!(archive.verify().damaged, wrong);
+    let to = dir.path().join("out");
+    let targets = archive.targets(Some("/log"), &to).unwrap();
+    assert_eq!(archive.extract(&targets).unwrap().damaged, wrong);
+    assert!(names_in(&to.join("log")).is_empty());
+}
+
+#[test]
+fn an_entry_longer_than_its_record_is_cut_off_and_not_kept() {
+    let (dir, target) = backup();
+    // The recorded content, and then 3 MB more.
+    let mut long = b"log line 1\n".to_vec();
+    long.resize(3 << 20, b'x');
+    let tampered = rewrite(&target, |_| {}, &[("files/log/def.log", &long)]);
+    let mut archive = Archive::open(&tampered).unwrap();
+    let wrong = "/log/def.log is not the file the manifest describes";
+    assert_eq!(archive.verify().damaged, [wrong]);
+
+    let mut log = archive.manifest.files[0].clone();
+    let mut out = Vec::new();
+    assert_eq!(archive.copy(&log, &mut out).unwrap(), Err(wrong.into()));
+    assert!(out.len() as u64 <= log.size);
+    // Also when the first pieces fit.
+    log.size = 200_000;
+    assert!(archive.copy(&log, &mut out).unwrap().is_err());
+    assert!((100_000..=200_000).contains(&out.len()), "{}", out.len());
+
+    let to = dir.path().join("out");
+    let targets = archive.targets(Some("/log"), &to).unwrap();
+    let done = archive.extract(&targets).unwrap();
+    assert_eq!((done.files, done.damaged), (0, vec![wrong.to_string()]));
+    assert!(names_in(&to.join("log")).is_empty(), "nothing is left");
+}
+
+#[test]
+fn a_program_that_unpacks_without_end_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut fake = Fake::miniserver().with(NEW, &program_bomb());
+    let created = back_up(&mut fake, &dir.path().join("ms.zip")).unwrap();
+    let incomplete = created.verification.incomplete;
+    assert_eq!(incomplete.len(), 1);
+    assert!(
+        incomplete[0].contains("unpacks to more than"),
+        "{incomplete:?}"
+    );
+}
+
+#[test]
+fn texts_of_the_manifest_cannot_control_the_terminal() {
+    const ESC: &str = "550 \u{1b}[2J\u{1b}]0;title\u{7}\u{9b}31mno\r\n";
+    let (_dir, target) = backup();
+    let tampered = rewrite(
+        &target,
+        |m| {
+            m.firmware = Some(ESC.into());
+            m.unreadable.push(Unreadable {
+                path: "/log/a".into(),
+                size: 1,
+                answer: ESC.into(),
+            });
+            m.unreadable.push(Unreadable {
+                path: format!("/log/{ESC}"),
+                size: 1,
+                answer: ESC.into(),
+            });
+            m.left_out.push(LeftOut {
+                path: format!("/stats/{ESC}"),
+                reason: Reason::Excluded,
+            });
+            m.empty_directories.push(format!("/docs/{ESC}"));
+            m.files.push(record(&format!("/x/{ESC}"), b"x"));
+        },
+        &[(&format!("files/y/{ESC}"), b"y")],
+    );
+    let mut archive = Archive::open(&tampered).unwrap();
+    let v = archive.verify();
+    // Four paths that are none, one file that is missing, one too many.
+    assert_eq!(v.damaged.len(), 6, "{:?}", v.damaged);
+    let mut texts: Vec<String> = v.problems().chain(&v.notes).cloned().collect();
+    texts.extend(archive.manifest.firmware.clone());
+    for path in ["/log/a", &format!("/stats/{ESC}")] {
+        texts.push(format!("{:#}", archive.select(Some(path)).unwrap_err()));
+    }
+    texts.push(format!(
+        "{:#}",
+        archive.targets(None, Path::new("out")).err().unwrap()
+    ));
+    assert!(texts.iter().any(|t| t.contains("answered 550 ")));
+    for text in &texts {
+        assert!(!text.contains(char::is_control), "{text:?}");
+    }
+}
+
+#[test]
+fn a_name_with_a_byte_that_would_be_a_control_character_is_kept() {
+    // A dash in Windows-1252, as `FileSession` hands it on.
+    let mut fake = Fake::miniserver().with("/user/a\u{f796}b.txt", b"dash");
+    let dir = tempfile::tempdir().unwrap();
+    let created = back_up(&mut fake, &dir.path().join("ms.zip")).unwrap();
+    assert!(created.verification.ok());
+    let last = created.manifest.files.last().unwrap();
+    assert_eq!(last.path, "/user/a%96b.txt");
 }
 
 #[test]

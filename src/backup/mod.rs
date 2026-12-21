@@ -17,7 +17,7 @@ use loxone_client::private_file;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use zip::write::SimpleFileOptions;
 
@@ -452,7 +452,9 @@ pub(crate) fn create(
     if let Some(damage) = verification.damaged.first() {
         bail!("The backup cannot be read back: {damage}. Check the disk it is written to.");
     }
-    partial.keep_as(target)?;
+    partial
+        .keep_as(target)
+        .with_context(|| format!("Cannot write {}", target.display()))?;
     Ok(Created {
         manifest,
         bytes,
@@ -530,7 +532,7 @@ pub(crate) fn refuse_existing(target: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The archive while it is written. Removed when dropped.
+/// A file while it is written, under a temporary name. Removed when dropped.
 struct Partial {
     path: PathBuf,
 }
@@ -546,14 +548,15 @@ impl Partial {
         })
     }
 
-    /// Give the archive its name, unless a file took it in the meantime.
-    fn keep_as(self, target: &Path) -> Result<()> {
+    /// Give the file its name, unless another file took it in the meantime.
+    fn keep_as(self, target: &Path) -> io::Result<()> {
         // Unlike a rename, a hard link never replaces a file. Not every file
         // system has them (FAT, some network shares).
         if fs::hard_link(&self.path, target).is_err() {
-            refuse_existing(target)?;
-            fs::rename(&self.path, target)
-                .with_context(|| format!("Cannot write {}", target.display()))?;
+            if target.symlink_metadata().is_ok() {
+                return Err(io::ErrorKind::AlreadyExists.into());
+            }
+            fs::rename(&self.path, target)?;
         }
         Ok(())
     }

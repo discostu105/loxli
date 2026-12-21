@@ -81,6 +81,9 @@ session (`loxone_client::ftp::FileSession`).
 - The archive is written as `.<name>.<pid>.partial`, read back, and gets its name only then.
 - `manifest.json` in the archive has every file with size and SHA-256, the empty directories, and what is missing and
   why. Its `format_version` goes up when an older loxli could not read it.
+- A backup may come from someone else. `verify`, `ls` and `extract` limit what it can unpack to, refuse paths that lead
+  out of the directory or have control characters, and print its texts without control characters. `extract` gives a file
+  its name only after its SHA-256 was checked.
 
 What a backup is good for is in the guide [Miniserver Backup](guides/miniserver-backup.md).
 

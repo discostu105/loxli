@@ -305,10 +305,10 @@ fn cmd_verify(ctx: &RunContext, file: &Path) -> Result<bool> {
 fn findings(v: &backup::Verification) -> String {
     let mut out = String::new();
     for problem in v.problems() {
-        let _ = writeln!(out, "✗  {}", clean(problem));
+        let _ = writeln!(out, "✗  {problem}");
     }
     for note in &v.notes {
-        let _ = writeln!(out, "⚠  {}", clean(note));
+        let _ = writeln!(out, "⚠  {note}");
     }
     out
 }
@@ -402,7 +402,7 @@ fn cmd_extract(
         println!("{}", pretty(&report)?);
     } else {
         for damage in &done.damaged {
-            eprintln!("✗  {} and was not extracted", clean(damage));
+            eprintln!("✗  {damage} and was not extracted");
         }
         if !ctx.quiet {
             println!(
@@ -483,7 +483,7 @@ fn files_csv<'a>(
         let _ = writeln!(
             out,
             "\"{}\",{size},{}",
-            path.replace('"', "\"\""),
+            clean(path).replace('"', "\"\""),
             sha256.unwrap_or_default()
         );
     }

@@ -38,6 +38,11 @@ fn json_of(out: &Output) -> Value {
 
 /// Write `ms.zip`. `damaged` gets other bytes than the manifest says.
 fn backup(damaged: Option<&str>) -> tempfile::TempDir {
+    backup_with(damaged, |_| {})
+}
+
+/// Like [`backup`], with the manifest changed by `edit`.
+fn backup_with(damaged: Option<&str>, edit: impl FnOnce(&mut Value)) -> tempfile::TempDir {
     let program = loxone_config::archive::compress_loxcc(b"<ControlList Version=\"2\"/>").unwrap();
     let files: [(&str, &[u8]); 4] = [
         ("/log/def.log", b"log line 1\n"),
@@ -60,7 +65,7 @@ fn backup(damaged: Option<&str>) -> tempfile::TempDir {
         let sha256 = hex::encode(Sha256::digest(data));
         records.push(json!({ "path": path, "size": data.len(), "sha256": sha256 }));
     }
-    let manifest = json!({
+    let mut manifest = json!({
         "format": "loxli-miniserver-backup",
         "format_version": 1,
         "created": "2026-12-01T02:03:04+01:00",
@@ -72,6 +77,7 @@ fn backup(damaged: Option<&str>) -> tempfile::TempDir {
         "left_out": [{ "path": "/web", "reason": "firmware" }],
         "empty_directories": ["/docs"],
     });
+    edit(&mut manifest);
     zip.start_file("manifest.json", options).unwrap();
     zip.write_all(manifest.to_string().as_bytes()).unwrap();
     zip.finish().unwrap();
@@ -177,6 +183,40 @@ fn extract_says_what_it_did_not_write() {
     assert_eq!(report["files"], 3);
     assert_eq!(report["damaged"].as_array().unwrap().len(), 1);
     assert!(!dir.path().join("ms").join(&CUSTOM[1..]).exists());
+}
+
+#[test]
+fn a_backup_of_someone_else_cannot_control_the_terminal() {
+    const ESC: &str = "\u{1b}[2J\u{9b}31m";
+    let controls = |out: &Output| {
+        let text = stdout(out) + &stderr(out);
+        text.contains(|c: char| c.is_control() && c != '\n')
+    };
+    let dir = backup_with(None, |m| {
+        m["firmware"] = format!("17{ESC}").into();
+        m["unreadable"] = json!([{ "path": "/log/a", "size": 1, "answer": format!("550{ESC}") }]);
+        m["left_out"][0]["path"] = format!("/web{ESC}").into();
+        m["files"][0]["path"] = format!("/log/{ESC}").into();
+    });
+    for args in [
+        &["backup", "verify", "ms.zip"][..],
+        &["backup", "ls", "ms.zip"],
+        &["backup", "ls", "ms.zip", "/log"],
+        &["backup", "ls", "ms.zip", "/log/a"],
+        &["-o", "csv", "backup", "ls", "ms.zip"],
+        &["backup", "extract", "ms.zip"],
+    ] {
+        let out = loxli(&dir, args);
+        assert!(!controls(&out), "{args:?}: {out:?}");
+    }
+    assert!(!dir.path().join("ms").exists(), "nothing was extracted");
+
+    // An unknown reason is quoted in the error.
+    let dir = backup_with(None, |m| m["left_out"][0]["reason"] = ESC.into());
+    let out = loxli(&dir, &["backup", "ls", "ms.zip"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr(&out).contains("unknown variant"), "{out:?}");
+    assert!(!controls(&out), "{out:?}");
 }
 
 /// Both are refused before anything is read over FTP.
