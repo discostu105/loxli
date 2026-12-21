@@ -568,8 +568,15 @@ except a value a save writes when nothing is set.
 | `On:`, `Off:` | `DayTimer` | text, may be `""` | Bezeichnung Ein / Aus |
 | `PwrN:` | meters | text | Anzeigename of the power value |
 | `Un1:`, `Un2:` | meters | text | Einheit of the two values |
-| `UnSt:`, `MaxLvl:` | `MeterAbsSt` | text, a number | storage unit, Max. Speicherstand |
+| `UnSt:`, `MaxLvl:` | `MeterAbsSt`, `MeterPSt` | text, a number | storage unit, Max. Speicherstand |
 | `Un1:`, `Un2:`, `UnSt:` | `EFM` | text | power, energy and storage units, such as `<v.3>kW` |
+| `Connection:` | `Door` | `"direct"` or `"controller"` | Connection Type: the outputs switch the motor, or press the buttons of the gate's controller |
+| `AckRequired:` | `AlarmClock` | `on` or `off` | Acknowledgement required |
+| `OpenSensor:`, `TiltSensor:` | `JoinWindowSensor` | `"handle side bottom"`, `"handle side top"`, `"hinge side top"` | Sensor position |
+| `Extract:`, `MaxAirflow:` | `Ventilation` | `on` or `off`, m³/h | Extract / Supply permitted, Maximum Air Exchange |
+| `MaxPower:` | `PVProductionForecast` | kWp | Max PV power |
+| `SilentFan:`, `DefaultFan:` | `AcControl` | `"auto"`, `"silent"`, `"ultra low"` to `"very high"` | Silent Mode Fan Speed, Default Fan Speed |
+| `DefaultAirflow:` | `AcControl` | `"auto"`, `"position 1"` to `"position 5"`, `"swing"`, `"no swing"` | Default Airflow |
 
 ```text
 merker = Memory("Anrufer", Desc: "Letzter Anrufer", Type: "text", In: tel.TQ1)
@@ -581,6 +588,9 @@ zaehler = MeterDig("Strom", PwrN: "Leistung", Un1: "kW", Un2: "kWh", Input: s0.Q
 - `Sun: off` leaves the attribute out, as a save does.
 - A text setting refuses `""`, except `On:` and `Off:`, where empty is
   what a save writes. Leave the setting out to keep what Loxone Config has.
+- Loxone Config hides some parameters at certain settings, and a save drops a wire into a hidden one. The
+  compile refuses it: `PulseTime:` and `PulsePause:` on a `Door` take a wire only with `Connection: "controller"`,
+  the display and sound parameters of an `AlarmClock` only when it has a Touch Nightlight. A value is fine.
 - Some attributes stay with Loxone Config and are refused by name: the
   member lists of alarms (`Objects=`, `Entries=`, `CentralOut=`), a
   meter's energy flow monitor (`Rec=`), statistics settings

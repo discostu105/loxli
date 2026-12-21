@@ -1203,6 +1203,268 @@ const METER_ABS_ST: &[PortSpec] = &[
     p("OutputAPI", Api),
 ];
 
+// Everyday home blocks. Shapes are Loxone Config 17.3 saves of blocks placed
+// without connectors (oracle session 101). Directions by corpus wires, else
+// agreement of the legacy dbs without a corpus contradiction, else the
+// inert-flag rule; the canvas shows every one of them on the side this table
+// gives (docs/connector-db.md, "The home batch").
+const ALARM_CLOCK: &[PortSpec] = &[
+    p("Acknowledge", Input),
+    p("Snooze", Input),
+    p("Deactivate", Input),
+    p("TgMe", Input),
+    p("TMe", Input),
+    p("VIN1", Input),
+    p("RtD", Input),
+    p("Reset", Input),
+    p("Remanence", Input),
+    p("AlarmTime", Param),
+    p("PrepTime", Param),
+    p("SnoozeTime", Param),
+    p("BrightInact", Param),
+    p("BrightAct", Param),
+    p("ParWakeAlarmSound", Param),
+    p("ParWakeAlarmVolume", Param),
+    p("ParWakeAlarmSloping", Param),
+    p("QTa", Output),
+    p("QTe", Output),
+    p("Qa", Output),
+    p("Qat", Output),
+    p("QTp", Output),
+    p("QMe", Output),
+    p("AQs", Output),
+    p("QTna", Output),
+    p("OutputAPI", Api),
+];
+const DOOR: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("Open", Input),
+    p("Close", Input),
+    p("T5", Input),
+    p("IsOpen", Input),
+    p("IsClosed", Input),
+    p("InputStop", Input),
+    p("InputPo", Input),
+    p("EndOpen", Input),
+    p("EndClose", Input),
+    p("InputDisable", Input),
+    p("Type", Param),
+    p("PulseOpen", Param),
+    p("PulseClose", Param),
+    p("PoPos", Param),
+    p("Remanence", Input),
+    p("PulseHigh", Param),
+    p("PulseLow", Param),
+    p("TimeBlock", Param),
+    p("TimeHigh", Param),
+    p("TimeLow", Param),
+    p("OutputTrigger", Output),
+    p("OutputOpen", Output),
+    p("OutputClose", Output),
+    p("OutputActive", Output),
+    p("OutputPos", Output),
+    p("Light", Output),
+    p("OutputAPI", Input),
+];
+const WINDOWS_MONITOR: &[PortSpec] = &[
+    p("Wh", Input),
+    p("W", Input),
+    p("Wt", Input),
+    p("Wl", Input),
+    p("HI1", Input),
+    p("HI2", Input),
+    p("HI3", Input),
+    p("Remanence", Input),
+    p("AQo", Output),
+    p("AQt", Output),
+    p("AQc", Output),
+    p("AQof", Output),
+    p("AQl", Output),
+    p("AQu", Output),
+    p("TQ", Output),
+    p("TQo", Output),
+    p("OutputAPI", Input),
+];
+const JOIN_WINDOW_SENSOR: &[PortSpec] = &[
+    p("W", Input),
+    p("Wt", Input),
+    p("Wl", Input),
+    p("AQ", Output),
+    p("Q", Output),
+];
+const PRESENCE_DETECTOR: &[PortSpec] = &[
+    p("InputActivate", Input),
+    p("InputExtend", Input),
+    p("InputTrigger", Input),
+    p("InputReset", Input),
+    p("DeviceActivate", Input),
+    p("DeviceExtend", Input),
+    p("DeviceTrigger", Input),
+    p("ControlInput", Input),
+    p("ParamTOn", Param),
+    p("ParamTWarn", Param),
+    p("OutputPresence", Output),
+    p("OutputActive", Output),
+    p("OutputOn", Output),
+    p("OutputOff", Output),
+    p("OutputOnTime", Output),
+    p("OutputWarn", Output),
+    p("OutputDevOnTime", Output),
+    p("OutputDevActiveTime", Output),
+    p("OutputAPI", Input),
+];
+const AC_CONTROL: &[PortSpec] = &[
+    p("toggle", Input),
+    p("on", Input),
+    p("off", Input),
+    p("inTempTarget", Input),
+    p("inTempCurr", Input),
+    p("inMode", Input),
+    p("inFan", Input),
+    p("inAirDir", Input),
+    p("inWin", Input),
+    p("inPause", Input),
+    p("inLoadS", Input),
+    p("RtD", Input),
+    p("SilentMode", Input),
+    p("parHyst", Param),
+    p("parOff", Param),
+    p("parPause", Param),
+    p("minTemp", Param),
+    p("maxTemp", Param),
+    p("status", Output),
+    p("mode", Output),
+    p("fan", Output),
+    p("airDir", Output),
+    p("tempTarget", Output),
+    p("tempCurr", Output),
+    p("OutputAPI", Api),
+];
+const VENTILATION: &[PortSpec] = &[
+    p("IN_H_I", Input),
+    p("IN_H_O", Input),
+    p("IN_A_I", Input),
+    p("IN_T_I", Input),
+    p("IN_T_O", Input),
+    p("IN_W_C", Input),
+    p("IN_P", Input),
+    p("IN_S", Input),
+    p("IN_SL", Input),
+    p("IN_T", Input),
+    p("IN_E", Input),
+    p("RtD", Input),
+    p("IN_HE_D", Input),
+    p("IN_V_P_MAX", Param),
+    p("IN_V_P_MIN", Param),
+    p("IN_T_T", Param),
+    p("IN_H_MAX", Param),
+    p("IN_H_MIN", Param),
+    p("IN_A_MAX", Param),
+    p("IN_P_H", Param),
+    p("IN_S_H", Param),
+    p("IN_V_MAX", Param),
+    p("IN_V_MIN", Param),
+    p("IN_T_F", Param),
+    p("OUT_V", Output),
+    p("OUT_VE", Output),
+    p("OUT_VI", Output),
+    p("OUT_HE", Output),
+    p("OUT_R", Output),
+    p("OutputAPI", Input),
+];
+const PV_PRODUCTION_FORECAST: &[PortSpec] = &[
+    p("Off", Input),
+    p("Period", Param),
+    p("Ppwr", Output),
+    p("Pp", Output),
+    p("Ptd", Output),
+    p("Pnd", Output),
+    p("Ready", Output),
+    p("OutputAPI", Input),
+];
+const METER_P_UNI: &[PortSpec] = &[
+    p("P", Input),
+    p("F", Input),
+    p("R", Input),
+    p("Np", Param),
+    p("Mro", Param),
+    p("OPf", Output),
+    p("OMr", Output),
+    p("ORd", Output),
+    p("ORld", Output),
+    p("ORw", Output),
+    p("ORlw", Output),
+    p("ORm", Output),
+    p("ORlm", Output),
+    p("ORy", Output),
+    p("ORly", Output),
+    p("OutputAPI", Input),
+];
+const METER_P_BI: &[PortSpec] = &[
+    p("P1", Input),
+    p("F1", Input),
+    p("P2", Input),
+    p("F2", Input),
+    p("R", Input),
+    p("Np1", Param),
+    p("Np2", Param),
+    p("Mro1", Param),
+    p("Mro2", Param),
+    p("OPf", Output),
+    p("OMr1", Output),
+    p("ORd1", Output),
+    p("ORld1", Output),
+    p("ORw1", Output),
+    p("ORlw1", Output),
+    p("ORm1", Output),
+    p("ORlm1", Output),
+    p("ORy1", Output),
+    p("ORly1", Output),
+    p("OMr2", Output),
+    p("ORd2", Output),
+    p("ORld2", Output),
+    p("ORw2", Output),
+    p("ORlw2", Output),
+    p("ORm2", Output),
+    p("ORlm2", Output),
+    p("ORy2", Output),
+    p("ORly2", Output),
+    p("OutputAPI", Input),
+];
+const METER_P_ST: &[PortSpec] = &[
+    p("P1", Input),
+    p("F1", Input),
+    p("P2", Input),
+    p("F2", Input),
+    p("Slvl", Input),
+    p("R", Input),
+    p("Np1", Param),
+    p("Np2", Param),
+    p("Mro1", Param),
+    p("Mro2", Param),
+    p("OPf", Output),
+    p("OMr1", Output),
+    p("ORd1", Output),
+    p("ORld1", Output),
+    p("ORw1", Output),
+    p("ORlw1", Output),
+    p("ORm1", Output),
+    p("ORlm1", Output),
+    p("ORy1", Output),
+    p("ORly1", Output),
+    p("OMr2", Output),
+    p("ORd2", Output),
+    p("ORld2", Output),
+    p("ORw2", Output),
+    p("ORlw2", Output),
+    p("ORm2", Output),
+    p("ORlm2", Output),
+    p("ORy2", Output),
+    p("ORly2", Output),
+    p("OSlvl", Output),
+    p("OutputAPI", Input),
+];
+
 // Mirror blocks: the on-page visual representation of an object living
 // elsewhere (an I/O device, a system object, a block on another page).
 // `AI`/`I` are fed by wires from the mirrored object's outputs; the
@@ -1352,6 +1614,17 @@ pub const BUILTIN_TYPES: &[&str] = &[
     "Radio",
     "Radio2",
     "PushDimmer",
+    "AlarmClock",
+    "Door",
+    "WindowsMonitor",
+    "JoinWindowSensor",
+    "PresenceDetector",
+    "AcControl",
+    "Ventilation",
+    "PVProductionForecast",
+    "MeterPUni",
+    "MeterPBi",
+    "MeterPSt",
     "VirtualIn",
     "HeatIRoomController2",
     "Irrigation",
@@ -1421,10 +1694,18 @@ pub fn attr_params(block_type: &str) -> Vec<&'static str> {
         "Memory" => &["Type"],
         "AutoJalousie" => &["Sun"],
         "DayTimer" => &["On", "Off"],
+        "Door" => &["Connection"],
+        "AlarmClock" => &["AckRequired"],
+        "Ventilation" => &["Extract", "MaxAirflow"],
+        "PVProductionForecast" => &["MaxPower"],
+        "JoinWindowSensor" => &["OpenSensor", "TiltSensor"],
+        "AcControl" => &["SilentFan", "DefaultFan", "DefaultAirflow"],
         "Radio" => RADIO_NAMES,
         "Radio2" => RADIO2_NAMES,
-        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" => &["PwrN", "Un1", "Un2"],
-        "MeterAbsSt" => &["PwrN", "Un1", "Un2", "UnSt", "MaxLvl"],
+        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterPUni" | "MeterPBi" => {
+            &["PwrN", "Un1", "Un2"]
+        }
+        "MeterAbsSt" | "MeterPSt" => &["PwrN", "Un1", "Un2", "UnSt", "MaxLvl"],
         "EFM" => &["Un1", "Un2", "UnSt"],
         t => crate::periphery::periphery(t).map_or(&[], |p| p.settings),
     };
@@ -1461,6 +1742,14 @@ const DESC_TYPES: &[&str] = &[
     "Radio",
     "Radio2",
     "PushDimmer",
+    "AlarmClock",
+    "Door",
+    "WindowsMonitor",
+    "PresenceDetector",
+    "Ventilation",
+    "MeterPUni",
+    "MeterPBi",
+    "MeterPSt",
     "ModbusDev",
     "ModbusASensor",
     "ModbusAActor",
@@ -1514,6 +1803,16 @@ pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
         ("PulseAt", "At") => "Sec",
         ("PulseAt", "Pulse") => "Typ",
         ("Memory", "Type") => "Tp",
+        ("Door", "Connection") => "CtrlType",
+        ("AlarmClock", "AckRequired") => "NeedsAck",
+        ("Ventilation", "Extract") => "Exh",
+        ("Ventilation", "MaxAirflow") => "ACR",
+        ("PVProductionForecast", "MaxPower") => "Pwr",
+        ("JoinWindowSensor", "OpenSensor") => "PosW",
+        ("JoinWindowSensor", "TiltSensor") => "PosT",
+        ("AcControl", "SilentFan") => "SilM",
+        ("AcControl", "DefaultFan") => "DefFan",
+        ("AcControl", "DefaultAirflow") => "DefAir",
         ("Radio", _) => renamed(RADIO_NAMES, RADIO_ATTRS, param),
         ("Radio2", _) => renamed(RADIO2_NAMES, RADIO2_ATTRS, param),
         _ => param,
@@ -1552,6 +1851,38 @@ pub fn choice_values(
             ("sunset", "10"),
             ("sunrise", "11"),
         ]),
+        // *Connection Type* of a gate: the outputs switch a motor, or press
+        // the buttons of the gate's own controller.
+        ("Door", "Connection") => Some(&[("direct", "0"), ("controller", "1")]),
+        // *Sensor position* of the two contacts on a window, one field with
+        // three combinations in Loxone Config (oracle session 104).
+        ("JoinWindowSensor", "OpenSensor") => {
+            Some(&[("handle side bottom", "0"), ("handle side top", "1")])
+        }
+        ("JoinWindowSensor", "TiltSensor") => {
+            Some(&[("handle side top", "1"), ("hinge side top", "2")])
+        }
+        // The words are the names Loxone Config places the block with; a
+        // name changed in the block's dialog does not change the code.
+        ("AcControl", "SilentFan" | "DefaultFan") => Some(&[
+            ("auto", "1"),
+            ("silent", "2"),
+            ("ultra low", "3"),
+            ("low", "4"),
+            ("medium", "5"),
+            ("high", "6"),
+            ("very high", "7"),
+        ]),
+        ("AcControl", "DefaultAirflow") => Some(&[
+            ("auto", "1"),
+            ("position 1", "2"),
+            ("position 2", "3"),
+            ("position 3", "4"),
+            ("position 4", "5"),
+            ("position 5", "6"),
+            ("swing", "7"),
+            ("no swing", "8"),
+        ]),
         _ => None,
     }
 }
@@ -1570,8 +1901,10 @@ pub fn choice_list(choices: &[(&str, &str)]) -> String {
 pub fn text_params(block_type: &str) -> &'static [&'static str] {
     match block_type {
         "DayTimer" => &["On", "Off", "Desc"],
-        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" => &["PwrN", "Un1", "Un2", "Desc"],
-        "MeterAbsSt" => &["PwrN", "Un1", "Un2", "UnSt", "Desc"],
+        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterPUni" | "MeterPBi" => {
+            &["PwrN", "Un1", "Un2", "Desc"]
+        }
+        "MeterAbsSt" | "MeterPSt" => &["PwrN", "Un1", "Un2", "UnSt", "Desc"],
         "EFM" => &["Un1", "Un2", "UnSt"],
         "Radio" => RADIO_TEXTS,
         "Radio2" => RADIO2_TEXTS,
@@ -1627,12 +1960,16 @@ pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
         ("VirtualIn", "MinChange" | "MinTime" | "ValOT" | "Idx") => {
             "Loxone Config shows no field for it and its meaning is not documented"
         }
-        ("MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt", "Rec") => {
-            "it names the energy flow monitor the meter belongs to, set in Loxone Config"
-        }
-        ("MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "Memory", "StatsType") => {
-            "the statistics settings are not documented yet"
-        }
+        (
+            "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
+            | "MeterPSt",
+            "Rec",
+        ) => "it names the energy flow monitor the meter belongs to, set in Loxone Config",
+        (
+            "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
+            | "MeterPSt" | "Memory",
+            "StatsType",
+        ) => "the statistics settings are not documented yet",
         ("Code16" | "Code8", "Task") => "every save writes `Task=\"1\"`; there is nothing to set",
         _ => return None,
     })
@@ -1644,6 +1981,9 @@ pub fn attr_save_default(block_type: &str, attr: &str) -> Option<&'static str> {
     match (block_type, attr) {
         ("Memory", "Tp") | ("PulseAt", "Typ") => Some("0"),
         ("DayTimer", "On" | "Off") => Some(""),
+        ("Door", "CtrlType") => Some("0"),
+        ("Ventilation", "Exh") => Some("false"),
+        ("Ventilation", "ACR") => Some("40"),
         ("VirtualIn", "Analog") => Some("false"),
         _ => None,
     }
@@ -1670,6 +2010,8 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
         "VirtualHttpInCmd" | "VirtualUdpInCmd" => &["Signed", "Analog"],
         "VirtualOut" => &["CloseAfterSend"],
         "Place" | "Category" => &["UseFav"],
+        "AlarmClock" => &["AckRequired"],
+        "Ventilation" => &["Extract"],
         _ => &[],
     }
 }
@@ -1679,9 +2021,12 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
 /// `"false"`, so `off` compiles to no attribute. That holds for every
 /// [`bool_params`] entry except a VirtualIn's `Analog=`: a save writes
 /// `Analog="false"` on a digital one, and adds it where it is missing
-/// (corpus and Loxone Config 17.2, see loxone-format.md).
+/// (corpus and Loxone Config 17.2, see loxone-format.md). A ventilation
+/// block's `Exh=` is written either way (oracle session 104).
 pub fn omitted_when_off(block_type: &str, attr: &str) -> bool {
-    block_type != "VirtualIn" && bool_params(block_type).contains(&attr)
+    block_type != "VirtualIn"
+        && attr_param(block_type, attr).is_some_and(|p| bool_params(block_type).contains(&p))
+        && (block_type, attr) != ("Ventilation", "Exh")
 }
 
 /// The numeric settings a save writes only when they are not 0: an
@@ -1754,6 +2099,33 @@ pub fn is_zero(value: &str) -> bool {
 pub fn omitted_value(block_type: &str, attr: &str, value: &str) -> bool {
     (value == "false" && omitted_when_off(block_type, attr))
         || (is_zero(value) && omitted_when_zero(block_type, attr))
+        || (block_type == "JoinWindowSensor" && attr == "PosW" && value == "0")
+}
+
+/// The connectors Loxone Config hides at the block's current settings, and
+/// what shows them. A save drops a wire into a hidden connector and keeps a
+/// value on it (oracle session 103). `attr` reads the block's attributes.
+pub fn hidden_ports<'a>(
+    block_type: &str,
+    attr: impl Fn(&str) -> Option<&'a str>,
+) -> Option<(&'static [&'static str], &'static str)> {
+    match block_type {
+        "Door" if attr("CtrlType").is_none_or(|v| v == "0") => Some((
+            &["PulseHigh", "PulseLow"],
+            "on a gate with `Connection: \"direct\"`. Set `Connection: \"controller\"`",
+        )),
+        "AlarmClock" if attr("Dev").is_none_or(str::is_empty) => Some((
+            &[
+                "BrightInact",
+                "BrightAct",
+                "ParWakeAlarmSound",
+                "ParWakeAlarmVolume",
+                "ParWakeAlarmSloping",
+            ],
+            "on an alarm clock without a Touch Nightlight. Assign one in Loxone Config",
+        )),
+        _ => None,
+    }
 }
 
 /// What a Loxone Config save writes instead of `value`, and the rule it
@@ -1949,6 +2321,20 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
         // The output names of the *Edit outputs* dialog.
         "Radio" => RADIO_ATTRS,
         "Radio2" => RADIO2_ATTRS,
+        // The dialogs of the home batch: the Touch Nightlight a clock runs on
+        // (`Dev=`) and the blocks it is linked to.
+        "AlarmClock" => &["Dev", "linkC", "NeedsAck"],
+        "Door" => &["T5Side", "CtrlType"],
+        "WindowsMonitor" => &["iObj"],
+        "JoinWindowSensor" => &["PosW", "PosT"],
+        // The presence sensors assigned to the block, and its history.
+        "PresenceDetector" => &["DEVS", "TRK_NE", "TRK_MAX"],
+        "AcControl" => &[
+            "linkC", "Objects", "namV", "FsAm", "DefTemp", "DefFan", "DefTempM", "DefAir", "SilM",
+            "TTC", "cap",
+        ],
+        "Ventilation" => &["cCap", "cC", "Modes", "Exh", "ACR"],
+        "PVProductionForecast" => &["Pwr"],
         "TpfController" => &["PRE"],
         "NfcCodeTouch" => &["Ref", "SpCdUuid", "OStr", "HSize", "AP", "NAUTT"],
         // `bpv` is set in the app's Intercom settings (live custom change,
@@ -1958,7 +2344,8 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
         ],
         // The meter dialog: units, recording and statistics settings, the
         // storage's level cap, an EFM member's `NOEFM`.
-        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" => &[
+        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
+        | "MeterPSt" => &[
             "PwrN",
             "Un1",
             "Un2",
@@ -1966,6 +2353,7 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
             "Rec",
             "StatsType",
             "NOEFM",
+            "NoIvp",
             "MaxLvl",
         ],
         _ => &[],
@@ -1986,8 +2374,13 @@ pub fn carried_children(block_type: &str) -> &'static [&'static str] {
         "Irrigation" => &["zone"],
         "EFM" => &["root", "statGrp", "C"],
         "NfcCodeTouch" => &["C"],
+        // The alarm entries (`<AlarmClock Name=… Time=…>`), set in the app.
+        "AlarmClock" => &["AlarmClock"],
+        // The modes, fan speeds and air directions the unit offers.
+        "AcControl" => &["MO", "FS", "AF"],
         // The statistics groups the meter records into (Statistics V2).
-        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" => &["statGrp"],
+        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
+        | "MeterPSt" => &["statGrp"],
         _ => &[],
     }
 }
@@ -2260,6 +2653,17 @@ fn builtin_raw(block_type: &str) -> Option<&'static [PortSpec]> {
         "Radio" => Some(RADIO),
         "Radio2" => Some(RADIO2),
         "PushDimmer" => Some(PUSH_DIMMER),
+        "AlarmClock" => Some(ALARM_CLOCK),
+        "Door" => Some(DOOR),
+        "WindowsMonitor" => Some(WINDOWS_MONITOR),
+        "JoinWindowSensor" => Some(JOIN_WINDOW_SENSOR),
+        "PresenceDetector" => Some(PRESENCE_DETECTOR),
+        "AcControl" => Some(AC_CONTROL),
+        "Ventilation" => Some(VENTILATION),
+        "PVProductionForecast" => Some(PV_PRODUCTION_FORECAST),
+        "MeterPUni" => Some(METER_P_UNI),
+        "MeterPBi" => Some(METER_P_BI),
+        "MeterPSt" => Some(METER_P_ST),
         "HeatIRoomController2" => Some(HEAT_I_ROOM_CONTROLLER2),
         "Irrigation" => Some(IRRIGATION),
         "Alarm" => Some(ALARM),

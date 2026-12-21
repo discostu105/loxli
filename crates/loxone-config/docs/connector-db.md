@@ -330,6 +330,45 @@ and they came back unchanged.
 The names of a `Radio`'s outputs are the attributes `T1=` to `T8=`, and `T9=` names the *All off* button; on a
 `Radio2` they are `T1=` to `T16=` and `T17=`. Lox Logic writes them as `Name1:` … and `OffName:`.
 
+### The home batch: gate, windows, presence, climate, pulse meters
+
+Eleven more types a home uses. Oracle session 101 gave their shapes, session 103 minted all eleven, and they came
+back unchanged. Every direction not named in the table is one the legacy dbs agree on and Loxone's
+documentation confirms; a connector no source knows is an input that carries no value (inert-flag rule).
+
+| Type | Ports | Basis |
+|---|---|---|
+| `AlarmClock` | 26: 9 inputs, 8 parameters, 8 outputs, OutputAPI | 4 instances: `PrepTime` sink, `QTp` source ×4, times Def-only ×4; `VIN1`, `RtD`, `Reset`, `Remanence` inert-flag |
+| `Door` | 28: 12 inputs, 9 parameters, 6 outputs, OutputAPI | 1 instance: `Trigger`, `IsOpen`, `IsClosed` sink, `OutputOpen`/`OutputClose` source; `EndOpen`, `EndClose` documented as inputs; `Remanence` inert-flag |
+| `WindowsMonitor` | 17: 8 inputs, 8 outputs, OutputAPI | 3 instances: `W` sink ×2, `HI1`, `HI2` sink, `TQo` source ×2; `Remanence` inert-flag |
+| `JoinWindowSensor` | W, Wt, Wl, AQ, Q | 3 instances: `W`, `Wt` sink, `AQ` source ×3 |
+| `PresenceDetector` | 19: 8 inputs, 2 parameters, 8 outputs, OutputAPI | 14 instances: `InputActivate`, `InputReset`, `DeviceActivate`, `DeviceTrigger`, `ParamTOn` sink, `OutputPresence` ×11, `OutputOff`, `OutputDevOnTime`, `OutputDevActiveTime` source |
+| `AcControl` | 25: 13 inputs, 5 parameters, 6 outputs, OutputAPI | 32 instances: `on`, `off`, `inTempCurr`, `inWin`, `inLoadS`, `SilentMode` sink, all outputs but `tempCurr` source |
+| `Ventilation` | 30: 13 inputs, 11 parameters, 5 outputs, OutputAPI | no instance; the legacy dbs and the documentation agree |
+| `PVProductionForecast` | Off, Period(P), Ppwr, Pp, Ptd, Pnd, Ready, OutputAPI | no instance; the legacy dbs and the documentation agree |
+| `MeterPUni`, `MeterPBi`, `MeterPSt` | 16, 29 and 31, as the `MeterAbs…` types plus the pulse inputs and pulses per unit | no instance; the documentation and the shape of the `MeterAbs…` types agree |
+
+The settings Lox Logic writes on them, from session 104:
+
+| Type | Attribute | Values |
+|---|---|---|
+| `Door` | `CtrlType=` | *Connection Type*: 0 *Direct*, 1 *Separate Controller*. Another value shows blank |
+| `AlarmClock` | `NeedsAck=` | *Acknowledgement required*: `"true"`, absent when not ticked |
+| `JoinWindowSensor` | `PosW=`, `PosT=` | *Sensor position*, one field for both. `PosT="1"`: open contact at the handle side bottom, tilt contact at the handle side top. `PosT="2"`: tilt contact at the hinge side top. `PosW="1"` with it: open contact at the handle side top. Without `PosT=` the field is blank |
+| `Ventilation` | `Exh=`, `ACR=` | *Extract / Supply permitted* (`"true"` or `"false"`, always written) and *Maximum Air Exchange* in m³/h |
+| `PVProductionForecast` | `Pwr=` | *Max PV power* in kWp |
+| `AcControl` | `SilM=`, `DefFan=`, `DefAir=` | *Silent Mode Fan Speed*, *Default Fan Speed* and *Default Airflow*: the position in the list of names, *Auto* is 1 |
+
+Settings that stay with Loxone Config: the alarm times and the Touch Nightlight of an `AlarmClock` (`Dev=`), the
+blocks a `WindowsMonitor` watches (`iObj=`), the sensors of a `PresenceDetector` (`DEVS=`), the energy costs of a
+`Ventilation` (`cC="17"` is *Expensive*), the names and the default temperature of an `AcControl`, and the
+statistics of the meters.
+
+**A wire into a hidden connector is lost.** Loxone Config shows some parameters only at certain settings. A save
+drops a wire into one that is hidden and keeps a value on it. On these types that holds for `PulseHigh` and
+`PulseLow` of a `Door` with *Direct*, and for the five Touch Nightlight parameters of an `AlarmClock` that has none.
+`loxl compile` refuses such a wire (`connectors::hidden_ports`).
+
 ### VirtualIn
 
 `Q`, `Qm` — both Output. 175 corpus instances from Config 3.x to 17;

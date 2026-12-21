@@ -72,6 +72,29 @@ fn documented(block_type: &str, port: &str) -> Option<PortMeta> {
         ("AMemory", "Trigger") => m(None, Some("Set"), None, None, None),
         ("AMemory", "Reset") => m(None, Some("Off"), None, None, None),
         ("AMemory", "AQ") => m(None, Some("V"), None, None, Some("0")),
+        ("AcControl", "toggle") => m(None, Some("Tg"), None, None, None),
+        ("AcControl", "on") => m(None, Some("On"), None, None, None),
+        ("AcControl", "off") => m(None, Some("Off"), None, None, None),
+        ("AcControl", "inTempTarget") => m(Some("°"), Some("ϑt"), None, None, None),
+        ("AcControl", "inTempCurr") => m(None, Some("ϑc"), None, None, None),
+        ("AcControl", "inMode") => m(None, Some("Mode"), Some("1"), Some("5"), Some("1")),
+        ("AcControl", "inFan") => m(None, Some("Fan"), Some("0"), Some("7"), Some("2")),
+        ("AcControl", "inAirDir") => m(None, Some("ADir"), Some("1"), Some("8"), Some("1")),
+        ("AcControl", "inWin") => m(None, Some("Dwc"), None, None, None),
+        ("AcControl", "inPause") => m(None, Some("Pt"), None, None, None),
+        ("AcControl", "inLoadS") => m(None, Some("Ls"), None, None, None),
+        ("AcControl", "SilentMode") => m(None, Some("Sm"), None, None, None),
+        ("AcControl", "parPause") => m(Some("s"), Some("Ptd"), Some("0"), None, Some("7200")),
+        ("AcControl", "parHyst") => m(Some("°"), Some("Hys"), Some("0"), None, Some("0.5")),
+        ("AcControl", "parOff") => m(Some("°"), Some("O"), Some("0"), None, Some("1")),
+        ("AcControl", "minTemp") => m(Some("°"), Some("minT"), None, None, Some("1")),
+        ("AcControl", "maxTemp") => m(Some("°"), Some("maxT"), None, None, Some("40")),
+        ("AcControl", "status") => m(None, Some("Status"), None, None, None),
+        ("AcControl", "mode") => m(None, Some("Mode"), Some("1"), Some("5"), None),
+        ("AcControl", "fan") => m(None, Some("Fan"), Some("0"), Some("7"), None),
+        ("AcControl", "airDir") => m(None, Some("Adir"), Some("1"), Some("7"), None),
+        ("AcControl", "tempTarget") => m(None, Some("ϑt"), None, None, None),
+        ("AcControl", "tempCurr") => m(None, Some("ϑc"), None, None, None),
         ("Add", "AQ") => m(None, Some("O"), None, None, Some("0")),
         ("Add", "Input1") => m(None, Some("V1"), None, None, Some("0")),
         ("Add", "Input2") => m(None, Some("V2"), None, None, Some("0")),
@@ -107,6 +130,35 @@ fn documented(block_type: &str, port: &str) -> Option<PortMeta> {
         ("Alarm", "MaxDurOut") => m(Some("s"), Some("MaxA"), Some("0"), None, Some("900")),
         ("Alarm", "AutoConfirm") => m(None, Some("Sac"), None, None, None),
         ("Alarm", "IInit") => m(None, Some("Aoc"), None, None, None),
+        ("AlarmClock", "Acknowledge") => m(None, Some("Ca"), None, None, None),
+        ("AlarmClock", "Snooze") => m(None, Some("S"), None, None, None),
+        ("AlarmClock", "Deactivate") => m(None, Some("DisA"), None, None, None),
+        ("AlarmClock", "TgMe") => m(None, Some("Tg"), None, None, None),
+        ("AlarmClock", "TMe") => m(Some("min"), Some("Set"), Some("0"), Some("1439"), None),
+        ("AlarmClock", "QTa") => m(None, Some("Aon"), None, None, None),
+        ("AlarmClock", "QTe") => m(None, Some("Aoff"), None, None, None),
+        ("AlarmClock", "Qa") => m(None, Some("Buzzer"), None, None, None),
+        ("AlarmClock", "Qat") => m(None, Some("A"), None, None, None),
+        ("AlarmClock", "QTp") => m(None, Some("Pa"), None, None, None),
+        ("AlarmClock", "AQs") => m(Some("s"), Some("Rst"), Some("0"), None, Some("0")),
+        ("AlarmClock", "QMe") => m(None, Some("Da"), None, None, None),
+        ("AlarmClock", "QTna") => m(None, Some("Tna"), None, None, None),
+        ("AlarmClock", "AlarmTime") => m(Some("s"), Some("MaxA"), Some("0"), None, Some("120")),
+        ("AlarmClock", "PrepTime") => m(Some("s"), Some("Pat"), Some("0"), None, Some("180")),
+        ("AlarmClock", "SnoozeTime") => {
+            m(Some("s"), Some("Sd"), Some("60"), Some("1800"), Some("300"))
+        }
+        ("AlarmClock", "BrightInact") => {
+            m(Some("%"), Some("Bri"), Some("0"), Some("100"), Some("0"))
+        }
+        ("AlarmClock", "BrightAct") => {
+            m(Some("%"), Some("Bra"), Some("0"), Some("100"), Some("50"))
+        }
+        ("AlarmClock", "ParWakeAlarmSound") => m(None, Some("As"), Some("1"), Some("5"), Some("1")),
+        ("AlarmClock", "ParWakeAlarmVolume") => {
+            m(Some("%"), Some("Asv"), Some("5"), Some("100"), Some("100"))
+        }
+        ("AlarmClock", "ParWakeAlarmSloping") => m(None, Some("Asf"), None, None, None),
         ("AnalogMultiplexer2", "Input1") => m(None, Some("V1"), None, None, Some("0")),
         ("AnalogMultiplexer2", "Input2") => m(None, Some("V2"), None, None, Some("0")),
         ("AnalogMultiplexer2", "AQ") => m(None, Some("V"), None, None, Some("0")),
@@ -250,6 +302,22 @@ fn documented(block_type: &str, port: &str) -> Option<PortMeta> {
         ("Div", "AQ") => m(None, Some("O"), None, None, Some("0")),
         ("Div", "Input1") => m(None, Some("V1"), None, None, Some("0")),
         ("Div", "Input2") => m(None, Some("V2"), None, None, Some("0")),
+        ("Door", "InputPo") => m(None, Some("Po"), None, None, None),
+        ("Door", "OutputTrigger") => m(None, Some("Tg"), None, None, None),
+        ("Door", "OutputOpen") => m(None, Some("Op"), None, None, None),
+        ("Door", "OutputClose") => m(None, Some("Cl"), None, None, None),
+        ("Door", "OutputActive") => m(None, Some("Im"), None, None, None),
+        ("Door", "OutputPos") => m(None, Some("Pos"), Some("0.0"), Some("1.0"), Some("0")),
+        ("Door", "Light") => m(None, Some("Wl"), None, None, None),
+        ("Door", "PulseOpen") => m(Some("s"), Some("Opd"), Some("0"), None, Some("60")),
+        ("Door", "PulseClose") => m(Some("s"), Some("Cld"), Some("0"), None, Some("60")),
+        ("Door", "PulseHigh") => m(Some("s"), Some("Pd"), Some("0"), None, Some("0.5")),
+        ("Door", "PulseLow") => m(Some("s"), Some("Ppd"), Some("0"), None, Some("0.5")),
+        ("Door", "TimeBlock") => m(Some("s"), Some("Mld"), Some("0"), None, Some("0.5")),
+        ("Door", "TimeHigh") => m(Some("s"), Some("Wlon"), Some("0"), None, Some("1")),
+        ("Door", "TimeLow") => m(Some("s"), Some("Wloff"), Some("0"), None, Some("1")),
+        ("Door", "Type") => m(None, Some("Type"), Some("0"), Some("5"), Some("0")),
+        ("Door", "PoPos") => m(None, Some("PoPos"), Some("0"), Some("1"), Some("0.2")),
         ("EFM", "Pre") => m(None, Some("Pre"), None, None, Some("0.2")),
         ("EFM", "Pri") => m(None, Some("Pri"), None, None, Some("0.2")),
         ("EFM", "CO2") => m(Some("Kg/kWh"), Some("CO2"), Some("0"), None, Some("0.42")),
@@ -426,6 +494,11 @@ fn documented(block_type: &str, port: &str) -> Option<PortMeta> {
         ("Irrigation", "Tv6") => m(Some("s"), Some("Tv6"), Some("0"), None, None),
         ("Irrigation", "Tv7") => m(Some("s"), Some("Tv7"), Some("0"), None, None),
         ("Irrigation", "Tv8") => m(Some("s"), Some("Tv8"), Some("0"), None, None),
+        ("JoinWindowSensor", "W") => m(None, Some("Open"), None, None, None),
+        ("JoinWindowSensor", "Wt") => m(None, Some("Tilt"), None, None, None),
+        ("JoinWindowSensor", "Wl") => m(None, Some("Secured"), None, None, None),
+        ("JoinWindowSensor", "AQ") => m(None, Some("S"), None, None, Some("0")),
+        ("JoinWindowSensor", "Q") => m(None, Some("O"), None, None, Some("0")),
         ("Less", "Q") => m(None, Some("L"), None, None, None),
         ("Less", "Input1") => m(None, Some("V1"), None, None, Some("0")),
         ("Less", "Input2") => m(None, Some("V2"), None, None, Some("0")),
@@ -552,6 +625,22 @@ fn documented(block_type: &str, port: &str) -> Option<PortMeta> {
         ("MeterDig", "ORlm") => m(None, Some("Rlm"), None, None, None),
         ("MeterDig", "ORy") => m(None, Some("Ry"), None, None, None),
         ("MeterDig", "ORly") => m(None, Some("Rly"), None, None, None),
+        ("MeterPBi", "P1") => m(None, Some("Pc"), None, None, None),
+        ("MeterPBi", "P2") => m(None, Some("Pd"), None, None, None),
+        ("MeterPBi", "F1") => m(None, Some("Fc"), Some("0"), None, Some("0")),
+        ("MeterPBi", "F2") => m(None, Some("Fd"), Some("0"), None, Some("0")),
+        ("MeterPBi", "Np1") => m(None, Some("Npc"), None, None, None),
+        ("MeterPBi", "Np2") => m(None, Some("Npd"), None, None, None),
+        ("MeterPSt", "P1") => m(None, Some("Pd"), None, None, None),
+        ("MeterPSt", "P2") => m(None, Some("Pc"), None, None, None),
+        ("MeterPSt", "F1") => m(None, Some("Fd"), Some("0"), None, Some("0")),
+        ("MeterPSt", "F2") => m(None, Some("Fc"), Some("0"), None, Some("0")),
+        ("MeterPSt", "Np1") => m(None, Some("Npd"), None, None, None),
+        ("MeterPSt", "Np2") => m(None, Some("Npc"), None, None, None),
+        ("MeterPSt", "OPf") => m(None, Some("Pf"), None, None, None),
+        ("MeterPUni", "P") => m(None, Some("P"), None, None, None),
+        ("MeterPUni", "F") => m(None, Some("F"), Some("0"), None, Some("0")),
+        ("MeterPUni", "OPf") => m(None, None, Some("0"), None, None),
         ("Minmax", "AQmin") => m(None, Some("Min"), None, None, Some("0")),
         ("Minmax", "AQmax") => m(None, Some("Max"), None, None, Some("0")),
         ("Minmax", "Input1") => m(None, Some("V1"), None, None, Some("0")),
@@ -630,6 +719,26 @@ fn documented(block_type: &str, port: &str) -> Option<PortMeta> {
         ("PButtonT", "InputDisable") => m(None, Some("DisPc"), None, None, None),
         ("PButtonT", "Q") => m(None, Some("O"), None, None, None),
         ("PButtonT", "Time") => m(Some("s"), Some("Don"), Some("0"), None, Some("0.3")),
+        ("PVProductionForecast", "Off") => m(None, Some("Off"), None, None, None),
+        ("PVProductionForecast", "Period") => {
+            m(Some("h"), Some("Period"), Some("0"), Some("72"), Some("24"))
+        }
+        ("PVProductionForecast", "Ppwr") => m(Some("kW"), Some("Ppwr"), None, None, None),
+        ("PVProductionForecast", "Pp") => m(Some("kWh"), Some("Pp"), None, None, None),
+        ("PVProductionForecast", "Ptd") => m(Some("kWh"), Some("Ptd"), None, None, None),
+        ("PVProductionForecast", "Pnd") => m(Some("kWh"), Some("Pnd"), None, None, None),
+        ("PVProductionForecast", "Ready") => m(None, Some("Ready"), None, None, None),
+        ("PresenceDetector", "InputActivate") => m(None, Some("Act"), None, None, None),
+        ("PresenceDetector", "InputExtend") => m(None, Some("Ext"), None, None, None),
+        ("PresenceDetector", "InputTrigger") => m(None, Some("AE"), None, None, None),
+        ("PresenceDetector", "ParamTOn") => m(Some("s"), Some("Pet"), Some("2"), None, None),
+        ("PresenceDetector", "ParamTWarn") => m(Some("s"), Some("Tw"), Some("0"), None, None),
+        ("PresenceDetector", "OutputPresence") => m(None, Some("Pc"), None, None, None),
+        ("PresenceDetector", "OutputActive") => m(None, Some("P"), None, None, None),
+        ("PresenceDetector", "OutputOn") => m(None, Some("Pon"), None, None, None),
+        ("PresenceDetector", "OutputOff") => m(None, Some("Poff"), None, None, None),
+        ("PresenceDetector", "OutputOnTime") => m(Some("s"), Some("Pd"), None, None, None),
+        ("PresenceDetector", "OutputWarn") => m(None, Some("Warn"), None, None, None),
         ("PulseAt", "Q") => m(None, Some("O"), None, None, None),
         ("PulseAt", "Time") => m(Some("s"), Some("Don"), Some("0"), None, Some("1")),
         ("PulseBy", "Text") => m(None, Some("T"), None, None, None),
@@ -814,6 +923,56 @@ fn documented(block_type: &str, port: &str) -> Option<PortMeta> {
         ("UpDownCounter", "StartValue") => m(None, Some("Sv"), None, None, Some("0")),
         ("UpDownCounter", "OnValue") => m(None, Some("Von"), None, None, Some("10")),
         ("UpDownCounter", "OffValue") => m(None, Some("Voff"), None, None, Some("5")),
+        ("Ventilation", "IN_H_I") => m(Some("%"), Some("Hi"), Some("0"), Some("100"), Some("0")),
+        ("Ventilation", "IN_A_I") => m(Some("ppm"), Some("CO2"), Some("0"), None, Some("0")),
+        ("Ventilation", "IN_T_O") => m(Some("°"), Some("Sat"), None, None, Some("0")),
+        ("Ventilation", "IN_W_C") => m(None, Some("Dwc"), None, None, None),
+        ("Ventilation", "IN_P") => m(None, Some("P"), None, None, None),
+        ("Ventilation", "IN_S") => m(None, Some("Off"), None, None, None),
+        ("Ventilation", "IN_SL") => m(None, Some("Sm"), None, None, None),
+        ("Ventilation", "IN_T") => m(None, Some("B"), None, None, None),
+        ("Ventilation", "IN_E") => m(None, Some("Ex"), None, None, None),
+        ("Ventilation", "OUT_V") => m(Some("%"), Some("F"), Some("0"), Some("100"), Some("0")),
+        ("Ventilation", "OUT_VE") => m(Some("%"), Some("Fea"), Some("0"), Some("100"), Some("0")),
+        ("Ventilation", "OUT_VI") => m(Some("%"), Some("Fsa"), Some("0"), Some("100"), Some("0")),
+        ("Ventilation", "OUT_HE") => m(None, Some("He"), None, None, None),
+        ("Ventilation", "OUT_R") => m(None, Some("S"), Some("0"), Some("10"), Some("0")),
+        ("Ventilation", "IN_H_MAX") => {
+            m(Some("%"), Some("Hmax"), Some("0"), Some("100"), Some("60"))
+        }
+        ("Ventilation", "IN_H_MIN") => {
+            m(Some("%"), Some("Hmin"), Some("0"), Some("100"), Some("40"))
+        }
+        ("Ventilation", "IN_A_MAX") => {
+            m(Some("ppm"), Some("CO2max"), Some("0"), None, Some("1000"))
+        }
+        ("Ventilation", "IN_P_H") => m(Some("s"), Some("Pet"), Some("0"), None, Some("1800")),
+        ("Ventilation", "IN_S_H") => m(Some("s"), Some("Smt"), Some("0"), None, Some("7200")),
+        ("Ventilation", "IN_V_MAX") => {
+            m(Some("%"), Some("Iva"), Some("0"), Some("100"), Some("100"))
+        }
+        ("Ventilation", "IN_V_MIN") => {
+            m(Some("%"), Some("Bva"), Some("0"), Some("100"), Some("10"))
+        }
+        ("Ventilation", "IN_V_P_MAX") => {
+            m(Some("%"), Some("Ivp"), Some("0"), Some("100"), Some("100"))
+        }
+        ("Ventilation", "IN_V_P_MIN") => {
+            m(Some("%"), Some("Bvp"), Some("0"), Some("100"), Some("20"))
+        }
+        ("Ventilation", "IN_T_F") => m(None, Some("Fpt"), None, None, Some("-1")),
+        ("WindowsMonitor", "Wh") => m(None, Some("Hpos"), Some("0"), None, Some("0")),
+        ("WindowsMonitor", "W") => m(None, Some("Dwco"), None, None, None),
+        ("WindowsMonitor", "Wt") => m(None, Some("Dwct"), None, None, None),
+        ("WindowsMonitor", "Wl") => m(None, Some("Dwcs"), None, None, None),
+        ("WindowsMonitor", "AQo") => m(None, Some("Open"), None, None, Some("0")),
+        ("WindowsMonitor", "AQt") => m(None, Some("Tilt"), None, None, Some("0")),
+        ("WindowsMonitor", "AQc") => m(None, Some("Closed"), None, None, Some("0")),
+        ("WindowsMonitor", "AQof") => m(None, Some("Offline"), None, None, Some("0")),
+        ("WindowsMonitor", "AQl") => m(None, Some("Secured"), None, None, Some("0")),
+        ("WindowsMonitor", "AQu") => m(None, Some("Unlocked"), None, None, Some("0")),
+        ("WindowsMonitor", "TQ") => m(None, Some("Txlt"), None, None, None),
+        ("WindowsMonitor", "TQo") => m(None, Some("Txu"), None, None, None),
         ("Xor", "I1") => m(None, Some("I1"), None, None, None),
         ("Xor", "I2") => m(None, Some("I2"), None, None, None),
         ("Xor", "Q") => m(None, Some("O"), None, None, None),

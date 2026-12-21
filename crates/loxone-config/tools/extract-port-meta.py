@@ -41,6 +41,13 @@ REPO = Path(__file__).resolve().parent.parent
 # a mismatched suffix.
 DIRS = {"Input": "I", "Output": "O", "Parameter": "P"}
 
+# Defaults the scraped file has wrong. The current page of the block says
+# otherwise, and so does a block saved by Loxone Config 17.3.
+CORRECTED_DEFAULTS = {
+    # kb `ventilation`, *Ivp*
+    ("Ventilation", "IN_V_P_MAX"): "100",
+}
+
 
 def builtin_ports() -> dict[str, list[tuple[str, str]]]:
     """Type -> [(key, dir)] from src/connectors.rs's const tables."""
@@ -121,6 +128,7 @@ def main():
                     # is the currency set in the project): no fixed unit.
                     unit = None
                 default = norm_number(c.get("default"))
+                default = CORRECTED_DEFAULTS.get((btype, key), default)
                 cd = corpus.get(btype, {}).get(key)
                 if default is not None and cd and cd.get("accepted"):
                     verdict = "agrees" if float(cd["value"]) == float(default) else "DIFFERS"

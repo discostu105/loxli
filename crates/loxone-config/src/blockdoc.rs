@@ -179,6 +179,39 @@ pub fn summary(ty: &str) -> Option<&'static str> {
         "PushDimmer" => {
             "Dimmer: a click switches AQ on or off, a long click dims it between Min and Max."
         }
+        "AlarmClock" => {
+            "Alarm clock: Buzzer sounds at the alarm times set in the app until it is confirmed or snoozed."
+        }
+        "Door" => {
+            "Garage door or gate: opens, stops and closes a door by buttons or the app and knows its position."
+        }
+        "WindowsMonitor" => {
+            "Doors and windows: counts and names the open, tilted and unlocked ones among the connected sensors."
+        }
+        "JoinWindowSensor" => {
+            "Window contacts combined: up to three contacts of one window become one position."
+        }
+        "PresenceDetector" => {
+            "Presence in a room: on while a sensor or an input reports someone, and for the extend time after that."
+        }
+        "AcControl" => {
+            "Air conditioner: sets the power, mode, fan speed, air direction and target temperature of an AC unit."
+        }
+        "Ventilation" => {
+            "Room ventilation: sets the fan speed by presence, humidity, CO2 and temperature."
+        }
+        "PVProductionForecast" => {
+            "Solar forecast: the power and energy a PV system can produce, from the weather service."
+        }
+        "MeterPUni" => {
+            "Pulse meter: counts the pulses of a meter into power, a reading and period totals."
+        }
+        "MeterPBi" => {
+            "Pulse meter, bidirectional: consumption and delivery from two pulse inputs, with period totals."
+        }
+        "MeterPSt" => {
+            "Pulse meter, storage: discharge and charge of a battery from two pulse inputs, with period totals."
+        }
         "VirtualIn" => {
             "Virtual input: a switch, button or value in the app or set over the API; \
              Q is its value."
@@ -335,6 +368,17 @@ pub fn kb_page(ty: &str) -> Option<&'static str> {
         "Radio" => "radio-buttons",
         "Radio2" => "radio-buttons-16x",
         "PushDimmer" => "dimmer",
+        "AlarmClock" => "alarm-clock",
+        "Door" => "garagegate",
+        "WindowsMonitor" => "door-window-monitor",
+        "JoinWindowSensor" => "combined-window-contact",
+        "PresenceDetector" => "presence",
+        "AcControl" => "ac-control",
+        "Ventilation" => "ventilation",
+        "PVProductionForecast" => "pv-production-forecast",
+        "MeterPUni" => "pulse-meter",
+        "MeterPBi" => "pulse-meter-bidirectional",
+        "MeterPSt" => "pulse-meter-storage",
         "Code16" => "custom-script-programming",
         "AutoJalousie" => "automatic-blinds",
         "CentralShade" => "shading-overview",

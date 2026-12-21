@@ -1142,6 +1142,29 @@ each three times: every input wired and every output used, all defaults, every p
   tested the key and not the source name. No earlier type had such a key.
 - Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made
   from it.
+## The home batch: gate, windows, presence, climate, pulse meters (sessions 103 and 104) — passed, two findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11 as sessions 101 and 102, on the same base.
+
+Session 103: eleven types from source (`AlarmClock`, `Door`, `WindowsMonitor`, `JoinWindowSensor`,
+`PresenceDetector`, `AcControl`, `Ventilation`, `PVProductionForecast`, `MeterPUni`, `MeterPBi`, `MeterPSt`), each
+three times as in session 102, and ten more blocks with the settings of session 104.
+
+- All blocks came back with identical connector keys, order, values and UUIDs, and the semantic diff names none
+  of them. The save adds what a new block has: `SpStates=`, `IoData`, the histories, the names of an
+  `AcControl`'s modes, and the statistics groups of the meters.
+- **Finding — a wire into a hidden parameter is dropped.** The first run lost seven wires: two into the pulse times
+  of a `Door` with *Direct*, five into the Touch Nightlight parameters of an `AlarmClock`. The same `Door`
+  with *Separate Controller* keeps them, and values on them stay in both cases.
+- Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made
+  from it.
+
+Session 104: the property pane of each type, one field changed at a time and saved.
+
+- The fields and codes are in [connector-db.md](connector-db.md), *The home batch*.
+- **Finding — one field, two attributes.** *Sensor position* of a `JoinWindowSensor` writes `PosT=` for the first
+  two choices and `PosT="2"` with `PosW="1"` for the third.
+
 ## Central block members, alarm members, energy units (sessions 47 to 50, #278, #253) — passed, findings
 
 Ran 2026-11-01 with Loxone Config 17.2 under `oracle.sh`, offline, on a private prefix and display. Each probe was

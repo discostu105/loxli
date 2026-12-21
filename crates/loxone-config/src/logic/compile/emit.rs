@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::doc::DocIndex;
+use crate::logic::ast::BindingKind;
 
 /// Builds the managed `<C>` elements and inserts each into its pinned
 /// page, where the base had it. The index is taken once after
@@ -86,9 +87,41 @@ pub(super) fn emit_blocks(
     };
     for block in build_order {
         let mut el = element_attrs(cx, lock, params, &mut fresh, block)?;
+        check_hidden_ports(block, &el)?;
         push_connectors(cx, params, block, &mut el)?;
         push_children(cx, params, block, &mut el);
         insert_block(doc, &page_index, cx, block, el)?;
+    }
+    Ok(())
+}
+
+/// Refuses settings Loxone Config does not offer together, and a wire into
+/// a connector the block hides at its settings: a save would drop it.
+fn check_hidden_ports(block: &BlockDecl, el: &Element) -> Result<()> {
+    if block.block_type == "JoinWindowSensor"
+        && el.attr("PosW") == Some("1")
+        && el.attr("PosT") != Some("2")
+    {
+        return Err(Error::Compile(format!(
+            "block `{}`: `OpenSensor: \"handle side top\"` needs `TiltSensor: \"hinge side \
+             top\"`: both contacts cannot sit in the same corner",
+            block.slug
+        )));
+    }
+    let Some((hidden, why)) =
+        crate::connectors::hidden_ports(&block.block_type, |name| el.attr(name))
+    else {
+        return Ok(());
+    };
+    for b in block.bindings() {
+        let key = crate::port_names::key_or_raw(&block.block_type, &b.port);
+        if hidden.contains(&key) && matches!(b.kind, BindingKind::Wire(_) | BindingKind::Expr(_)) {
+            return Err(Error::Compile(format!(
+                "block `{}`: a Loxone Config save drops a wire into `{}` {why}, or give \
+                 `{}` a value",
+                block.slug, b.port, b.port
+            )));
+        }
     }
     Ok(())
 }
@@ -396,11 +429,7 @@ fn push_connectors(
         } else if let Some(stale) = res.and_then(|r| r.stale_defs.get(key))
             && block.bindings().any(|b| {
                 crate::port_names::key_or_raw(&block.block_type, &b.port) == key
-                    && matches!(
-                        b.kind,
-                        crate::logic::ast::BindingKind::Wire(_)
-                            | crate::logic::ast::BindingKind::Expr(_)
-                    )
+                    && matches!(b.kind, BindingKind::Wire(_) | BindingKind::Expr(_))
             })
         {
             // A stale constant under a wire the source keeps.

@@ -307,3 +307,139 @@ fn energy_flow_units_are_written_as_given() {
     assert!(lifted.to_text().contains("Un1: \"<v.2>W\""));
     assert!(err("e = EFM(Un1: \"\")\n").contains("empty"));
 }
+
+/// The settings of a gate, a window contact, a ventilation, a forecast, an
+/// alarm clock and an air conditioner, as Loxone Config 17.3 stores them
+/// (oracle session 104).
+const HOME: &str = "d = Door(\"D\", Connection: \"controller\")\n\
+                    w = JoinWindowSensor(\"W\", OpenSensor: \"handle side top\", TiltSensor: \"hinge side top\")\n\
+                    v = Ventilation(\"V\", Extract: on, MaxAirflow: 55)\n\
+                    f = PVProductionForecast(\"F\", MaxPower: 9.5)\n\
+                    a = AlarmClock(\"A\", AckRequired: on)\n\
+                    k = AcControl(\"K\", SilentFan: \"low\", DefaultFan: \"medium\", DefaultAirflow: \"position 2\")\n";
+
+#[test]
+fn the_home_blocks_take_their_settings() {
+    let mut lock = Lockfile::new();
+    let out = build(&base(), HOME, &mut lock);
+    for (title, name, value) in [
+        ("D", "CtrlType", "1"),
+        ("W", "PosW", "1"),
+        ("W", "PosT", "2"),
+        ("V", "Exh", "true"),
+        ("V", "ACR", "55"),
+        ("F", "Pwr", "9.5"),
+        ("A", "NeedsAck", "true"),
+        ("K", "SilM", "4"),
+        ("K", "DefFan", "5"),
+        ("K", "DefAir", "3"),
+    ] {
+        assert_eq!(attr(&out, title, name).as_deref(), Some(value), "{name}");
+    }
+    // Decompile lifts every one of them.
+    let text = decompile(
+        &out,
+        &DecompileOptions {
+            scope: DecompileScope::Full,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .0
+    .to_text();
+    for setting in [
+        "Connection: \"controller\"",
+        "OpenSensor: \"handle side top\"",
+        "TiltSensor: \"hinge side top\"",
+        "Extract: on",
+        "MaxAirflow: 55",
+        "MaxPower: 9.5",
+        "AckRequired: on",
+        "SilentFan: \"low\"",
+        "DefaultFan: \"medium\"",
+        "DefaultAirflow: \"position 2\"",
+    ] {
+        assert!(text.contains(setting), "{setting}\n{text}");
+    }
+}
+
+#[test]
+fn a_home_block_writes_off_as_a_save_does() {
+    let mut lock = Lockfile::new();
+    let src = "v = Ventilation(\"V\", Extract: off)\n\
+               a = AlarmClock(\"A\", AckRequired: off)\n\
+               w = JoinWindowSensor(\"W\", OpenSensor: \"handle side bottom\", TiltSensor: \"handle side top\")\n";
+    let out = build(&base(), src, &mut lock);
+    assert_eq!(attr(&out, "V", "Exh").as_deref(), Some("false"));
+    assert_eq!(attr(&out, "A", "NeedsAck"), None);
+    assert_eq!(attr(&out, "W", "PosW"), None);
+    assert_eq!(attr(&out, "W", "PosT").as_deref(), Some("1"));
+
+    let e = err(
+        "w = JoinWindowSensor(OpenSensor: \"handle side top\", TiltSensor: \"handle side top\")\n",
+    );
+    assert!(e.contains("same corner"), "{e}");
+}
+
+/// A save drops a wire into a parameter Loxone Config hides at the block's
+/// settings, and keeps a value on it (oracle session 103).
+#[test]
+fn a_wire_into_a_hidden_parameter_is_refused() {
+    let t = "t = VirtualIn(\"T\", Analog: on)\n";
+    for (block, says) in [
+        ("d = Door(PulseTime: t)\n", "Connection: \"controller\""),
+        (
+            "d = Door(Connection: \"direct\", PulsePause: t)\n",
+            "Connection: \"controller\"",
+        ),
+        ("a = AlarmClock(Sound: t)\n", "Touch Nightlight"),
+    ] {
+        let e = err(&format!("{t}{block}"));
+        assert!(e.contains("drops a wire") && e.contains(says), "{e}");
+    }
+    let mut lock = Lockfile::new();
+    let ok = format!(
+        "{t}d = Door(\"D\", Connection: \"controller\", PulseTime: t)\n\
+         e = Door(\"E\", PulseTime: 0.7)\n"
+    );
+    build(&base(), &ok, &mut lock);
+}
+
+/// The settings of the newer block types joined the fingerprint in v17. A
+/// lock from before reads as in sync by the older form.
+#[test]
+fn the_older_fingerprint_is_blind_to_the_home_settings() {
+    use loxone_config::diff;
+    let mut lock = Lockfile::new();
+    let a = build(&base(), HOME, &mut lock);
+    for (title, name) in [("D", "CtrlType"), ("V", "ACR"), ("K", "SilM")] {
+        let b = with_attr(&a, title, name, Some("0"));
+        assert_ne!(
+            diff::semantic_fingerprint(&a),
+            diff::semantic_fingerprint(&b),
+            "{name}"
+        );
+        assert_eq!(
+            diff::semantic_fingerprint_v16(&a),
+            diff::semantic_fingerprint_v16(&b),
+            "{name}"
+        );
+    }
+}
+
+/// A setting named like a port of its block could not be told from it.
+#[test]
+fn no_setting_has_the_name_of_a_port() {
+    use loxone_config::{connectors, port_names};
+    for t in connectors::BUILTIN_TYPES {
+        let ports = connectors::builtin(t).unwrap();
+        for p in connectors::attr_params(t) {
+            assert!(
+                !ports
+                    .iter()
+                    .any(|c| port_names::name_of(t, c.key) == p || c.key == p),
+                "{t}.{p}"
+            );
+        }
+    }
+}
