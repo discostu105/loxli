@@ -27,7 +27,7 @@ loxli web serve                                    # web UI for phone and deskto
 | | |
 |---|---|
 | **Control** | Lights, moods, dimmers, colors, blinds, gates, thermostats, alarms, door locks, intercoms, wallboxes, virtual inputs, scenes. Controls are found by name, no UUIDs. |
-| **Monitor** | Sensors, energy meters and the energy flow (PV, grid, battery), statistics, device health (batteries, signal, offline devices), a real-time state stream, OpenTelemetry export. |
+| **Monitor** | Sensors, energy meters and the energy flow (PV, grid, battery), statistics, device health (batteries, signal, offline devices), system messages, a real-time state stream, OpenTelemetry export. |
 | **Terminal UI** | `loxli tui`: a full-screen live view of the house, with rooms, events, energy flow, system stats and the config wiring behind each control. |
 | **AI agents** | JSON output and exit codes on every command, `--dry-run`, a command schema, and an MCP server (`loxli mcp serve`) for Claude, ChatGPT, Cursor and others. |
 | **Config versioning** | Download the Miniserver config into git on a schedule, with commit messages that list the logic that changed. Diff, inspect and restore any version. |
@@ -98,6 +98,7 @@ loxli energy                                 # energy meters
 loxli energy flow                            # PV, consumption, grid import/export, battery
 loxli energy --top 5                         # the meters drawing the most power
 loxli health --problems                      # low batteries, weak signal, offline devices
+loxli messages                               # open system messages: device offline, update ready, …
 loxli hw status --problems                   # devices missing, offline, replaced or not in the program
 loxli hw search air                          # find Air devices in learn mode (pairs nothing)
 loxli run abend                              # run a scene
@@ -211,7 +212,7 @@ loxli health --problems -o json         # check device health
 Desktop, Claude Code, ChatGPT, Cursor, …) can launch `loxli mcp serve`. It exposes typed tools over stdio:
 rooms, controls, live state, switches, blinds, lights, climate, scenes, the config wiring behind a control (with live values on the wires),
 door access, learning NFC tags and setting access codes, and read-only config-as-code tools (check, diff, drift,
-compile into a scratch directory, a push dry run). Doors, gates, the alarm, every change to users and
+compile into a scratch directory, a push dry run). Doors, gates, the alarm, every change to users, confirming a system message and
 any control on your `confirm:` list ask you to confirm in the client before anything is sent. A profile
 (`--profile no-access-control`) removes doors, gates, the alarm and user changes from the server altogether.
 

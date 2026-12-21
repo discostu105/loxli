@@ -42,6 +42,7 @@ Push metrics, logs, and traces to any OTLP-compatible backend.
 | `loxone.system.comm_interrupts` | {interrupts} | Communication interrupt count |
 | `loxone.system.context_switches` | — | Context switch count (cumulative) |
 | `loxone.system.context_switches_idle` | — | Context switches idle (cumulative) |
+| `loxone.system.messages` | {messages} | Open [system messages](../../COMMANDS.md#system-messages-loxli-messages), one value per `severity` (`info`, `warning`, `important`, `critical`, `unknown`). Not exported without a message center |
 | `loxone.sd.read_speed` | kBy/s | SD card read speed |
 | `loxone.sd.write_speed` | kBy/s | SD card write speed |
 | `loxone.sd.errors` | {errors} | SD card error count |

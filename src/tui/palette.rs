@@ -155,6 +155,7 @@ fn command_items(app: &App, q: &str) -> Vec<(&'static str, PalItem)> {
             "energy" => "the Energy screen (4)",
             "stream" | "watch" => "the Events screen (3)",
             "ctx" => "the context switcher (C) or Sites (6)",
+            "messages" => "a shell",
             _ => "the Rooms screen (2)",
         };
         return vec![(

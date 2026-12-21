@@ -8,7 +8,7 @@ use std::net::UdpSocket;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use crate::commands::RunContext;
+use crate::commands::{RunContext, messages};
 use crate::config::Config;
 use crate::util::{abs_path, bar, kb_fmt, xml_attr};
 
@@ -25,10 +25,11 @@ pub fn cmd_status(
     let show_net = net || all;
     let show_bus = bus || all;
     let show_lan = lan || all;
-    let lox = Config::load()?.client()?;
+    let mut lox = Config::load()?.client()?;
     let sys = lox.system_status()?;
     let check = lox.get_text("/dev/sys/check")?;
     let status = crate::hardware::status_xml(&lox)?;
+    let messages = messages::overview(&mut lox);
 
     let ver = sys.firmware.as_str();
     let heap_val = sys.heap_raw.as_str();
@@ -66,6 +67,7 @@ pub fn cmd_status(
             serde_json::json!({
                 "name": ms_name, "ip": ms_ip, "version": ver,
                 "plc": sps_label, "heap": heap_val, "connections": conn,
+                "messages": messages.map(|m| m.json),
             })
         );
     } else {
@@ -75,6 +77,9 @@ pub fn cmd_status(
         println!("│  PLC:         {}", sps_label);
         println!("│  Memory:      {}", heap_display);
         println!("│  Connections: {}", conn);
+        if let Some(m) = messages {
+            println!("│  Messages:    {}", m.text);
+        }
         println!("└─────────────────────────────────────────────────────");
     }
     if energy {
@@ -445,8 +450,9 @@ pub fn cmd_extensions(ctx: &RunContext) -> Result<()> {
 }
 
 pub fn cmd_health(ctx: &RunContext, device_type: Option<String>, problems: bool) -> Result<()> {
-    let lox = Config::load()?.client()?;
+    let mut lox = Config::load()?.client()?;
     let status_xml = crate::hardware::status_xml(&lox)?;
+    let messages = messages::overview(&mut lox);
 
     use quick_xml::Reader;
     use quick_xml::events::Event;
@@ -606,6 +612,7 @@ pub fn cmd_health(ctx: &RunContext, device_type: Option<String>, problems: bool)
                 "overruns": ov,
             });
         }
+        result["messages"] = serde_json::json!(messages.map(|m| m.json));
         println!("{}", serde_json::to_string_pretty(&result)?);
     } else {
         println!(
@@ -616,6 +623,9 @@ pub fn cmd_health(ctx: &RunContext, device_type: Option<String>, problems: bool)
         println!("  ✓ Online:  {}", online_count);
         println!("  ⚠ Warning: {}", warning_count);
         println!("  ✗ Offline: {}", offline_count);
+        if let Some(m) = messages {
+            println!("\nSystem messages: {}", m.text);
+        }
 
         if let Some((ref re, ref fe, ref ov)) = bus_errors {
             let re_n: u64 = re.parse().unwrap_or(0);

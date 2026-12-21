@@ -86,6 +86,20 @@ Automatic rules (autopilot) are made in the Loxone app. There is no API to run o
   the program's block with only attributes added or changed, and a compile carries each of them
   (`loxone_config::logic::carries_attr`). Anything else stays a custom change.
 
+## System messages
+
+The messages the app shows under *System status* (`loxone_client::messages`, `src/messages.rs`).
+
+- The structure file's `messageCenter` key holds the center: a UUID, a name and the state `changed`
+  (reference `structure-file-1700`, *messageCenter*). The document names no command and no message format.
+- `GET /jdev/sps/io/<center>/getEntries/2` answers all messages, past ones included. Seen on firmware 17.3.12.11.
+  Times are Unix seconds, and titles can come in different languages.
+- A message is open while `setHistoricAt` and `confirmedAt` are both null.
+- `GET /jdev/sps/io/<center>/action/<message>/<action>` runs an action. The Loxone app sends it; it is not tested on
+  a Miniserver yet. Action 1005 is "Confirm", 1003 "OK", 2009 "Stop monitoring this device".
+- An answer with Code 200 is no proof, so loxli reads the messages again after an action.
+- The app also sends `readEntry/<message>` and `deleteEntry/<message>`. loxli uses neither.
+
 ## Mixed sync/async runtime
 
 CLI commands use `reqwest::blocking`. `main()` runs on tokio because the WebSocket sessions (token auth, `stream`,

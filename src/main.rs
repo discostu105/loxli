@@ -31,6 +31,7 @@ mod livelearn;
 mod logic;
 mod loxone_xml;
 mod mcp;
+mod messages;
 mod nfc_learn;
 mod otel;
 mod project_git;
@@ -56,6 +57,7 @@ use commands::control::{InputCmd, LightCmd, MusicCmd};
 use commands::ctx::CtxCmd;
 use commands::energy::EnergyCmd;
 use commands::inspect::AutopilotCmd;
+use commands::messages::MessagesCmd;
 use commands::system::{FilesCmd, UpdateCmd};
 use loxone_client::{client, ftp};
 use mcp::McpCmd;
@@ -108,6 +110,7 @@ Inspect:
 System:
   status, log, time            Health, logs, clock
   health                       Device health dashboard
+  messages                     System messages: list, confirm
   hw                           Hardware: paired devices, device search, against the program
   discover, extensions         Find Miniservers, list extensions
   update, reboot               Firmware updates, reboot
@@ -585,6 +588,18 @@ pub(crate) enum Cmd {
         #[arg(long)]
         problems: bool,
     },
+    /// System messages: device offline, serial number differs, update ready, …
+    ///
+    /// The messages the Loxone app shows under "System status": the open ones, or all with
+    /// --all. Listing changes nothing and does not mark a message as read.
+    #[command(args_conflicts_with_subcommands = true)]
+    Messages {
+        /// Also list confirmed messages and past ones
+        #[arg(long)]
+        all: bool,
+        #[command(subcommand)]
+        action: Option<MessagesCmd>,
+    },
     /// Hardware: paired devices, device search, and the program file's hardware
     Hw {
         #[command(subcommand)]
@@ -735,6 +750,10 @@ Examples:\n  loxli tui\n  loxli tui --screen events\n  loxli tui -r Kitchen\n  l
 
 /// Categorize an anyhow error into a machine-readable error code.
 pub(crate) fn categorize_error(e: &anyhow::Error) -> &'static str {
+    // its text can hold the title of a message, so it comes first
+    if let Some(m) = e.downcast_ref::<messages::MessageError>() {
+        return m.code;
+    }
     let msg = format!("{:#}", e);
     let lower = msg.to_lowercase();
     if lower.contains("no control matching") || lower.contains("no nfc code touch matching") {
@@ -1001,6 +1020,7 @@ fn run(cli: Cli) -> Result<()> {
             device_type,
             problems,
         } => commands::system::cmd_health(&ctx, device_type, problems),
+        Cmd::Messages { all, action } => commands::messages::cmd_messages(&ctx, all, action),
         Cmd::Hw { action } => commands::system::cmd_hw(&ctx, action),
         Cmd::Update { action } => commands::system::cmd_update(&ctx, action),
         Cmd::Reboot { yes } => commands::system::cmd_reboot(&ctx, yes),

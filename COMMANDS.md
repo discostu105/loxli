@@ -725,6 +725,45 @@ loxli log                                # system log (admin only)
 loxli log -n 100                         # custom line count
 ```
 
+### System messages: `loxli messages`
+
+```bash
+loxli messages                           # open messages: device offline, serial number differs, update ready, …
+loxli messages --all                     # also confirmed messages and past ones
+loxli messages show "Kitchen Sensor"     # one message: description, times, the actions it offers
+loxli messages confirm "Kitchen Sensor"  # confirm it (asks first; --yes skips the question)
+loxli messages run <ID> 2009             # run another action of the message by its ID
+```
+
+These are the messages the Loxone app shows under *System status*. They need a Miniserver with a message center
+(firmware 10 or newer); without one the command fails with `no_message_center`.
+
+- A message is named by its ID, the start of it (at least 8 characters), or a part of its name or title. If several
+  messages match, the error lists them with their IDs.
+- `confirm` only runs the "Confirm" or "OK" the message offers. Other actions, such as "Stop monitoring this device",
+  need `run` with the action's ID from `messages show`.
+- After an action loxli reads the messages again. If a confirmed message is still open, the command fails with
+  `not_confirmed`.
+- Actions that open a page in the app, and actions that need the visualization password, only work in the app.
+- Listing does not mark a message as read.
+- `confirm` and `run` are not tested on a Miniserver yet.
+
+`-o json` gives an array, the newest message first:
+
+| Field | Meaning |
+|-------|---------|
+| `uuid` | The message's ID |
+| `state` | `open`, `confirmed` or `past` (the cause is gone) |
+| `severity`, `severity_text` | 1 `info`, 2 `warning`, 3 `important`, 4 `critical` |
+| `name`, `title`, `description` | What it is about and what happened, in the language the Miniserver sends |
+| `room`, `place` | Room by name, and the place of installation |
+| `time`, `time_text` | The last time it occurred: Unix seconds, and local time. `timestamps` has all times |
+| `confirm_action` | The action `confirm` would run; missing if there is none |
+| `actions` | The actions the message offers: `id`, `title`, `required_permissions` |
+
+`loxli status` and `loxli health` show how many messages are open and the worst severity. In their JSON, `messages`
+is `null` without a message center. If the user may not read the messages, `open` is `null` and `error` says why.
+
 ---
 
 ## Users & Door Access
@@ -815,7 +854,8 @@ loxli health --problems                 # show only devices with warnings/offlin
 loxli health -o json                    # JSON output
 ```
 
-Shows battery levels, signal strength, online/offline status, and bus errors for Tree and Air devices.
+Shows battery levels, signal strength, online/offline status, and bus errors for Tree and Air devices, and the
+number of open [system messages](#system-messages-loxli-messages).
 
 ### Hardware against the program: `loxli hw status`
 
@@ -894,11 +934,11 @@ loxli --dry-run mcp serve               # every action is a dry run
 MCP clients launch `loxli mcp serve` themselves; you normally only run `loxli mcp config` and paste the result.
 Tools: `list_rooms`, `list_controls`, `get_control`, `list_sensors`, `get_energy_flow` (the energy flow, `top` ranks
 the meters), `list_light_moods`, `list_scenes`,
-`system_status`, `get_wiring` (the config logic around a control: what drives it, what it drives, parameters, `trace` up/down;
+`system_status`, `list_messages` (the open system messages, `all` for the rest), `get_wiring` (the config logic around a control: what drives it, what it drives, parameters, `trace` up/down;
 `live=true` adds the current value on each wire whose source the app streams, e.g. `22000lx`),
 `list_users`, `get_user`, `access_log`, `access_check` (see [Users & Door Access](#users--door-access); `access_check`
 downloads the config unless `cached=true`), `switch`, `blind`, `light`, `thermostat`, `gate`, `alarm`, `door`, `run_scene`,
-`learn_nfc_tag`, `assign_nfc_tag`, `remove_nfc_tag`, `set_access_code` (and `send_command` with `--allow-raw`). Every tool
+`confirm_message` (a system message's "Confirm" or "OK", never another action), `learn_nfc_tag`, `assign_nfc_tag`, `remove_nfc_tag`, `set_access_code` (and `send_command` with `--allow-raw`). Every tool
 has input and output schemas; every action tool accepts `dry_run`.
 
 Read-only tools for hardware and config as code: `hw_status` (see [`loxli hw status`](#hardware-against-the-program-loxli-hw-status)),
@@ -907,8 +947,8 @@ Read-only tools for hardware and config as code: `hw_status` (see [`loxli hw sta
 server's working directory) and run the matching `loxli logic` or `loxli config` command. Each result carries that command
 line, its exit code and its output. `logic_compile` writes into a scratch directory and leaves the project and its
 lock as they are. `config_push_dry_run` stages a push and never uploads.
-High-risk actions (the ones `loxli tui` asks to confirm, any action on a door lock, gate or alarm, and every change to users
-and NFC learning) are confirmed by the user
+High-risk actions (the ones `loxli tui` asks to confirm, any action on a door lock, gate or alarm, every change to users,
+NFC learning and confirming a system message) are confirmed by the user
 through the MCP client; clients that cannot ask are refused with `action_not_allowed` unless the server runs with `--allow-risky`.
 Door openers wired as push-buttons are recognized by their door/gate/lock/key icons. To have any other control confirmed
 (e.g. a pool cover), list it under `confirm:` in the config (UUID, alias, or name with an optional `[Room]`; shown by `loxli setup show`).
@@ -938,7 +978,7 @@ When using `-o json`, errors return structured envelopes instead of plain text:
 }
 ```
 
-Error codes: `control_not_found`, `ambiguous_control`, `user_not_found`, `ambiguous_user`, `tag_not_found`, `code_in_use`, `learn_timeout`, `config_not_found`, `user_changes_pending`, `confirmation_required`, `declined_by_user`, `unauthorized`, `forbidden`, `not_found`, `http_error`, `connection_error`, `error`.
+Error codes: `control_not_found`, `ambiguous_control`, `user_not_found`, `ambiguous_user`, `tag_not_found`, `code_in_use`, `learn_timeout`, `config_not_found`, `user_changes_pending`, `no_message_center`, `message_not_found`, `ambiguous_message`, `message_not_open`, `action_not_available`, `not_confirmed`, `confirmation_required`, `declined_by_user`, `unauthorized`, `forbidden`, `not_found`, `http_error`, `connection_error`, `error`.
 
 ---
 

@@ -7,6 +7,7 @@ pub mod ctx;
 pub mod energy;
 pub mod hw;
 pub mod inspect;
+pub mod messages;
 pub mod schema;
 pub mod system;
 
