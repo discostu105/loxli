@@ -67,7 +67,9 @@
       "pinned": true,
       "covers": "User management API: users, groups, NFC tags, access codes",
       "used_by": [
-        "src/commands/push_users.rs",
+        "src/usermgmt.rs",
+        "src/usermgmt/edit.rs",
+        "src/push_users.rs",
         "src/mcp"
       ],
       "sha256": "a4bfb2e5dd69257f7b31a00a2a139b80ba673688e9740a99657e76e2adec7865",

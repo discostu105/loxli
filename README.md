@@ -32,7 +32,7 @@ loxli web serve                                    # web UI for phone and deskto
 | **AI agents** | JSON output and exit codes on every command, `--dry-run`, a command schema, and an MCP server (`loxli mcp serve`) for Claude, ChatGPT, Cursor and others. |
 | **Config versioning** | Download the Miniserver config into git on a schedule, with commit messages that list the logic that changed. Diff, inspect and restore any version. |
 | **Config as code** | Write logic in `.loxl` text files, review it in a pull request, compile it into the config and deploy it with a verified upload. |
-| **Access** | NFC tags and access codes for users, the door access log, and *why can't this user open the door?* |
+| **Access** | Users, groups and passwords, NFC tags and access codes, the door access log, and *why can't this user open the door?* |
 
 ## Contents
 
@@ -142,6 +142,7 @@ loxli access check alice                 # why alice may (not) open the NFC Code
 loxli access log "Code Touch"            # who opened when, denied attempts
 loxli access learn "Code Touch" --user alice --name "alice phone"  # read an NFC tag, pair it
 loxli user code set alice                # new access code (hidden prompt)
+loxli user add cleo --group Family --until 2026-12-31  # new user, valid through that day
 ```
 
 Every command and flag is in **[COMMANDS.md](COMMANDS.md)**.

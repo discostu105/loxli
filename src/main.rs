@@ -639,7 +639,7 @@ Examples:\n  loxli tui\n  loxli tui --screen events\n  loxli tui -r Kitchen\n  l
         #[command(subcommand)]
         action: FilesCmd,
     },
-    /// Users of the Miniserver: list, show (needs the right to manage users)
+    /// Users of the Miniserver: list, create, edit, delete, groups, passwords, tags and codes
     User {
         #[command(subcommand)]
         action: UserCmd,
@@ -751,6 +751,14 @@ pub(crate) fn categorize_error(e: &anyhow::Error) -> &'static str {
         "declined_by_user"
     } else if lower.contains("ambiguous user") {
         "ambiguous_user"
+    } else if lower.contains("no group matching") {
+        "group_not_found"
+    } else if lower.contains("ambiguous group") {
+        "ambiguous_group"
+    } else if e.downcast_ref::<usermgmt::edit::LocksOut>().is_some() {
+        "would_lock_out"
+    } else if e.downcast_ref::<usermgmt::edit::Unverified>().is_some() {
+        "change_not_verified"
     } else if lower.contains("ambiguous") {
         "ambiguous_control"
     } else if lower.contains("config not found") {
