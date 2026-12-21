@@ -1,6 +1,10 @@
-import { StrictMode, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
+import { Fragment, StrictMode, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ActHost } from './act'
 import { load, useLive, useLoad } from './api'
+import { ConfigHome, ConfigControls, ConfigTabs, ControlConfig } from './config'
+import { EnergyPage, type Energy } from './energy'
+import { HousePage } from './house'
 import { ChatPanel, isWish, useChat, type About, type Overview } from './chat'
 import { ComparePage } from './compare'
 import { ChangesPage, count, DraftBar, type Draft } from './changes'
@@ -184,8 +188,43 @@ function Search(p: { house: House; atlas: Atlas; view?: View; again: unknown; as
 /** Keep what the arrow keys picked in sight. */
 const seen = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' })
 
+type Place = 'home' | 'house' | 'activity' | 'energy' | 'system' | 'config'
+
+/** The sections: the first five show the house and switch it, Config changes its program. */
+const NAV: [Place, string, IconName, string][] = [
+  ['home', '/', 'room', 'Home'],
+  ['house', '/house', 'list', 'House'],
+  ['activity', '/activity', 'activity', 'Activity'],
+  ['energy', '/energy', 'energy', 'Energy'],
+  ['system', '/system', 'health', 'System'],
+  ['config', '/config', 'pen', 'Config'],
+]
+
+/** The section a page belongs to. */
+function placeOf(page: string, sub?: string): Place | undefined {
+  if (page === '') return 'home'
+  if (page === 'room') return sub === 'logic' || sub === 'source' ? 'config' : 'house'
+  if (page === 'house' || page === 'control') return 'house'
+  if (page === 'activity' || page === 'energy') return page
+  if (page === 'system' || page === 'devices' || page === 'device') return 'system'
+  if (['config', 'switches', 'automations', 'logic', 'source', 'changes', 'save'].includes(page)) return 'config'
+}
+
+/** Where the back button leads, when there is no page to go back to. */
+function upOf(page: string, id: string | undefined, place: Place | undefined, room: string | undefined, change: boolean): string {
+  if (page === 'control') return room ? `/room/${room}` : '/house'
+  if (page === 'room') return '/house'
+  if (page === 'activity' && id) return `/room/${id}`
+  if (page === 'device') return '/devices'
+  if (page === 'devices') return '/system'
+  if (change) return '/changes'
+  if (page === 'logic' && id) return '/logic'
+  if (page === 'config') return id && id !== 'controls' ? '/config/controls' : id ? '/config' : '/'
+  return place === 'config' ? '/config' : '/'
+}
+
 /** The sidebar of a wide screen. */
-function Rail(p: { house?: House; page: string; id?: string; room?: string; unsaved: number; theme: string; flip: () => void }) {
+function Rail(p: { house?: House; nav: typeof NAV; place?: Place; room?: string; unsaved: number; theme: string; flip: () => void }) {
   const [mini, setMini] = useState(stored('rail') === 'mini')
   const [folded, setFolded] = useState(stored('rooms') === 'folded')
   const resize = () => {
@@ -202,17 +241,18 @@ function Rail(p: { house?: House; page: string; id?: string; room?: string; unsa
         <span>loxli</span>
       </Link>
       <div className="rb">
-        {NAV.map(([to, icon, title]) => {
-          // the room is marked, however it is shown
-          const on = (to === p.page || (to === 'devices' && p.page === 'device') || (to === 'changes' && p.page === 'save')) && !(to === 'activity' && p.id) && !(p.room && (to === 'logic' || to === 'source'))
-          return (
-            <Link key={to} to={`/${to}`} className={on ? 'ri on' : 'ri'} title={mini ? title : undefined}>
+        <span className="rg">See and switch</span>
+        {p.nav.map(([place, to, icon, title], i) => (
+          <Fragment key={place}>
+            {place === 'config' && <span className="rg">Change the program</span>}
+            <Link to={to} className={`ri ${place === p.place ? 'on' : ''} ${place === 'config' ? 'cfg' : ''}`} current={place === p.place} title={mini ? title : undefined}>
               <Icon name={icon} />
               <span>{title}</span>
-              {to === 'changes' && p.unsaved > 0 && <em aria-label={`${p.unsaved} not saved`}>{p.unsaved}</em>}
+              {place === 'config' && p.unsaved > 0 && <em aria-label={`${p.unsaved} not saved`}>{p.unsaved}</em>}
+              <kbd aria-hidden="true">{i + 1}</kbd>
             </Link>
-          )
-        })}
+          </Fragment>
+        ))}
         {p.house && !mini && (
           <>
             <button className="rh" aria-expanded={!folded} onClick={fold}>
@@ -249,17 +289,43 @@ function Rail(p: { house?: House; page: string; id?: string; room?: string; unsa
   )
 }
 
-const NAV: [string, IconName, string][] = [
-  ['', 'room', 'Home'],
-  ['activity', 'activity', 'Activity'],
-  ['switches', 'switch', 'Wall switches'],
-  ['automations', 'clock', 'Automations'],
-  ['devices', 'device', 'Devices'],
-  ['system', 'health', 'System'],
-  ['changes', 'check', 'Changes'],
-  ['logic', 'logic', 'Logic'],
-  ['source', 'code', 'Source'],
-]
+/** The sections at the bottom of a phone. Energy opens from Home. */
+function Tabs({ nav, place, unsaved }: { nav: typeof NAV; place?: Place; unsaved: number }) {
+  return (
+    <nav className="tabs" aria-label="Main">
+      {nav
+        .filter(([p]) => p !== 'energy')
+        .map(([p, to, icon, title]) => (
+          <Link key={p} to={to} className={`${p === place ? 'on' : ''} ${p === 'config' ? 'cfg' : ''}`} current={p === place}>
+            <Icon name={icon} />
+            {title}
+            {p === 'config' && unsaved > 0 && <em aria-label={`${unsaved} not saved`}>{unsaved}</em>}
+          </Link>
+        ))}
+    </nav>
+  )
+}
+
+/** The keys of a wide screen, as in `loxli tui`: the sections by number, and the views of a control. */
+function useKeys(nav: typeof NAV, page: string, id?: string) {
+  useEffect(() => {
+    const key = (e: globalThis.KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (e.ctrlKey || e.metaKey || e.altKey || t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || document.querySelector('dialog[open]')) return
+      const n = Number(e.key)
+      if (n >= 1 && n <= nav.length) return go(nav[n - 1][1])
+      if (e.key === '/') {
+        e.preventDefault()
+        return (document.getElementById('flt') ?? document.querySelector<HTMLElement>('.ask input'))?.focus()
+      }
+      if (page !== 'control' || !id) return
+      const to = { n: `/control/${id}`, c: `/control/${id}#history`, w: `/control/${id}#why`, e: `/config/${id}` }[e.key]
+      if (to) go(to, e.key !== 'e')
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [nav, page, id])
+}
 
 /** What the user looks at, for the assistant. */
 function seenAs({ kind, id }: Subject, ways: Ways): About | undefined {
@@ -277,12 +343,17 @@ function App() {
   const draft = useLoad<Draft>(open && live.house ? 'draft' : null, live.draft).data
   const outside = useLoad<Outside>(open && live.house ? 'outside' : null, live.outside).data
   const overview = useLoad<Overview>(open && live.house ? 'ai' : null).data
+  const energy = useLoad<Energy>(open && live.house ? 'energy' : null).data
+  // a house without meters has no Energy
+  const nav = useMemo(() => NAV.filter(([p]) => p !== 'energy' || !energy || !!energy.flow || energy.top.length > 0), [energy])
   const ai = overview?.on ?? false
   const speech = canRecord && (overview?.speech ?? false)
   const chat = useChat()
   const talking = ai && chat.open
   const path = usePath()
   const [page = '', id, sub] = path
+  const place = placeOf(page, sub)
+  useKeys(nav, page, id)
   const hash = useHash()
   const cursor = useCursor()
   const house = live.house
@@ -336,7 +407,10 @@ function App() {
   const saved = page === 'save' && !!id
   const full = comparing || (saved && sub === 'source') || page === 'source' || (page === 'logic' && !!id)
   const props = house && { house, fresh: live.activity, draft: live.draft, busy: live.saving?.running ?? false }
-  const up = page === 'control' && control?.room ? `/room/${control.room}` : page === 'activity' && id ? `/room/${id}` : page === 'device' ? '/devices' : page === 'logic' ? '/logic' : page === 'source' ? '/source' : comparing || saved ? '/changes' : '/'
+  const up = upOf(page, id, place, control?.room, comparing || saved)
+  // the parts of Config, above its pages that scroll
+  const tabs = place === 'config' && !full && (page !== 'config' || !id || id === 'controls') && page !== 'save' && page !== 'room' && !(page === 'logic' && id)
+  const tabAt = page === 'config' ? (id ? '/config/controls' : '/config') : `/${page}`
   const body = !props ? (
     <Wait error={live.error} />
   ) : page === '' ? (
@@ -351,6 +425,16 @@ function App() {
     <RoomPage {...props} room={id ?? ''} />
   ) : page === 'control' ? (
     <ControlPage key={id} {...props} uuid={id ?? ''} />
+  ) : page === 'house' ? (
+    <HousePage house={props.house} />
+  ) : page === 'energy' ? (
+    <EnergyPage />
+  ) : page === 'config' && !id ? (
+    <ConfigHome draft={draft} outside={outside} saving={live.saving} />
+  ) : page === 'config' && id === 'controls' ? (
+    <ConfigControls house={props.house} />
+  ) : page === 'config' ? (
+    <ControlConfig key={id} {...props} uuid={id ?? ''} />
   ) : page === 'activity' ? (
     <ActivityPage {...props} room={id} />
   ) : page === 'automations' ? (
@@ -385,9 +469,9 @@ function App() {
   return (
     <AtlasContext value={atlas}>
       <div className={talking ? 'frame talk' : 'frame'}>
-        <Rail house={house} page={page} id={id} room={room} unsaved={count(draft)} theme={theme} flip={flip} />
+        <Rail house={house} nav={nav} place={place} room={place === 'house' || place === 'activity' ? room : undefined} unsaved={count(draft)} theme={theme} flip={flip} />
         <main className="app">
-          <div className={page ? 'top' : 'top home'}>
+          <div className={`top ${page ? '' : 'home'} ${place === 'config' ? 'cfg' : ''}`}>
             {page ? (
               <button className="ib" aria-label="Back" onClick={() => back(up)}>
                 <Icon name="back" />
@@ -395,7 +479,7 @@ function App() {
             ) : (
               <span className="logo">loxli</span>
             )}
-            {at ? (
+            {at && place === 'config' ? (
               <>
                 <Views ways={ways} view={at.view} />
                 {full && <span className="m vt">{ways?.title}</span>}
@@ -406,15 +490,11 @@ function App() {
               <ChangesViews source={sub === 'source'} at={`/save/${id}`} />
             ) : (
               <>
+                {page !== '' && <span className="tt">{NAV.find(([p]) => p === place)?.[3]}</span>}
                 <span className="sp" />
-                <span className="only-small">
-                  <Link to="/source" className="ib">
-                    <Icon name="code" />
-                    <span className="vh">Source</span>
-                  </Link>
-                </span>
               </>
             )}
+            {place === 'config' && <span className="mode">You edit the draft, not the house</span>}
             <span className="only-small">
               <button className="ib" aria-label="Switch between light and dark" onClick={flip}>
                 <Icon name="theme" />
@@ -433,6 +513,17 @@ function App() {
             body
           ) : (
             <Scroll key={path.join('/')} path={path.join('/')}>
+              {tabs && <ConfigTabs at={tabAt} unsaved={count(draft)} />}
+              {(page === 'system' || page === 'devices') && (
+                <nav className="ctabs" aria-label="System">
+                  <Link to="/system" className={page === 'system' ? 'on' : ''} current={page === 'system'}>
+                    Miniserver
+                  </Link>
+                  <Link to="/devices" className={page === 'devices' ? 'on' : ''} current={page === 'devices'}>
+                    Devices
+                  </Link>
+                </nav>
+              )}
               {body}
             </Scroll>
           )}
@@ -443,6 +534,8 @@ function App() {
             {atlas && <Search house={house} atlas={atlas} view={at?.view} again={live.draft} ask={ai ? chat.ask : undefined} chat={ai ? (chat.open ? chat.hide : chat.show) : undefined} speak={speech ? chat.speak : undefined} />}
           </div>
         )}
+        {house && <Tabs nav={nav} place={place} unsaved={count(draft)} />}
+        <ActHost />
         {talking && <ChatPanel chat={chat} news={live.news} fresh={live.again + live.draft} saving={live.saving} about={about} speech={speech} />}
       </div>
     </AtlasContext>

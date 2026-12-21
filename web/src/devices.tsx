@@ -189,8 +189,15 @@ export function DevicePage({ house, uuid, draft, busy }: { house: House; uuid: s
       )}
       <div className="cols">
         {panels.length > 0 && (
-          <Section title="Keys">
-            <Panels panels={panels} all={switches!} busy={busy} />
+          <Section
+            title="Keys"
+            end={
+              <Link to={`/switches#${panels[0].id}`} className="lk">
+                Change in Config
+              </Link>
+            }
+          >
+            <Panels panels={panels} all={switches!} busy={busy} view />
           </Section>
         )}
         {section('What switches it', true)}

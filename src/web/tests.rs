@@ -1915,3 +1915,31 @@ async fn shows_the_values_of_a_day() {
     let (status, e) = h.send("GET", "curve/0b-1?day=../../x", None).await;
     assert_eq!(status, 422, "{e}");
 }
+
+#[tokio::test]
+async fn the_pages_switch_what_is_harmless_and_ask_for_the_rest() {
+    let h = build("127.0.0.1:0", Duration::ZERO, true).await;
+    let act =
+        async |uuid: &str, body: Value| h.send("POST", &format!("act/{uuid}"), Some(body)).await;
+    let (status, v) = act(LIGHT, json!({"action": "off"})).await;
+    assert_eq!(status, 200, "{v}");
+    assert!(v["command"].as_str().unwrap().starts_with("loxli "), "{v}");
+    let (status, v) = act(&h.uuids["leselampe"], json!({"action": "on"})).await;
+    assert_eq!(status, 200, "{v}");
+    // a switch that may open a door asks first
+    let door = &h.uuids["oeffner"];
+    let (status, v) = act(door, json!({"action": "on"})).await;
+    assert_eq!(status, 428, "{v}");
+    let (status, v) = act(door, json!({"action": "on", "confirmed": true})).await;
+    assert_eq!(status, 200, "{v}");
+    assert_eq!(act(LIGHT, json!({"action": "up"})).await.0, 422);
+    assert_eq!(act("nothing", json!({"action": "on"})).await.0, 404);
+    assert_eq!(
+        *h.ms.commands.lock().unwrap(),
+        [
+            format!("{LIGHT}/changeTo/778"),
+            format!("{}/on", h.uuids["leselampe"]),
+            format!("{door}/on"),
+        ]
+    );
+}

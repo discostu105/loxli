@@ -110,7 +110,7 @@ fn lamp(c: &Value, name: &str) -> Result<Value> {
 
 /// What the model wants, if a thing of this type can do it. `moods` is the
 /// mood list of a light, as the Miniserver has it.
-fn action(typ: &str, what: &str, value: &str, moods: &str) -> Result<Action> {
+pub(in crate::web) fn action(typ: &str, what: &str, value: &str, moods: &str) -> Result<Action> {
     let number = || {
         let v = value.trim_end_matches(['%', '°', 'C', ' ']);
         (v.replace(',', ".").parse::<f64>().ok())
@@ -161,17 +161,21 @@ fn action(typ: &str, what: &str, value: &str, moods: &str) -> Result<Action> {
 
 /// `c` is the thing in the app, also for one of its lamps.
 fn refuse_risky(t: &Turn, c: &Value, action: &Action) -> Result<()> {
-    let (typ, name) = (text(&c["type"]), text(&c["name"]));
     // `On` stands for anything that a door opener could understand
-    let risky = t.risky(c, &[action, &Action::On]);
-    // anything can be behind a plain switch; a blind at a door is a blind
-    let plain = matches!(typ, "Switch" | "TimedSwitch" | "Pushbutton");
-    if risky || plain && (outside::careful(name) || cover(name)) {
+    if t.risky(c, &[action, &Action::On]) || sounds_risky(c) {
         bail!(
             "You cannot switch this: it may be a door, an alarm, a pump, the heating or the like. Tell the user to do it in the Loxone app."
         );
     }
     Ok(())
+}
+
+/// A plain switch whose name sounds like more than a lamp: anything can be
+/// behind one. A blind at a door is a blind.
+pub(in crate::web) fn sounds_risky(c: &Value) -> bool {
+    let (typ, name) = (text(&c["type"]), text(&c["name"]));
+    let plain = matches!(typ, "Switch" | "TimedSwitch" | "Pushbutton");
+    plain && (outside::careful(name) || cover(name))
 }
 
 /// The cover of a pool: somebody may be in it.

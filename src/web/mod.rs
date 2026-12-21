@@ -5,6 +5,7 @@
 //! (server-sent events). Edits collect in a draft; saving it pushes the project
 //! to the Miniserver.
 
+mod act;
 mod ai;
 mod changes;
 mod day;
@@ -290,6 +291,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/devices", get(devices))
         .route("/devices/{uuid}", get(get_device))
         .route("/devices/{uuid}/flash", post(devices::flash))
+        .route("/act/{uuid}", post(act::act))
         .route("/map", get(get_map))
         .route("/pages", get(get_pages))
         .route("/pages/{uuid}", get(get_page))

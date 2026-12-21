@@ -1,6 +1,9 @@
 import { useAtlas } from './atlas'
 import { useState } from 'react'
+import { canSwitch, Operate, Quick } from './act'
 import { useLoad } from './api'
+import { togglePin, usePins } from './pins'
+import { useHash } from './router'
 import {
   alerts,
   byName,
@@ -26,12 +29,9 @@ import { CurveSection, RoomClimate } from './curve'
 import { EnergyNow } from './energy'
 import { useLint, useTick } from './system'
 import { Because, Effects, SwitchedBy, Unreachable, useWays } from './why'
-import { ChangedHere, SaveEvent, useSaves } from './history'
+import { SaveEvent, useSaves } from './history'
 import { timeline, type Happened } from './saves'
 import { causeIcon } from './causes'
-import { Moods } from './moods'
-import { Day } from './daypic'
-import { Settings } from './settings'
 import { RoomSwitches } from './switches'
 import { clock, day, when } from './time'
 import { BlindTile, ControlRow, Icon, Lamp, Link, Row, Section, Wait, Window, Mark } from './ui'
@@ -165,7 +165,7 @@ function examples(house: House): string[] {
   ].filter((x): x is string => !!x)
 }
 
-export function Home({ house, ask }: Page & { ask?: (text: string) => void }) {
+export function Home({ house, fresh, ask }: Page & { ask?: (text: string) => void }) {
   const devices = useLoad<Device[]>('devices').data?.filter((d) => d.status !== 'ok')
   const tick = useTick(120_000)
   const system = looks(useLoad<Attention>('attention', tick).data)
@@ -174,6 +174,10 @@ export function Home({ house, ask }: Page & { ask?: (text: string) => void }) {
   const atlas = useAtlas()
   const name = new Map(house.rooms.map((r) => [r.uuid, r.name]))
   const day = today(house)
+  const pinned = usePins()
+    .map((p) => house.controls.find((c) => c.uuid === p))
+    .filter((c): c is Control => !!c)
+  const lately = useLoad<Activity[]>('activity?limit=5', fresh).data
   return (
     <>
       <div>
@@ -212,7 +216,7 @@ export function Home({ house, ask }: Page & { ask?: (text: string) => void }) {
             ))}
             {wrong.length > 0 && (
               <Row
-                to="/system"
+                to="/config"
                 lead={<Icon name="look" />}
                 title={wrong.length === 1 ? '1 thing in the program looks wrong' : `${wrong.length} things in the program look wrong`}
                 sub={wrong
@@ -231,6 +235,24 @@ export function Home({ house, ask }: Page & { ask?: (text: string) => void }) {
               <button key={q} className="chip" onClick={() => ask(q)}>
                 {q}
               </button>
+            ))}
+          </div>
+        </Section>
+      )}
+      {pinned.length > 0 && (
+        <Section title="Pinned">
+          <div className="pins">
+            {pinned.map((c) => (
+              <div key={c.uuid} className="card pin">
+                <Link to={`/control/${c.uuid}`}>
+                  <b>{c.name}</b>
+                  <span className="m">{name.get(c.room ?? '')}</span>
+                </Link>
+                <div>
+                  <span className="tn">{state(c, house.values)}</span>
+                  <Quick c={c} house={house} />
+                </div>
+              </div>
             ))}
           </div>
         </Section>
@@ -256,15 +278,18 @@ export function Home({ house, ask }: Page & { ask?: (text: string) => void }) {
           })}
         </div>
       </Section>
-      <div className="card only-small">
-        <Row to="/activity" lead={<Icon name="activity" />} title="Activity" sub="What switched, and why" />
-        <Row to="/switches" lead={<Icon name="switch" />} title="Wall switches" sub="What each key does" />
-        <Row to="/automations" lead={<Icon name="clock" />} title="Automations" sub="What the house does by itself" />
-        <Row to="/devices" lead={<Icon name="device" />} title="Devices" />
-        <Row to="/system" lead={<Icon name="health" />} title="System" sub="The Miniserver, its log and devices" />
-        <Row to="/logic" lead={<Icon name="logic" />} title="Logic" sub="The pages of Loxone Config" />
-        <Row to="/changes" lead={<Icon name="check" />} title="Changes" sub="What you changed, and undo" />
-      </div>
+      {!!lately?.length && (
+        <Section
+          title="Just now"
+          end={
+            <Link to="/activity" className="lk">
+              All activity
+            </Link>
+          }
+        >
+          <Events list={lately} house={house} named />
+        </Section>
+      )}
     </>
   )
 }
@@ -284,7 +309,7 @@ export function RoomPage({ house, fresh, draft, busy, room }: Page & { room: str
       <Section title={title}>
         <div className="card">
           {cs.map((c) => (
-            <ControlRow key={c.uuid} c={c} house={house} />
+            <ControlRow key={c.uuid} c={c} house={house} quick={<Quick c={c} house={house} />} />
           ))}
         </div>
       </Section>
@@ -330,90 +355,118 @@ export function RoomPage({ house, fresh, draft, busy, room }: Page & { room: str
 
 // ── Control ───────────────────────────────────────────────────────────────────
 
+type Lens = 'now' | 'history' | 'why'
+
+/** A control, to see and to switch: now, its history, and why. Changing it is in Config. */
 export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: string }) {
   const c = house.controls.find((c) => c.uuid === uuid)
   const activity = useLoad<Activity[]>(c?.history ? `activity?limit=20&control=${encodeURIComponent(uuid)}` : null, fresh)
   const changed = useAtlas()?.changed(uuid)
   const why = useLoad<Why>(c ? `why/${uuid}` : null, fresh)
-  const edit = useWays(draft, busy)
+  const edit = useWays(draft, busy, `/config/${uuid}`)
+  const pinned = usePins().includes(uuid)
+  const hash = useHash()
   if (!c) return <p className="m">This control does not exist.</p>
+  const lens: Lens = hash === '#history' ? 'history' : hash === '#why' ? 'why' : 'now'
   const room = house.rooms.find((r) => r.uuid === c.room)
   const kind = kindOf(c)
   const last = activity.data?.[0]
   const since = (kind === 'light' || kind === 'switch') && isOn(c, house.values) && activity.data ? onSince(activity.data) : undefined
+  const tab = (l: Lens, title: string) =>
+    l === lens ? (
+      <span className="on" aria-current="page">
+        {title}
+      </span>
+    ) : (
+      <Link to={l === 'now' ? `/control/${uuid}` : `/control/${uuid}#${l}`} replace>
+        {title}
+      </Link>
+    )
   return (
     <>
-      <div>
-        <h1>{c.name}</h1>
-        {room && (
-          <Link to={`/room/${room.uuid}`} className="m sub">
-            {room.name}
-          </Link>
-        )}
-        {changed && (
-          <Link to="/changes" className="uns">
-            <Mark />
-            Changed, not saved yet
-          </Link>
-        )}
-      </div>
-      <div className="card nowc">
-        {kind === 'light' ? (
-          <Lamp c={c} house={house} />
-        ) : kind === 'blind' ? (
-          <Window at={closed(c, house.values) ?? 0} />
-        ) : (
-          <Icon name={kind} />
-        )}
+      <div className="chd2">
         <div>
-          <b>{state(c, house.values) || 'No value'}</b>
-          {since !== undefined ? <span className="m">On since {when(since)}</span> : last && <span className="m">Last event {when(last.ts)}</span>}
+          <h1>{c.name}</h1>
+          {room && (
+            <Link to={`/room/${room.uuid}`} className="m sub">
+              {room.name}
+            </Link>
+          )}
+          {changed && (
+            <Link to={`/config/${uuid}`} className="uns">
+              <Mark />
+              Changed in Config, not saved yet
+            </Link>
+          )}
+        </div>
+        <div className="acts">
+          <Link to={`/config/${uuid}`} className="btn sm tocfg">
+            <Icon name="pen" />
+            Change in Config
+          </Link>
+          <button className="btn sm" aria-pressed={pinned} onClick={() => togglePin(uuid)}>
+            <Icon name="star" />
+            {pinned ? 'Pinned' : 'Pin to Home'}
+          </button>
         </div>
       </div>
-      <Unreachable why={why.data} />
-      {c.stats && <CurveSection uuid={uuid} format={c.format} />}
-      {c.type === 'LightControllerV2' && <Moods light={c} online={house.online && !house.restarting} draft={draft} busy={busy} />}
-      {c.type === 'Jalousie' && <Day uuid={uuid} draft={draft} busy={busy} edit={edit} />}
-      {(c.type === 'LightControllerV2' || c.type === 'Jalousie') && <Settings uuid={uuid} blind={kind === 'blind'} draft={draft} busy={busy} />}
-      {c.history && (
-        <Section title="Why?">
-          {last ? (
-            <Because a={last} why={why.data} uuid={uuid} settings={c.type === 'LightControllerV2' || c.type === 'Jalousie'} edit={edit} />
-          ) : activity.data ? (
-            <p className="m">Nothing has happened since loxli started recording.</p>
-          ) : (
-            <Wait error={activity.error} />
-          )}
-        </Section>
+      <nav className="seg views lens" aria-label="View">
+        {tab('now', 'Now')}
+        {tab('history', 'History')}
+        {tab('why', 'Why')}
+      </nav>
+      {lens === 'now' && (
+        <>
+          <div className="card nowc">
+            {kind === 'light' ? <Lamp c={c} house={house} /> : kind === 'blind' ? <Window at={closed(c, house.values) ?? 0} /> : <Icon name={kind} />}
+            <div>
+              <b>{state(c, house.values) || 'No value'}</b>
+              {since !== undefined ? <span className="m">On since {when(since)}</span> : last && <span className="m">Last event {when(last.ts)}</span>}
+            </div>
+            {canSwitch(c) && c.type !== 'Jalousie' && <Quick c={c} house={house} />}
+          </div>
+          <Operate c={c} house={house} />
+          <Unreachable why={why.data} />
+          {c.stats && !canSwitch(c) && <CurveSection uuid={uuid} format={c.format} />}
+        </>
       )}
-      <div className="cols">
-        {(activity.data?.length ?? 0) > 1 && (
-          <Section title="Before that">
-            <Earlier list={activity.data!.slice(1)} house={house} />
-          </Section>
-        )}
-        {why.data?.wiring && (
-          <>
-            <SwitchedBy why={why.data} uuid={uuid} house={house} edit={edit} />
-            <Effects why={why.data} house={house} />
-            {why.data.wiring.params.length > 0 && (
-              <Section title="Settings in Loxone Config">
-                <div className="card">
-                  {why.data.wiring.params.map((p) => (
-                    <div className="kv" key={p.key}>
-                      <span className="m">{p.key}</span>
-                      <span>{p.text}</span>
-                    </div>
-                  ))}
-                </div>
-              </Section>
+      {lens === 'history' && (
+        <>
+          {c.stats && <CurveSection uuid={uuid} format={c.format} />}
+          {c.history ? (
+            <Section title="Every change">
+              {activity.data?.length ? <Earlier list={activity.data} house={house} /> : activity.data ? <p className="m">Nothing has happened since loxli started recording.</p> : <Wait error={activity.error} />}
+            </Section>
+          ) : (
+            !c.stats && <p className="m">The Miniserver keeps no history and no statistics for this.</p>
+          )}
+        </>
+      )}
+      {lens === 'why' && (
+        <>
+          {c.history && (
+            <Section title="Why?">
+              {last ? (
+                <Because a={last} why={why.data} uuid={uuid} settings={c.type === 'LightControllerV2' || c.type === 'Jalousie'} edit={edit} />
+              ) : activity.data ? (
+                <p className="m">Nothing has happened since loxli started recording.</p>
+              ) : (
+                <Wait error={activity.error} />
+              )}
+            </Section>
+          )}
+          <div className="cols">
+            {why.data?.wiring && (
+              <>
+                <SwitchedBy why={why.data} uuid={uuid} house={house} edit={edit} />
+                <Effects why={why.data} house={house} />
+              </>
             )}
-          </>
-        )}
-        <ChangedHere uuid={uuid} again={`${draft} ${busy}`} />
-      </div>
-      {!why.data && <Wait error={why.error} />}
-      {edit.dialog}
+          </div>
+          {why.data && !why.data.wiring && !c.history && <p className="m">The program does not say what switches this.</p>}
+          {!why.data && <Wait error={why.error} />}
+        </>
+      )}
     </>
   )
 }
