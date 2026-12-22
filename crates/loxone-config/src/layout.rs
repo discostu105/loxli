@@ -61,12 +61,39 @@ impl Layout {
     /// The drawing rectangle an element carries (`Px`/`Py`/`Px2`/`Py2`).
     pub fn of_element(el: &Element) -> Option<Layout> {
         let coord = |name: &str| el.attr(name)?.parse().ok();
+        // Loxone Config omits a left or top edge at 0 (oracle session 102).
+        let edge = |name: &str| el.attr(name).map_or(Some(0), |v| v.parse().ok());
         Some(Layout {
-            px: coord("Px")?,
-            py: coord("Py")?,
+            px: edge("Px")?,
+            py: edge("Py")?,
             px2: coord("Px2")?,
             py2: coord("Py2")?,
         })
+    }
+
+    /// Write the rectangle to an element as Loxone Config does: without a
+    /// left or top edge at 0.
+    pub fn write_to(&self, el: &mut Element) {
+        // Fixed order: a missing edge goes back in front of the others.
+        let mut at = el
+            .attrs
+            .iter()
+            .position(|a| a.name == "Px" || a.name == "Py");
+        for name in ["Px", "Py"] {
+            el.remove_attr(name);
+        }
+        at = at.or_else(|| el.attrs.iter().position(|a| a.name == "Px2"));
+        let mut at = at.unwrap_or(el.attrs.len());
+        for (name, v) in [("Px", self.px), ("Py", self.py)] {
+            if v != 0 {
+                el.set_attr(name, &v.to_string());
+                let attr = el.attrs.pop().expect("just added");
+                el.attrs.insert(at, attr);
+                at += 1;
+            }
+        }
+        el.set_attr("Px2", &self.px2.to_string());
+        el.set_attr("Py2", &self.py2.to_string());
     }
 
     pub fn w(&self) -> i64 {
@@ -180,13 +207,13 @@ pub fn placed<'a>(
     out: &LoxoneDoc,
     uuids: &BTreeSet<&'a str>,
 ) -> BTreeSet<&'a str> {
-    let at = |doc: &LoxoneDoc| -> BTreeMap<String, (String, String)> {
+    let at = |doc: &LoxoneDoc| -> BTreeMap<String, (i64, i64)> {
         doc.objects()
             .into_iter()
             .filter_map(|o| {
                 let el = doc.element_at(&o.path)?;
-                let xy = (el.attr("Px")?.to_string(), el.attr("Py")?.to_string());
-                Some((o.uuid.clone(), xy))
+                let l = Layout::of_element(el)?;
+                Some((o.uuid.clone(), (l.px, l.py)))
             })
             .collect()
     };
@@ -1087,6 +1114,31 @@ fn settle(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_block_at_the_page_edge_has_no_px_and_keeps_its_attribute_order() {
+        let mut el = Element::new("C");
+        for (name, v) in [("Title", "t"), ("Px2", "5"), ("Py2", "6"), ("Cl", "c")] {
+            el.set_attr(name, v);
+        }
+        let names = |el: &Element| {
+            let names: Vec<&str> = el.attrs.iter().map(|a| a.name.as_str()).collect();
+            names.join(" ")
+        };
+        let edge = Layout::of_element(&el).expect("Px and Py read as 0");
+        assert_eq!((edge.px, edge.py), (0, 0));
+        Layout {
+            px: 48,
+            py: 96,
+            ..edge
+        }
+        .write_to(&mut el);
+        assert_eq!(names(&el), "Title Px Py Px2 Py2 Cl");
+        Layout { py: 96, ..edge }.write_to(&mut el);
+        assert_eq!(names(&el), "Title Py Px2 Py2 Cl");
+        el.remove_attr("Px2");
+        assert!(Layout::of_element(&el).is_none(), "no rectangle at all");
+    }
 
     fn object(title: &str, shape: Shape, rect: Layout, ports: &[(&str, Side, i64)]) -> GeoObject {
         GeoObject {

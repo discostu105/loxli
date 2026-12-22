@@ -8,17 +8,19 @@ extern total_meter_reading_consumption_2 = ModbusASensor(iname: "AMQ-5") # perip
 extern heizstab = Actor(iname: "Q1", In: pv_ueberschuss) # periphery
 
 netz = MeterAbsBi(
+	Statistics: on,
 	Power: total_active_power,
 	ReadingIn: total_meter_reading_consumption,
 	ReadingOut: total_meter_reading_delivery,
 )
 
 photovoltaik = MeterAbsUni(
+	Statistics: on,
 	Power: total_active_power_2,
 	ReadingIn: total_meter_reading_consumption_2,
 )
 
-energiefluss = EFM(ExportPrice: 0, ImportPrice: 0, CO2: 0)
+energiefluss = EFM(UseFav: off, ExportPrice: 0, ImportPrice: 0, CO2: 0)
 netz_opf_1 = Formula(Formula: "I1*(-1)", In1: netz.OutPower)
 
 pv_ueberschuss = AnalogThresholdTrigger(

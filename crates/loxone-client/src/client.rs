@@ -69,8 +69,30 @@ pub fn redact_url(url: &str) -> String {
     result
 }
 
+/// Runs of 32 or more hex digits as `***`. In the Miniserver's answers these
+/// are hashes (the access code in `getuser`), salts and keys. A UUID has at
+/// most 16 digits in a row.
+fn hide_hashes(body: &str) -> String {
+    let mut out = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some(start) = rest.find(|c: char| c.is_ascii_hexdigit()) {
+        let run = rest[start..]
+            .find(|c: char| !c.is_ascii_hexdigit())
+            .unwrap_or(rest.len() - start);
+        out.push_str(&rest[..start]);
+        out.push_str(if run >= 32 {
+            "***"
+        } else {
+            &rest[start..start + run]
+        });
+        rest = &rest[start + run..];
+    }
+    out + rest
+}
+
 /// Log a response body at -vv level, truncating large responses.
 fn log_body(body: &str) {
+    let body = &hide_hashes(body);
     if body.len() > 500 {
         // Find a UTF-8 safe truncation point at or before byte 500
         let truncated = &body[..body.floor_char_boundary(500)];
@@ -81,6 +103,7 @@ fn log_body(body: &str) {
 }
 
 use crate::connection::Connection;
+use crate::system::parse_json;
 
 /// The User-Agent of every HTTP request.
 pub const USER_AGENT: &str = concat!("loxone-client/", env!("CARGO_PKG_VERSION"));
@@ -246,7 +269,7 @@ impl LoxClient {
         self.get_json_with(Retry::Read, path)
     }
 
-    fn get_json_with(&self, policy: Retry, path: &str) -> Result<Value> {
+    pub(crate) fn get_json_with(&self, policy: Retry, path: &str) -> Result<Value> {
         let url = self.conn.url(path);
         if verbose() >= 1 {
             eprintln!("GET {}", redact_url(&url));
@@ -268,13 +291,11 @@ impl LoxClient {
                 }
                 .into());
             }
+            let body = resp.bytes()?;
             if verbose() >= 2 {
-                let text = resp.text()?;
-                log_body(&text);
-                serde_json::from_str::<Value>(&text).map_err(Into::into)
-            } else {
-                resp.json::<Value>().map_err(Into::into)
+                log_body(&String::from_utf8_lossy(&body));
             }
+            parse_json(&body).map_err(Into::into)
         })
     }
 
@@ -1462,13 +1483,10 @@ mod tests {
 
     #[test]
     fn a_command_that_cannot_connect_is_retried() {
-        // Nothing listens on the port, so no attempt reaches a Miniserver.
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
-        let conn = Connection::new(format!("http://127.0.0.1:{port}"), "test", "test");
+        // Nothing listens on port 1, and the system never hands it out: a port
+        // just freed can go to the mock server of a test that runs at the
+        // same time.
+        let conn = Connection::new("http://127.0.0.1:1", "test", "test");
         let client = LoxClient::new(conn).unwrap();
         let started = std::time::Instant::now();
         let err = client.send_cmd(UUID, "on").unwrap_err();
@@ -1653,6 +1671,17 @@ mod tests {
         let client = LoxClient::new(mock_config(&server)).unwrap();
         let result = client.get_text("/old-path").unwrap();
         assert_eq!(result, "ok");
+    }
+
+    #[test]
+    fn logged_bodies_hide_hashes_and_keep_uuids() {
+        let hash = "6C3A7D85A4B196E37C5DADFDE7E0586ED4D7137C";
+        let body = format!(
+            r#"{{"uuid":"1a2b3c4d-0001-0001-ffff000000000001","ü":[{{"code":"{hash}"}}],"n":12}}"#
+        );
+        assert_eq!(hide_hashes(&body), body.replace(hash, "***"));
+        assert_eq!(hide_hashes(hash), "***");
+        assert_eq!(hide_hashes(""), "");
     }
 
     // ── redact_url ──────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 //! Central block members from source.
 //!
-//! A `<central>.members = (a, b, …)` claim makes a CentralLight's or a
-//! CentralShade's `rec=` exactly those blocks' UUIDs, in the order
+//! A `<central>.members = (a, b, …)` claim makes a central block's (a
+//! CentralLight, a CentralShade, …) `rec=` exactly those blocks' UUIDs, in the order
 //! written. A save keeps the list as written (oracle session 47): its
 //! order, and a member of another type or one listed twice too, so the
 //! compile checks each member's type itself. An empty list leaves the
@@ -45,9 +45,7 @@ pub(crate) fn apply(
         }
         let ty = type_of.get(uuid).copied().unwrap_or_default();
         let Some(want) = central_member_type(ty) else {
-            return Err(fail(format!(
-                "{uuid} is a {ty}, not a CentralLight or a CentralShade"
-            )));
+            return Err(fail(format!("{uuid} is a {ty}, not a central block")));
         };
         let mut list: Vec<&str> = Vec::with_capacity(c.members.len());
         for m in &c.members {

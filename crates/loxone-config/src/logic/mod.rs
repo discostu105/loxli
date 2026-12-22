@@ -40,6 +40,7 @@ mod compile;
 mod decompile;
 mod defaults;
 mod desugar;
+mod gone;
 mod hardware;
 mod lint;
 mod lower;
@@ -79,11 +80,12 @@ pub use decompile::{
 };
 pub use defaults::taken as defaults_taken;
 pub use desugar::DesugarInfo;
+pub use gone::unassigned_refs;
 pub(crate) use lint::is_allow_comment;
 pub use lint::{
     ImplicitZero, LintFinding, LintKind, finish_lint, fix_implicit_zeros, fix_unit_suffixes,
     fix_unit_suffixes_in, fix_unit_suffixes_text, implicit_zeros, lint_circuits, lint_dead_outputs,
-    lint_implicit_zero, lint_source, lint_stale_lifecycle,
+    lint_implicit_zero, lint_inputs, lint_source, lint_stale_lifecycle, slugs_of, unpolled_inputs,
 };
 pub use migrate::{migrate_port_names, migrate_templates, migrate_test_steps, type_name};
 pub use rename::{Rekey, RekeyKind, apply_rekeys, lock_rekeys, rename_slug, valid_slug};
@@ -97,4 +99,5 @@ pub use tiles::{
     TileFunction, TileProgram, abbreviations, addressed_types, api_linked, lint_tiles,
     program as tile_program,
 };
+pub(crate) use validate::suggest;
 pub use validate::validate_ports;

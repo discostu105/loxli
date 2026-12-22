@@ -3,7 +3,8 @@
 //! and the NFC Code Touch access log (`/log/<uuid>.txt`); the changes
 //! `addusernfc`, `removeusernfc` and `updateuseraccesscode`. Pure parsers
 //! with typed results, thin calls on [`LoxClient`], and the access check that
-//! joins live users with the access rights of the program file.
+//! joins live users with the access rights of the program file. Changes to
+//! the users themselves are in [`edit`].
 //!
 //! Every call needs a connection user with the right to manage users.
 
@@ -16,6 +17,8 @@ use std::collections::BTreeSet;
 use crate::loxone_xml::{AccessModel, Permission};
 use crate::util::http_status;
 use loxone_client::client::{HttpStatusError, LoxClient, is_uuid, validate_uuid};
+
+pub mod edit;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -797,13 +800,23 @@ pub fn find_tag<'a>(user: &'a User, query: &str) -> Result<&'a NfcTag> {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct UserChange {
     pub ok: bool,
-    /// add-nfc-tag, remove-nfc-tag or set-access-code
+    /// What it does, e.g. add-nfc-tag, remove-nfc-tag or set-access-code
     pub action: String,
     pub user: String,
+    /// Empty for a user who does not exist yet
     pub user_uuid: String,
     /// The NFC tag added or removed
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag: Option<NfcTag>,
+    /// The groups the user joins or leaves
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<GroupRef>,
+    /// The change makes the user an administrator
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub grants_admin: bool,
+    /// What is new, or for a deleted user what is lost
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<String>,
     /// The requests, secrets masked
     pub requests: Vec<String>,
     /// Nothing was sent (dry run)
@@ -817,25 +830,40 @@ pub struct UserChange {
     /// Where the change lives (set once it is done)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// How to carry out one of the changes in [`edit`]
+    #[serde(skip)]
+    step: Option<edit::Step>,
 }
 
 impl UserChange {
     fn new(action: &str, user: &User, tag: Option<NfcTag>, request: String) -> Self {
         Self {
+            tag,
+            ..Self::planned(action, &user.name, &user.uuid, request)
+        }
+    }
+
+    fn planned(action: &str, user: &str, user_uuid: &str, request: String) -> Self {
+        Self {
             ok: true,
             action: action.to_string(),
-            user: user.name.clone(),
-            user_uuid: user.uuid.clone(),
-            tag,
+            user: user.to_string(),
+            user_uuid: user_uuid.to_string(),
+            tag: None,
+            groups: Vec::new(),
+            grants_admin: false,
+            changes: Vec::new(),
             requests: vec![format!("GET {}", request)],
             dry_run: false,
             confirmed: false,
             warnings: Vec::new(),
             note: None,
+            step: None,
         }
     }
 
-    /// The `loxli` command that makes the same change.
+    /// The `loxli` command that makes the same change, for the changes the MCP
+    /// server offers: NFC tags and access codes.
     pub fn cli(&self) -> String {
         let q = |s: &str| {
             if !s.is_empty() && s.chars().all(|c| c.is_alphanumeric() || "-_.".contains(c)) {
@@ -869,7 +897,42 @@ impl UserChange {
                 "Remove the NFC tag '{}' ({}) from the user {}?",
                 t.name, t.id, self.user
             ),
-            _ => format!("Set a new access code for the user {}?", self.user),
+            ("set-access-code", _) => {
+                format!("Set a new access code for the user {}?", self.user)
+            }
+            _ => self.edit_question(),
+        }
+    }
+
+    fn edit_question(&self) -> String {
+        let user = &self.user;
+        let changes = self.changes.join(", ");
+        let groups: Vec<&str> = self.groups.iter().map(|g| g.name.as_str()).collect();
+        let (s, groups) = (if groups.len() > 1 { "s" } else { "" }, groups.join(", "));
+        let admin = if self.grants_admin {
+            format!(
+                " This makes {user} an ADMINISTRATOR with full access to the Miniserver: its \
+                 program, its users and everything it controls."
+            )
+        } else {
+            String::new()
+        };
+        match self.action.as_str() {
+            "add-user" if groups.is_empty() => format!("Create the user {user} ({changes})?"),
+            "add-user" => {
+                format!("Create the user {user} ({changes}) in the group{s} {groups}?{admin}")
+            }
+            "edit-user" => format!("Change the user {user} to: {changes}?"),
+            "delete-user" => {
+                format!(
+                    "Delete the user {user}? This cannot be undone. It also deletes: {}.",
+                    self.changes.join("; ")
+                )
+            }
+            "add-to-group" => format!("Add the user {user} to the group {groups}?{admin}"),
+            "remove-from-group" => format!("Remove the user {user} from the group {groups}?"),
+            "set-visu-password" => format!("Set a new visualization password for the user {user}?"),
+            _ => format!("Set a new password for the user {user}?"),
         }
     }
 }
@@ -920,13 +983,16 @@ pub fn plan_set_code(user: &User) -> UserChange {
     change
 }
 
-/// Carry out a planned tag change (`code` is for set-access-code).
-pub fn apply(lox: &LoxClient, change: &mut UserChange, code: Option<&str>) -> Result<()> {
+/// Carry out a planned change. `secret` is the new access code or password.
+pub fn apply(lox: &LoxClient, change: &mut UserChange, secret: Option<&str>) -> Result<()> {
+    if let Some(step) = change.step.take() {
+        return edit::apply(lox, change, step, secret);
+    }
     match (change.action.as_str(), &change.tag) {
         ("add-nfc-tag", Some(t)) => add_user_nfc(lox, &change.user_uuid, &t.id, &t.name)?,
         ("remove-nfc-tag", Some(t)) => remove_user_nfc(lox, &change.user_uuid, &t.id)?,
         ("set-access-code", _) => {
-            let code = code.context("no access code given")?;
+            let code = secret.context("no access code given")?;
             if set_access_code(lox, &change.user_uuid, code)? == CodeSet::NotUnique {
                 change
                     .warnings

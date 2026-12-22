@@ -27,12 +27,12 @@ loxli web serve                                    # web UI for phone and deskto
 | | |
 |---|---|
 | **Control** | Lights, moods, dimmers, colors, blinds, gates, thermostats, alarms, door locks, intercoms, wallboxes, virtual inputs, scenes. Controls are found by name, no UUIDs. |
-| **Monitor** | Sensors, energy meters and the energy flow (PV, grid, battery), statistics, device health (batteries, signal, offline devices), a real-time state stream, OpenTelemetry export. |
+| **Monitor** | Sensors, energy meters and the energy flow (PV, grid, battery), statistics, device health (batteries, signal, offline devices), system messages, a real-time state stream, OpenTelemetry export. |
 | **Terminal UI** | `loxli tui`: a full-screen live view of the house, with rooms, events, energy flow, system stats and the config wiring behind each control. |
 | **AI agents** | JSON output and exit codes on every command, `--dry-run`, a command schema, and an MCP server (`loxli mcp serve`) for Claude, ChatGPT, Cursor and others. |
 | **Config versioning** | Download the Miniserver config into git on a schedule, with commit messages that list the logic that changed. Diff, inspect and restore any version. |
 | **Config as code** | Write logic in `.loxl` text files, review it in a pull request, compile it into the config and deploy it with a verified upload. |
-| **Access** | NFC tags and access codes for users, the door access log, and *why can't this user open the door?* |
+| **Access** | Users, groups and passwords, NFC tags and access codes, the door access log, and *why can't this user open the door?* |
 
 ## Contents
 
@@ -98,6 +98,8 @@ loxli energy                                 # energy meters
 loxli energy flow                            # PV, consumption, grid import/export, battery
 loxli energy --top 5                         # the meters drawing the most power
 loxli health --problems                      # low batteries, weak signal, offline devices
+loxli firewall                               # who the Miniserver slows down or blocks
+loxli messages                               # open system messages: device offline, update ready, …
 loxli hw status --problems                   # devices missing, offline, replaced or not in the program
 loxli hw search air                          # find Air devices in learn mode (pairs nothing)
 loxli hw pair B0123456 --name "Touch hall"   # pair a new device (untested on a Miniserver)
@@ -143,6 +145,7 @@ loxli access check alice                 # why alice may (not) open the NFC Code
 loxli access log "Code Touch"            # who opened when, denied attempts
 loxli access learn "Code Touch" --user alice --name "alice phone"  # read an NFC tag, pair it
 loxli user code set alice                # new access code (hidden prompt)
+loxli user add cleo --group Family --until 2026-12-31  # new user, valid through that day
 ```
 
 Every command and flag is in **[COMMANDS.md](COMMANDS.md)**.
@@ -212,7 +215,7 @@ loxli health --problems -o json         # check device health
 Desktop, Claude Code, ChatGPT, Cursor, …) can launch `loxli mcp serve`. It exposes typed tools over stdio:
 rooms, controls, live state, switches, blinds, lights, climate, scenes, the config wiring behind a control (with live values on the wires),
 door access, learning NFC tags and setting access codes, and read-only config-as-code tools (check, diff, drift,
-compile into a scratch directory, a push dry run). Doors, gates, the alarm, every change to users and
+compile into a scratch directory, a push dry run). Doors, gates, the alarm, every change to users, confirming a system message and
 any control on your `confirm:` list ask you to confirm in the client before anything is sent. A profile
 (`--profile no-access-control`) removes doors, gates, the alarm and user changes from the server altogether.
 
@@ -267,6 +270,15 @@ subdirectory (by serial number). A restore uploads the original backup ZIP from 
 recompressing it, and the Miniserver loads it on its next start.
 
 Guide: [Config versioning](docs/guides/config-versioning.md).
+
+Git keeps the program only. For everything else on the SD card (changes made in the app, certificates, statistics):
+
+```bash
+loxli backup create                      # read the Miniserver's files into one ZIP (changes nothing)
+loxli backup verify FILE                 # every file is intact, the program opens
+```
+
+Guide: [Miniserver backup](docs/guides/miniserver-backup.md), with what loxli can put back and what nobody has tested.
 
 ---
 
@@ -383,8 +395,8 @@ TLS uses rustls. The Miniserver's self-signed certificate is accepted unless you
 - [COMMANDS.md](COMMANDS.md): every command and flag
 - [Getting started](docs/getting-started.md)
 - Guides: [AI agents](docs/guides/ai-agents.md), [Terminal UI](docs/guides/tui.md), [Web UI](docs/guides/web.md),
-  [Config versioning](docs/guides/config-versioning.md), [Config as code](docs/guides/config-as-code.md),
-  [Scenes](docs/guides/scenes.md), [OpenTelemetry](docs/guides/opentelemetry.md)
+  [Config versioning](docs/guides/config-versioning.md), [Miniserver backup](docs/guides/miniserver-backup.md),
+  [Config as code](docs/guides/config-as-code.md), [Scenes](docs/guides/scenes.md), [OpenTelemetry](docs/guides/opentelemetry.md)
 - [Architecture](docs/architecture.md) and [contributing](docs/contributing.md)
 - The docs as a website: [discostu105.github.io/loxli](https://discostu105.github.io/loxli)
 

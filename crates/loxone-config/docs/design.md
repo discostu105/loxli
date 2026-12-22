@@ -183,7 +183,7 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D48 | [A minted ref of a text value carries `Text="true"`](decisions/0048-text-ref-flag.md) | accepted |
 | D49 | [Access rights on NFC Code Touch blocks from source](decisions/0049-nfc-access-rights.md) | accepted, amended by [D83](decisions/0083-access-recipients-sets.md) |
 | D50 | [Placement keeps to the paper sheet](decisions/0050-placement-paper-sheet.md) | accepted |
-| D51 | [Push notifications from source](decisions/0051-push-notifications.md) | accepted, amended by [D83](decisions/0083-access-recipients-sets.md) |
+| D51 | [Push notifications from source](decisions/0051-push-notifications.md) | accepted, amended by [D83](decisions/0083-access-recipients-sets.md) and [D148](decisions/0148-message-targets.md) |
 | D52 | [Documented port facts: units, labels, ranges](decisions/0052-port-facts.md) | accepted, amends [D27](decisions/0027-unit-suffixed-values.md) |
 | D53 | [DayTimer schedules from source](decisions/0053-daytimer-schedules.md) | accepted, amended by [D69](decisions/0069-operating-modes.md) |
 | D54 | [Minting virtual inputs](decisions/0054-virtual-inputs.md) | accepted, amended by [D64](decisions/0064-virtual-modbus-devices.md) and [D80](decisions/0080-v2-one-spelling.md) |
@@ -259,3 +259,13 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D140 | [Renaming pages from source](decisions/0140-page-rename.md) | accepted, extends [D28](decisions/0028-page-statement.md) and [D56](decisions/0056-creating-pages.md) |
 | D141 | [Naming a circuit from source, and its app entry](decisions/0141-named-lumitech-circuits.md) | accepted, extends [D96](decisions/0096-circuits-from-source.md), [D72](decisions/0072-light-controllers-catalogue.md) and [D61](decisions/0061-app-catalogue.md) |
 | D142 | [Circuits 6 to 18, and the app entry of a deleted control](decisions/0142-circuits-6-to-18.md) | accepted, extends [D96](decisions/0096-circuits-from-source.md) and [D61](decisions/0061-app-catalogue.md) |
+| D143 | [App settings from source: shown, stars, favourite](decisions/0143-app-settings.md) | accepted, narrows a non-goal of [vision.md](vision.md), extends [D95](decisions/0095-block-settings.md) and [D136](decisions/0136-rooms-and-categories.md) |
+| D144 | [Statistics from source](decisions/0144-statistics.md) | accepted, extends [D101](decisions/0101-hardware-declarations.md) and [D139](decisions/0139-miniserver-and-extension-io.md) |
+| D145 | [Icons from source](decisions/0145-icons.md) | accepted, extends [D143](decisions/0143-app-settings.md) |
+| D146 | [Icon, color, area and group of rooms and categories](decisions/0146-room-look.md) | accepted, extends [D136](decisions/0136-rooms-and-categories.md) and [D145](decisions/0145-icons.md) |
+| D147 | [Climate, alarm and irrigation settings, the password switch and the hint text](decisions/0147-house-settings.md) | accepted, extends [D95](decisions/0095-block-settings.md) and [D143](decisions/0143-app-settings.md), narrows the refusals of [D98](decisions/0098-central-members.md) |
+| D148 | [Message targets from source, and a removal that leaves no reference](decisions/0148-message-targets.md) | accepted, amends [D51](decisions/0051-push-notifications.md) |
+| D149 | [Constants from source, and the lint for values the Miniserver ignores](decisions/0149-constants.md) | accepted, extends [D101](decisions/0101-hardware-declarations.md) |
+| D150 | [Validation of virtual commands, and the login methods](decisions/0150-validation-and-login-methods.md) | accepted, extends [D64](decisions/0064-virtual-modbus-devices.md) and [D135](decisions/0135-project-and-miniserver-settings.md) |
+| D151 | [App entries for the function blocks](decisions/0151-app-entries.md) | accepted, extends [D61](decisions/0061-app-catalogue.md) and [D66](decisions/0066-app-blocks.md) |
+| D152 | [Inputs that stay 0, and two values a new block gets](decisions/0152-live-gaps.md) | accepted, amends [D54](decisions/0054-virtual-inputs.md), extends [D64](decisions/0064-virtual-modbus-devices.md) |

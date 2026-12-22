@@ -1,6 +1,7 @@
 //! `loxli user …` and `loxli access …`: the Miniserver's users, who may open
-//! which NFC Code Touch, and the changes — NFC tags (learn, pair, remove) and
-//! access codes. The user loxli connects with needs the right to manage users.
+//! which NFC Code Touch, and the changes: users, their groups and passwords,
+//! NFC tags (learn, pair, remove) and access codes. The user loxli connects
+//! with needs the right to manage users.
 
 use anyhow::{Result, bail};
 use clap::Subcommand;
@@ -12,6 +13,7 @@ use crate::commands::RunContext;
 use crate::config::Config;
 use crate::nfc_learn::{self, LearnedTag};
 use crate::snapshot;
+use crate::usermgmt::edit::{self, Directory, NewUser, PasswordKind, UserEdit};
 use crate::usermgmt::{self, AccessReport, UserChange, Verdict};
 use loxone_client::client::LoxClient;
 
@@ -34,14 +36,127 @@ pub(crate) enum UserCmd {
         /// User name (exact, or a unique part of it) or UUID
         user: String,
     },
+    /// Create a user, with groups and a validity if you like
+    ///
+    /// The new user has no password: set one with `loxli user password set`.
+    #[command(verbatim_doc_comment)]
+    Add {
+        /// Name of the user, as they log in
+        name: String,
+        /// Put the user in this group (name, a unique part of it, or UUID; repeatable)
+        #[arg(long, short = 'g', value_name = "GROUP")]
+        group: Vec<String>,
+        /// Valid from this day or time, e.g. 2026-12-24 or "2026-12-24 18:00"
+        #[arg(long, value_name = "TIME", value_parser = edit::parse_valid_from)]
+        from: Option<i64>,
+        /// Valid until this day (included) or time
+        #[arg(long, value_name = "TIME", value_parser = edit::parse_valid_until)]
+        until: Option<i64>,
+        /// Create the user disabled
+        #[arg(long, conflicts_with_all = ["from", "until"])]
+        disabled: bool,
+        /// Skip the confirmation prompt
+        #[arg(long, short = 'y')]
+        yes: bool,
+    },
+    /// Change a user's name, state or validity
+    ///
+    /// --from and --until change one end of the validity and keep the other.
+    /// With --clear-validity they start from none.
+    #[command(verbatim_doc_comment)]
+    #[command(group = clap::ArgGroup::new("edit").required(true).multiple(true))]
+    Edit {
+        /// User name (exact, or a unique part of it) or UUID
+        user: String,
+        /// New name, as the user logs in
+        #[arg(long, group = "edit")]
+        name: Option<String>,
+        /// Enable a disabled user
+        #[arg(long, group = "edit")]
+        enable: bool,
+        /// Disable the user, which also drops a validity
+        #[arg(long, group = "edit", conflicts_with_all = ["enable", "from", "until", "clear_validity"])]
+        disable: bool,
+        /// Valid from this day or time, e.g. 2026-12-24 or "2026-12-24 18:00"
+        #[arg(long, group = "edit", value_name = "TIME", value_parser = edit::parse_valid_from)]
+        from: Option<i64>,
+        /// Valid until this day (included) or time
+        #[arg(long, group = "edit", value_name = "TIME", value_parser = edit::parse_valid_until)]
+        until: Option<i64>,
+        /// Remove the time limits
+        #[arg(long, group = "edit")]
+        clear_validity: bool,
+        /// Skip the confirmation prompt
+        #[arg(long, short = 'y')]
+        yes: bool,
+    },
+    /// Delete a user, with their NFC tags, access codes and access rights
+    ///
+    /// One of ten deletions we tested on firmware 17.3.12.11 restarted the Miniserver for about a
+    /// minute, and the user was back. Check with `loxli user ls` a minute later.
+    #[command(alias = "remove")]
+    Rm {
+        /// Full user name or UUID
+        user: String,
+        /// Skip the confirmation prompt
+        #[arg(long, short = 'y')]
+        yes: bool,
+    },
     /// List the user groups with their type (normal, full access, …)
     Groups,
+    /// Put a user in a group or take them out
+    #[command(subcommand)]
+    Group(UserGroupCmd),
+    /// Set the password a user logs in with
+    #[command(subcommand)]
+    Password(UserPasswordCmd),
+    /// Set a user's visualization password, for secured controls
+    #[command(subcommand)]
+    VisuPassword(UserPasswordCmd),
     /// Pair NFC tags with a user or remove them
     #[command(subcommand)]
     Nfc(UserNfcCmd),
     /// Set a user's access code for NFC Code Touch keypads
     #[command(subcommand)]
     Code(UserCodeCmd),
+}
+
+#[derive(Subcommand)]
+pub(crate) enum UserGroupCmd {
+    /// Put a user in a group
+    Add(GroupMember),
+    /// Take a user out of a group
+    #[command(alias = "remove")]
+    Rm(GroupMember),
+}
+
+#[derive(clap::Args)]
+pub(crate) struct GroupMember {
+    /// User name (exact, or a unique part of it) or UUID
+    user: String,
+    /// Group name (exact, or a unique part of it) or UUID
+    group: String,
+    /// Skip the confirmation prompt
+    #[arg(long, short = 'y')]
+    yes: bool,
+}
+
+#[derive(Subcommand)]
+pub(crate) enum UserPasswordCmd {
+    /// Set a new password, replacing the current one
+    ///
+    /// The password is read from a hidden prompt (asked twice), or from the
+    /// first line of stdin when stdin is not a terminal. It is never read from
+    /// the command line, where it would end up in the shell history. Only a
+    /// hash of it goes to the Miniserver.
+    #[command(verbatim_doc_comment)]
+    Set {
+        /// User name (exact, or a unique part of it) or UUID
+        user: String,
+        /// Skip the confirmation prompt (required when the password comes from stdin)
+        #[arg(long, short = 'y')]
+        yes: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -179,6 +294,62 @@ pub fn cmd_user(ctx: &RunContext, action: UserCmd) -> Result<()> {
             }
             println!("  {:<13} {}", "Access codes", u.access_codes);
         }
+        UserCmd::Add {
+            name,
+            group,
+            from,
+            until,
+            disabled,
+            yes,
+        } => {
+            let new = NewUser {
+                name,
+                groups: group,
+                from,
+                until,
+                disabled,
+            };
+            let change = Directory::load(&lox)?.plan_add(&new)?;
+            run_change(ctx, &lox, change, yes, None)?;
+        }
+        UserCmd::Edit {
+            user,
+            name,
+            enable,
+            disable,
+            from,
+            until,
+            clear_validity,
+            yes,
+        } => {
+            let edit = UserEdit {
+                name,
+                enable,
+                disable,
+                from,
+                until,
+                clear_validity,
+            };
+            let dir = Directory::load(&lox)?;
+            let change = dir.plan_edit(&dir.target(&lox, &user)?, &edit)?;
+            run_change(ctx, &lox, change, yes, None)?;
+        }
+        UserCmd::Rm { user, yes } => {
+            let dir = Directory::load(&lox)?;
+            let change = dir.plan_delete(&dir.exact_target(&lox, &user)?)?;
+            run_change(ctx, &lox, change, yes, None)?;
+        }
+        UserCmd::Group(action) => {
+            let (m, add) = match action {
+                UserGroupCmd::Add(m) => (m, true),
+                UserGroupCmd::Rm(m) => (m, false),
+            };
+            let dir = Directory::load(&lox)?;
+            let change = dir.plan_group(&dir.target(&lox, &m.user)?, &m.group, add)?;
+            run_change(ctx, &lox, change, m.yes, None)?;
+        }
+        UserCmd::Password(action) => set_password(ctx, &lox, action, PasswordKind::Login)?,
+        UserCmd::VisuPassword(action) => set_password(ctx, &lox, action, PasswordKind::Visu)?,
         UserCmd::Nfc(UserNfcCmd::Add {
             user,
             id,
@@ -197,11 +368,42 @@ pub fn cmd_user(ctx: &RunContext, action: UserCmd) -> Result<()> {
         UserCmd::Code(UserCodeCmd::Set { user, yes }) => {
             let u = usermgmt::resolve_user(&lox, &user)?;
             let change = usermgmt::plan_set_code(&u);
-            let code = read_code(ctx)?;
+            let code = read_secret(
+                ctx,
+                "access code",
+                "New access code (2-8 digits): ",
+                str::trim,
+                usermgmt::validate_access_code,
+            )?;
             run_change(ctx, &lox, change, yes, Some(&code))?;
         }
     }
     Ok(())
+}
+
+fn set_password(
+    ctx: &RunContext,
+    lox: &LoxClient,
+    action: UserPasswordCmd,
+    kind: PasswordKind,
+) -> Result<()> {
+    let UserPasswordCmd::Set { user, yes } = action;
+    let dir = Directory::load(lox)?;
+    let change = dir.plan_password(&dir.target(lox, &user)?, kind)?;
+    // a dry run has no use for the password
+    let password = if ctx.dry_run {
+        None
+    } else {
+        Some(read_secret(
+            ctx,
+            "password",
+            "New password: ",
+            // spaces may belong to a password
+            |s| s.trim_end_matches(['\r', '\n']),
+            edit::validate_password,
+        )?)
+    };
+    run_change(ctx, lox, change, yes, password.as_deref())
 }
 
 /// Whether there is someone to ask: a terminal, and prompts not switched off.
@@ -213,7 +415,7 @@ pub(crate) fn can_ask(ctx: &RunContext) -> bool {
 }
 
 /// Ask before a change; `--yes` skips the question.
-fn confirm(ctx: &RunContext, yes: bool, question: &str) -> Result<()> {
+pub(super) fn confirm(ctx: &RunContext, yes: bool, question: &str) -> Result<()> {
     if yes {
         return Ok(());
     }
@@ -231,31 +433,38 @@ fn confirm(ctx: &RunContext, yes: bool, question: &str) -> Result<()> {
     }
 }
 
-/// The new access code: a hidden prompt, asked twice, on a terminal; else
-/// the first line of stdin. Never from the command line, never echoed.
-fn read_code(ctx: &RunContext) -> Result<String> {
-    let code = if std::io::stdin().is_terminal() {
+/// A new access code or password (`what`): a hidden prompt, asked twice, on a
+/// terminal; else the first line of stdin. Never from the command line, never
+/// echoed.
+fn read_secret(
+    ctx: &RunContext,
+    what: &str,
+    prompt: &str,
+    clean: fn(&str) -> &str,
+    check: fn(&str) -> Result<()>,
+) -> Result<String> {
+    let line = if std::io::stdin().is_terminal() {
         if ctx.json || ctx.non_interactive {
             bail!(
-                "no access code on stdin — pipe it in (prompts are off with -o json and \
+                "no {what} on stdin. Pipe it in (prompts are off with -o json and \
                  --non-interactive)"
             );
         }
-        let code = rpassword::prompt_password("New access code (2-8 digits): ")?;
-        usermgmt::validate_access_code(code.trim())?;
-        let again = rpassword::prompt_password("Repeat the code: ")?;
-        if code.trim() != again.trim() {
-            bail!("the two codes differ — nothing was changed");
+        let first = rpassword::prompt_password(prompt)?;
+        check(clean(&first))?;
+        let again = rpassword::prompt_password(format!("Repeat the {what}: "))?;
+        if clean(&first) != clean(&again) {
+            bail!("the two entries differ, so nothing was changed");
         }
-        code
+        first
     } else {
         let mut line = String::new();
         std::io::stdin().read_line(&mut line)?;
         line
     };
-    let code = code.trim().to_string();
-    usermgmt::validate_access_code(&code)?;
-    Ok(code)
+    let secret = clean(&line);
+    check(secret)?;
+    Ok(secret.to_string())
 }
 
 /// Show a planned change (--dry-run), or confirm and carry it out.
@@ -264,7 +473,7 @@ fn run_change(
     lox: &LoxClient,
     mut change: UserChange,
     yes: bool,
-    code: Option<&str>,
+    secret: Option<&str>,
 ) -> Result<()> {
     if ctx.dry_run {
         change.dry_run = true;
@@ -286,7 +495,7 @@ fn run_change(
         }
     }
     confirm(ctx, yes, &change.question())?;
-    usermgmt::apply(lox, &mut change, code)?;
+    usermgmt::apply(lox, &mut change, secret)?;
     print_change(ctx, &change)
 }
 
@@ -294,7 +503,26 @@ fn print_change(ctx: &RunContext, change: &UserChange) -> Result<()> {
     if ctx.json {
         return print_json(change);
     }
+    let user = &change.user;
+    let changes = change.changes.join(", ");
+    let groups: Vec<&str> = change.groups.iter().map(|g| g.name.as_str()).collect();
+    let groups = groups.join(", ");
     match (change.action.as_str(), &change.tag) {
+        ("add-user", _) => {
+            println!("Created the user {user} ({changes}).");
+            println!("  {:<13} {}", "UUID", change.user_uuid);
+            if !groups.is_empty() {
+                println!("  {:<13} {}", "Groups", groups);
+            }
+        }
+        ("edit-user", _) => println!("Changed {user}: {changes}."),
+        ("delete-user", _) => println!("Deleted the user {user}."),
+        ("add-to-group", _) => println!("Added {user} to the group {groups}."),
+        ("remove-from-group", _) => println!("Removed {user} from the group {groups}."),
+        ("set-password", _) => println!("Set a new password for {user}."),
+        ("set-visu-password", _) => {
+            println!("Set a new visualization password for {user}.")
+        }
         ("add-nfc-tag", Some(t)) => println!(
             "Paired the NFC tag {} as '{}' with {}.",
             t.id, t.name, change.user
@@ -304,6 +532,9 @@ fn print_change(ctx: &RunContext, change: &UserChange) -> Result<()> {
             t.name, t.id, change.user
         ),
         _ => println!("Set a new access code for {}.", change.user),
+    }
+    if change.grants_admin {
+        println!("{user} is an administrator now.");
     }
     for w in &change.warnings {
         eprintln!("warning: {}", w);

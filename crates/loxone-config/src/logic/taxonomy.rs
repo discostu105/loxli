@@ -15,6 +15,8 @@ use crate::lock::Lockfile;
 use crate::xml::{Element, Node};
 use std::collections::BTreeSet;
 
+use super::Value;
+
 /// The block types of rooms and categories.
 pub const TYPES: [&str; 2] = ["Place", "Category"];
 
@@ -33,6 +35,191 @@ pub const ROOM_TYPES: [(u8, &str); 6] = [
     (5, "Other"),
     (6, "Outdoor area"),
 ];
+
+/// *Category Group* of a category (`CatGroup=`): the entries of the list in
+/// Loxone Config 17.3 and their numbers, in real configs always the ones of
+/// the categories a new project has under these names (oracle session 127).
+pub const GROUPS: &[(&str, &str)] = &[
+    ("none", "0"),
+    ("access", "31"),
+    ("alarm", "14"),
+    ("alarm clock", "43"),
+    ("climate", "5"),
+    ("controls", "57"),
+    ("electric vehicle", "41"),
+    ("energy", "51"),
+    ("garage door", "15"),
+    ("heating", "8"),
+    ("indoor temperature", "3"),
+    ("irrigation", "35"),
+    ("lighting", "2"),
+    ("load", "33"),
+    ("multimedia", "4"),
+    ("presence detection", "9"),
+    ("security", "12"),
+    ("sensors", "6"),
+    ("settings", "52"),
+    ("shading", "1"),
+    ("valve actuator", "7"),
+    ("ventilation", "10"),
+    ("weather", "48"),
+    ("wellness", "16"),
+    ("window", "58"),
+];
+
+/// *Accent Color* (`BkColor=`): the colors Loxone Config 17.3 offers, by
+/// red, green and blue (oracle session 127).
+pub const COLORS: [(&str, [u8; 3]); 8] = [
+    (DEFAULT_COLOR, [141, 255, 112]),
+    ("red", [255, 0, 84]),
+    ("orange", [255, 125, 48]),
+    ("yellow", [255, 230, 71]),
+    ("cyan", [115, 224, 255]),
+    ("pink", [255, 92, 221]),
+    ("purple", [164, 112, 255]),
+    ("blue", [15, 164, 255]),
+];
+
+/// The color without a `BkColor=`.
+const DEFAULT_COLOR: &str = "green";
+
+/// `Icon=` of a room or category without an icon.
+pub(crate) const NO_ICON: &str = "00000000-0000-0000-0000000000000000";
+
+/// What a setting takes whose value is not simply the attribute's, `None`
+/// for any other.
+pub fn takes(block_type: &str, param: &str) -> Option<&'static str> {
+    if !TYPES.contains(&block_type) {
+        return None;
+    }
+    Some(match (block_type, param) {
+        (_, "Icon") => "the name of an icon, such as \"sofa-1\", or \"none\"",
+        (_, "Color") => "green, red, orange, yellow, cyan, pink, purple, blue, or \"#RRGGBB\"",
+        ("Place", "Area") => "square meters, 0 for none",
+        _ => return None,
+    })
+}
+
+/// The stored form of such a value, or what the setting takes.
+pub(crate) fn encode(param: &str, value: &Value) -> std::result::Result<String, String> {
+    match param {
+        "Icon" => crate::app_entry::encode(param, value).map(|v| match v.is_empty() {
+            true => NO_ICON.to_string(),
+            false => v,
+        }),
+        "Color" => {
+            let [r, g, b] = match value {
+                Value::Str(s) => color(s),
+                _ => None,
+            }
+            .ok_or_else(|| {
+                let names: Vec<_> = COLORS.iter().map(|(n, _)| format!("\"{n}\"")).collect();
+                format!(
+                    "takes one of {}, or red, green and blue as \"#FF8800\", not `{value}`",
+                    names.join(", ")
+                )
+            })?;
+            if (r, g, b) == (0, 0, 0) {
+                return Err("cannot be black: Loxone Config drops it. Write \"#010101\"".into());
+            }
+            Ok(format!("{r},{g},{b}"))
+        }
+        _ => match value {
+            Value::Number(n)
+                if n.parse::<f64>().is_ok_and(|v| (0.0..=1e6).contains(&v))
+                    && n.split_once('.').is_none_or(|(_, d)| d.len() <= 3) =>
+            {
+                Ok(n.parse::<f64>().expect("checked").to_string())
+            }
+            _ => Err(format!(
+                "takes the square meters as a number with up to 3 decimals, not `{value}`"
+            )),
+        },
+    }
+}
+
+/// The source form of a stored value, `None` where source has none (a
+/// symbol of the project as icon, a group the list does not have).
+pub(crate) fn decode(param: &str, stored: &str) -> Option<Value> {
+    let value = match param {
+        "Group" => {
+            let (word, _) = GROUPS.iter().find(|(_, n)| *n == stored)?;
+            return Some(Value::Str(word.to_string()));
+        }
+        "Icon" if stored == NO_ICON => Value::Str(crate::icons::NONE.to_string()),
+        "Icon" => Value::Str(crate::icons::name(stored)?.to_string()),
+        "Color" => {
+            let rgb = rgb(stored)?;
+            Value::Str(match COLORS.iter().find(|(_, c)| *c == rgb) {
+                Some((name, _)) => name.to_string(),
+                None => hex(rgb),
+            })
+        }
+        _ => Value::Number(stored.to_string()),
+    };
+    encode(param, &value).ok()?;
+    Some(value)
+}
+
+/// Whether [`decode`] reads the setting.
+pub(crate) fn decodes(block_type: &str, param: &str) -> bool {
+    takes(block_type, param).is_some() || (block_type, param) == ("Category", "Group")
+}
+
+/// `image` of a room or category in the app's catalogue, `None` for an icon
+/// whose file is not known.
+pub(crate) fn image(el: &Element) -> Option<String> {
+    crate::icons::file(el.attr("Icon")?)
+}
+
+/// `color` in the app's catalogue, and `colorShade`: the darker tone Loxone
+/// Config adds for its yellow only (structure-file-1700, *cats*).
+pub(crate) fn colors(el: &Element) -> Option<(String, Option<&'static str>)> {
+    let rgb = match el.attr("BkColor") {
+        Some(v) => rgb(v)?,
+        None => COLORS[0].1,
+    };
+    Some((hex(rgb), (rgb == [255, 230, 71]).then_some("#D6B900")))
+}
+
+/// `type` of a category in the app's catalogue. The catalogue of a real
+/// house has every group but irrigation.
+pub(crate) fn kind(el: &Element) -> Option<&'static str> {
+    Some(match el.attr("CatGroup").unwrap_or("0") {
+        "1" => "shading",
+        "2" => "lights",
+        "3" => "indoortemperature",
+        "4" => "multimedia",
+        "35" => return None,
+        n if GROUPS.iter().any(|(_, g)| *g == n) => "undefined",
+        _ => return None,
+    })
+}
+
+/// `#RRGGBB`, as the app's catalogue writes a color.
+fn hex([r, g, b]: [u8; 3]) -> String {
+    format!("#{r:02X}{g:02X}{b:02X}")
+}
+
+fn rgb(stored: &str) -> Option<[u8; 3]> {
+    let parts: Vec<u8> = stored
+        .split(',')
+        .map(|p| p.parse().ok())
+        .collect::<Option<_>>()?;
+    parts.try_into().ok()
+}
+
+fn color(text: &str) -> Option<[u8; 3]> {
+    if let Some((_, c)) = COLORS.iter().find(|(n, _)| *n == text) {
+        return Some(*c);
+    }
+    let digits = text.strip_prefix('#')?;
+    if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let part = |i: usize| u8::from_str_radix(&digits[i..i + 2], 16).ok();
+    Some([part(0)?, part(2)?, part(4)?])
+}
 
 /// How many companion objects a fresh object of this type gets: a room
 /// its permission group and its sort node, a category its group.
@@ -260,43 +447,24 @@ fn remove_gone(doc: &mut LoxoneDoc, base: &LoxoneDoc) -> Result<()> {
     Ok(())
 }
 
+/// The order a save writes a room's or category's settings in (oracle
+/// sessions 95 and 127).
+const ORDER: &[&str] = &[
+    "Icon", "First", "Rating", "UseFav", "CatGroup", "PGroup", "PType", "Sqm", "BkColor", "RGR",
+];
+
 /// A setting the source added to a room or category goes where Loxone
-/// Config writes it: `Rating=` and `UseFav=` after the icon, `PType=`
-/// before the colour, the area and the group (oracle session 95).
+/// Config writes it.
 fn order_settings(el: &mut Element) {
-    let mut place = |name: &str, after: &[&str], before: &[&str]| {
-        let Some(at) = el.attrs.iter().position(|a| a.name == name) else {
-            return;
+    for name in ORDER {
+        let Some(at) = el.attrs.iter().position(|a| a.name == *name) else {
+            continue;
         };
         let attr = el.attrs.remove(at);
-        let pos = el
-            .attrs
-            .iter()
-            .rposition(|a| after.contains(&a.name.as_str()))
-            .map(|i| i + 1)
-            .or_else(|| {
-                el.attrs
-                    .iter()
-                    .position(|a| before.contains(&a.name.as_str()))
-            })
-            .unwrap_or(el.attrs.len());
-        el.attrs.insert(pos, attr);
-    };
-    place(
-        "Rating",
-        &["Icon", "First"],
-        &["UseFav", "CatGroup", "PGroup", "PType"],
-    );
-    place(
-        "UseFav",
-        &["Icon", "First", "Rating"],
-        &["CatGroup", "PGroup", "PType"],
-    );
-    place(
-        "PType",
-        &["Icon", "First", "Rating", "UseFav", "CatGroup", "PGroup"],
-        &["BkColor", "Sqm", "RGR"],
-    );
+        let names: Vec<&str> = el.attrs.iter().map(|a| a.name.as_str()).collect();
+        let at = crate::settings::insert_position_in(ORDER, &names, name);
+        el.attrs.insert(at, attr);
+    }
 }
 
 /// The "Berechtigungsgruppen" folder.

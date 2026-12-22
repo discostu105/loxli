@@ -67,6 +67,7 @@ a generated **`outputSchema`**, a title, and annotations (`readOnlyHint`, `destr
 | `list_light_moods` | `name`, `room?` | mood IDs and names of a lighting controller (WebSocket) |
 | `list_scenes` | — | local `loxli` scenes with description and step count |
 | `system_status` | — | firmware, PLC state, heap |
+| `list_messages` | `all?` | the open system messages, newest first: severity, state, room, times, description, actions. `all` adds confirmed and past ones. Marks nothing as read |
 | `get_wiring` | `name`, `room?`, `trace?` (up, down, both), `depth?`, `all_params?`, `download?`, `live?` | The config logic around a control or block: inputs, outputs (hardware folded to device and room), non-default parameters, traced paths, and the app control it is. See below |
 | `list_users` | — | users with state and admin flag (`getuserlist2`) |
 | `get_user` | `name` | one user (`getuser`): state, validity, groups, NFC tags, number of access codes |
@@ -101,7 +102,7 @@ finding (check, lint, drift, diff, test, sync), not a tool error. None of them w
 
 ### 4.2 Action tools
 
-All action tools take `name`, optional `room`, and optional `dry_run`. They resolve the control,
+All action tools but `confirm_message` take `name`, optional `room`, and optional `dry_run`. They resolve the control,
 check its type, build an `actions::Action`, confirm it if needed (§5), and send its commands.
 
 | Tool | Actions | Confirmation |
@@ -114,6 +115,7 @@ check its type, build an `actions::Action`, confirm it if needed (§5), and send
 | `alarm` | `arm`, `arm-home`, `disarm`, `quit` (+ `no_motion`, `code`) | all but quit |
 | `door` | `lock`, `unlock`, `open` | all |
 | `run_scene` | scene name | — (user-authored); reports progress, stops on cancel |
+| `confirm_message` | `message` (ID, or part of the name or title) | always. Runs the message's "Confirm" or "OK" and reads the messages again; other actions stay on the CLI |
 | `send_command` | raw Loxone command | only listed with `--allow-raw`; confirmed on risky types |
 
 `blind` `up`/`down` go through `blind::full_travel`, shared with `loxli blind`: it reads `/all` first, stops a
@@ -179,8 +181,8 @@ confirm:
   - Pool Abdeckung [Pool]
 ```
 
-The user-management tools (`learn_nfc_tag`, `assign_nfc_tag`, `remove_nfc_tag`, `set_access_code`)
-are always confirmed; their confirmation is bound to the change's requests (for `set_access_code`, to
+The user-management tools (`learn_nfc_tag`, `assign_nfc_tag`, `remove_nfc_tag`, `set_access_code`) and
+`confirm_message` are always confirmed; their confirmation is bound to the change's requests (for `set_access_code`, to
 a SHA-256 of the code, not the code).
 
 `--allow-risky` skips all of these confirmations. Dry runs are never gated; they report
@@ -234,7 +236,7 @@ them and can correct itself:
 ```
 
 Codes match `loxli -o json` (`control_not_found`, `ambiguous_control`, `config_not_found`,
-`unauthorized`, `connection_error`, `tag_not_found`, `code_in_use`, `learn_timeout`, …) plus
+`unauthorized`, `connection_error`, `message_not_found`, `tag_not_found`, `code_in_use`, `learn_timeout`, …) plus
 `invalid_arguments`, `action_not_allowed`, `denied_by_profile`,
 `declined_by_user`, `confirmation_expired` and `confirmation_mismatch`. Arguments that do not match the
 input schema (wrong enum value, missing field) are tool errors too, not protocol errors: rmcp's

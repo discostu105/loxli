@@ -5,7 +5,12 @@ use super::*;
 
 /// Port assignments (always extern ports — validate rejects managed
 /// targets), and settings of physical inputs and outputs.
-pub(super) fn apply_sets(doc: &mut LoxoneDoc, lock: &mut Lockfile, cx: &Rebuild) -> Result<()> {
+pub(super) fn apply_sets(
+    doc: &mut LoxoneDoc,
+    lock: &mut Lockfile,
+    cx: &Rebuild,
+    prior: &PriorEdits,
+) -> Result<()> {
     let Rebuild {
         module,
         managed,
@@ -73,7 +78,25 @@ pub(super) fn apply_sets(doc: &mut LoxoneDoc, lock: &mut Lockfile, cx: &Rebuild)
                     s.target.slug, s.target.port, s.target.port
                 )));
             }
-            write_setting(doc, owner, name, Some(&value));
+            if crate::app_entry::is_setting(name) && !has_app_entry(doc, owner) {
+                return Err(Error::Compile(format!(
+                    "`{}.{name}`: the object ({owner}) has no app settings yet. Save the \
+                     project once in Loxone Config, which adds them.",
+                    s.target.slug
+                )));
+            }
+            if name == crate::statistics::SETTING {
+                // Loxone Config's edits of the other two, on what the last
+                // compile wrote, stay.
+                if let Some(now) = prior.defs_written.get(&crate::settings::key(owner, name))
+                    && let Some(c) = find_c_mut(&mut doc.xml.root, owner)
+                {
+                    crate::statistics::restore(c, Some(now));
+                }
+                write_statistics(doc, owner, &s.target.slug, &value)?;
+            } else {
+                write_setting(doc, owner, name, Some(&value));
+            }
             lock.set_originals
                 .entry(crate::settings::key(owner, name))
                 .or_insert(original);
@@ -105,6 +128,21 @@ pub(super) fn apply_sets(doc: &mut LoxoneDoc, lock: &mut Lockfile, cx: &Rebuild)
                         crate::settings::names(&e.block_type).join(", ")
                     ))
                 }
+                Some(e)
+                    if crate::app_entry::is_setting(&s.target.port)
+                        && !matches!(e.block_type.as_str(), "Place" | "Category") =>
+                {
+                    Error::Compile(format!(
+                        "`{}.{}`: loxl does not know the app settings of a {}. Set them in \
+                         Loxone Config.",
+                        s.target.slug, s.target.port, e.block_type
+                    ))
+                }
+                Some(e) if s.target.port == crate::statistics::SETTING => Error::Compile(format!(
+                    "`{}.{}`: loxl knows no statistics setting on a {}. If Loxone \
+                         Config shows one, set it there.",
+                    s.target.slug, s.target.port, e.block_type
+                )),
                 Some(e)
                     if crate::settings::is_setting(&s.target.port)
                         && crate::settings::setting(&e.block_type, &s.target.port).is_none() =>
@@ -211,6 +249,17 @@ fn system_writes(
             };
             vec![(sys.attr, Some(minutes.to_string()))]
         }
+        SystemKind::MultiFactor => {
+            let methods = module.resolve_value(&s.value)?;
+            let sum = crate::settings::encode_multi_factor(&methods).map_err(|word| {
+                Error::Compile(format!(
+                    "{}: `{word}` is not a method. Write `\"none\"` or a list of `email`, `app` \
+                     and `passkey`: `\"email, passkey\"`",
+                    at()
+                ))
+            })?;
+            vec![(sys.attr, Some(sum.to_string()))]
+        }
         SystemKind::Updates => {
             let word = module.resolve_value(&s.value)?;
             let modes = crate::settings::UPDATE_MODES;
@@ -288,6 +337,25 @@ pub(super) fn apply_claims(doc: &mut LoxoneDoc, lock: &mut Lockfile, cx: &Rebuil
     }
     for (uuid, (room, category)) in &managed_claims {
         write_binding(doc, uuid, room.as_deref(), category.as_deref());
+    }
+    // Its app settings, on the same element, and its statistics, which
+    // depend on what the element records.
+    for block in module.blocks() {
+        for (name, v) in block.params() {
+            if crate::statistics::applies(&block.block_type, name) {
+                let value = module.resolve_value_for(v, &block.block_type, &block.slug, name)?;
+                write_statistics(doc, &managed[&block.slug].uuid, &block.slug, &value)?;
+                continue;
+            }
+            if !crate::app_entry::applies(&block.block_type, name) {
+                continue;
+            }
+            let value = module.resolve_value_for(v, &block.block_type, &block.slug, name)?;
+            if let Some(c) = find_c_mut(&mut doc.xml.root, &managed[&block.slug].uuid) {
+                crate::app_entry::ensure(c);
+                crate::app_entry::write(c, name, Some(&value));
+            }
+        }
     }
     for a in module.attrs().filter(|a| !managed.contains_key(&a.slug)) {
         let uuid = extern_uuid

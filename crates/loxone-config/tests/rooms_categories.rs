@@ -370,6 +370,47 @@ fn a_removed_room_takes_its_group_and_node_along() {
     assert!(err.contains("still name it"), "{err}");
 }
 
+/// A claim taken back after the room the object came from was deleted: there
+/// is no room to go back to, so the object stays where the claim put it.
+#[test]
+fn a_claim_never_goes_back_to_a_deleted_room() {
+    let rooms = "alt = Place(\"Alt\")\nneu = Place(\"Neu\")\n";
+    let mut lock = Lockfile::default();
+    let step = |doc: &LoxoneDoc, src: &str, lock: &mut Lockfile| {
+        let o = CompileOptions {
+            allow_removals: true,
+            ..opts()
+        };
+        let out = compile(doc, &Module::parse(src).unwrap(), lock, &o).unwrap();
+        LoxoneDoc::parse(&out.xml.to_bytes()).unwrap()
+    };
+    let doc = step(&base(), rooms, &mut lock);
+    let id = |title: &str| {
+        doc.objects()
+            .into_iter()
+            .find(|o| o.block_type == "Place" && o.title.as_deref() == Some(title))
+            .unwrap()
+            .uuid
+    };
+    let (alt, neu) = (id("Alt"), id("Neu"));
+    // The switch, moved to the room in Loxone Config, then claimed.
+    let moved = text(&doc).replace(&format!("Pr=\"{ROOM}\""), &format!("Pr=\"{alt}\""));
+    let doc = LoxoneDoc::parse(moved.as_bytes()).unwrap();
+    let s = "extern s = VirtualIn(title: \"Schalter\")\n";
+    let doc = step(&doc, &format!("{rooms}{s}s.room = neu\n"), &mut lock);
+    let doc = step(
+        &doc,
+        &format!("neu = Place(\"Neu\")\n{s}s.room = neu\n"),
+        &mut lock,
+    );
+    assert!(!text(&doc).contains(&alt));
+    for _ in 0..2 {
+        let doc = step(&doc, "neu = Place(\"Neu\")\n", &mut lock);
+        assert!(!text(&doc).contains(&alt));
+        assert!(text(&doc).contains(&format!("Pr=\"{neu}\"")));
+    }
+}
+
 /// The app's catalogue lists rooms and categories under `rooms` and
 /// `cats`: a compile that adds, renames or removes one carries it over
 /// in the shape Loxone Config 17.3 writes.
@@ -452,5 +493,248 @@ fn diff_and_drift_see_a_rooms_app_settings() {
     assert_eq!(
         diff::semantic_fingerprint_v15(&a),
         diff::semantic_fingerprint_v15(&b)
+    );
+}
+
+const LOOKS: &str = "werkstatt = Place(\"Werkstatt\", Icon: \"sofa-1\", Color: \"yellow\", Area: 16.25, Rating: 3)\n\
+     bad = Place(\"Bad\", Icon: \"none\", Color: \"#0C2238\")\n\
+     garten = Category(\"Garten\", Icon: \"lightbulb-3\", Group: \"shading\", Color: \"cyan\")\n";
+
+/// Icon, color, area and group as a save of Loxone Config 17.3 writes them
+/// (oracle session 127).
+#[test]
+fn a_room_takes_an_icon_a_color_and_an_area() {
+    let mut lock = Lockfile::default();
+    let out = compile(&base(), &Module::parse(LOOKS).unwrap(), &mut lock, &opts()).unwrap();
+    let tail = |el: &Element| -> Vec<(String, String)> {
+        let own = el.attrs.iter().skip(5).filter(|a| a.name != "RGR");
+        own.map(|a| (a.name.clone(), a.value.to_string())).collect()
+    };
+    let pairs = |p: &[(&str, &str)]| -> Vec<(String, String)> {
+        p.iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    };
+    assert_eq!(
+        tail(object(&out, "Place", "Werkstatt")),
+        pairs(&[
+            ("Icon", "00000220-00ff-0000-0000000000000000"),
+            ("Rating", "3"),
+            ("PType", "2"),
+            ("Sqm", "16.25"),
+            ("BkColor", "255,230,71"),
+        ])
+    );
+    assert_eq!(
+        tail(object(&out, "Place", "Bad")),
+        pairs(&[
+            ("Icon", "00000000-0000-0000-0000000000000000"),
+            ("PType", "2"),
+            ("BkColor", "12,34,56"),
+        ])
+    );
+    assert_eq!(
+        tail(object(&out, "Category", "Garten")),
+        pairs(&[
+            ("Icon", "00000153-00ff-0000-0000000000000000"),
+            ("CatGroup", "1"),
+            ("PType", "2"),
+            ("BkColor", "115,224,255"),
+        ])
+    );
+    let again = compile(&out, &Module::parse(LOOKS).unwrap(), &mut lock, &opts()).unwrap();
+    assert_eq!(text(&again), text(&out));
+}
+
+/// What a save leaves out is no attribute, also where the config had one.
+#[test]
+fn a_rooms_look_goes_back_to_the_default() {
+    let mut lock = Lockfile::default();
+    let first = compile(&base(), &Module::parse(LOOKS).unwrap(), &mut lock, &opts()).unwrap();
+    let src = "werkstatt = Place(\"Werkstatt\", Icon: \"location-pin\", Color: \"green\", Area: 0)\n\
+               bad = Place(\"Bad\")\n\
+               garten = Category(\"Garten\", Group: \"none\")\n";
+    let out = compile(&first, &Module::parse(src).unwrap(), &mut lock, &opts()).unwrap();
+    let room = object(&out, "Place", "Werkstatt");
+    assert_eq!(
+        room.attr("Icon"),
+        Some("0000015c-00ff-0000-0000000000000000")
+    );
+    assert_eq!((room.attr("BkColor"), room.attr("Sqm")), (None, None));
+    let cat = object(&out, "Category", "Garten");
+    assert_eq!(cat.attr("CatGroup"), None);
+    // A setting the source does not name stays as it is.
+    assert_eq!(cat.attr("BkColor"), Some("115,224,255"));
+    assert_eq!(
+        object(&out, "Place", "Bad").attr("BkColor"),
+        Some("12,34,56")
+    );
+}
+
+#[test]
+fn a_wrong_look_says_what_it_takes() {
+    for (setting, says) in [
+        ("Icon: \"sofa-11\"", "did you mean `sofa-1`"),
+        ("Icon: 3", "takes the name of an icon in quotes"),
+        ("Color: \"mauve\"", "\"purple\""),
+        ("Color: \"255,0,0\"", "\"#FF8800\""),
+        ("Color: \"#000000\"", "Loxone Config drops it"),
+        ("Area: -3", "square meters"),
+        ("Area: 1.23456", "up to 3 decimals"),
+        ("Group: \"lighting\"", "Group"),
+    ] {
+        let src = format!("werkstatt = Place(\"Werkstatt\", {setting})\n");
+        let mut lock = Lockfile::default();
+        let err = Module::parse(&src)
+            .and_then(|m| compile(&base(), &m, &mut lock, &opts()))
+            .map(|_| ())
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains(says), "{setting}: {err}");
+    }
+    let src = "garten = Category(\"Garten\", Group: \"plants\")\n";
+    let mut lock = Lockfile::default();
+    let err = compile(&base(), &Module::parse(src).unwrap(), &mut lock, &opts())
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("\"irrigation\""), "{err}");
+}
+
+/// Adopting a room lifts what differs from a new one, and the compile of
+/// that source changes nothing.
+#[test]
+fn adopting_a_room_lifts_its_look() {
+    let mut lock = Lockfile::default();
+    let out = compile(&base(), &Module::parse(LOOKS).unwrap(), &mut lock, &opts()).unwrap();
+    for (ty, title, want, not) in [
+        (
+            "Place",
+            "Werkstatt",
+            vec!["Icon: \"sofa-1\"", "Color: \"yellow\"", "Area: 16.25"],
+            "Group",
+        ),
+        (
+            "Place",
+            "Bad",
+            vec!["Icon: \"none\"", "Color: \"#0C2238\""],
+            "Area",
+        ),
+        (
+            "Category",
+            "Garten",
+            vec![
+                "Icon: \"lightbulb-3\"",
+                "Group: \"shading\"",
+                "Color: \"cyan\"",
+            ],
+            "Area",
+        ),
+        ("Place", "Küche", vec!["PType: 2"], "Icon"),
+    ] {
+        let uuid = object(&out, ty, title).attr("U").unwrap().to_string();
+        let mut lock = Lockfile::default();
+        let mut module = Module::parse("").unwrap();
+        let adopted = adopt_one(&out, &uuid, "eins", &module, &mut lock).unwrap();
+        module.items.extend(adopted.items);
+        let src = module.to_text();
+        for w in want {
+            assert!(src.contains(w), "{w} missing in {src}");
+        }
+        assert!(!src.contains(not), "{not} in {src}");
+        let again = compile(&out, &Module::parse(&src).unwrap(), &mut lock, &opts()).unwrap();
+        assert_eq!(text(&again), text(&out));
+    }
+}
+
+#[test]
+fn the_catalogue_follows_a_rooms_look() {
+    let catalogue = format!(
+        "{{\"lastModified\":\"2026-01-01 00:00:00\",\"msInfo\":{{}},\"controls\":{{}},\
+         \"rooms\":{{\"{ROOM}\":{{\"uuid\":\"{ROOM}\",\"name\":\"Küche\",\"image\":\"IconsFilled/location-pin.svg\",\"defaultRating\":0,\"isFavorite\":false,\"type\":2,\"color\":\"#8DFF70\"}}}},\
+         \"cats\":{{\"{CAT}\":{{\"uuid\":\"{CAT}\",\"name\":\"Beleuchtung\",\"image\":\"IconsFilled/lightbulb-3.svg\",\"defaultRating\":1,\"isFavorite\":true,\"type\":\"lights\",\"color\":\"#8DFF70\"}}}}}}"
+    );
+    // New ones.
+    let mut lock = Lockfile::default();
+    let out = compile(&base(), &Module::parse(LOOKS).unwrap(), &mut lock, &opts()).unwrap();
+    let up = update(&catalogue, &base(), &out, "2026-01-02 00:00:00").unwrap();
+    let v: serde_json::Value = serde_json::from_str(&up.text).unwrap();
+    let uuid = |ty: &str, title: &str| object(&out, ty, title).attr("U").unwrap().to_string();
+    let (room, cat) = (uuid("Place", "Werkstatt"), uuid("Category", "Garten"));
+    assert_eq!(
+        v["rooms"][&room],
+        serde_json::json!({"uuid": room, "name": "Werkstatt", "image": "IconsFilled/sofa-1.svg",
+            "defaultRating": 3, "isFavorite": false, "type": 2, "color": "#FFE647", "colorShade": "#D6B900"})
+    );
+    assert_eq!(
+        v["cats"][&cat],
+        serde_json::json!({"uuid": cat, "name": "Garten", "image": "IconsFilled/lightbulb-3.svg",
+            "defaultRating": 0, "isFavorite": false, "type": "shading", "color": "#73E0FF"})
+    );
+    // A room without an icon: what the catalogue calls it is not known.
+    let left: Vec<&str> = up.left.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(left, ["Bad"]);
+
+    // Changed ones: the shade comes and goes with the yellow.
+    let change = |text: &str, live: &LoxoneDoc, from: &str, to: &str| {
+        let now = String::from_utf8(live.xml.to_bytes()).unwrap();
+        assert!(now.contains(from), "{from}");
+        let now = LoxoneDoc::parse(now.replacen(from, to, 1).as_bytes()).unwrap();
+        let up = update(text, live, &now, "2026-01-03 00:00:00").unwrap();
+        assert!(up.left.is_empty(), "{:?}", up.left);
+        (up.text, now)
+    };
+    let (t, live) = change(
+        &catalogue,
+        &base(),
+        "CatGroup=\"2\" PType=\"2\"",
+        "CatGroup=\"8\" PType=\"2\" BkColor=\"255,230,71\"",
+    );
+    let v: serde_json::Value = serde_json::from_str(&t).unwrap();
+    assert_eq!(v["cats"][CAT]["type"], "undefined");
+    assert_eq!(v["cats"][CAT]["color"], "#FFE647");
+    assert_eq!(v["cats"][CAT]["colorShade"], "#D6B900");
+    let (t, _) = change(&t, &live, " BkColor=\"255,230,71\"", "");
+    let v: serde_json::Value = serde_json::from_str(&t).unwrap();
+    assert_eq!(v["cats"][CAT]["color"], "#8DFF70");
+    assert!(v["cats"][CAT].get("colorShade").is_none(), "{t}");
+}
+
+#[test]
+fn diff_and_drift_see_a_rooms_look() {
+    use loxone_config::diff;
+    let a = base();
+    let b = base_text()
+        .replace(
+            "Icon=\"0000015c-00ff-0000-0000000000000000\" PType=\"2\"",
+            "Icon=\"00000220-00ff-0000-0000000000000000\" PType=\"2\" BkColor=\"255,0,84\" Sqm=\"18\"",
+        )
+        .replace("CatGroup=\"2\"", "CatGroup=\"1\"");
+    let b = LoxoneDoc::parse(b.as_bytes()).unwrap();
+    let d = diff::diff(&a, &b);
+    let shown = |v: &Option<String>| v.clone().unwrap_or_default();
+    let mut changes: Vec<(String, String, String)> = d
+        .param_changes
+        .iter()
+        .map(|c| (c.port_key.clone(), shown(&c.from), shown(&c.to)))
+        .collect();
+    changes.sort();
+    let want = [
+        ("Area", "", "18"),
+        ("Color", "", "red"),
+        ("Group", "lighting", "shading"),
+        ("Icon", "location-pin", "sofa-1"),
+    ];
+    assert_eq!(
+        changes,
+        want.map(|(k, o, n)| (k.to_string(), o.to_string(), n.to_string())),
+        "{d:#?}"
+    );
+    assert_ne!(
+        diff::semantic_fingerprint(&a),
+        diff::semantic_fingerprint(&b)
+    );
+    assert_eq!(
+        diff::semantic_fingerprint_v20(&a),
+        diff::semantic_fingerprint_v20(&b)
     );
 }

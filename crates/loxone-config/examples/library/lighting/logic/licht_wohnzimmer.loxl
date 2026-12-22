@@ -9,6 +9,7 @@ extern deckenlicht = Actor(iname: "Q1", In: licht_wohnzimmer.AQ1) # periphery
 extern led_streifen = TreeAactor(title: "LED-Streifen", In: licht_wohnzimmer.AQ2) # periphery
 
 licht_wohnzimmer = LightController2(
+	Rating: 0,
 	Circuit1: "switch",
 	NextMood: taste_rechts_unten,
 	PrevMood: taste_links_unten,

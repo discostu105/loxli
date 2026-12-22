@@ -68,6 +68,14 @@ pub enum LintKind {
     /// A `<-` or `=` whose sink is a block the module declares: the
     /// binding belongs in the block's argument list.
     RemoteBinding,
+    /// A constant on an input where the Miniserver ignores it: the input
+    /// needs a wire (measured, #493 and #496).
+    IgnoredConstant,
+    /// An HTTP or Modbus input the Miniserver never asks for its value: it is
+    /// wired, but nothing in the config makes the Miniserver read it.
+    NotPolled,
+    /// An analog input that checks a range of nothing, so it always reads 0.
+    EmptyRange,
 }
 
 impl LintKind {
@@ -90,11 +98,14 @@ impl LintKind {
             LintKind::ImplicitZero => "implicit-zero",
             LintKind::StaleLifecycle => "stale-lifecycle",
             LintKind::RemoteBinding => "remote-binding",
+            LintKind::IgnoredConstant => "ignored-constant",
+            LintKind::NotPolled => "not-polled",
+            LintKind::EmptyRange => "empty-range",
         }
     }
 
     /// Every kind.
-    pub const ALL: [LintKind; 17] = [
+    pub const ALL: [LintKind; 20] = [
         LintKind::UnusedExtern,
         LintKind::UnusedLet,
         LintKind::UnusedTemplate,
@@ -112,6 +123,9 @@ impl LintKind {
         LintKind::ImplicitZero,
         LintKind::StaleLifecycle,
         LintKind::RemoteBinding,
+        LintKind::IgnoredConstant,
+        LintKind::NotPolled,
+        LintKind::EmptyRange,
     ];
 
     /// The kind with this label (`dead-outputs`).
@@ -791,6 +805,16 @@ pub fn lint_source(module: &Module) -> Result<Vec<LintFinding>> {
         }
     }
     for (slug, block_type, port, value) in values {
+        if let Some(instead) = ignored_constant(&flat, slug, block_type, port, value) {
+            findings.push(LintFinding {
+                kind: LintKind::IgnoredConstant,
+                slug: slug.to_string(),
+                detail: format!(
+                    "the Miniserver ignores a value set on `{}`. {instead}",
+                    crate::port_names::name_of(block_type, port)
+                ),
+            });
+        }
         let Some(meta) = port_meta(block_type, port) else {
             continue;
         };
@@ -820,6 +844,37 @@ pub fn lint_source(module: &Module) -> Result<Vec<LintFinding>> {
     }
     findings.extend(lint_default_page(module, &flat));
     Ok(findings)
+}
+
+/// What to write instead of a constant the Miniserver ignores, for the
+/// inputs measured on a Miniserver (docs/loxone-format.md, *Constants on
+/// inputs*). A value the input has anyway (0, off, no text) is no finding.
+fn ignored_constant(
+    flat: &Module,
+    slug: &str,
+    block_type: &str,
+    port: &str,
+    value: &Value,
+) -> Option<&'static str> {
+    let text = match (block_type, crate::port_names::key_or_raw(block_type, port)) {
+        ("Code16", "TI1" | "TI2" | "TI3") | ("Memory", "Input") => true,
+        ("MeterDig", "A") => false,
+        _ => return None,
+    };
+    if text {
+        let value = match value {
+            Value::Ref(name) => &flat.lets().find(|l| l.name == *name)?.value,
+            v => v,
+        };
+        // A number on a flag's input is another matter.
+        let is_text = matches!(value, Value::Str(_) | Value::File { .. })
+            && value.literal().is_some_and(|t| !t.is_empty());
+        return is_text.then_some(
+            "Wire a `VirtualTextIn` with the text as its `Def:`, which sets its first value",
+        );
+    }
+    let v = flat.resolve_value_for(value, block_type, slug, port).ok()?;
+    (!crate::connectors::is_zero(&v)).then_some("Wire a `Constant` with `Value: on`")
 }
 
 /// A `<-`, an expression wire or a port `=` whose sink is a block the
@@ -996,7 +1051,7 @@ pub fn lint_dead_outputs(
     let mut efm_reads: BTreeSet<String> = BTreeSet::new();
     for (i, obj) in objects.iter().enumerate() {
         let el = compiled.element_at(&obj.path).expect("path from objects()");
-        messages[i] = el.child_elements().any(|c| c.name == "LoggerMailer");
+        messages[i] = crate::connectors::message_of(el).is_some();
         plumbing[i] = matches!(
             obj.block_type.as_str(),
             "InputRef" | "OutputRef" | "OutputRefLM"
@@ -1462,6 +1517,8 @@ fn needs_project(kind: LintKind) -> bool {
             | LintKind::UnnamedCircuit
             | LintKind::ImplicitZero
             | LintKind::StaleLifecycle
+            | LintKind::NotPolled
+            | LintKind::EmptyRange
     )
 }
 
@@ -1611,6 +1668,138 @@ pub fn lint_circuits(
         }
     }
     Ok(findings)
+}
+
+/// The HTTP and Modbus inputs of `doc` that a wire draws from and that the
+/// Miniserver still never reads, by UUID, in document order.
+///
+/// Measured on a Miniserver (17.3.12.11): it asks a Modbus sensor for its
+/// value only when an `InputRef` stands for it (`Ref=`), it has its own app
+/// entry (`<IoData Visu="true">`) or it records a statistic. A wire straight
+/// from the sensor is not enough. One command of a virtual HTTP input that
+/// meets this has the whole device read, with all its commands. Loxone Config
+/// always draws an `InputRef`, so only a wire from source can miss it.
+pub fn unpolled_inputs(doc: &LoxoneDoc) -> Vec<String> {
+    let objects = doc.objects();
+    let mut owner: BTreeMap<String, usize> = BTreeMap::new();
+    let mut referenced: BTreeSet<&str> = BTreeSet::new();
+    let elements: Vec<&Element> = objects
+        .iter()
+        .map(|o| doc.element_at(&o.path).expect("path from objects()"))
+        .collect();
+    for (i, el) in elements.iter().enumerate() {
+        for port in ports(el) {
+            owner.insert(port.uuid.clone(), i);
+        }
+        if objects[i].block_type == "InputRef"
+            && let Some(target) = el.attr("Ref")
+        {
+            referenced.insert(target);
+        }
+    }
+    let wired: BTreeSet<usize> = doc
+        .wires()
+        .iter()
+        .filter_map(|w| owner.get(&w.from_port).copied())
+        .collect();
+    let read = |i: usize| {
+        referenced.contains(objects[i].uuid.as_str())
+            || elements[i]
+                .attr("StatsType")
+                .is_some_and(|v| !v.is_empty() && v != "0")
+            || elements[i]
+                .child_elements()
+                .any(|c| c.name == "IoData" && c.attr("Visu") == Some("true"))
+    };
+    let is_http = |i: usize| objects[i].block_type == "VirtualHttpInCmd";
+    // The path of an HTTP command's device: its own without the last step.
+    let device = |i: usize| objects[i].path.split_last().map(|(_, up)| up.to_vec());
+    let read_devices: BTreeSet<_> = (0..objects.len())
+        .filter(|&i| is_http(i) && read(i))
+        .map(device)
+        .collect();
+    wired
+        .into_iter()
+        .filter(|&i| {
+            matches!(
+                objects[i].block_type.as_str(),
+                "VirtualHttpInCmd" | "ModbusASensor" | "ModbusSensor"
+            ) && !read(i)
+                && !(is_http(i) && read_devices.contains(&device(i)))
+        })
+        .map(|i| objects[i].uuid.clone())
+        .collect()
+}
+
+/// The names in the lock of the blocks and externs with one of `uuids`, or the
+/// UUID of an object the source does not know.
+pub fn slugs_of(lock: &Lockfile, uuids: &[String]) -> Vec<String> {
+    uuids
+        .iter()
+        .map(|uuid| {
+            let managed = lock.objects.iter().find(|(_, o)| &o.uuid == uuid);
+            let external = lock.externals.iter().find(|(_, x)| &x.uuid == uuid);
+            managed
+                .map(|(slug, _)| slug)
+                .or(external.map(|(slug, _)| slug))
+                .unwrap_or(uuid)
+                .clone()
+        })
+        .collect()
+}
+
+/// Inputs that read 0 whatever the device sends: an HTTP or Modbus input the
+/// Miniserver never asks ([`unpolled_inputs`]), and an analog input whose
+/// range check has the same number at both ends.
+pub fn lint_inputs(lock: &Lockfile, compiled: &LoxoneDoc) -> Vec<LintFinding> {
+    let known: BTreeSet<&str> = (lock.objects.values().map(|o| o.uuid.as_str()))
+        .chain(lock.externals.values().map(|x| x.uuid.as_str()))
+        .collect();
+    let mut unpolled = unpolled_inputs(compiled);
+    unpolled.retain(|u| known.contains(u.as_str()));
+    let mut findings: Vec<LintFinding> = slugs_of(lock, &unpolled)
+        .into_iter()
+        .map(|slug| LintFinding {
+            detail: format!(
+                "the Miniserver never reads it, so it stays 0: a wire alone does not make it ask \
+                 the device. Draw it on the page (`{slug}_ref = InputRef(mirrors: {slug}, …)`), \
+                 or set `Visu: on` or `Statistics:`"
+            ),
+            kind: LintKind::NotPolled,
+            slug,
+        })
+        .collect();
+    let number = |el: &Element, attr: &str| match el.attr(attr) {
+        Some(v) => v.parse::<f64>().ok(),
+        None => Some(0.0),
+    };
+    let managed: BTreeSet<&str> = lock.objects.values().map(|o| o.uuid.as_str()).collect();
+    let mut empty: Vec<(String, f64)> = Vec::new();
+    for o in compiled.objects() {
+        if !managed.contains(o.uuid.as_str()) {
+            continue;
+        }
+        let el = compiled.element_at(&o.path).expect("path from objects()");
+        if el.attr("Type") == Some("VirtualIn")
+            && el.attr("Analog") == Some("true")
+            && el.attr("EnVal") == Some("true")
+            && let (Some(min), Some(max)) = (number(el, "MinVal"), number(el, "MaxVal"))
+            && min == max
+        {
+            empty.push((o.uuid.clone(), max));
+        }
+    }
+    for (uuid, end) in empty {
+        findings.push(LintFinding {
+            kind: LintKind::EmptyRange,
+            slug: slugs_of(lock, &[uuid]).remove(0),
+            detail: format!(
+                "its range goes from {end} to {end}, so every other value is out of range. Set \
+                 `MinVal:` and `MaxVal:`"
+            ),
+        });
+    }
+    findings
 }
 
 /// The last step of a lint run over `module`: drops the findings a

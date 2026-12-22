@@ -1,5 +1,7 @@
 page "_LoxCall"
 
+defaults Memory(Visu: on)
+
 extern callstateoutput_2 = InputRef( # mirrors Memory "_CallStateOutput"
 	uuid: "1713f389-0398-feb1-ffff4268f6c1aee9",
 )
@@ -26,4 +28,4 @@ callonimpuls = Memory(In: call_2.Qon)
 calloffimpuls = Memory(In: call_2.Qoff)
 callactive = Memory(In: call_2)
 call = Or(In1: start, In2: ringing)
-call_2 = PushButton("CALL", On: call)
+call_2 = PushButton("CALL", Visu: off, On: call)

@@ -1,0 +1,3 @@
+- **`loxli logic`** sets from source whether the app shows a block, an input or an output, its stars and the favourite: `Visu: off`, `Rating: 5`, `UseFav: on`. `loxl diff` shows a change, and `loxli config push` updates the app
+- **`loxli logic`** records statistics from source on blocks, virtual inputs and outputs, meters and all hardware inputs and outputs that Loxone Config records: `Statistics: on`, or an interval such as `5min` for an analog value
+- **`loxli logic`** sets the icon the app shows for an object: `Icon: "lightbulb-3"`. `loxli logic icons` lists the names

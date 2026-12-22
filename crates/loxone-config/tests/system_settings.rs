@@ -278,3 +278,56 @@ fn adopting_twice_has_nothing_left() {
     let err = adopt_one(&base(), DOC, "projekt", &module, &mut lock).unwrap_err();
     assert!(err.to_string().contains("--as haus"), "{err}");
 }
+
+#[test]
+fn the_multi_factor_methods_are_a_list() {
+    // Loxone Config 17.3.12.11 (oracle sessions 97 and 131).
+    let with = |value: &str| {
+        let text = String::from_utf8(base().to_bytes())
+            .unwrap()
+            .replace("Geo=\"3\"", &format!("MfaM=\"{value}\" Geo=\"3\""));
+        LoxoneDoc::parse(text.as_bytes()).unwrap()
+    };
+    let set = |value: &str| {
+        let module =
+            Module::parse(&format!("{EXTERNS}haus.MultiFactorMethods = {value}\n")).unwrap();
+        compile(&with("14"), &module, &mut Lockfile::default(), &opts())
+    };
+    for (source, stored) in [
+        ("\"none\"", "0"),
+        ("\"email\"", "2"),
+        ("\"passkey, email\"", "10"),
+        ("\"email, app, passkey\"", "14"),
+    ] {
+        let out = set(source).unwrap();
+        assert_eq!(element(&out, DOC).attr("MfaM"), Some(stored), "{source}");
+    }
+    for wrong in ["\"email, sms\"", "\"\"", "\"none, app\"", "on"] {
+        let err = set(wrong).unwrap_err().to_string();
+        assert!(err.contains("is not a method"), "{wrong}: {err}");
+    }
+
+    let adopted = |doc: &LoxoneDoc| {
+        let mut lock = Lockfile::default();
+        let items = adopt_one(doc, DOC, "haus", &Module::default(), &mut lock)
+            .unwrap()
+            .items;
+        Module { items }.to_text()
+    };
+    assert!(adopted(&with("10")).contains("haus.MultiFactorMethods = \"email, passkey\""));
+    assert!(adopted(&with("0")).contains("haus.MultiFactorMethods = \"none\""));
+    // A method nobody knows yet, or none in the file: left alone.
+    assert!(!adopted(&with("30")).contains("MultiFactorMethods"));
+    assert!(!adopted(&base()).contains("MultiFactorMethods"));
+
+    // The drift check sees it, an older lock does not.
+    use loxone_config::diff::{semantic_fingerprint, semantic_fingerprint_v13};
+    assert_ne!(
+        semantic_fingerprint(&with("14")),
+        semantic_fingerprint(&with("0"))
+    );
+    assert_eq!(
+        semantic_fingerprint_v13(&with("14")),
+        semantic_fingerprint_v13(&with("0"))
+    );
+}

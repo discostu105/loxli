@@ -98,6 +98,17 @@ fn templates_list_and_print_the_library() {
 }
 
 #[test]
+fn icons_lists_the_names() {
+    let (ok, out) = loxl(&["icons", "bulb"]);
+    assert!(ok);
+    assert!(out.lines().any(|l| l == "lightbulb-3"), "{out}");
+    let (ok, all) = loxl(&["icons"]);
+    assert!(ok && all.lines().count() > 600);
+    let (ok, _) = loxl(&["icons", "no such icon"]);
+    assert!(!ok);
+}
+
+#[test]
 fn types_describe_a_project_template() {
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("types-template");
     let _ = std::fs::remove_dir_all(&dir);

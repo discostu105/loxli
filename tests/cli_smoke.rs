@@ -109,6 +109,13 @@ subcmd_help!(help_files, "files");
 subcmd_help!(help_files_ls, "files", "ls");
 subcmd_help!(help_files_get, "files", "get");
 
+// Backup subcommands
+subcmd_help!(help_backup, "backup");
+subcmd_help!(help_backup_create, "backup", "create");
+subcmd_help!(help_backup_verify, "backup", "verify");
+subcmd_help!(help_backup_ls, "backup", "ls");
+subcmd_help!(help_backup_extract, "backup", "extract");
+
 // Otel subcommands
 subcmd_help!(help_otel, "otel");
 subcmd_help!(help_otel_serve, "otel", "serve");

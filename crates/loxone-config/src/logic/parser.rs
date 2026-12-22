@@ -2745,12 +2745,23 @@ fn parse_wire(
 }
 
 /// `central.members = (a, b, …)`: a central block's members, in order.
-/// A member is a slug or `inst.block`; `()` is no members.
+/// A member is a slug or `inst.block`; `()` is no members. The list may span
+/// lines and end with a comma.
 fn parse_members(ts: &str, rest: &[Tok], comment: Option<String>, lineno: usize) -> Result<Item> {
     let err = |msg: String| Error::Parse { line: lineno, msg };
-    let usage = || err(format!("expected `{ts}.members = (<slug>, <slug>, …)`"));
+    let usage = || {
+        err(format!(
+            "expected `{ts}.members = (<slug>, <slug>, …)`. A block of a template instance is \
+             `<instance>.<block>`"
+        ))
+    };
     let [Tok::LParen, inner @ .., Tok::RParen] = rest else {
         return Err(usage());
+    };
+    // The comma after the last member, as in an argument list.
+    let inner = match inner {
+        [list @ .., Tok::Comma] if !list.is_empty() => list,
+        _ => inner,
     };
     let mut members: Vec<String> = Vec::new();
     if !inner.is_empty() {
@@ -2975,7 +2986,7 @@ fn parse_call_args(call: &mut BlockDecl, toks: &[Tok], lineno: usize) -> Result<
                     };
                     if let BindingKind::Param(Value::Str(text)) = &kind
                         && (text == "true" || text == "false")
-                        && crate::connectors::bool_params(&call.block_type).contains(&port.as_str())
+                        && crate::connectors::is_switch(&call.block_type, port)
                     {
                         return Err(err(bool_hint(port, text)));
                     }
