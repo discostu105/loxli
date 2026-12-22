@@ -17,6 +17,7 @@
 
 use crate::doc::{LoxoneDoc, ports};
 use crate::uuid::LoxUuid;
+use crate::xml::Element;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -616,6 +617,194 @@ const A_MEMORY: &[PortSpec] = &[
     p("AQ", Output),
 ];
 
+// The remaining simple logic blocks. Shapes are Loxone Config 17.3 saves of
+// blocks placed without connectors (oracle session 101). Directions by corpus
+// wires, else agreement of the legacy dbs without a corpus contradiction,
+// else the inert-flag rule; the canvas shows every one of them on the side
+// its direction gives (docs/connector-db.md).
+const ARITH4: &[PortSpec] = &[
+    p("Input1", Input),
+    p("Input2", Input),
+    p("Input3", Input),
+    p("Input4", Input),
+    p("AQ", Output),
+];
+const MINMAX: &[PortSpec] = &[
+    p("Reset", Input),
+    p("Input1", Input),
+    p("Input2", Input),
+    p("Input3", Input),
+    p("Input4", Input),
+    p("AQmin", Output),
+    p("AQmax", Output),
+];
+const TIME_MINMAX: &[PortSpec] = &[
+    p("Input", Input),
+    p("Reset", Input),
+    p("Remanence", Input),
+    p("AQmin", Output),
+    p("AQmax", Output),
+];
+const ON_OFF_DELAY: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("Reset", Input),
+    p("Remanence", Input),
+    p("TimeOn", Param),
+    p("TimeOff", Param),
+    p("Q", Output),
+];
+const ANALOG_SCALER: &[PortSpec] = &[
+    p("Input", Input),
+    p("Src1", Param),
+    p("Dst1", Param),
+    p("Src2", Param),
+    p("Dst2", Param),
+    p("AQ", Output),
+];
+const ANALOG_STEPPER: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("Reset", Input),
+    p("Dir", Param),
+    p("Step", Param),
+    p("Max", Param),
+    p("Remanence", Input),
+    p("AQ", Output),
+];
+const LONG_CLICK: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("Reset", Input),
+    p("Max", Input),
+    p("Remanence", Input),
+    p("Time", Input),
+    p("V1", Param),
+    p("V2", Param),
+    p("V3", Param),
+    p("V4", Param),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("AQ", Output),
+];
+const MULTI_CLICK: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("Reset", Input),
+    p("Remanence", Input),
+    p("Max", Param),
+    p("Time", Input),
+    p("V1", Param),
+    p("V2", Param),
+    p("V3", Param),
+    p("V4", Param),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("AQ", Output),
+];
+const HEATCURVE: &[PortSpec] = &[
+    p("Input", Input),
+    p("Outer", Input),
+    p("InputDisable", Input),
+    p("Min", Param),
+    p("Max", Param),
+    p("Transconductance", Param),
+    p("Translate", Param),
+    p("AQ", Output),
+    p("Qe", Output),
+];
+const RADIO: &[PortSpec] = &[
+    p("InputTrigger 1", Input),
+    p("InputTrigger 2", Input),
+    p("InputTrigger 3", Input),
+    p("InputTrigger 4", Input),
+    p("InputTrigger 5", Input),
+    p("InputTrigger 6", Input),
+    p("InputTrigger 7", Input),
+    p("InputTrigger 8", Input),
+    p("InputTriggerP", Input),
+    p("InputTriggerM", Input),
+    p("InputSel", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("Remanence", Input),
+    p("Max", Param),
+    p("Mode", Param),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("Q5", Output),
+    p("Q6", Output),
+    p("Q7", Output),
+    p("Q8", Output),
+    p("AQ", Output),
+    p("OutputAPI", Input),
+];
+const RADIO2: &[PortSpec] = &[
+    p("InputTrigger 1", Input),
+    p("InputTrigger 2", Input),
+    p("InputTrigger 3", Input),
+    p("InputTrigger 4", Input),
+    p("InputTrigger 5", Input),
+    p("InputTrigger 6", Input),
+    p("InputTrigger 7", Input),
+    p("InputTrigger 8", Input),
+    p("InputTrigger 9", Input),
+    p("InputTrigger 10", Input),
+    p("InputTrigger 11", Input),
+    p("InputTrigger 12", Input),
+    p("InputTrigger 13", Input),
+    p("InputTrigger 14", Input),
+    p("InputTrigger 15", Input),
+    p("InputTrigger 16", Input),
+    p("InputTriggerP", Input),
+    p("InputTriggerM", Input),
+    p("InputSel", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("Remanence", Input),
+    p("Max", Param),
+    p("Mode", Param),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("Q5", Output),
+    p("Q6", Output),
+    p("Q7", Output),
+    p("Q8", Output),
+    p("Q9", Output),
+    p("Q10", Output),
+    p("Q11", Output),
+    p("Q12", Output),
+    p("Q13", Output),
+    p("Q14", Output),
+    p("Q15", Output),
+    p("Q16", Output),
+    p("AQ", Output),
+    p("OutputAPI", Input),
+];
+const PUSH_DIMMER: &[PortSpec] = &[
+    p("InputTrigger 1", Input),
+    p("InputTriggerP", Input),
+    p("InputTriggerM", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("Pos", Input),
+    p("Min", Param),
+    p("Max", Param),
+    p("Remanence", Input),
+    p("Switchtime", Param),
+    p("Step", Param),
+    p("Steptime", Param),
+    p("Wrap", Param),
+    p("NoLast", Param),
+    p("AQ", Output),
+    p("Q", Output),
+    p("OutputAPI", Input),
+];
+
 // The house-control batch: eight logic types a large real config used
 // but Lox Logic could only reference. Connector set and order are
 // the Config 17.2 (V178) descriptor as the house's GUI-saved instances
@@ -1015,6 +1204,268 @@ const METER_ABS_ST: &[PortSpec] = &[
     p("OutputAPI", Api),
 ];
 
+// Everyday home blocks. Shapes are Loxone Config 17.3 saves of blocks placed
+// without connectors (oracle session 101). Directions by corpus wires, else
+// agreement of the legacy dbs without a corpus contradiction, else the
+// inert-flag rule; the canvas shows every one of them on the side this table
+// gives (docs/connector-db.md, "The home batch").
+const ALARM_CLOCK: &[PortSpec] = &[
+    p("Acknowledge", Input),
+    p("Snooze", Input),
+    p("Deactivate", Input),
+    p("TgMe", Input),
+    p("TMe", Input),
+    p("VIN1", Input),
+    p("RtD", Input),
+    p("Reset", Input),
+    p("Remanence", Input),
+    p("AlarmTime", Param),
+    p("PrepTime", Param),
+    p("SnoozeTime", Param),
+    p("BrightInact", Param),
+    p("BrightAct", Param),
+    p("ParWakeAlarmSound", Param),
+    p("ParWakeAlarmVolume", Param),
+    p("ParWakeAlarmSloping", Param),
+    p("QTa", Output),
+    p("QTe", Output),
+    p("Qa", Output),
+    p("Qat", Output),
+    p("QTp", Output),
+    p("QMe", Output),
+    p("AQs", Output),
+    p("QTna", Output),
+    p("OutputAPI", Api),
+];
+const DOOR: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("Open", Input),
+    p("Close", Input),
+    p("T5", Input),
+    p("IsOpen", Input),
+    p("IsClosed", Input),
+    p("InputStop", Input),
+    p("InputPo", Input),
+    p("EndOpen", Input),
+    p("EndClose", Input),
+    p("InputDisable", Input),
+    p("Type", Param),
+    p("PulseOpen", Param),
+    p("PulseClose", Param),
+    p("PoPos", Param),
+    p("Remanence", Input),
+    p("PulseHigh", Param),
+    p("PulseLow", Param),
+    p("TimeBlock", Param),
+    p("TimeHigh", Param),
+    p("TimeLow", Param),
+    p("OutputTrigger", Output),
+    p("OutputOpen", Output),
+    p("OutputClose", Output),
+    p("OutputActive", Output),
+    p("OutputPos", Output),
+    p("Light", Output),
+    p("OutputAPI", Input),
+];
+const WINDOWS_MONITOR: &[PortSpec] = &[
+    p("Wh", Input),
+    p("W", Input),
+    p("Wt", Input),
+    p("Wl", Input),
+    p("HI1", Input),
+    p("HI2", Input),
+    p("HI3", Input),
+    p("Remanence", Input),
+    p("AQo", Output),
+    p("AQt", Output),
+    p("AQc", Output),
+    p("AQof", Output),
+    p("AQl", Output),
+    p("AQu", Output),
+    p("TQ", Output),
+    p("TQo", Output),
+    p("OutputAPI", Input),
+];
+const JOIN_WINDOW_SENSOR: &[PortSpec] = &[
+    p("W", Input),
+    p("Wt", Input),
+    p("Wl", Input),
+    p("AQ", Output),
+    p("Q", Output),
+];
+const PRESENCE_DETECTOR: &[PortSpec] = &[
+    p("InputActivate", Input),
+    p("InputExtend", Input),
+    p("InputTrigger", Input),
+    p("InputReset", Input),
+    p("DeviceActivate", Input),
+    p("DeviceExtend", Input),
+    p("DeviceTrigger", Input),
+    p("ControlInput", Input),
+    p("ParamTOn", Param),
+    p("ParamTWarn", Param),
+    p("OutputPresence", Output),
+    p("OutputActive", Output),
+    p("OutputOn", Output),
+    p("OutputOff", Output),
+    p("OutputOnTime", Output),
+    p("OutputWarn", Output),
+    p("OutputDevOnTime", Output),
+    p("OutputDevActiveTime", Output),
+    p("OutputAPI", Input),
+];
+const AC_CONTROL: &[PortSpec] = &[
+    p("toggle", Input),
+    p("on", Input),
+    p("off", Input),
+    p("inTempTarget", Input),
+    p("inTempCurr", Input),
+    p("inMode", Input),
+    p("inFan", Input),
+    p("inAirDir", Input),
+    p("inWin", Input),
+    p("inPause", Input),
+    p("inLoadS", Input),
+    p("RtD", Input),
+    p("SilentMode", Input),
+    p("parHyst", Param),
+    p("parOff", Param),
+    p("parPause", Param),
+    p("minTemp", Param),
+    p("maxTemp", Param),
+    p("status", Output),
+    p("mode", Output),
+    p("fan", Output),
+    p("airDir", Output),
+    p("tempTarget", Output),
+    p("tempCurr", Output),
+    p("OutputAPI", Api),
+];
+const VENTILATION: &[PortSpec] = &[
+    p("IN_H_I", Input),
+    p("IN_H_O", Input),
+    p("IN_A_I", Input),
+    p("IN_T_I", Input),
+    p("IN_T_O", Input),
+    p("IN_W_C", Input),
+    p("IN_P", Input),
+    p("IN_S", Input),
+    p("IN_SL", Input),
+    p("IN_T", Input),
+    p("IN_E", Input),
+    p("RtD", Input),
+    p("IN_HE_D", Input),
+    p("IN_V_P_MAX", Param),
+    p("IN_V_P_MIN", Param),
+    p("IN_T_T", Param),
+    p("IN_H_MAX", Param),
+    p("IN_H_MIN", Param),
+    p("IN_A_MAX", Param),
+    p("IN_P_H", Param),
+    p("IN_S_H", Param),
+    p("IN_V_MAX", Param),
+    p("IN_V_MIN", Param),
+    p("IN_T_F", Param),
+    p("OUT_V", Output),
+    p("OUT_VE", Output),
+    p("OUT_VI", Output),
+    p("OUT_HE", Output),
+    p("OUT_R", Output),
+    p("OutputAPI", Input),
+];
+const PV_PRODUCTION_FORECAST: &[PortSpec] = &[
+    p("Off", Input),
+    p("Period", Param),
+    p("Ppwr", Output),
+    p("Pp", Output),
+    p("Ptd", Output),
+    p("Pnd", Output),
+    p("Ready", Output),
+    p("OutputAPI", Input),
+];
+const METER_P_UNI: &[PortSpec] = &[
+    p("P", Input),
+    p("F", Input),
+    p("R", Input),
+    p("Np", Param),
+    p("Mro", Param),
+    p("OPf", Output),
+    p("OMr", Output),
+    p("ORd", Output),
+    p("ORld", Output),
+    p("ORw", Output),
+    p("ORlw", Output),
+    p("ORm", Output),
+    p("ORlm", Output),
+    p("ORy", Output),
+    p("ORly", Output),
+    p("OutputAPI", Input),
+];
+const METER_P_BI: &[PortSpec] = &[
+    p("P1", Input),
+    p("F1", Input),
+    p("P2", Input),
+    p("F2", Input),
+    p("R", Input),
+    p("Np1", Param),
+    p("Np2", Param),
+    p("Mro1", Param),
+    p("Mro2", Param),
+    p("OPf", Output),
+    p("OMr1", Output),
+    p("ORd1", Output),
+    p("ORld1", Output),
+    p("ORw1", Output),
+    p("ORlw1", Output),
+    p("ORm1", Output),
+    p("ORlm1", Output),
+    p("ORy1", Output),
+    p("ORly1", Output),
+    p("OMr2", Output),
+    p("ORd2", Output),
+    p("ORld2", Output),
+    p("ORw2", Output),
+    p("ORlw2", Output),
+    p("ORm2", Output),
+    p("ORlm2", Output),
+    p("ORy2", Output),
+    p("ORly2", Output),
+    p("OutputAPI", Input),
+];
+const METER_P_ST: &[PortSpec] = &[
+    p("P1", Input),
+    p("F1", Input),
+    p("P2", Input),
+    p("F2", Input),
+    p("Slvl", Input),
+    p("R", Input),
+    p("Np1", Param),
+    p("Np2", Param),
+    p("Mro1", Param),
+    p("Mro2", Param),
+    p("OPf", Output),
+    p("OMr1", Output),
+    p("ORd1", Output),
+    p("ORld1", Output),
+    p("ORw1", Output),
+    p("ORlw1", Output),
+    p("ORm1", Output),
+    p("ORlm1", Output),
+    p("ORy1", Output),
+    p("ORly1", Output),
+    p("OMr2", Output),
+    p("ORd2", Output),
+    p("ORld2", Output),
+    p("ORw2", Output),
+    p("ORlw2", Output),
+    p("ORm2", Output),
+    p("ORlm2", Output),
+    p("ORy2", Output),
+    p("ORly2", Output),
+    p("OSlvl", Output),
+    p("OutputAPI", Input),
+];
+
 // Mirror blocks: the on-page visual representation of an object living
 // elsewhere (an I/O device, a system object, a block on another page).
 // `AI`/`I` are fed by wires from the mirrored object's outputs; the
@@ -1023,6 +1474,868 @@ const METER_ABS_ST: &[PortSpec] = &[
 // 154 OutputRef (all `Nio="2"`, AI fed on 151). The mirrored identity
 // itself is not a connector — it lives in the `Ref=` element attribute
 // (see `ref_link_type`).
+// The energy and message batch (oracle session 105).
+const STATUS_MONITOR: &[PortSpec] = &[
+    p("Stat", Input),
+    p("Cs1", Output),
+    p("Cs2", Output),
+    p("Cs3", Output),
+    p("Cs4", Output),
+    p("Cs5", Output),
+    p("Cs6", Output),
+    p("Cs7", Output),
+    p("Cs8", Output),
+    p("Cs9", Output),
+    p("Cs10", Output),
+    p("Csr", Output),
+    p("Txlc", Output),
+    p("API", Api),
+];
+const LOAD_SHED: &[PortSpec] = &[
+    p("cP", Input),
+    p("EV", Input),
+    p("Tr", Input),
+    p("Sl1", Input),
+    p("Sl2", Input),
+    p("Sl3", Input),
+    p("Sl4", Input),
+    p("Sl5", Input),
+    p("Sl6", Input),
+    p("Sl7", Input),
+    p("Sl8", Input),
+    p("Sl9", Input),
+    p("Sl10", Input),
+    p("Sl11", Input),
+    p("Sl12", Input),
+    p("Reset", Input),
+    p("maxP", Param),
+    p("maxTp", Param),
+    p("Hysteresis", Param),
+    p("AQl1", Output),
+    p("AQl2", Output),
+    p("AQl3", Output),
+    p("AQl4", Output),
+    p("AQl5", Output),
+    p("AQl6", Output),
+    p("AQl7", Output),
+    p("AQl8", Output),
+    p("AQl9", Output),
+    p("AQl10", Output),
+    p("AQl11", Output),
+    p("AQl12", Output),
+    p("aP", Output),
+    p("aPPeak", Output).since(179),
+    p("AvgP", Output),
+    p("TsU", Output),
+    p("maxPe", Output),
+    p("OutputAPI", Api),
+];
+const ENERGY_MANAGER2: &[PortSpec] = &[
+    p("Gpwr", Input),
+    p("Ppwr", Input),
+    p("Spwr", Input),
+    p("Soc", Input),
+    p("Prio", Input),
+    p("Recalc", Input),
+    p("IL1", Input),
+    p("IL2", Input),
+    p("IL3", Input),
+    p("IL4", Input),
+    p("IL5", Input),
+    p("IL6", Input),
+    p("IL7", Input),
+    p("IL8", Input),
+    p("IL9", Input),
+    p("IL10", Input),
+    p("IL11", Input),
+    p("IL12", Input),
+    p("Reset", Input),
+    p("O", Param),
+    p("MinSoc", Param),
+    p("MaxSpwr", Param),
+    p("OL1", Output),
+    p("OL2", Output),
+    p("OL3", Output),
+    p("OL4", Output),
+    p("OL5", Output),
+    p("OL6", Output),
+    p("OL7", Output),
+    p("OL8", Output),
+    p("OL9", Output),
+    p("OL10", Output),
+    p("OL11", Output),
+    p("OL12", Output),
+    p("ONext", Output),
+    p("OMinSoc", Output),
+    p("API", Api),
+];
+const SPOT_OPT: &[PortSpec] = &[
+    p("R", Input),
+    p("Tr", Input),
+    p("U0", Input),
+    p("U1", Input),
+    p("U2", Input),
+    p("U3", Input),
+    p("U4", Input),
+    p("U5", Input),
+    p("U6", Input),
+    p("U7", Input),
+    p("U8", Input),
+    p("U9", Input),
+    p("U10", Input),
+    p("U11", Input),
+    p("U12", Input),
+    p("U13", Input),
+    p("U14", Input),
+    p("U15", Input),
+    p("U16", Input),
+    p("U17", Input),
+    p("U18", Input),
+    p("U19", Input),
+    p("U20", Input),
+    p("U21", Input),
+    p("U22", Input),
+    p("U23", Input),
+    p("Tn", Param),
+    p("Ta", Param),
+    p("Mrt", Param),
+    p("Mvh", Param),
+    p("Var1", Param),
+    p("Var2", Param),
+    p("Act", Output),
+    p("Uc", Output),
+    p("vHigh", Output),
+    p("High", Output),
+    p("Low", Output),
+    p("vLow", Output),
+    p("Max", Output),
+    p("Min", Output),
+    p("Avg", Output),
+    p("Nv", Output),
+    p("OutputAPI", Api),
+];
+const MAIL_GEN: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("I1", Input),
+    p("I2", Input),
+    p("I3", Input),
+    p("I4", Input),
+    p("I5", Input),
+    p("I6", Input),
+    p("I7", Input),
+    p("I8", Input),
+    p("UserID", Input),
+    p("Td", Param),
+    p("Tu", Param),
+    p("OutputAPI", Api),
+];
+const CALL_GEN: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("I1", Input),
+    p("I2", Input),
+    p("I3", Input),
+    p("I4", Input),
+    p("I5", Input),
+    p("I6", Input),
+    p("I7", Input),
+    p("I8", Input),
+    p("UserID", Input),
+    p("Td", Param),
+    p("Tu", Param),
+    p("Q0", Output),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("Q5", Output),
+    p("Q6", Output),
+    p("Q7", Output),
+    p("Q8", Output),
+    p("Q9", Output),
+    p("OutputAPI", Api),
+];
+
+// The control and value batch (oracle session 106).
+const A_MINMAX: &[PortSpec] = &[
+    p("Input", Input),
+    p("Min", Param),
+    p("Max", Param),
+    p("AQ", Output),
+];
+const ANALOG_MULTIPLEXER: &[PortSpec] = &[
+    p("Select", Param),
+    p("Input1", Input),
+    p("Input2", Input),
+    p("Input3", Input),
+    p("Input4", Input),
+    p("InputDisable", Input),
+    p("AQ", Output),
+];
+const ANALOG_COMPARATOR: &[PortSpec] = &[
+    p("Input1", Input),
+    p("Input2", Input),
+    p("On", Param),
+    p("Off", Param),
+    p("Q", Output),
+];
+const ANALOG_DIFF_TRIGGER: &[PortSpec] = &[
+    p("Input", Input),
+    p("Remanence", Input),
+    p("On", Param),
+    p("Delta", Param),
+    p("Q", Output),
+    p("Qon", Output),
+    p("Qoff", Output),
+];
+const ANALOG_WATCHDOG: &[PortSpec] = &[
+    p("Input", Input),
+    p("InputDisable", Input),
+    p("Remanence", Input),
+    p("Threshold", Param),
+    p("Threshold2", Param),
+    p("Q", Output),
+];
+const PWM: &[PortSpec] = &[
+    p("Input", Input),
+    p("InputEnable", Input),
+    p("PT", Param),
+    p("Q", Output),
+];
+const VALIDATOR: &[PortSpec] = &[
+    p("inval", Input),
+    p("enable", Input),
+    p("mintime", Param),
+    p("minval", Param),
+    p("maxval", Param),
+    p("delay", Param),
+    p("outval", Output),
+    p("error", Output),
+];
+const PUSH_BUTTON2: &[PortSpec] = &[
+    p("InputTriggerOn", Input),
+    p("InputTriggerOff", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("Remanence", Input),
+    p("Q", Output),
+    p("OutputAPI", Api),
+];
+const PUSH_BUTTON_SEL: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("InputPos", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("Min", Param),
+    p("Max", Param),
+    p("Step", Param),
+    p("Remanence", Input),
+    p("Repeat", Param),
+    p("Def", Param),
+    p("AQ", Output),
+    p("OutputAPI", Api),
+];
+const PUSH_BUTTON2_SEL: &[PortSpec] = &[
+    p("InputTrigger 1", Input),
+    p("InputTrigger 2", Input),
+    p("InputPos", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("Min", Param),
+    p("Max", Param),
+    p("Step", Param),
+    p("Remanence", Input),
+    p("Repeat", Param),
+    p("Def", Param),
+    p("AQ", Output),
+    p("OutputAPI", Api),
+];
+const STEP_SEL: &[PortSpec] = &[
+    p("InputTrigger 1", Input),
+    p("InputTrigger 2", Input),
+    p("InputTrigger 3", Input),
+    p("InputTrigger 4", Input),
+    p("InputTrigger 5", Input),
+    p("InputTrigger 6", Input),
+    p("InputTrigger 7", Input),
+    p("InputTrigger 8", Input),
+    p("InputTrigger 9", Input),
+    p("InputTrigger 10", Input),
+    p("InputTrigger 11", Input),
+    p("InputTrigger 12", Input),
+    p("InputTrigger 13", Input),
+    p("InputTrigger 14", Input),
+    p("InputTrigger 15", Input),
+    p("InputTrigger 16", Input),
+    p("InputTriggerP", Input),
+    p("InputTriggerM", Input),
+    p("InputSel", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("Remanence", Input),
+    p("Max", Param),
+    p("Mode", Param),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("Q5", Output),
+    p("Q6", Output),
+    p("Q7", Output),
+    p("Q8", Output),
+    p("Q9", Output),
+    p("Q10", Output),
+    p("Q11", Output),
+    p("Q12", Output),
+    p("Q13", Output),
+    p("Q14", Output),
+    p("Q15", Output),
+    p("Q16", Output),
+    p("AQ", Output),
+    p("OutputAPI", Api),
+];
+const MULTI_FUNC_SW: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("On", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("TimeHigh", Param),
+    p("TimeWarn", Param),
+    p("Remanence", Input),
+    p("TimeTrigger", Param),
+    p("WarnTime", Param),
+    p("Q", Output),
+    p("OutputAPI", Api),
+];
+const PI_CONTROLLER: &[PortSpec] = &[
+    p("Input", Input),
+    p("InputAuto", Input),
+    p("InputReset", Input),
+    p("Target", Param),
+    p("P", Param),
+    p("I", Param),
+    p("Remanence", Input),
+    p("SampleTime", Param),
+    p("Trigger", Param),
+    p("MV", Param),
+    p("Min", Param),
+    p("Max", Param),
+    p("AQ", Output),
+];
+const PID_CONTROLLER: &[PortSpec] = &[
+    p("Input", Input),
+    p("InputAuto", Input),
+    p("InputReset", Input),
+    p("Target", Param),
+    p("P", Param),
+    p("I", Param),
+    p("D", Param),
+    p("Remanence", Input),
+    p("SampleTime", Param),
+    p("Trigger", Param),
+    p("MV", Param),
+    p("Min", Param),
+    p("Max", Param),
+    p("AQ", Output),
+];
+const RAMP: &[PortSpec] = &[
+    p("InputEnable", Input),
+    p("InputSelect", Input),
+    p("InputStop", Input),
+    p("Remanence", Input),
+    p("StartValue", Param),
+    p("Rate", Param),
+    p("Level1", Param),
+    p("Level2", Param),
+    p("AQ", Output),
+];
+const DEW_POINT: &[PortSpec] = &[
+    p("Temp", Input),
+    p("Humid", Input),
+    p("Baro", Input),
+    p("Off", Param),
+    p("DewP", Output),
+];
+const BIN_DECODER: &[PortSpec] = &[
+    p("Input", Input),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("Q5", Output),
+    p("Q6", Output),
+    p("Q7", Output),
+    p("Q8", Output),
+    p("Q9", Output),
+    p("Q10", Output),
+    p("Q11", Output),
+    p("Q12", Output),
+    p("Q13", Output),
+    p("Q14", Output),
+    p("Q15", Output),
+    p("Q16", Output),
+    p("Q17", Output),
+    p("Q18", Output),
+    p("Q19", Output),
+    p("Q20", Output),
+    p("Q21", Output),
+    p("Q22", Output),
+    p("Q23", Output),
+    p("Q24", Output),
+    p("Q25", Output),
+    p("Q26", Output),
+    p("Q27", Output),
+    p("Q28", Output),
+    p("Q29", Output),
+    p("Q30", Output),
+    p("Q31", Output),
+    p("Q32", Output),
+];
+const BIN_ENCODER: &[PortSpec] = &[
+    p("Input1", Input),
+    p("Input2", Input),
+    p("Input3", Input),
+    p("Input4", Input),
+    p("Input5", Input),
+    p("Input6", Input),
+    p("Input7", Input),
+    p("Input8", Input),
+    p("Input9", Input),
+    p("Input10", Input),
+    p("Input11", Input),
+    p("Input12", Input),
+    p("Input13", Input),
+    p("Input14", Input),
+    p("Input15", Input),
+    p("Input16", Input),
+    p("Input17", Input),
+    p("Input18", Input),
+    p("Input19", Input),
+    p("Input20", Input),
+    p("Input21", Input),
+    p("Input22", Input),
+    p("Input23", Input),
+    p("Input24", Input),
+    p("Input25", Input),
+    p("Input26", Input),
+    p("Input27", Input),
+    p("Input28", Input),
+    p("Input29", Input),
+    p("Input30", Input),
+    p("Input31", Input),
+    p("Input32", Input),
+    p("Value", Output),
+];
+const SHIFT: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("InputData", Input),
+    p("InputDir", Input),
+    p("Bit", Param),
+    p("Q", Output),
+];
+const SEQUENCER: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("InputPos", Input),
+    p("Reset", Input),
+    p("InputDisable", Input),
+    p("Remanence", Input),
+    p("Max", Param),
+    p("Def", Param),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Q3", Output),
+    p("Q4", Output),
+    p("Q5", Output),
+    p("Q6", Output),
+    p("Q7", Output),
+    p("Q8", Output),
+    p("AQ", Output),
+];
+const FLIP_FLOP: &[PortSpec] = &[
+    p("InputS", Input),
+    p("InputR", Input),
+    p("Remanence", Input),
+    p("Q", Output),
+];
+const RS_FLIP_FLOP: &[PortSpec] = &[
+    p("InputS", Input),
+    p("InputTrigger", Input),
+    p("InputR", Input),
+    p("Remanence", Input),
+    p("Q", Output),
+];
+const MOD: &[PortSpec] = &[
+    p("Input1", Param),
+    p("Input2", Param),
+    p("AQ", Output),
+    p("AQ2", Output),
+];
+const RANDOM_GEN: &[PortSpec] = &[
+    p("InputEnable", Input),
+    p("Remanence", Input),
+    p("TimeOn", Param),
+    p("TimeOff", Param),
+    p("Q", Output),
+];
+const RAND: &[PortSpec] = &[
+    p("Input", Input),
+    p("InputEnable", Input),
+    p("Minimum", Param),
+    p("Maximum", Param),
+    p("Factor", Param),
+    p("AQ", Output),
+];
+const RET_ON_DELAY: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("Reset", Input),
+    p("Remanence", Input),
+    p("Time", Param),
+    p("Q", Output),
+];
+const TEXT_GENERATOR: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("I1", Input),
+    p("I2", Input),
+    p("I3", Input),
+    p("I4", Input),
+    p("I5", Input),
+    p("I6", Input),
+    p("I7", Input),
+    p("I8", Input),
+    p("UserID", Input),
+    p("Td", Param),
+    p("Tu", Param),
+    p("TQ", Output),
+    p("TQ1", Output),
+    p("TQ2", Output),
+    p("TQ3", Output),
+    p("TQ4", Output),
+    p("OutputAPI", Api),
+];
+
+// The house batch (oracle session 107).
+const ROOF_WINDOW: &[PortSpec] = &[
+    p("Toggle", Input),
+    p("FullOpen", Input),
+    p("FullClose", Input),
+    p("MoveToPos", Input),
+    p("Open", Input),
+    p("Close", Input),
+    p("So", Input),
+    p("Protection", Input),
+    p("Reset", Input),
+    p("IsOpen", Input),
+    p("IsClosed", Input),
+    p("CurrentPos", Input),
+    p("DurationOpen", Param),
+    p("DurationClose", Param),
+    p("SoPos", Param),
+    p("MinMove", Param),
+    p("Block", Param),
+    p("OpenOut", Output),
+    p("CloseOut", Output),
+    p("Position", Output),
+    p("TargetPos", Output),
+    p("Direction", Output),
+    p("ProtectionOut", Output),
+    p("OutputAPI", Api),
+];
+const WALLBOX: &[PortSpec] = &[
+    p("allow", Input),
+    p("prio", Input),
+    p("connected", Input),
+    p("power", Input),
+    p("energy", Input),
+    p("active", Input),
+    p("ocppAuth", Input),
+    p("sessStop", Input),
+    p("rebootDev", Input),
+    p("setmode1", Input),
+    p("setmode2", Input),
+    p("setmode3", Input),
+    p("setmode4", Input),
+    p("setmode5", Input),
+    p("valmode1", Input),
+    p("valmode2", Input),
+    p("valmode3", Input),
+    p("valmode4", Input),
+    p("valmode5", Input),
+    p("pricemode1", Input),
+    p("pricemode2", Input),
+    p("pricemode3", Input),
+    p("pricemode4", Input),
+    p("pricemode5", Input),
+    p("pricemode6", Input),
+    p("user", Input),
+    p("loadshed", Input),
+    p("off", Input),
+    p("resetM", Input),
+    p("hardwareId", Input),
+    p("stateOfCharge", Input),
+    p("energyDemand", Input),
+    p("modeUnplug", Param),
+    p("priceHour", Param),
+    p("offset", Param),
+    p("outAllow", Output),
+    p("outConnected", Output),
+    p("outActive", Output),
+    p("outPower", Output),
+    p("outMode", Output),
+    p("outLimit", Output),
+    p("outLoadshed", Output),
+    p("outMeterReading", Output),
+    p("outConsCurr", Output),
+    p("outConsLast", Output),
+    p("outConsDay", Output),
+    p("outConsLastDay", Output),
+    p("outConsWeek", Output),
+    p("outConsLastWeek", Output),
+    p("outConsMonth", Output),
+    p("outConsLastMonth", Output),
+    p("outConsYear", Output),
+    p("outConsLastYear", Output),
+    p("outLog", Output),
+    p("outSesE", Output),
+    p("outSesS", Output),
+    p("outPrice", Output),
+    p("outUserId", Output),
+    p("outStateOfCharge", Output),
+    p("outEnergyDemand", Output),
+    p("outVehicleId", Output),
+    p("OutputAPI", Api),
+];
+const WBEM: &[PortSpec] = &[
+    p("Pmax", Input),
+    p("Peco", Input),
+    p("Off", Input),
+    p("PrEco", Param),
+    p("PrPrio", Param),
+    p("PrHour", Param),
+    p("Cp", Output),
+    p("Ap", Output),
+    p("OutputAPI", Api),
+];
+const TOILET_FAN: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("Move", Input),
+    p("Reset", Input),
+    p("Disable", Input),
+    p("AiringDelay", Param),
+    p("MaxAiringDuration", Param),
+    p("Remanence", Input),
+    p("OutputActive", Output),
+    p("OutputFan", Output),
+    p("OutputAPI", Api),
+];
+const MAIL_BOX: &[PortSpec] = &[
+    p("IDisNot", Input),
+    p("ITrp", Input),
+    p("ITrm", Input),
+    p("ICp", Input),
+    p("ICm", Input),
+    p("Qp", Output),
+    p("Qm", Output),
+    p("Qpon", Output),
+    p("Qpoff", Output),
+    p("Qmon", Output),
+    p("Qmoff", Output),
+    p("TQ", Output),
+    p("OutputAPI", Api),
+];
+const PING: &[PortSpec] = &[
+    p("InputDisable", Input),
+    p("PingTime", Param),
+    p("TimeoutTime", Param),
+    p("Timeouts", Param),
+    p("Online", Output),
+];
+const ALARM_CHAIN: &[PortSpec] = &[
+    p("Alarm", Input),
+    p("Urgent", Input),
+    p("InEmgService", Input),
+    p("Text1", Input),
+    p("Text2", Input),
+    p("Text3", Input),
+    p("Confirm", Input),
+    p("Reset", Input),
+    p("Time", Param),
+    p("MaxRuns", Param),
+    p("Level1", Output),
+    p("Level2", Output),
+    p("Level3", Output),
+    p("Level4", Output),
+    p("Level5", Output),
+    p("Level6", Output),
+    p("Level7", Output),
+    p("Level8", Output),
+    p("Level9", Output),
+    p("Level10", Output),
+    p("OutEmgService", Output),
+    p("ActiveLevel", Output),
+    p("LastStart", Output),
+    p("LastStop", Output),
+    p("ConfirmCause", Output),
+    p("ConfirmTime", Output),
+];
+const EDGE_WIPING_RELAY: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("Reset", Input),
+    p("TimeHigh", Param),
+    p("TimeLow", Param),
+    p("Cycles", Param),
+    p("Remanence", Input),
+    p("Q", Output),
+];
+const LEAF: &[PortSpec] = &[
+    p("IN_H_I", Input),
+    p("IN_H_O", Input),
+    p("IN_A_I", Input),
+    p("IN_T_I", Input),
+    p("IN_T_O", Input),
+    p("IN_W_C", Input),
+    p("IN_P", Input),
+    p("IN_S", Input),
+    p("IN_SL", Input),
+    p("IN_T", Input),
+    p("IN_E", Input),
+    p("IN_HE_D", Input),
+    p("IN_FC_A", Input),
+    p("RtD", Input),
+    p("IN_H_MAX", Param),
+    p("IN_H_MIN", Param),
+    p("IN_A_MAX", Param),
+    p("IN_P_H", Param),
+    p("IN_S_H", Param),
+    p("IN_V_MAX", Param),
+    p("IN_V_MIN", Param),
+    p("IN_V_P_MAX", Param),
+    p("IN_V_P_MIN", Param),
+    p("IN_T_T", Param),
+    p("OUT_V", Output),
+    p("OUT_HE", Output),
+    p("OUT_R", Output),
+    p("OUT_FC", Output),
+    p("OUT_E", Output),
+    p("OutputAPI", Api),
+];
+const WIND: &[PortSpec] = &[
+    p("In", Input),
+    p("Time", Param),
+    p("Factor", Param),
+    p("Warn", Param),
+    p("AQ", Output),
+    p("AQg", Output),
+    p("AQm", Output),
+    p("Q", Output),
+];
+const HEATMIXER: &[PortSpec] = &[
+    p("Input", Input),
+    p("Temp", Input),
+    p("Stop", Input),
+    p("InputDisable", Input),
+    p("Time", Param),
+    p("Mode", Param),
+    p("Inv", Param),
+    p("Kp", Param),
+    p("Ki", Param),
+    p("Sample", Param),
+    p("StopMode", Param),
+    p("Min", Param),
+    p("Max", Param),
+    p("TimeMove", Param),
+    p("AQ", Output),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Qe", Output),
+    p("OutputAPI", Api),
+];
+const HEATMIXER2: &[PortSpec] = &[
+    p("Outer", Input),
+    p("Boost", Input),
+    p("Stop", Input),
+    p("InBuffer", Input),
+    p("PrevInc", Param),
+    p("Min", Param),
+    p("Max", Param),
+    p("BufferInc", Param),
+    p("Transconductance", Param),
+    p("Translate", Param),
+    p("Treshold", Param),
+    p("Gain", Param),
+    p("TimeActive", Param),
+    p("AQt", Output),
+    p("TxQr", Output),
+    p("AQf", Output),
+    p("AQb", Output),
+    p("Qp", Output),
+    p("AQr", Output),
+    p("AQl", Output),
+    p("AQi", Output),
+    p("Qe", Output),
+    p("OutputAPI", Api),
+];
+const CENTRAL_ALARM: &[PortSpec] = &[
+    p("ActiveOO", Input),
+    p("ActiveOOP", Input),
+    p("Active", Input),
+    p("ActiveP", Input),
+    p("ActiveDelay", Input),
+    p("ActiveDelayP", Input),
+    p("Inactive", Input),
+    p("Confirm", Input),
+    p("InputDisable", Input),
+    p("OutActiveAlarm", Output),
+    p("OutputAPI", Api),
+];
+const CENTRAL_GATE: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("Open", Input),
+    p("Close", Input),
+    p("T5", Input),
+    p("InputStop", Input),
+    p("InputPo", Input),
+    p("InputDisable", Input),
+    p("OutOpenGate", Output),
+    p("OutCloseGate", Output),
+    p("OutputAPI", Api),
+];
+const CENTRAL_PRESENCE: &[PortSpec] = &[
+    p("InputReset", Input),
+    p("ParamTAbsence", Param),
+    p("OutputActive", Output),
+    p("OutputPOn", Output),
+    p("OutputPOff", Output),
+    p("OutputOnTime", Output),
+    p("OutputPAbsent", Output),
+    p("OutputAPI", Api),
+];
+const CENTRAL_ROOFWINDOW: &[PortSpec] = &[
+    p("Toggle", Input),
+    p("FullOpen", Input),
+    p("FullClose", Input),
+    p("MoveToPos", Input),
+    p("Open", Input),
+    p("Close", Input),
+    p("So", Input),
+    p("Protection", Input),
+    p("Reset", Input),
+    p("OutOpenWindow", Output),
+    p("OutCloseWindow", Output),
+    p("OutputAPI", Api),
+];
+const HVAC_AC: &[PortSpec] = &[
+    p("Temp", Input),
+    p("Stop", Input),
+    p("CoolAvailable", Input),
+    p("HeatAvailable", Input),
+    p("Mode", Param),
+    p("TOm", Param),
+    p("TempLimitC", Param),
+    p("TempLimitH", Param),
+    p("OutHeat1", Output),
+    p("OutCool1", Output),
+    p("OutputAPI", Api),
+];
+
 const INPUT_REF: &[PortSpec] = &[
     p("AI", Input),
     p("I", Input),
@@ -1031,11 +2344,51 @@ const INPUT_REF: &[PortSpec] = &[
 ];
 const OUTPUT_REF: &[PortSpec] = &[p("AI", Input), p("AQ", Output)];
 
-/// The XML type a minted message ref (`OutputRefLM`) may mirror: a
-/// push notification of the *Messages* tree. Loxone Config draws the
-/// notification on a page as an `OutputRefLM` with the `OutputRef` shape
-/// plus a `<LoggerMailer>` child carrying the message (Config 17.2); it has no `LinkRefType=` and no value flag.
-pub const MESSAGE_REF_TARGET: &str = "Notification";
+/// A push notification of the *Messages* tree, the one message target with
+/// recipients in the config.
+pub const NOTIFICATION: &str = "Notification";
+
+/// The objects of the *Messages* tree a message ref (`OutputRefLM`) may
+/// mirror, and the attribute of its `<LoggerMailer>` that names each.
+/// Loxone Config draws one on a page as an `OutputRefLM` with the
+/// `OutputRef` shape plus a `<LoggerMailer>` child carrying the message; it
+/// has no `LinkRefType=` and no value flag (oracle sessions 15 and 129).
+pub const MESSAGE_TARGETS: &[(&str, &str)] = &[
+    (NOTIFICATION, "RefNotification"),
+    ("Mailer", "RefMailer"),
+    ("Caller", "RefCaller"),
+    ("CSysM", "RefSysM"),
+    ("Tracker", "RefTracker"),
+    ("Logger", "RefLogger"),
+];
+
+/// The message of an object: a child of what is drawn on a page, and in
+/// `<IoData>` on an input, an output or a block.
+pub(crate) fn message_of(el: &Element) -> Option<&Element> {
+    let io = el.child_elements().filter(|c| c.name == "IoData");
+    el.child_elements()
+        .chain(io.flat_map(Element::child_elements))
+        .find(|c| c.name == "LoggerMailer")
+}
+
+/// The `<LoggerMailer>` attribute that names a message target of this type,
+/// `None` when a message ref cannot mirror the type.
+pub fn message_target_attr(block_type: &str) -> Option<&'static str> {
+    MESSAGE_TARGETS
+        .iter()
+        .find(|(t, _)| *t == block_type)
+        .map(|(_, attr)| *attr)
+}
+
+/// The message targets for error messages: `Notification`, `Mailer` or ….
+pub fn message_target_list() -> String {
+    let types: Vec<String> = MESSAGE_TARGETS
+        .iter()
+        .map(|(t, _)| format!("`{t}`"))
+        .collect();
+    let (last, rest) = types.split_last().expect("not empty");
+    format!("{} or {last}", rest.join(", "))
+}
 
 /// What a ref says about its mirrored object's value: nothing for a
 /// digital one, `Analog="true"` or `Text="true"`.
@@ -1096,6 +2449,9 @@ const REF_LINK_TYPES: &[(&str, u32, RefValue)] = &[
     ("TreeAsensor", 183, Analog),
     ("TreeActor", 184, Digital),
     ("TreeAactor", 185, Analog),
+    // `Analog="true"` on a ref of an analog constant (77 of 78 refs), none on
+    // that of a digital one (oracle session 130).
+    ("Constant", 17, Analog),
     ("Daylight", 281, Digital),
     ("Memory", 320, Digital),
 ];
@@ -1150,6 +2506,81 @@ pub const BUILTIN_TYPES: &[&str] = &[
     "Counter",
     "PulseBy",
     "AMemory",
+    "Xor",
+    "Add4",
+    "Average",
+    "Minmax",
+    "TimeMinmax",
+    "OnOffDelay",
+    "AnalogScaler",
+    "AnalogStepper",
+    "LongClick",
+    "MultiClick",
+    "Heatcurve",
+    "Radio",
+    "Radio2",
+    "PushDimmer",
+    "AlarmClock",
+    "Door",
+    "WindowsMonitor",
+    "JoinWindowSensor",
+    "PresenceDetector",
+    "AcControl",
+    "Ventilation",
+    "PVProductionForecast",
+    "MeterPUni",
+    "MeterPBi",
+    "MeterPSt",
+    "StatusMonitor",
+    "LoadShed",
+    "EnergyManager2",
+    "SpotOpt",
+    "AMinmax",
+    "AnalogMultiplexer",
+    "AnalogComparator",
+    "AnalogDiffTrigger",
+    "AnalogWatchdog",
+    "PWM",
+    "Validator",
+    "PushButton2",
+    "PushButtonSel",
+    "PushButton2Sel",
+    "StepSel",
+    "MultiFuncSW",
+    "PI",
+    "PID",
+    "Ramp",
+    "DewPoint",
+    "BinDecoder",
+    "BinEncoder",
+    "Shift",
+    "Sequencer",
+    "FlipFlop",
+    "RSFlipFlop",
+    "Mod",
+    "RandomGen",
+    "Rand",
+    "RetOnDelay",
+    "TextGenerator",
+    "MailGen",
+    "CallGen",
+    "RoofWindow",
+    "Wallbox",
+    "WBEM",
+    "ToiletFan",
+    "MailBox",
+    "Ping",
+    "AlarmChain",
+    "EdgeWipingRelay",
+    "Leaf",
+    "Wind",
+    "Heatmixer",
+    "Heatmixer2",
+    "CentralAlarm",
+    "CentralGate",
+    "CentralPresence",
+    "CentralRoofwindow",
+    "HvacAC",
     "VirtualIn",
     "HeatIRoomController2",
     "Irrigation",
@@ -1179,6 +2610,14 @@ pub const BUILTIN_TYPES: &[&str] = &[
     "ModbusAActor",
     // A user-defined operating mode, in the "Betriebsmodi" folder.
     "Mode",
+    // A fixed value, in the "Constants" folder.
+    "Constant",
+    // The message targets of the "Messages" folder.
+    "Notification",
+    "Tracker",
+    "Mailer",
+    "Logger",
+    "CSysM",
 ];
 
 /// Block versions (`V=` on `<C>`) the builtin table is verified for,
@@ -1210,6 +2649,9 @@ pub fn added_default(block_type: &str, key: &str) -> Option<&'static str> {
 /// [`crate::doc::GUI_OWNED_ATTRS`] and [`carried_attrs`]) is a *claim*:
 /// carried verbatim from the base until the source binds it, written from
 /// source while it does. Decompile lifts every one but program text.
+///
+/// The app settings (`Rating`, `UseFav`, `Visu`, `VisuPwd`) come last. They are
+/// attributes of the `<IoData>` child, on every type with an app entry.
 pub fn attr_params(block_type: &str) -> Vec<&'static str> {
     let own: &[&str] = match block_type {
         "Formula" => &["Formula"],
@@ -1219,17 +2661,77 @@ pub fn attr_params(block_type: &str) -> Vec<&'static str> {
         "Memory" => &["Type"],
         "AutoJalousie" => &["Sun"],
         "DayTimer" => &["On", "Off"],
-        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" => &["PwrN", "Un1", "Un2"],
-        "MeterAbsSt" => &["PwrN", "Un1", "Un2", "UnSt", "MaxLvl"],
+        "Door" => &["Connection"],
+        "AlarmClock" => &["AckRequired"],
+        "Ventilation" => &["Extract", "MaxAirflow"],
+        "PVProductionForecast" => &["MaxPower"],
+        "JoinWindowSensor" => &["OpenSensor", "TiltSensor"],
+        "AcControl" => &["SilentFan", "DefaultFan", "DefaultAirflow"],
+        "Radio" => RADIO_NAMES,
+        "Radio2" | "StepSel" => RADIO2_NAMES,
+        "TextGenerator" => TEXT_NAMES,
+        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterPUni" | "MeterPBi" => {
+            &["PwrN", "Un1", "Un2"]
+        }
+        "MeterAbsSt" | "MeterPSt" => &["PwrN", "Un1", "Un2", "UnSt", "MaxLvl"],
         "EFM" => &["Un1", "Un2", "UnSt"],
+        "LoadShed" => &["Mode", "Interval", "ShedDelay"],
+        "MailGen" => &["Recipient", "Subject", "Message"],
+        "CallGen" => &["Language", "Phone", "Message"],
+        "SpotOpt" => &["Prices", "Market", "MarketInterval", "Formula", "Unit"],
+        "Wallbox" => &["PwrN", "Un1", "Un2", "MinPower", "MaxPower"],
+        "Leaf" => &["Extract"],
+        "Ping" => &["Address", "StartDelay"],
+        "AlarmChain" => &["AlarmText", "EmergencyText"],
+        "Heatmixer2" => &["Controller"],
+        "HeatIRoomController2" => &[
+            "AllSources",
+            "PwmOutputs",
+            "SingleComfort",
+            "NoMonitoring",
+            "Surplus",
+        ],
+        "Alarm" => &["Messages", "StartDelay", "SuppressOutputs"],
+        "SmokeAlarm" => &["Messages"],
+        "Irrigation" => &["Messages"],
         t => crate::periphery::periphery(t).map_or(&[], |p| p.settings),
     };
     let mut v = own.to_vec();
+    v.extend(crate::rows::params(block_type));
     if DESC_TYPES.contains(&block_type) {
         v.push("Desc");
     }
+    if has_hint(block_type) {
+        v.push("Hint");
+    }
+    if crate::app_entry::has_entry(block_type) {
+        v.extend(
+            crate::app_entry::SETTINGS
+                .iter()
+                .filter(|s| crate::app_entry::applies(block_type, s)),
+        );
+    }
+    if crate::statistics::has(block_type) {
+        v.push(crate::statistics::SETTING);
+    }
     v
 }
+
+/// Whether the object has a *Hint Text* the source may claim (`Hint:` →
+/// `NTXT=`): the app shows it in the object's menu. The panes of Loxone
+/// Config 17.3 have the field on every block of the app, except those it
+/// never shows (oracle session 128); on a Modbus sensor and actuator real
+/// configs carry it.
+fn has_hint(block_type: &str) -> bool {
+    match block_type {
+        "JoinWindowSensor" | "AlarmChain" => false,
+        "ModbusASensor" | "ModbusAActor" | "Tracker" => true,
+        t => crate::app_entry::has_default(t),
+    }
+}
+
+/// The longest hint text Loxone Config takes, in characters.
+pub const HINT_MAX: usize = 500;
 
 /// The types whose `Desc=` the source may claim (`Desc:`): the name the
 /// app shows instead of the title ("Anzeigename" in Loxone Config). The app
@@ -1254,24 +2756,171 @@ const DESC_TYPES: &[&str] = &[
     "HeatIRoomController2",
     "StairwayLS",
     "State",
+    "Radio",
+    "Radio2",
+    "PushDimmer",
+    "AlarmClock",
+    "Door",
+    "WindowsMonitor",
+    "PresenceDetector",
+    "Ventilation",
+    "MeterPUni",
+    "MeterPBi",
+    "MeterPSt",
+    "StatusMonitor",
+    "LoadShed",
+    "EnergyManager2",
+    "SpotOpt",
+    "PushButton2",
+    "PushButtonSel",
+    "PushButton2Sel",
+    "StepSel",
+    "MultiFuncSW",
+    "RoofWindow",
+    "Wallbox",
+    "WBEM",
+    "MailBox",
+    "Ping",
+    "AlarmChain",
+    "Leaf",
+    "Heatmixer",
+    "Heatmixer2",
+    "CentralAlarm",
+    "CentralGate",
+    "CentralPresence",
+    "CentralRoofwindow",
+    "HvacAC",
     "ModbusDev",
     "ModbusASensor",
     "ModbusAActor",
     "VirtualHttpInCmd",
     "VirtualUdpInCmd",
     "VirtualOutCmd",
+    // The panes show the field on these as well (oracle session 128).
+    "JoinWindowSensor",
+    "StateV",
+    "HourCounter",
+    "PVProductionForecast",
+    "Alarm",
+    "SmokeAlarm",
+    "Irrigation",
+    "EFM",
+    "AcControl",
+    // Message targets (oracle session 129).
+    "Notification",
+    "Tracker",
 ];
+
+/// The names of a radio button block's outputs (`Name1:`) and of its
+/// "All off" button (`OffName:`), in the order of [`RADIO_ATTRS`]. The app
+/// offers the outputs that have a name (kb `radio-buttons`, *Max*).
+const RADIO_NAMES: &[&str] = &[
+    "Name1", "Name2", "Name3", "Name4", "Name5", "Name6", "Name7", "Name8", "OffName",
+];
+/// `T1=` to `T8=` name the outputs, `T9=` the "All off" button (the
+/// *Edit outputs* dialog of Loxone Config 17.3, oracle session 101).
+const RADIO_ATTRS: &[&str] = &["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"];
+const RADIO2_NAMES: &[&str] = &[
+    "Name1", "Name2", "Name3", "Name4", "Name5", "Name6", "Name7", "Name8", "Name9", "Name10",
+    "Name11", "Name12", "Name13", "Name14", "Name15", "Name16", "OffName",
+];
+/// On the block with 16 outputs, `T17=` names the "All off" button.
+const RADIO2_ATTRS: &[&str] = &[
+    "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12", "T13", "T14", "T15",
+    "T16", "T17",
+];
+
+/// Every text parameter of the two blocks.
+const RADIO_TEXTS: &[&str] = &[
+    "Name1", "Name2", "Name3", "Name4", "Name5", "Name6", "Name7", "Name8", "OffName", "Desc",
+    "Hint",
+];
+const RADIO2_TEXTS: &[&str] = &[
+    "Name1", "Name2", "Name3", "Name4", "Name5", "Name6", "Name7", "Name8", "Name9", "Name10",
+    "Name11", "Name12", "Name13", "Name14", "Name15", "Name16", "OffName", "Desc", "Hint",
+];
+
+/// The texts of a TextGenerator, each named after its output (`Text1:` is
+/// what `Txt1` puts out). The attributes count from the first text on.
+const TEXT_NAMES: &[&str] = &["Text", "Text1", "Text2", "Text3", "Text4"];
+const TEXT_ATTRS: &[&str] = &["Text", "Text2", "Text3", "Text4", "Text5"];
+
+/// The attribute at the position `param` has among `names`, else `param`.
+fn renamed<'a>(names: &[&str], attrs: &[&'static str], param: &'a str) -> &'a str {
+    names
+        .iter()
+        .position(|n| *n == param)
+        .map_or(param, |i| attrs[i])
+}
 
 /// The element attribute an attribute parameter is stored in: the
 /// parameter's own name, except where the attribute's name says nothing:
 /// `At:` on `PulseAt` is `Sec=`, the fire time in seconds since midnight,
-/// `Pulse:` its `Typ=`, and `Type:` on `Memory` is `Tp=`.
+/// `Pulse:` its `Typ=`, and `Type:` on `Memory` is `Tp=`. A setting of one
+/// of the block's rows is stored in a slot, `Load[3].nm` ([`crate::rows`]).
 pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
     match (block_type, param) {
+        (_, "Hint") => "NTXT",
         ("PulseAt", "At") => "Sec",
         ("PulseAt", "Pulse") => "Typ",
         ("Memory", "Type") => "Tp",
-        _ => param,
+        ("Place" | "Category", "Color") => "BkColor",
+        ("Place", "Area") => "Sqm",
+        ("Category", "Group") => "CatGroup",
+        ("Door", "Connection") => "CtrlType",
+        ("AlarmClock", "AckRequired") => "NeedsAck",
+        ("Ventilation", "Extract") => "Exh",
+        ("Ventilation", "MaxAirflow") => "ACR",
+        ("PVProductionForecast", "MaxPower") => "Pwr",
+        ("JoinWindowSensor", "OpenSensor") => "PosW",
+        ("JoinWindowSensor", "TiltSensor") => "PosT",
+        ("AcControl", "SilentFan") => "SilM",
+        ("AcControl", "DefaultFan") => "DefFan",
+        ("AcControl", "DefaultAirflow") => "DefAir",
+        ("Radio", _) => renamed(RADIO_NAMES, RADIO_ATTRS, param),
+        ("Radio2" | "StepSel", _) => renamed(RADIO2_NAMES, RADIO2_ATTRS, param),
+        ("TextGenerator", _) => renamed(TEXT_NAMES, TEXT_ATTRS, param),
+        ("LoadShed", "Mode") => "opMode",
+        ("LoadShed", "Interval") => "pmI",
+        ("LoadShed", "ShedDelay") => "pmLd",
+        ("MailGen", "Recipient") => "Rcp",
+        ("MailGen", "Subject") => "Sbj",
+        ("MailGen" | "CallGen", "Message") => "Msg",
+        ("CallGen", "Language") => "Lng",
+        ("CallGen", "Phone") => "Tel",
+        ("SpotOpt", "Prices") => "Mod",
+        ("SpotOpt", "Market") => "EpxM",
+        ("SpotOpt", "MarketInterval") => "Int",
+        ("SpotOpt", "Formula") => "Fm",
+        ("SpotOpt", "Unit") => "Un",
+        ("Wallbox", "MinPower") => "P1",
+        ("Wallbox", "MaxPower") => "P2",
+        ("Leaf", "Extract") => "Exh",
+        ("Ping", "Address") => "Addr",
+        ("Ping", "StartDelay") => "WaitAfterRestart",
+        ("AlarmChain", "AlarmText") => "AT",
+        ("AlarmChain", "EmergencyText") => "EST",
+        ("Heatmixer2", "Controller") => "Cool",
+        ("HeatIRoomController2", "AllSources") => "AllS",
+        ("HeatIRoomController2", "PwmOutputs") => "AQDig",
+        ("HeatIRoomController2", "SingleComfort") => "ComfHC",
+        ("HeatIRoomController2", "NoMonitoring") => "DMtc",
+        ("HeatIRoomController2", "Surplus") => "ExT",
+        ("Alarm" | "SmokeAlarm" | "Tracker", "Messages") => "Entries",
+        ("Tracker", "Remanence") => "Rem",
+        ("CSysM", "Severity") => "sev",
+        ("Mailer", "Recipient") => "SmtpReceiver",
+        ("Mailer", "Subject") => "SmtpSubject",
+        ("Mailer", "SystemMessages") => "Msg",
+        ("Mailer", "MonitorService") => "EnableSys",
+        ("VirtualHttpInCmd" | "VirtualUdpInCmd", "RangeCheck") => "EnVal",
+        ("VirtualHttpInCmd" | "VirtualUdpInCmd", "OutOfRange") => "ValORe",
+        ("VirtualHttpInCmd" | "VirtualUdpInCmd", "NoMonitoring") => "ValMsgs",
+        ("Alarm", "StartDelay") => "WaitAfterRestart",
+        ("Alarm", "SuppressOutputs") => "SuppressQ",
+        ("Irrigation", "Messages") => "TRK_NE",
+        (crate::constant::BLOCK_TYPE, crate::constant::SETTING) => crate::constant::SLOT,
+        _ => crate::rows::slot(block_type, param).unwrap_or(param),
     }
 }
 
@@ -1292,6 +2941,7 @@ pub fn choice_values(
     match (block_type, param) {
         // The memory flag's type (oracle session 43).
         ("Memory", "Type") => Some(&[("digital", "0"), ("analog", "1"), ("text", "2")]),
+        ("Category", "Group") => Some(crate::logic::taxonomy::GROUPS),
         // When a PulseAt fires (oracle sessions 43 and 44).
         ("PulseAt", "Pulse") => Some(&[
             ("time", "0"),
@@ -1307,8 +2957,140 @@ pub fn choice_values(
             ("sunset", "10"),
             ("sunrise", "11"),
         ]),
+        // *Connection Type* of a gate: the outputs switch a motor, or press
+        // the buttons of the gate's own controller.
+        ("Door", "Connection") => Some(&[("direct", "0"), ("controller", "1")]),
+        // *Allow surplus heating* and *Allow surplus cooling*, two boxes in
+        // one number (oracle session 128).
+        ("HeatIRoomController2", "Surplus") => Some(&[
+            ("none", "0"),
+            ("heating", "1"),
+            ("cooling", "2"),
+            ("both", "3"),
+        ]),
+        // The *Severity* of a message in the Miniserver's message center
+        // (oracle session 129).
+        ("CSysM", "Severity") => Some(&[
+            ("info", "1"),
+            ("warning", "2"),
+            ("important", "3"),
+            ("critical", "4"),
+        ]),
+        // What the value of a virtual command becomes outside `MinVal:` to
+        // `MaxVal:` (oracle session 131).
+        ("VirtualHttpInCmd" | "VirtualUdpInCmd", "OutOfRange") => {
+            Some(&[("default value", "0"), ("last value", "1")])
+        }
+        // *Sensor position* of the two contacts on a window, one field with
+        // three combinations in Loxone Config (oracle session 104).
+        ("JoinWindowSensor", "OpenSensor") => {
+            Some(&[("handle side bottom", "0"), ("handle side top", "1")])
+        }
+        ("JoinWindowSensor", "TiltSensor") => {
+            Some(&[("handle side top", "1"), ("hinge side top", "2")])
+        }
+        // The words are the names Loxone Config places the block with; a
+        // name changed in the block's dialog does not change the code.
+        ("AcControl", "SilentFan" | "DefaultFan") => Some(&[
+            ("auto", "1"),
+            ("silent", "2"),
+            ("ultra low", "3"),
+            ("low", "4"),
+            ("medium", "5"),
+            ("high", "6"),
+            ("very high", "7"),
+        ]),
+        ("AcControl", "DefaultAirflow") => Some(&[
+            ("auto", "1"),
+            ("position 1", "2"),
+            ("position 2", "3"),
+            ("position 3", "4"),
+            ("position 4", "5"),
+            ("position 5", "6"),
+            ("swing", "7"),
+            ("no swing", "8"),
+        ]),
+        ("LoadShed", "Mode") => {
+            Some(&[("overload", "0"), ("peak", "1"), ("peak and overload", "2")])
+        }
+        // The *Language* list. Code 2 is not in it.
+        ("CallGen", "Language") => Some(&[
+            ("standard", "0"),
+            ("german", "1"),
+            ("english", "3"),
+            ("czech", "4"),
+            ("spanish", "5"),
+            ("french", "6"),
+            ("dutch", "7"),
+            ("swedish", "8"),
+            ("danish", "9"),
+            ("norwegian", "10"),
+            ("finnish", "11"),
+            ("portuguese", "12"),
+            ("hungarian", "13"),
+            ("italian", "14"),
+            ("turkish", "15"),
+            ("polish", "16"),
+            ("russian", "17"),
+            ("ukrainian", "18"),
+        ]),
+        ("SpotOpt", "Prices") => {
+            Some(&[("relative", "0"), ("absolute", "1"), ("spot market", "2")])
+        }
+        ("SpotOpt", "MarketInterval") => Some(&[("60 min", "0"), ("15 min", "2")]),
+        // The *Controller type* list (oracle session 107).
+        ("Heatmixer2", "Controller") => {
+            Some(&[("cooling", "0"), ("heating", "1"), ("inherit", "2")])
+        }
+        ("EnergyManager2", p) if p.starts_with("Until") => Some(RUN_UNTIL),
         _ => None,
     }
+}
+
+/// By when an energy manager's load has had its daily run time: the list of
+/// the table's *Min run-time until* column (oracle session 105).
+const RUN_UNTIL: &[(&str, &str)] = &[
+    ("sunset", "0"),
+    ("dusk", "1"),
+    ("sunrise", "2"),
+    ("dawn", "3"),
+    ("01:00", "4"),
+    ("02:00", "5"),
+    ("03:00", "6"),
+    ("04:00", "7"),
+    ("05:00", "8"),
+    ("06:00", "9"),
+    ("07:00", "10"),
+    ("08:00", "11"),
+    ("09:00", "12"),
+    ("10:00", "13"),
+    ("11:00", "14"),
+    ("12:00", "15"),
+    ("13:00", "16"),
+    ("14:00", "17"),
+    ("15:00", "18"),
+    ("16:00", "19"),
+    ("17:00", "20"),
+    ("18:00", "21"),
+    ("19:00", "22"),
+    ("20:00", "23"),
+    ("21:00", "24"),
+    ("22:00", "25"),
+    ("23:00", "26"),
+    ("24:00", "27"),
+];
+
+/// Column and terminal of a setting that is a cell of the block's rows
+/// (`Power3:` on a `LoadShed`: `Power`, 3).
+pub fn row_setting<'a>(block_type: &str, param: &'a str) -> Option<(&'a str, usize)> {
+    crate::rows::slot(block_type, param)?;
+    let column = param.trim_end_matches(|c: char| c.is_ascii_digit());
+    Some((column, param[column.len()..].parse().ok()?))
+}
+
+/// How many rows a block of this type has, 0 when it has none.
+pub fn row_count(block_type: &str) -> usize {
+    crate::rows::of(block_type).map_or(0, |r| r.count)
 }
 
 /// The words of a choice parameter for messages: `"a"`, `"b"` or `"c"`.
@@ -1324,27 +3106,73 @@ pub fn choice_list(choices: &[(&str, &str)]) -> String {
 /// Attribute parameters that take text: a string, or a number written as one.
 pub fn text_params(block_type: &str) -> &'static [&'static str] {
     match block_type {
-        "DayTimer" => &["On", "Off", "Desc"],
-        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" => &["PwrN", "Un1", "Un2", "Desc"],
-        "MeterAbsSt" => &["PwrN", "Un1", "Un2", "UnSt", "Desc"],
-        "EFM" => &["Un1", "Un2", "UnSt"],
-        t if DESC_TYPES.contains(&t) => &["Desc"],
+        "DayTimer" => &["On", "Off", "Desc", "Hint"],
+        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterPUni" | "MeterPBi" => {
+            &["PwrN", "Un1", "Un2", "Desc", "Hint"]
+        }
+        "MeterAbsSt" | "MeterPSt" => &["PwrN", "Un1", "Un2", "UnSt", "Desc", "Hint"],
+        "EFM" => &["Un1", "Un2", "UnSt", "Desc", "Hint"],
+        "Radio" => RADIO_TEXTS,
+        "Radio2" | "StepSel" => RADIO2_TEXTS,
+        "TextGenerator" => TEXT_NAMES,
+        "MailGen" => &["Recipient", "Subject", "Message"],
+        "CallGen" => &["Phone", "Message"],
+        "SpotOpt" => &["Market", "Formula", "Unit", "Desc", "Hint"],
+        "Wallbox" => &["PwrN", "Un1", "Un2", "Desc", "Hint"],
+        "Ping" => &["Address", "Desc", "Hint"],
+        "Logger" => &["Address"],
+        "Mailer" => &["Recipient", "Subject"],
+        "AlarmChain" => &["AlarmText", "EmergencyText", "Desc", "Hint"],
+        "StatusMonitor" => STATUS_TEXTS,
+        "LoadShed" | "EnergyManager2" => LOAD_TEXTS,
+        t if DESC_TYPES.contains(&t) => &["Desc", "Hint"],
         _ => &[],
     }
 }
 
+/// The names and colors of a status monitor's states.
+const STATUS_TEXTS: &[&str] = &[
+    "State1", "State2", "State3", "State4", "State5", "State6", "State7", "State8", "State9",
+    "State10", "State11", "Color1", "Color2", "Color3", "Color4", "Color5", "Color6", "Color7",
+    "Color8", "Color9", "Color10", "Color11", "Desc", "Hint",
+];
+/// The names of the loads of a load manager or an energy manager.
+const LOAD_TEXTS: &[&str] = &[
+    "Load1", "Load2", "Load3", "Load4", "Load5", "Load6", "Load7", "Load8", "Load9", "Load10",
+    "Load11", "Load12", "Desc", "Hint",
+];
+/// Which of the loads are analog.
+const LOAD_BOOLS: &[&str] = &[
+    "Analog1", "Analog2", "Analog3", "Analog4", "Analog5", "Analog6", "Analog7", "Analog8",
+    "Analog9", "Analog10", "Analog11", "Analog12",
+];
+
 /// Text attribute parameters that may be empty. A save writes `On=""` and
-/// `Off=""` on a day timer; an empty name or unit is not seen.
+/// `Off=""` on a day timer and an empty recipient and subject on a mailer,
+/// and real configs have loggers without an address; an empty name or unit
+/// is not seen. An empty `Desc` or `Hint` takes the text away
+/// ([`omitted_value`]).
 pub fn empty_ok(block_type: &str, param: &str) -> bool {
-    matches!((block_type, param), ("DayTimer", "On" | "Off"))
+    matches!(
+        (block_type, param),
+        ("DayTimer", "On" | "Off")
+            | ("Mailer", "Recipient" | "Subject")
+            | ("Logger", "Address")
+            | (_, "Desc" | "Hint")
+    )
 }
 
 /// The member type a central block takes: LightController2 under a
-/// CentralLight, AutoJalousie under a CentralShade.
+/// CentralLight, AutoJalousie under a CentralShade, and so on. An `HvacAC` has
+/// none: its AC blocks name it, not the other way round.
 pub fn central_member_type(central_type: &str) -> Option<&'static str> {
     match central_type {
         "CentralLight" => Some("LightController2"),
         "CentralShade" => Some("AutoJalousie"),
+        "CentralAlarm" => Some("Alarm"),
+        "CentralGate" => Some("Door"),
+        "CentralPresence" => Some("PresenceDetector"),
+        "CentralRoofwindow" => Some("RoofWindow"),
         _ => None,
     }
 }
@@ -1353,7 +3181,7 @@ pub fn central_member_type(central_type: &str) -> Option<&'static str> {
 /// the reason. Binding one is refused by name.
 pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
     Some(match (block_type, attr) {
-        ("CentralLight" | "CentralShade", "rec") => {
+        (t, "rec") if central_member_type(t).is_some() => {
             "it is the member list; write it as `<slug>.members = (<slug>, …)`"
         }
         // Oracle session 48: the hidden refs of the members are wired into
@@ -1362,29 +3190,42 @@ pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
             "the alarm's members come with hidden refs wired into the block, \
              which Loxone Config creates; Lox Logic does not write them"
         }
-        ("Alarm" | "SmokeAlarm", "Entries" | "CentralOut") => {
+        ("Alarm" | "SmokeAlarm", "CentralOut") => {
             "Loxone Config shows no field for it and its meaning is not documented"
         }
-        ("EFM", "StatsType") => "the statistics settings are not documented yet",
+        ("EFM", "StatsType" | "Statistics") => {
+            "the monitor always records statistics; how often is set in Loxone Config"
+        }
+        (t, "StatsType" | "StatsAutoDel" | "StatsAcc") if crate::statistics::has(t) => {
+            "write what it records as `Statistics: on`; when old values are deleted and \
+             differential recording are set in Loxone Config"
+        }
+        (t, "Statistics") if !crate::statistics::has(t) => {
+            "Loxone Config offers no statistics on this type, or loxl does not know them"
+        }
         (
             "HeatIRoomController2",
-            "SourceCap" | "ExT" | "custRU" | "custRI" | "srcName" | "PrioH" | "PrioC" | "Cap"
-            | "DefFan" | "DefFanNP",
+            "SourceCap" | "custRU" | "custRI" | "srcName" | "PrioH" | "PrioC" | "Cap" | "DefFan"
+            | "DefFanNP",
         ) => "its meaning is not documented, and real configs show too few values to tell",
         ("HeatIRoomController2", "UUIDTimer" | "Objects" | "linkC") => {
             "it names objects Loxone Config keeps for the block"
         }
-        ("Irrigation", "TRK_NE" | "TRK_MAX") | ("TpfController", "PRE") => {
+        ("Irrigation", "TRK_MAX") => "Loxone Config shows no field for it",
+        ("TpfController", "PRE") => {
             "its meaning is not documented, and real configs show too few values to tell"
         }
         ("VirtualIn", "MinChange" | "MinTime" | "ValOT" | "Idx") => {
             "Loxone Config shows no field for it and its meaning is not documented"
         }
-        ("MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt", "Rec") => {
-            "it names the energy flow monitor the meter belongs to, set in Loxone Config"
-        }
-        ("MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "Memory", "StatsType") => {
-            "the statistics settings are not documented yet"
+        (
+            "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
+            | "MeterPSt",
+            "Rec",
+        ) => "it names the energy flow monitor the meter belongs to, set in Loxone Config",
+        ("Mailer", "Cloud" | "SmtpServer" | "SmtpUser" | "SmtpPwd" | "SmtpSender") => {
+            "a mail server and its password are set in Loxone Config; a mailer created from \
+             source is a LOXONE Cloud Mailer, which needs none"
         }
         ("Code16" | "Code8", "Task") => "every save writes `Task=\"1\"`; there is nothing to set",
         _ => return None,
@@ -1397,8 +3238,27 @@ pub fn attr_save_default(block_type: &str, attr: &str) -> Option<&'static str> {
     match (block_type, attr) {
         ("Memory", "Tp") | ("PulseAt", "Typ") => Some("0"),
         ("DayTimer", "On" | "Off") => Some(""),
+        ("TextGenerator", _) => TEXT_ATTRS.contains(&attr).then_some(""),
+        ("Door", "CtrlType") => Some("0"),
+        // What Loxone Config gives a new room and a new category.
+        ("Place", "Icon") => Some(crate::logic::taxonomy::ROOM_ICON),
+        ("Category", "Icon") => Some(crate::logic::taxonomy::CATEGORY_ICON),
+        ("Ventilation" | "Leaf", "Exh") => Some("false"),
+        ("AlarmChain", "AT" | "EST") | ("Ping", "Addr") => Some(""),
+        ("Ventilation", "ACR") => Some("40"),
         ("VirtualIn", "Analog") => Some("false"),
-        _ => None,
+        ("LoadShed", "opMode") => Some("0"),
+        ("SpotOpt", "Fm") => Some("I1"),
+        ("HeatIRoomController2", "ExT") => Some("3"),
+        ("Alarm" | "SmokeAlarm", "Entries") => Some("40"),
+        ("Irrigation", "TRK_NE") => Some("0"),
+        ("Tracker", "Entries") => Some("10"),
+        ("Tracker", "Rem") | ("Mailer", "Msg") => Some("false"),
+        ("Mailer", "EnableSys") => Some("true"),
+        ("Mailer", "SmtpSubject") => Some(""),
+        ("Logger", "Address") => Some("/log/user.log"),
+        ("CSysM", "sev") => Some("1"),
+        _ => crate::rows::save_default(block_type, attr),
     }
 }
 
@@ -1412,6 +3272,13 @@ pub fn clock_params(block_type: &str) -> &'static [&'static str] {
     }
 }
 
+/// Whether `on`/`off` on this attribute parameter is stored as
+/// `true`/`false`: on a [`bool_params`] entry, and on the value of a constant,
+/// which may be a number as well.
+pub fn takes_on_off(block_type: &str, param: &str) -> bool {
+    bool_params(block_type).contains(&param) || crate::constant::is_value(block_type, param)
+}
+
 /// Attribute parameters stored as the text `true`/`false`: written
 /// `on`/`off` in source, they take nothing else. Real configs (150)
 /// hold no other value on any of them. Off is written two ways, see
@@ -1420,11 +3287,52 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
     match block_type {
         "VirtualIn" | "VirtualOutCmd" => &["Analog"],
         "AutoJalousie" => &["Sun"],
-        "VirtualHttpInCmd" | "VirtualUdpInCmd" => &["Signed", "Analog"],
+        "VirtualHttpInCmd" | "VirtualUdpInCmd" => {
+            &["Signed", "Analog", "RangeCheck", "NoMonitoring"]
+        }
         "VirtualOut" => &["CloseAfterSend"],
         "Place" | "Category" => &["UseFav"],
+        "AlarmClock" => &["AckRequired"],
+        "Ventilation" | "Leaf" => &["Extract"],
+        "HeatIRoomController2" => &["AllSources", "PwmOutputs", "SingleComfort", "NoMonitoring"],
+        "Alarm" => &["SuppressOutputs"],
+        "Tracker" => &["Remanence"],
+        "Mailer" => &["SystemMessages", "MonitorService"],
+        "LoadShed" | "EnergyManager2" => LOAD_BOOLS,
         _ => &[],
     }
+}
+
+/// Whether the parameter is `on` or `off` in source and nothing else: one
+/// of [`bool_params`], or an app setting (`UseFav:`, `Visu:`).
+pub fn is_switch(block_type: &str, param: &str) -> bool {
+    bool_params(block_type).contains(&param)
+        || (crate::app_entry::applies(block_type, param) && crate::app_entry::is_switch(param))
+}
+
+/// What `Statistics:` takes on a type, `None` for another parameter.
+pub fn statistics_values(block_type: &str, param: &str) -> Option<&'static str> {
+    crate::statistics::applies(block_type, param).then(|| crate::statistics::takes(block_type))
+}
+
+/// Whether the parameter is the icon the app shows, by its name
+/// ([`crate::icons`]).
+pub fn is_icon(block_type: &str, param: &str) -> bool {
+    param == crate::app_entry::ICON
+        && (crate::app_entry::applies(block_type, param)
+            || crate::logic::taxonomy::TYPES.contains(&block_type))
+}
+
+/// What a room's or category's setting takes that is neither an icon nor one
+/// of a list: its color, its area.
+pub fn taxonomy_values(block_type: &str, param: &str) -> Option<&'static str> {
+    crate::logic::taxonomy::takes(block_type, param).filter(|_| !is_icon(block_type, param))
+}
+
+/// Whether the parameter is a rating, 0 to 10 stars: an app setting, or a
+/// room's or category's own.
+pub fn is_rating(param: &str) -> bool {
+    param == "Rating"
 }
 
 /// Whether a save writes this text-boolean attribute only when it is
@@ -1432,16 +3340,23 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
 /// `"false"`, so `off` compiles to no attribute. That holds for every
 /// [`bool_params`] entry except a VirtualIn's `Analog=`: a save writes
 /// `Analog="false"` on a digital one, and adds it where it is missing
-/// (corpus and Loxone Config 17.2, see loxone-format.md).
+/// (corpus and Loxone Config 17.2, see loxone-format.md). A ventilation
+/// block's `Exh=` is written either way (oracle sessions 104 and 107), and
+/// so are the boxes of a tracker and a mailer (session 129).
 pub fn omitted_when_off(block_type: &str, attr: &str) -> bool {
-    block_type != "VirtualIn" && bool_params(block_type).contains(&attr)
+    !matches!(block_type, "VirtualIn" | "Tracker" | "Mailer")
+        && attr_param(block_type, attr).is_some_and(|p| bool_params(block_type).contains(&p))
+        && !matches!((block_type, attr), ("Ventilation" | "Leaf", "Exh"))
 }
 
 /// The numeric settings a save writes only when they are not 0: an
 /// absent attribute is 0, and a save drops an explicit `"0"`.
 const OMITTED_WHEN_ZERO: &[&str] = &[
-    // A room's or category's stars (oracle session 95).
+    // A room's or category's stars (oracle session 95), a room's area and a
+    // category's group (session 127).
     "Rating",
+    "Sqm",
+    "CatGroup",
     "SourceValLow",
     "DestValLow",
     "SourceValHigh",
@@ -1453,6 +3368,7 @@ const OMITTED_WHEN_ZERO: &[&str] = &[
     "MinTime",
     "MaxTime",
     "ValOT",
+    "ValORe",
     "ResetTime",
     "AverageTime",
     "Repeat",
@@ -1485,7 +3401,9 @@ const OMITTED_WHEN_ZERO: &[&str] = &[
 pub fn omitted_when_zero(block_type: &str, attr: &str) -> bool {
     let settable = block_type == "VirtualIn"
         || crate::settings::SETTING_TYPES.contains(&block_type)
-        || crate::periphery::periphery(block_type).is_some_and(|p| p.settings.contains(&attr));
+        || crate::periphery::periphery(block_type).is_some_and(|p| {
+            attr_param(block_type, attr).is_some_and(|name| p.settings.contains(&name))
+        });
     settable && OMITTED_WHEN_ZERO.contains(&attr)
 }
 
@@ -1504,9 +3422,51 @@ pub fn is_zero(value: &str) -> bool {
 
 /// Whether a save leaves out this attribute at this value: `off` on a
 /// box of [`omitted_when_off`], 0 on a number of [`omitted_when_zero`].
+/// An empty display name or hint text is no attribute either, like on every
+/// block without one.
 pub fn omitted_value(block_type: &str, attr: &str, value: &str) -> bool {
     (value == "false" && omitted_when_off(block_type, attr))
         || (is_zero(value) && omitted_when_zero(block_type, attr))
+        || (value.is_empty() && matches!(attr, "Desc" | "NTXT"))
+        || (block_type == "JoinWindowSensor" && attr == "PosW" && value == "0")
+        // The green every room and category has.
+        || (attr == "BkColor" && value == "141,255,112")
+        || (matches!(
+            (block_type, attr),
+            ("CallGen", "Lng")
+                | ("SpotOpt", "Mod" | "Int")
+                | ("LoadShed", "pmLd")
+                | ("Heatmixer2", "Cool")
+                | ("Wallbox", "P1" | "P2")
+                | ("Ping" | "Alarm", "WaitAfterRestart")
+        ) && is_zero(value))
+        || crate::rows::omitted(block_type, attr, value)
+}
+
+/// The connectors Loxone Config hides at the block's current settings, and
+/// what shows them. A save drops a wire into a hidden connector and keeps a
+/// value on it (oracle session 103). `attr` reads the block's attributes.
+pub fn hidden_ports<'a>(
+    block_type: &str,
+    attr: impl Fn(&str) -> Option<&'a str>,
+) -> Option<(&'static [&'static str], &'static str)> {
+    match block_type {
+        "Door" if attr("CtrlType").is_none_or(|v| v == "0") => Some((
+            &["PulseHigh", "PulseLow"],
+            "on a gate with `Connection: \"direct\"`. Set `Connection: \"controller\"`",
+        )),
+        "AlarmClock" if attr("Dev").is_none_or(str::is_empty) => Some((
+            &[
+                "BrightInact",
+                "BrightAct",
+                "ParWakeAlarmSound",
+                "ParWakeAlarmVolume",
+                "ParWakeAlarmSloping",
+            ],
+            "on an alarm clock without a Touch Nightlight. Assign one in Loxone Config",
+        )),
+        _ => None,
+    }
 }
 
 /// What a Loxone Config save writes instead of `value`, and the rule it
@@ -1573,6 +3533,13 @@ pub fn save_rewrite_error(
     (value, source): (&str, &str),
     digital: bool,
 ) -> Option<String> {
+    // A save keeps any whole number, but the pane has two choices.
+    if (block_type, attr) == ("VirtualUdpInCmd", "ValOT") && !matches!(value.trim(), "0" | "1") {
+        return Some(format!(
+            "block `{slug}`: `{attr}: {source}` is not a choice. Write 0 (after the timeout the \
+             value is `DefVal:`) or 1 (it stays as it was)"
+        ));
+    }
     let (written, rule) = save_rewrite(block_type, attr, value, digital)?;
     Some(format!(
         "block `{slug}`: `{attr}: {source}`: {rule}, so a Loxone Config save turns it into \
@@ -1676,7 +3643,11 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
         // what a declared wire or parameter means.
         "HeatIRoomController2" => &[
             "UUIDTimer",
+            "AllS",
+            "AQDig",
+            "ComfHC",
             "SourceCap",
+            "DMtc",
             "ExT",
             "custRU",
             "custRI",
@@ -1690,15 +3661,81 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
             "DefFanNP",
         ],
         "Irrigation" => &["TRK_NE", "TRK_MAX"],
-        "Alarm" => &["Entries", "CentralOut", "WaitAfterRestart", "Objects"],
+        "Alarm" => &[
+            "Entries",
+            "CentralOut",
+            "WaitAfterRestart",
+            "SuppressQ",
+            "Objects",
+        ],
         "SmokeAlarm" => &["Entries", "CentralOut", "Objects", "ST"],
         "EFM" => &["UnSt", "Un1", "Un2"],
-        // The virtual status dialog: text output, the documentation text,
-        // the blocks it is linked to.
-        "StateV" => &["Tx", "NTXT", "linkC"],
+        // The virtual status dialog: text output, the blocks it is linked to.
+        "StateV" => &["Tx", "linkC"],
         // A search pattern of the pulse-by dialog (corpus values such as
         // `*10001*`); where its other three patterns go is unknown.
         "PulseBy" => &["WTA"],
+        // The output names of the *Edit outputs* dialog.
+        "Radio" => RADIO_ATTRS,
+        "Radio2" | "StepSel" => RADIO2_ATTRS,
+        "TextGenerator" => TEXT_ATTRS,
+        // Its option in the pane, unknown to the source.
+        "Ramp" => &["Fix"],
+        // The dialogs of the home batch: the Touch Nightlight a clock runs on
+        // (`Dev=`) and the blocks it is linked to.
+        "AlarmClock" => &["Dev", "linkC", "NeedsAck"],
+        "Door" => &["T5Side", "CtrlType"],
+        "WindowsMonitor" => &["iObj"],
+        "JoinWindowSensor" => &["PosW", "PosT"],
+        // The presence sensors assigned to the block, and its history.
+        "PresenceDetector" => &["DEVS", "TRK_NE", "TRK_MAX"],
+        "AcControl" => &[
+            "linkC", "Objects", "namV", "FsAm", "DefTemp", "DefFan", "DefTempM", "DefAir", "SilM",
+            "TTC", "cap",
+        ],
+        "Ventilation" => &["cCap", "cC", "Modes", "Exh", "ACR"],
+        "PVProductionForecast" => &["Pwr"],
+        // The history size, the texts of the log, and the objects and status
+        // monitors the block sums up.
+        "StatusMonitor" => &["TRK_NE", "TRK_MAX", "linkC", "Objects"],
+        "LoadShed" => &["opMode", "pmI", "pmLd", "linkC"],
+        "EnergyManager2" => &["linkC"],
+        // The mailer: absent for Loxone's own, else `1` with a server.
+        "MailGen" => &["Mlr", "Rcp", "Sbj", "Msg"],
+        "CallGen" => &["Lng", "Tel", "Msg"],
+        // `Sec`: the second of the day the prices are fetched at.
+        "SpotOpt" => &[
+            "Un",
+            "Mod",
+            "EpxM",
+            "Sec",
+            "Int",
+            "Fm",
+            "StatsType",
+            "linkC",
+        ],
+        // *Window Type* is the element's second `Type=` ([`crate::xml::Attr`]).
+        // Loxone Config 17.3 writes it and forgets it when it opens the file
+        // again (oracle session 107), so the source does not offer it.
+        "RoofWindow" => &["Type#2", "linkC"],
+        // Its manager (`Rec=`, `WBEM=`), the metering options and the number
+        // of messages.
+        "Wallbox" => &[
+            "PwrN", "Un1", "Un2", "Rec", "WBEM", "P1", "P2", "Acum", "NoIvp", "TRK_NE", "TRK_MAX",
+            "linkC",
+        ],
+        "WBEM" | "CentralAlarm" | "CentralPresence" | "CentralRoofwindow" | "Heatmixer" => {
+            &["linkC"]
+        }
+        "CentralGate" => &["T5Side", "linkC"],
+        "HvacAC" => &["cCap", "linkC"],
+        // The Leaf the block drives (`Dev=`) and the direction of its air.
+        "Leaf" => &["cCap", "Exh", "Dir", "Dev", "linkC"],
+        "MailBox" => &["TE", "SpecialStateDeviceState", "linkC"],
+        "Ping" => &["Addr", "WaitAfterRestart"],
+        "AlarmChain" => &["AT", "EST"],
+        // The heating controller an "inherit" follows.
+        "Heatmixer2" => &["Cool", "HVAC"],
         "TpfController" => &["PRE"],
         "NfcCodeTouch" => &["Ref", "SpCdUuid", "OStr", "HSize", "AP", "NAUTT"],
         // `bpv` is set in the app's Intercom settings (live custom change,
@@ -1708,7 +3745,8 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
         ],
         // The meter dialog: units, recording and statistics settings, the
         // storage's level cap, an EFM member's `NOEFM`.
-        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" => &[
+        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
+        | "MeterPSt" => &[
             "PwrN",
             "Un1",
             "Un2",
@@ -1716,6 +3754,7 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
             "Rec",
             "StatsType",
             "NOEFM",
+            "NoIvp",
             "MaxLvl",
         ],
         _ => &[],
@@ -1736,35 +3775,119 @@ pub fn carried_children(block_type: &str) -> &'static [&'static str] {
         "Irrigation" => &["zone"],
         "EFM" => &["root", "statGrp", "C"],
         "NfcCodeTouch" => &["C"],
+        // The alarm entries (`<AlarmClock Name=… Time=…>`), set in the app.
+        "AlarmClock" => &["AlarmClock"],
+        // The modes, fan speeds and air directions the unit offers.
+        "AcControl" => &["MO", "FS", "AF"],
+        // Their rows ([`crate::rows`]).
+        "StatusMonitor" => &["State"],
+        "LoadShed" | "EnergyManager2" => &["Load"],
         // The statistics groups the meter records into (Statistics V2).
-        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" => &["statGrp"],
+        "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
+        | "MeterPSt" | "SpotOpt" => &["statGrp"],
+        // The charging modes, set in the *Configuration* dialog.
+        "Wallbox" => &["Modes", "statGrp"],
+        // The wallboxes and the fuses they share.
+        "WBEM" => &["root"],
+        // What the fan offers a room controller as a source.
+        "Leaf" => &["OSet"],
         _ => &[],
     }
 }
 
-/// What a Loxone Config save gives a block minted from source whose app
-/// entry names it (verified with Loxone Config): the number of special states
-/// (`SpStates=`, minted once and pinned in the lock) and the child
-/// elements after the connectors, in the save's order. A block the base
-/// carries keeps its own.
-pub fn save_defaults(block_type: &str) -> Option<SaveDefaults> {
-    match block_type {
-        "AutoJalousie" => Some((
-            7,
-            &[
-                ("IoData", &[("Visu", "true")]),
-                ("COHist", &[("TRK_NE", "20"), ("TRK_MAX", "100")]),
-            ],
-        )),
+/// What a Loxone Config save gives a block minted from source, as far as its
+/// app entry names it (oracle session 134): UUIDs, minted once and pinned in
+/// the lock, and child elements. A block the base carries keeps its own.
+#[derive(Debug, Clone, Copy)]
+pub struct SaveDefaults {
+    /// The number of special states (`SpStates=`)
+    pub special: usize,
+    /// Further attributes of UUIDs with their number, in front of the
+    /// special states
+    pub lists: &'static [(&'static str, usize)],
+    /// Shown in the app without a setting that says so (`<IoData Visu>`)
+    pub shown: bool,
+    /// The history the app keeps, in entries (`<COHist TRK_NE=>`, the last
+    /// child)
+    pub history: Option<&'static str>,
+}
+
+impl SaveDefaults {
+    /// How many UUIDs the block gets.
+    pub fn uuids(&self) -> usize {
+        self.special + self.lists.iter().map(|(_, n)| n).sum::<usize>()
+    }
+}
+
+/// The value a new block gets for a setting the source leaves out, where a
+/// save adds none and the block is of little use without it. Every meter in
+/// the real configs shows its power in kW; without `Un1=` the app shows the
+/// bare number.
+pub fn mint_default(block_type: &str, attr: &str) -> Option<&'static str> {
+    match (block_type, attr) {
+        (
+            "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
+            | "MeterPSt" | "Wallbox",
+            "Un1",
+        ) => Some("<v.3>kW"),
         _ => None,
     }
 }
 
-/// The special-state count and child elements of [`save_defaults`].
-pub type SaveDefaults = (
-    usize,
-    &'static [(&'static str, &'static [(&'static str, &'static str)])],
-);
+/// The [`SaveDefaults`] of a type at a block version, `None` for one that
+/// gets nothing its entry names. The number of special states belongs to the
+/// version: a save of 17.3 gives a smoke alarm nine, one of 16.1 eight. The
+/// first types here had the same number in every version Lox Logic writes,
+/// the others get theirs from 179 (Loxone Config 17.3) on.
+pub fn save_defaults(block_type: &str, version: &str) -> Option<SaveDefaults> {
+    const KEPT: &str = "20";
+    const EMPTY: &str = "0";
+    let (special, history) = match block_type {
+        "Alarm" => (9, None),
+        "AutoJalousie" => (7, Some(KEPT)),
+        "CentralLight" => (1, Some(EMPTY)),
+        "CentralShade" => (2, Some(EMPTY)),
+        "DayTimer" => (2, None),
+        "PulseAt" => (3, None),
+        "PushButton" => (3, Some(EMPTY)),
+        "PButtonT" => (0, Some(EMPTY)),
+        _ if version != "179" => return None,
+        "AcControl" => (7, Some(KEPT)),
+        "AlarmClock" => (14, None),
+        "CentralAlarm" | "CentralGate" | "CentralRoofwindow" => (1, Some(EMPTY)),
+        "CentralPresence" => (0, Some(EMPTY)),
+        "Door" => (2, Some(KEPT)),
+        "EnergyManager2" => (1, Some(KEPT)),
+        "HeatIRoomController2" => (21, Some(KEPT)),
+        "HourCounter" => (2, None),
+        "HvacAC" => (15, None),
+        "Irrigation" | "MailBox" => (3, None),
+        "Leaf" | "Ventilation" => (12, None),
+        "LightController2" => (17, Some(KEPT)),
+        "LoadShed" => (5, None),
+        "MultiFuncSW" | "PushDimmer" | "StairwayLS" => (2, Some(EMPTY)),
+        "PVProductionForecast" | "PresenceDetector" => (5, None),
+        "PushButton2" | "PushButton2Sel" | "PushButtonSel" | "Radio" | "Radio2" | "StepSel" => {
+            (0, Some(EMPTY))
+        }
+        "RoofWindow" | "StatusMonitor" | "WBEM" => (1, Some(KEPT)),
+        "SmokeAlarm" => (9, None),
+        "SpotOpt" => (4, None),
+        "Wallbox" => (15, None),
+        "WindowsMonitor" => (2, None),
+        _ => return None,
+    };
+    Some(SaveDefaults {
+        special,
+        lists: match block_type {
+            "LightController2" => &[("uuidSeqencing", 20), ("uuidSeqenceIx", 20)],
+            "HeatIRoomController2" => &[("UUIDTimer", 1)],
+            _ => &[],
+        },
+        shown: block_type == "AutoJalousie",
+        history,
+    })
+}
 
 /// Builtin types that are adopted but never minted: a block a device
 /// carries — the Code Touch's and the Intercom's (bound by `Ref=`), and
@@ -1857,12 +3980,18 @@ pub fn circuit_name_param(block_type: &str, key: &str) -> Option<usize> {
 /// The circuit kinds source can declare and the mood prefix each stores
 /// (`Q<n> >> 28`): the editor's *Schalter*, *Dimmer 0-100%* and
 /// *Lumitech DMX*.
-pub const CIRCUIT_KINDS: &[(&str, u32)] =
-    &[("switch", 0), ("dimmer", 1), ("lumitech", LUMITECH_PREFIX)];
+pub const CIRCUIT_KINDS: &[(&str, u32)] = &[
+    ("switch", 0),
+    ("dimmer", DIMMER_PREFIX),
+    ("lumitech", LUMITECH_PREFIX),
+];
 
 /// The mood prefix of a Lumitech circuit: its output carries the mood's
 /// colour value, packed like the mood, for logic to read.
 pub const LUMITECH_PREFIX: u32 = 5;
+
+/// The mood prefix of a dimmer circuit.
+pub const DIMMER_PREFIX: u32 = 1;
 
 /// Attribute parameters holding program text — the only bindings that
 /// take a `file("…")` value: a PicoC program is hundreds of lines,
@@ -1997,6 +4126,80 @@ fn builtin_raw(block_type: &str) -> Option<&'static [PortSpec]> {
         "Counter" => Some(COUNTER),
         "PulseBy" => Some(PULSE_BY),
         "AMemory" => Some(A_MEMORY),
+        "Xor" => Some(GATE),
+        "Add4" | "Average" => Some(ARITH4),
+        "Minmax" => Some(MINMAX),
+        "TimeMinmax" => Some(TIME_MINMAX),
+        "OnOffDelay" => Some(ON_OFF_DELAY),
+        "AnalogScaler" => Some(ANALOG_SCALER),
+        "AnalogStepper" => Some(ANALOG_STEPPER),
+        "LongClick" => Some(LONG_CLICK),
+        "MultiClick" => Some(MULTI_CLICK),
+        "Heatcurve" => Some(HEATCURVE),
+        "Radio" => Some(RADIO),
+        "Radio2" => Some(RADIO2),
+        "PushDimmer" => Some(PUSH_DIMMER),
+        "AlarmClock" => Some(ALARM_CLOCK),
+        "Door" => Some(DOOR),
+        "WindowsMonitor" => Some(WINDOWS_MONITOR),
+        "JoinWindowSensor" => Some(JOIN_WINDOW_SENSOR),
+        "PresenceDetector" => Some(PRESENCE_DETECTOR),
+        "AcControl" => Some(AC_CONTROL),
+        "Ventilation" => Some(VENTILATION),
+        "PVProductionForecast" => Some(PV_PRODUCTION_FORECAST),
+        "MeterPUni" => Some(METER_P_UNI),
+        "MeterPBi" => Some(METER_P_BI),
+        "MeterPSt" => Some(METER_P_ST),
+        "StatusMonitor" => Some(STATUS_MONITOR),
+        "LoadShed" => Some(LOAD_SHED),
+        "EnergyManager2" => Some(ENERGY_MANAGER2),
+        "SpotOpt" => Some(SPOT_OPT),
+        "AMinmax" => Some(A_MINMAX),
+        "AnalogMultiplexer" => Some(ANALOG_MULTIPLEXER),
+        "AnalogComparator" => Some(ANALOG_COMPARATOR),
+        "AnalogDiffTrigger" => Some(ANALOG_DIFF_TRIGGER),
+        "AnalogWatchdog" => Some(ANALOG_WATCHDOG),
+        "PWM" => Some(PWM),
+        "Validator" => Some(VALIDATOR),
+        "PushButton2" => Some(PUSH_BUTTON2),
+        "PushButtonSel" => Some(PUSH_BUTTON_SEL),
+        "PushButton2Sel" => Some(PUSH_BUTTON2_SEL),
+        "StepSel" => Some(STEP_SEL),
+        "MultiFuncSW" => Some(MULTI_FUNC_SW),
+        "PI" => Some(PI_CONTROLLER),
+        "PID" => Some(PID_CONTROLLER),
+        "Ramp" => Some(RAMP),
+        "DewPoint" => Some(DEW_POINT),
+        "BinDecoder" => Some(BIN_DECODER),
+        "BinEncoder" => Some(BIN_ENCODER),
+        "Shift" => Some(SHIFT),
+        "Sequencer" => Some(SEQUENCER),
+        "FlipFlop" => Some(FLIP_FLOP),
+        "RSFlipFlop" => Some(RS_FLIP_FLOP),
+        "Mod" => Some(MOD),
+        "RandomGen" => Some(RANDOM_GEN),
+        "Rand" => Some(RAND),
+        "RetOnDelay" => Some(RET_ON_DELAY),
+        "TextGenerator" => Some(TEXT_GENERATOR),
+        "MailGen" => Some(MAIL_GEN),
+        "CallGen" => Some(CALL_GEN),
+        "RoofWindow" => Some(ROOF_WINDOW),
+        "Wallbox" => Some(WALLBOX),
+        "WBEM" => Some(WBEM),
+        "ToiletFan" => Some(TOILET_FAN),
+        "MailBox" => Some(MAIL_BOX),
+        "Ping" => Some(PING),
+        "AlarmChain" => Some(ALARM_CHAIN),
+        "EdgeWipingRelay" => Some(EDGE_WIPING_RELAY),
+        "Leaf" => Some(LEAF),
+        "Wind" => Some(WIND),
+        "Heatmixer" => Some(HEATMIXER),
+        "Heatmixer2" => Some(HEATMIXER2),
+        "CentralAlarm" => Some(CENTRAL_ALARM),
+        "CentralGate" => Some(CENTRAL_GATE),
+        "CentralPresence" => Some(CENTRAL_PRESENCE),
+        "CentralRoofwindow" => Some(CENTRAL_ROOFWINDOW),
+        "HvacAC" => Some(HVAC_AC),
         "HeatIRoomController2" => Some(HEAT_I_ROOM_CONTROLLER2),
         "Irrigation" => Some(IRRIGATION),
         "Alarm" => Some(ALARM),

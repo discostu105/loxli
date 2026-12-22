@@ -33,7 +33,7 @@ use loxone_config::logic::{
     CompileOptions, DecompileOptions, DecompileScope, Item, LintFinding, LintKind, Module,
     TestPlan, TestResult, adopt, adopt_one, adopt_pages, apply_rekeys, compile, decompile,
     decompile_pages, finish_lint, fix_implicit_zeros, fix_unit_suffixes_text, implicit_zeros,
-    lint_access, lint_circuits, lint_dead_outputs, lint_implicit_zero, lint_source,
+    lint_access, lint_circuits, lint_dead_outputs, lint_implicit_zero, lint_inputs, lint_source,
     lint_stale_lifecycle, lint_tiles, lock_rekeys, lox_specs, plan_tests, read_results,
     rename_slug, run_tests, slugify, trace_tests, valid_slug, validate_ports,
 };
@@ -335,6 +335,17 @@ With a name, prints the library file to copy into the module directory.
 "#,
     },
     Command {
+        name: "icons",
+        usage: &["loxl icons [<text>]"],
+        summary: "List the icons a block can have in the app",
+        details: r#"Prints one name per line, for `Icon: "<name>"`.
+With a text, only the names that contain it.
+
+Examples:
+  loxl icons light
+"#,
+    },
+    Command {
         name: "roundtrip",
         usage: &["loxl roundtrip <cfg.Loxone>"],
         summary: "Check that a config is written back byte for byte",
@@ -528,6 +539,9 @@ fn run(args: &[&str]) -> Result<ExitCode, AnyError> {
         ["templates"] => cmd_templates(None),
         ["templates", name] => cmd_templates(Some(name)),
         ["templates", ..] => Err(usage_error("templates")),
+        ["icons"] => cmd_icons(""),
+        ["icons", text] => cmd_icons(text),
+        ["icons", ..] => Err(usage_error("icons")),
         ["roundtrip", path] => cmd_roundtrip(path),
         ["roundtrip", ..] => Err(usage_error("roundtrip")),
         ["render", rest @ ..] => cmd_render(rest),
@@ -1102,6 +1116,19 @@ fn cmd_compile(args: &[&str]) -> Result<ExitCode, AnyError> {
             "note: `{slug}` is a Tree device the source created, not paired yet. Pair it with \
              a Tree search in Loxone Config; how the Miniserver runs a device it has not \
              searched for is untested."
+        );
+    }
+    for r in loxone_config::logic::unassigned_refs(&base_doc, &compiled) {
+        eprintln!(
+            "warning: {r} is wired, but the object it stands for is removed. It stays on its page \
+             as \"Not Assigned\"."
+        );
+    }
+    let unpolled = loxone_config::logic::unpolled_inputs(&compiled);
+    for slug in loxone_config::logic::slugs_of(&lock, &unpolled) {
+        eprintln!(
+            "warning: `{slug}` stays 0. The Miniserver reads an HTTP or Modbus input only when it \
+             has an `InputRef` on a page, `Visu: on` or `Statistics:`."
         );
     }
     // Placement keeps to the sheet where it can (D50); say what it put
@@ -1736,6 +1763,7 @@ fn cmd_lint(args: &[&str]) -> Result<ExitCode, AnyError> {
             let lock = &base.as_ref().expect("a project has a lockfile").1;
             findings.extend(lint_dead_outputs(&module, lock, &compiled)?);
             findings.extend(lint_circuits(&module, lock, &compiled)?);
+            findings.extend(lint_inputs(lock, &compiled));
             findings.extend(lint_implicit_zero(&module, lock, &compiled)?);
             findings.extend(lint_stale_lifecycle(&module, lock));
             findings.extend(lint_tiles(&module, &compiled));
@@ -2524,42 +2552,10 @@ fn cmd_drift(args: &[&str]) -> Result<ExitCode, AnyError> {
         );
         return Ok(ExitCode::SUCCESS);
     }
-    // A lock written by an older Lox Logic records an older form, blind
-    // to what later joined the comparison. A match in that form is in
-    // sync as far as it can tell, and the next compile records the
-    // current one.
-    use loxone_config::diff as d;
-    type Form = fn(&LoxoneDoc) -> String;
-    let older: [(Form, &str); 15] = [
-        (
-            d::semantic_fingerprint_v15,
-            "room and category app settings",
-        ),
-        (d::semantic_fingerprint_v14, "plugin parameters"),
-        (
-            d::semantic_fingerprint_v13,
-            "project and Miniserver settings",
-        ),
-        (
-            d::semantic_fingerprint_v12,
-            "central block members and energy flow units",
-        ),
-        (d::semantic_fingerprint_v11, "app names and block settings"),
-        (
-            d::semantic_fingerprint_v10,
-            "extension settings and statistics",
-        ),
-        (d::semantic_fingerprint_v9, "PulseAt fire times"),
-        (d::semantic_fingerprint_v8, "Air and Tree device settings"),
-        (d::semantic_fingerprint_v7, "device settings"),
-        (d::semantic_fingerprint_v6, "light moods"),
-        (d::semantic_fingerprint_v5, "DayTimer schedules"),
-        (d::semantic_fingerprint_v4, "notification messages"),
-        (d::semantic_fingerprint_v3, "Touch Pure Flex tile programs"),
-        (d::semantic_fingerprint_v2, "program code"),
-        (d::semantic_fingerprint_v1, "room and category bindings"),
-    ];
-    if let Some((_, blind_to)) = older.iter().find(|(form, _)| form(&doc) == *recorded) {
+    // A lock written by an older Lox Logic records an older form. A match in
+    // that form is in sync as far as it can tell, and the next compile
+    // records the current one.
+    if let Some(blind_to) = loxone_config::diff::matches_older_form(&doc, recorded) {
         println!("{}", in_sync_older(config, lock_path, blind_to));
         Ok(ExitCode::SUCCESS)
     } else {
@@ -2616,6 +2612,17 @@ fn in_sync_older(config: &str, lock_path: &str, blind_to: &str) -> String {
 
 /// `loxl types`: the builtin table with its documented port facts — the
 /// reference an author (or agent) writes a block against.
+/// `loxl icons [<text>]`: the names `Icon:` takes.
+fn cmd_icons(text: &str) -> Result<ExitCode, AnyError> {
+    let names = loxone_config::icons::search(text);
+    if names.is_empty() {
+        eprintln!("no icon name contains `{text}`");
+        return Ok(ExitCode::FAILURE);
+    }
+    println!("{}", names.join("\n"));
+    Ok(ExitCode::SUCCESS)
+}
+
 fn cmd_templates(name: Option<&str>) -> Result<ExitCode, AnyError> {
     use loxone_config::library;
     let Some(name) = name else {
@@ -2915,21 +2922,42 @@ fn cmd_types(args: &[&str]) -> Result<ExitCode, AnyError> {
             }
             for a in desc["attr_params"].as_array().into_iter().flatten() {
                 let a = s(a);
+                // The settings of a block's rows: one line per column.
+                let shown = match connectors::row_setting(t, &a) {
+                    Some((_, 2..)) => continue,
+                    Some((column, _)) => {
+                        format!("{column}1 … {column}{}", connectors::row_count(t))
+                    }
+                    None => a.clone(),
+                };
                 if connectors::clock_params(t).contains(&a.as_str()) {
                     // `At` on PulseAt: a time of day, stored as seconds
                     // since midnight in `Sec=`.
                     println!(
-                        "  {a:<18} attr   time of day (HH:MM[:SS]) → {}=",
+                        "  {shown:<18} attr   time of day (HH:MM[:SS]) → {}=",
                         connectors::attr_name(t, &a)
                     );
                 } else if let Some(c) = connectors::choice_values(t, &a) {
-                    println!("  {a:<18} attr   {}", connectors::choice_list(c));
-                } else if connectors::bool_params(t).contains(&a.as_str()) {
-                    println!("  {a:<18} attr   on or off");
+                    println!("  {shown:<18} attr   {}", connectors::choice_list(c));
+                } else if connectors::is_switch(t, &a) {
+                    println!("  {shown:<18} attr   on or off");
+                } else if let Some(takes) = connectors::statistics_values(t, &a) {
+                    println!("  {shown:<18} attr   {takes}");
+                } else if let Some(takes) = connectors::taxonomy_values(t, &a) {
+                    println!("  {shown:<18} attr   {takes}");
+                } else if connectors::is_rating(&a) {
+                    println!("  {shown:<18} attr   0 to 10 stars");
+                } else if connectors::is_icon(t, &a) {
+                    println!(
+                        "  {shown:<18} attr   an icon's name (`{} icons` lists them), or \"none\"",
+                        prog()
+                    );
                 } else if connectors::text_params(t).contains(&a.as_str()) {
-                    println!("  {a:<18} attr   text");
+                    println!("  {shown:<18} attr   text");
+                } else if let Some(u) = connectors::port_unit(t, &a) {
+                    println!("  {shown:<18} attr   in {}", u.describe());
                 } else {
-                    println!("  {a:<18} attr");
+                    println!("  {shown:<18} attr");
                 }
             }
             if !loxone_config::gui_defaults::gui_defaults(t).is_empty() {

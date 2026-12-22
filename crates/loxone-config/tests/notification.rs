@@ -218,7 +218,10 @@ fn message_texts_are_part_of_the_semantics() {
 #[test]
 fn output_ref_lm_is_checked() {
     let e = error("warn = OutputRefLM(mirrors: cover, AI: cover.Q)\n");
-    assert!(e.contains("mirrors a push notification"), "{e}");
+    assert!(
+        e.contains("`cover` must be an object of the messages"),
+        "{e}"
+    );
     let e = error("warn = OutputRefLM(mirrors: frost, AI: cover.Q, MinimumTime: \"soon\")\n");
     assert!(e.contains("takes a duration"), "{e}");
     let e = error("x = And(mirrors: frost)\n");

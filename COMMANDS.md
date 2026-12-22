@@ -566,7 +566,7 @@ checked first that the project is in a git repository. The commit is not pushed 
 
 If live and compiled are identical, there is nothing to push. If step 7 fails, the project is left as it was.
 
-The compile in step 3 keeps users, passwords, access rights, layout and visualization as they are live. The drift
+The compile in step 3 keeps users, passwords, access rights, layout and display texts as they are live. The drift
 check ignores users, groups, credentials and access rights: they are listed as kept as live. If the logic changed
 since the last push, the push refuses and names the `loxli logic diff` to run.
 
@@ -669,9 +669,10 @@ base from the checkout that wrote it.
 The upload ZIP also holds `LoxAPP3.json`, the catalogue the app shows. The Miniserver never rebuilds it, so the push
 updates it for the controls it changes:
 
-- New names, rooms, categories and favourites, deleted and hidden controls.
-- New entries for push buttons, digital virtual inputs, memory flags, pulses at a time, digital day timers and
-  sensor info displays that have a room and a category.
+- New names, rooms, categories, stars, favourites, icons and statistics, deleted and hidden controls.
+- New entries for most function blocks the app can show, when they have a room and a category: from push buttons and
+  virtual inputs to alarms, room controllers and light controllers with declared circuits. This needs a project saved
+  by Loxone Config 17.3, in German or English.
 - The circuits of a light controller that is listed already: a circuit the push names gets its switch or colour
   picker, and the controller its masters. A Lumitech circuit gets a colour picker. An entry that holds something
   loxli can't derive from the live program stays as it is, and the push says so.
@@ -680,8 +681,9 @@ updates it for the controls it changes:
 When the Miniserver already runs the compiled program and only the catalogue is behind, the push uploads the
 catalogue. That happens once after an earlier loxli named a circuit without listing it.
 
-Other block types, a room the catalogue doesn't list and icons wait for a save from Loxone Config. Step 7 checks
-that the Miniserver serves the uploaded catalogue.
+These wait for a save from Loxone Config: an energy flow monitor, an intercom, a Code Touch, a wallbox manager with
+wallboxes, a room the catalogue doesn't list, and the icon of a light controller, a blind or a central block.
+Step 7 checks that the Miniserver serves the uploaded catalogue.
 
 `permissions.bin` lists who may use each object. The push regenerates it when loxone-config reproduces the live
 file byte for byte. Otherwise the live file stays, and the push warns if the compiled config assigns users and
@@ -724,6 +726,65 @@ loxli time                               # Miniserver system date/time
 loxli log                                # system log (admin only)
 loxli log -n 100                         # custom line count
 ```
+
+### Application firewall: `loxli firewall`
+
+```bash
+loxli firewall                           # on or off, counters, the clients it knows and who is blocked
+loxli firewall unblock 192.168.1.50      # lift the block of one client (asks first; --yes skips the question)
+loxli firewall unblock --all             # lift every block
+loxli firewall end-lockdown              # end a lockdown before its time
+```
+
+The Miniserver slows down a client that behaves like an attack, such as one with many failed logins, and then locks it
+out for a while. This needs firmware 17.3.12.11 or newer.
+
+- `external` counts every address outside the Miniserver's own subnet, other VLANs included.
+- If an address appears in several channels, name the client by its `ref` from `loxli firewall -o json`.
+- `unblock` and `end-lockdown` read the status again and fail when nothing changed. `end-lockdown` is not tested on a
+  Miniserver yet. A block ends by itself.
+- Failed logins block the address and the user name separately. `loxli firewall` lists the name as `name:<user>`:
+  unblock both.
+- If the computer loxli runs on is blocked itself, run the command from another address.
+
+### System messages: `loxli messages`
+
+```bash
+loxli messages                           # open messages: device offline, serial number differs, update ready, …
+loxli messages --all                     # also confirmed messages and past ones
+loxli messages show "Kitchen Sensor"     # one message: description, times, the actions it offers
+loxli messages confirm "Kitchen Sensor"  # confirm it (asks first; --yes skips the question)
+loxli messages run <ID> 2009             # run another action of the message by its ID
+```
+
+These are the messages the Loxone app shows under *System status*. They need a Miniserver with a message center
+(firmware 10 or newer); without one the command fails with `no_message_center`.
+
+- A message is named by its ID, the start of it (at least 8 characters), or a part of its name or title. If several
+  messages match, the error lists them with their IDs.
+- `confirm` only runs the "Confirm" or "OK" the message offers. Other actions, such as "Stop monitoring this device",
+  need `run` with the action's ID from `messages show`.
+- After an action loxli reads the messages again. If a confirmed message is still open, the command fails with
+  `not_confirmed`.
+- Actions that open a page in the app, and actions that need the visualization password, only work in the app.
+- Listing does not mark a message as read.
+- `run` is not tested on a Miniserver yet.
+
+`-o json` gives an array, the newest message first:
+
+| Field | Meaning |
+|-------|---------|
+| `uuid` | The message's ID |
+| `state` | `open`, `confirmed` or `past` (the cause is gone) |
+| `severity`, `severity_text` | 1 `info`, 2 `warning`, 3 `important`, 4 `critical` |
+| `name`, `title`, `description` | What it is about and what happened, in the language the Miniserver sends |
+| `room`, `place` | Room by name, and the place of installation |
+| `time`, `time_text` | The last time it occurred: Unix seconds, and local time. `timestamps` has all times |
+| `confirm_action` | The action `confirm` would run; missing if there is none |
+| `actions` | The actions the message offers: `id`, `title`, `required_permissions` |
+
+`loxli status` and `loxli health` show how many messages are open and the worst severity. In their JSON, `messages`
+is `null` without a message center. If the user may not read the messages, `open` is `null` and `error` says why.
 
 ---
 
@@ -857,7 +918,8 @@ loxli health --problems                 # show only devices with warnings/offlin
 loxli health -o json                    # JSON output
 ```
 
-Shows battery levels, signal strength, online/offline status, and bus errors for Tree and Air devices.
+Shows battery levels, signal strength, online/offline status, and bus errors for Tree and Air devices, and the
+number of open [system messages](#system-messages-loxli-messages).
 
 ### Hardware against the program: `loxli hw status`
 
@@ -936,11 +998,11 @@ loxli --dry-run mcp serve               # every action is a dry run
 MCP clients launch `loxli mcp serve` themselves; you normally only run `loxli mcp config` and paste the result.
 Tools: `list_rooms`, `list_controls`, `get_control`, `list_sensors`, `get_energy_flow` (the energy flow, `top` ranks
 the meters), `list_light_moods`, `list_scenes`,
-`system_status`, `get_wiring` (the config logic around a control: what drives it, what it drives, parameters, `trace` up/down;
+`system_status`, `list_messages` (the open system messages, `all` for the rest), `get_wiring` (the config logic around a control: what drives it, what it drives, parameters, `trace` up/down;
 `live=true` adds the current value on each wire whose source the app streams, e.g. `22000lx`),
 `list_users`, `get_user`, `access_log`, `access_check` (see [Users & Door Access](#users--door-access); `access_check`
 downloads the config unless `cached=true`), `switch`, `blind`, `light`, `thermostat`, `gate`, `alarm`, `door`, `run_scene`,
-`learn_nfc_tag`, `assign_nfc_tag`, `remove_nfc_tag`, `set_access_code` (and `send_command` with `--allow-raw`). Every tool
+`confirm_message` (a system message's "Confirm" or "OK", never another action), `learn_nfc_tag`, `assign_nfc_tag`, `remove_nfc_tag`, `set_access_code` (and `send_command` with `--allow-raw`). Every tool
 has input and output schemas; every action tool accepts `dry_run`.
 
 Read-only tools for hardware and config as code: `hw_status` (see [`loxli hw status`](#hardware-against-the-program-loxli-hw-status)),
@@ -949,8 +1011,8 @@ Read-only tools for hardware and config as code: `hw_status` (see [`loxli hw sta
 server's working directory) and run the matching `loxli logic` or `loxli config` command. Each result carries that command
 line, its exit code and its output. `logic_compile` writes into a scratch directory and leaves the project and its
 lock as they are. `config_push_dry_run` stages a push and never uploads.
-High-risk actions (the ones `loxli tui` asks to confirm, any action on a door lock, gate or alarm, and every change to users
-and NFC learning) are confirmed by the user
+High-risk actions (the ones `loxli tui` asks to confirm, any action on a door lock, gate or alarm, every change to users,
+NFC learning and confirming a system message) are confirmed by the user
 through the MCP client; clients that cannot ask are refused with `action_not_allowed` unless the server runs with `--allow-risky`.
 Door openers wired as push-buttons are recognized by their door/gate/lock/key icons. To have any other control confirmed
 (e.g. a pool cover), list it under `confirm:` in the config (UUID, alias, or name with an optional `[Room]`; shown by `loxli setup show`).
@@ -980,7 +1042,7 @@ When using `-o json`, errors return structured envelopes instead of plain text:
 }
 ```
 
-Error codes: `control_not_found`, `ambiguous_control`, `user_not_found`, `ambiguous_user`, `tag_not_found`, `code_in_use`, `learn_timeout`, `config_not_found`, `user_changes_pending`, `confirmation_required`, `declined_by_user`, `unauthorized`, `forbidden`, `not_found`, `http_error`, `connection_error`, `error`.
+Error codes: `control_not_found`, `ambiguous_control`, `user_not_found`, `ambiguous_user`, `tag_not_found`, `code_in_use`, `learn_timeout`, `config_not_found`, `user_changes_pending`, `no_message_center`, `message_not_found`, `ambiguous_message`, `message_not_open`, `action_not_available`, `not_confirmed`, `confirmation_required`, `declined_by_user`, `unauthorized`, `forbidden`, `not_found`, `http_error`, `connection_error`, `error`.
 
 ---
 
@@ -994,6 +1056,35 @@ loxli files get /log/def.log --save-as - | grep -i error   # write the file to s
 ```
 
 Without `--save-as` the file is saved under its own name in the current directory (overwriting a file of that name); the confirmation shows the absolute path (`✓  Downloaded /log/def.log → /home/me/def.log (51234 bytes)`, `-o json`: `{"ok": true, "path": …, "saved_as": …, "bytes": …}`). `--save-as -` writes the raw bytes to stdout and prints nothing else there.
+
+---
+
+## Miniserver Backup
+
+Read the files on the Miniserver's SD card into one ZIP. Restoring is not a command: what each part is good for is in the
+[guide](docs/guides/miniserver-backup.md).
+
+```bash
+loxli backup create                      # miniserver-<serial>-<time>.zip in the current directory
+loxli backup create --dry-run            # what it would read, and how much
+loxli backup create --save-as ~/backups/ # a directory, or a file name
+loxli backup create --exclude /log       # leave out more (repeatable)
+loxli backup create --all                # also temporary files and parts of the firmware
+loxli backup verify FILE                 # every file is intact, the program opens (exit 1 if not)
+loxli backup ls FILE                     # directories and sizes
+loxli backup ls FILE /prog               # the files under a path
+loxli backup extract FILE                # everything, into a directory named like the ZIP
+loxli backup extract FILE /prog --to dir # one directory or file
+```
+
+- `create` changes nothing on the Miniserver. It needs an administrator, and FTP sends the password in plain text.
+- The ZIP holds password hashes, tokens and keys. It is readable by your user only, and not encrypted.
+- `create` and `extract` never replace a file.
+- A dropped connection or a directory that cannot be listed ends `create` without a ZIP.
+- A file that vanished or changed while it was read is a warning on stderr. With `-o json` it is in `unreadable` or
+  `changed`.
+- `create` exits with 1 when the newest program or `/sys/config.xml` could not be read. The ZIP is kept.
+- `-o json` works for all four. `-o csv` works for `ls` and `create --dry-run`.
 
 ---
 
@@ -1028,6 +1119,7 @@ loxli token clear                        # delete local token file
 ```bash
 loxli send <uuid> <command>              # send raw command to a control
 loxli send <uuid> <command> --secured <hash>  # secured command
+loxli -o json send <uuid> all            # every output with its value; a program block says at `Etxt` why it stopped
 loxli watch "Temperatur"                 # poll state and print changes (Ctrl+C to stop)
 loxli watch "Temperatur" -i 5            # custom poll interval in seconds
 ```

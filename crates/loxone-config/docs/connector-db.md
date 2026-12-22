@@ -298,10 +298,215 @@ to V174). Oracle session 38 minted all thirteen in that order and saved them in 
 | `PulseBy` | Text, Time(P), Pulse | 15 instances (V172, V174). `Text` sink, `Pulse` source, `Time` Def-only |
 | `AMemory` | Input, Trigger, Reset, Remanence, AQ | 38 instances. `Input`/`Trigger` sink ×38, `Reset` sink ×7, `AQ` source; `Remanence` inert-flag |
 
-Content Loxone Config owns on these types, carried verbatim: `Tx=`, `NTXT=` and `linkC=` on `StateV`
-(`Analog=`, `StatsType=` and the display children are carried for every type), and `WTA=` on `PulseBy`, which holds
+Content Loxone Config owns on these types, carried verbatim: `Tx=` and `linkC=` on `StateV`
+(`Analog=` and the display children are carried for every type), and `WTA=` on `PulseBy`, which holds
 a search pattern (corpus values such as `*10001*`). The block takes up to four patterns, and where the
 others are stored is unknown, so the search patterns stay with Loxone Config.
+
+### The everyday batch: logic, buttons, dimmer
+
+Fourteen types a home uses that Lox Logic could only reference. The corpus holds few of them, all in block
+versions before 175, so oracle session 101 decided each shape. A bare block of the type saved in Loxone
+Config 17.3 came back with its complete connector list. Session 102 minted all fourteen in that order,
+and they came back unchanged.
+
+| Type | Ports (element order) | Basis |
+|---|---|---|
+| `Xor` | I1, I2, Q | 1 instance: `I1`/`I2` sink, `Q` source |
+| `Add4` | Input1–4, AQ | 2 instances: every input sink, `AQ` source |
+| `Average` | Input1–4, AQ | no instance; the legacy dbs agree |
+| `Minmax` | Reset, Input1–4, AQmin, AQmax | 2 instances: `Input1`–`Input3` sink, `AQmax` source; the rest legacy dbs |
+| `TimeMinmax` | Input, Reset, Remanence, AQmin, AQmax | no instance; legacy dbs, `Remanence` inert-flag |
+| `OnOffDelay` | InputTrigger, Reset, Remanence, TimeOn(P), TimeOff(P), Q | 2 instances: `InputTrigger` sink, `Q` source, both times Def-only |
+| `AnalogScaler` | Input, Src1(P), Dst1(P), Src2(P), Dst2(P), AQ | 11 instances: `Input` sink ×11, `AQ` source ×11, the four values Def-only |
+| `AnalogStepper` | Trigger, Reset, Dir(P), Step(P), Max(P), Remanence, AQ | no instance; legacy dbs, `Remanence` inert-flag |
+| `LongClick` | InputTrigger, Reset, Max, Remanence, Time, V1–4(P), Q1–4, AQ | 6 instances: `InputTrigger` sink ×6, `Reset`, `Max` and `Time` sink ×2, `Q1`–`Q4` source |
+| `MultiClick` | InputTrigger, Reset, Remanence, Max(P), Time, V1–4(P), Q1–4, AQ | 6 instances: `InputTrigger` sink ×6, `Time` ×2, `Reset` ×1, `Q1`–`Q4` source |
+| `Heatcurve` | Input, Outer, InputDisable, Min(P), Max(P), Transconductance(P), Translate(P), AQ, Qe | no instance; the legacy dbs agree |
+| `Radio` | InputTrigger 1–8, InputTriggerP, InputTriggerM, InputSel, Reset, InputDisable, Remanence, Max(P), Mode(P), Q1–8, AQ, OutputAPI | 40 instances in 27 files: `InputSel` sink ×27, `InputTrigger 1`–`4` and `Reset` sink, `Max` Def-only ×40, `AQ` ×32 and `Q1`–`Q8` source |
+| `Radio2` | as `Radio` with 16 inputs and outputs | 1 instance, plus the shape of `Radio` |
+| `PushDimmer` | InputTrigger 1, InputTriggerP, InputTriggerM, Reset, InputDisable, Pos, Min(P), Max(P), Remanence, Switchtime(P), Step(P), Steptime(P), Wrap(P), NoLast(P), AQ, Q, OutputAPI | 2 instances: `Pos` sink ×2, `Reset` ×1, `AQ` source ×2, times and limits Def-only |
+
+The names of a `Radio`'s outputs are the attributes `T1=` to `T8=`, and `T9=` names the *All off* button; on a
+`Radio2` they are `T1=` to `T16=` and `T17=`. Lox Logic writes them as `Name1:` … and `OffName:`.
+
+### The home batch: gate, windows, presence, climate, pulse meters
+
+Eleven more types a home uses. Oracle session 101 gave their shapes, session 103 minted all eleven, and they came
+back unchanged. Every direction not named in the table is one the legacy dbs agree on and Loxone's
+documentation confirms; a connector no source knows is an input that carries no value (inert-flag rule).
+
+| Type | Ports | Basis |
+|---|---|---|
+| `AlarmClock` | 26: 9 inputs, 8 parameters, 8 outputs, OutputAPI | 4 instances: `PrepTime` sink, `QTp` source ×4, times Def-only ×4; `VIN1`, `RtD`, `Reset`, `Remanence` inert-flag |
+| `Door` | 28: 12 inputs, 9 parameters, 6 outputs, OutputAPI | 1 instance: `Trigger`, `IsOpen`, `IsClosed` sink, `OutputOpen`/`OutputClose` source; `EndOpen`, `EndClose` documented as inputs; `Remanence` inert-flag |
+| `WindowsMonitor` | 17: 8 inputs, 8 outputs, OutputAPI | 3 instances: `W` sink ×2, `HI1`, `HI2` sink, `TQo` source ×2; `Remanence` inert-flag |
+| `JoinWindowSensor` | W, Wt, Wl, AQ, Q | 3 instances: `W`, `Wt` sink, `AQ` source ×3 |
+| `PresenceDetector` | 19: 8 inputs, 2 parameters, 8 outputs, OutputAPI | 14 instances: `InputActivate`, `InputReset`, `DeviceActivate`, `DeviceTrigger`, `ParamTOn` sink, `OutputPresence` ×11, `OutputOff`, `OutputDevOnTime`, `OutputDevActiveTime` source |
+| `AcControl` | 25: 13 inputs, 5 parameters, 6 outputs, OutputAPI | 32 instances: `on`, `off`, `inTempCurr`, `inWin`, `inLoadS`, `SilentMode` sink, all outputs but `tempCurr` source |
+| `Ventilation` | 30: 13 inputs, 11 parameters, 5 outputs, OutputAPI | no instance; the legacy dbs and the documentation agree |
+| `PVProductionForecast` | Off, Period(P), Ppwr, Pp, Ptd, Pnd, Ready, OutputAPI | no instance; the legacy dbs and the documentation agree |
+| `MeterPUni`, `MeterPBi`, `MeterPSt` | 16, 29 and 31, as the `MeterAbs…` types plus the pulse inputs and pulses per unit | no instance; the documentation and the shape of the `MeterAbs…` types agree |
+
+The settings Lox Logic writes on them, from session 104:
+
+| Type | Attribute | Values |
+|---|---|---|
+| `Door` | `CtrlType=` | *Connection Type*: 0 *Direct*, 1 *Separate Controller*. Another value shows blank |
+| `AlarmClock` | `NeedsAck=` | *Acknowledgement required*: `"true"`, absent when not ticked |
+| `JoinWindowSensor` | `PosW=`, `PosT=` | *Sensor position*, one field for both. `PosT="1"`: open contact at the handle side bottom, tilt contact at the handle side top. `PosT="2"`: tilt contact at the hinge side top. `PosW="1"` with it: open contact at the handle side top. Without `PosT=` the field is blank |
+| `Ventilation` | `Exh=`, `ACR=` | *Extract / Supply permitted* (`"true"` or `"false"`, always written) and *Maximum Air Exchange* in m³/h |
+| `PVProductionForecast` | `Pwr=` | *Max PV power* in kWp |
+| `AcControl` | `SilM=`, `DefFan=`, `DefAir=` | *Silent Mode Fan Speed*, *Default Fan Speed* and *Default Airflow*: the position in the list of names, *Auto* is 1 |
+
+Settings that stay with Loxone Config: the alarm times and the Touch Nightlight of an `AlarmClock` (`Dev=`), the
+blocks a `WindowsMonitor` watches (`iObj=`), the sensors of a `PresenceDetector` (`DEVS=`), the energy costs of a
+`Ventilation` (`cC="17"` is *Expensive*), the names and the default temperature of an `AcControl`, and the
+statistics of the meters.
+
+**A wire into a hidden connector is lost.** Loxone Config shows some parameters only at certain settings. A save
+drops a wire into one that is hidden and keeps a value on it. On these types that holds for `PulseHigh` and
+`PulseLow` of a `Door` with *Direct*, and for the five Touch Nightlight parameters of an `AlarmClock` that has none.
+`loxl compile` refuses such a wire (`connectors::hidden_ports`).
+
+### The energy and message batch: loads, status, spot prices, mail, call
+
+Six more types, whose settings are mostly tables. Oracle session 101 gave their shapes, session 105 minted all six and
+they came back unchanged. Every direction not named in the table is one the legacy dbs agree on and Loxone's
+documentation confirms.
+
+| Type | Ports | Basis |
+|---|---|---|
+| `StatusMonitor` | Stat, 12 outputs, API | 2 instances: `Stat` sink ×2 |
+| `LoadShed` | 37: 16 inputs, 3 parameters, 17 outputs, OutputAPI | 3 instances: `cP` ×3, `EV` ×2, `Sl1`–`Sl3` sink, `AQl1`–`AQl3` source. `aPPeak` from block version 179 on |
+| `EnergyManager2` | 37: 19 inputs, 3 parameters, 14 outputs, API | 3 instances: `Gpwr`, `Ppwr` ×3, `IL1`–`IL3` sink, `OL1`–`OL3` source |
+| `SpotOpt` | 43: 26 inputs, 6 parameters, 10 outputs, OutputAPI | 8 instances: `Tr` ×6, `Var1`, `Var2` sink, `Act`, `Uc`, `Min`, `Avg`, `Low`, `vLow` source |
+| `MailGen` | Trigger, I1–I8, UserID, Td, Tu, OutputAPI | no instance; the legacy dbs and the documentation agree |
+| `CallGen` | as `MailGen`, plus the keys Q0–Q9 | no instance; the legacy dbs and the documentation agree |
+
+Three of them keep a table in child elements, one per terminal (`src/rows.rs`). The order of the elements is the
+order of the table, which is the priority: the first load of an energy manager is served first, the first load of a load
+manager is shed first, and the first state of a status monitor wins. The index names the terminal, counted from 0.
+
+| Type | Row | Attributes |
+|---|---|---|
+| `StatusMonitor` | 11 `<State>` | `Id=`, `Na=` name, `OIdx=` terminal, `Val=` value, `Cl=` color (`141,255,112` when new) |
+| `LoadShed` | 12 `<Load>` | `ioIdx=` terminal (absent on the first), `nm=` name, `pwr=` kW (always written), `minP=` kW, `maxOff=` and `minOn=` s, `an="true"` for an analog load, `anc="true"` when *Type* was set by hand |
+| `EnergyManager2` | 12 `<Load>` | `Id=`, `Na=` name, `Ncu="true"` when it was set by hand, `An=`/`Anc=` the same for *Type*, `OIdx=` terminal, `MDay=` and `MinRt=` s, `SwPwr=` and `MaxPwr=` kW, `RT=` preparation time in s (60 when new), `tpR=` |
+
+- A number that is 0 is left out, except `pwr=` and `Val=`.
+- Without the mark for *set by hand* Loxone Config fills the cell from the connected object. Such a cell is not a
+  setting: decompile leaves it out.
+- `tpR=` is *Min run-time until*: 0 sunset, 1 dusk, 2 sunrise, 3 dawn, 4 to 27 for 01:00 to 24:00.
+
+The other settings, from the pane of each type:
+
+| Type | Attribute | Values |
+|---|---|---|
+| `LoadShed` | `opMode=` | *Working mode*: 0 overload protection, 1 peak load manager, 2 both |
+| `LoadShed` | `pmI=`, `pmLd=` | *Averaging interval* in ms, 900000 when a peak mode is chosen, and *Load shedding delay* in % |
+| `SpotOpt` | `Mod=`, `EpxM=`, `Int=` | prices relative to now (0), absolute (1) or from the spot market (2); the market area (`AT`); 0 for 60 min, 2 for 15 min |
+| `SpotOpt` | `Fm=`, `Un=` | the formula on the price, `I1` when new, and the unit |
+| `MailGen` | `Rcp=`, `Sbj=`, `Msg=` | recipients, subject, message |
+| `CallGen` | `Tel=`, `Msg=`, `Lng=` | phone number, message, and the language: absent for the standard one, 1 German, 3 English, 4 Czech, 5 Spanish, 6 French, 7 Dutch, 8 Swedish, 9 Danish, 10 Norwegian, 11 Finnish, 12 Portuguese, 13 Hungarian, 14 Italian, 15 Turkish, 16 Polish, 17 Russian, 18 Ukrainian |
+
+Settings that stay with Loxone Config: the mail server of a `MailGen` (`Mlr=`), the icons of an energy manager's loads,
+the objects a `StatusMonitor` sums up (`Objects=`), and the time a `SpotOpt` fetches the prices at (`Sec=`).
+
+### The control and value batch: limits, controllers, bits, switches, texts
+
+Twenty-seven small types from the *Function Blocks* menu. The corpus holds eleven of them. A bare block saved in Loxone
+Config 17.3 gave each shape. Then oracle session 106 wired every input, parameter and output of every type, and the
+save kept all wires: Loxone Config drops a wire into an output, so this proves each direction.
+
+| Type | Ports (element order) | In the corpus |
+|---|---|---|
+| `AMinmax` | Input, Min(P), Max(P), AQ | 2: `Input`, `Min`, `Max` sink, `AQ` source |
+| `AnalogMultiplexer` | Select(P), Input1–4, InputDisable, AQ | 7: `Select` ×7, `Input1`, `Input2` ×5, `AQ` ×7 |
+| `AnalogComparator` | Input1, Input2, On(P), Off(P), Q | 2: both inputs, `Q` |
+| `AnalogDiffTrigger` | Input, Remanence, On(P), Delta(P), Q, Qon, Qoff | – |
+| `AnalogWatchdog` | Input, InputDisable, Remanence, Threshold(P), Threshold2(P), Q | – |
+| `PWM` | Input, InputEnable, PT(P), Q | – |
+| `Validator` | inval, enable, mintime(P), minval(P), maxval(P), delay(P), outval, error | – |
+| `PushButton2` | InputTriggerOn, InputTriggerOff, Reset, InputDisable, Remanence, Q, OutputAPI | 1: both triggers, `Q` |
+| `PushButtonSel` | InputTrigger, InputPos, Reset, InputDisable, Min(P), Max(P), Step(P), Remanence, Repeat(P), Def(P), AQ, OutputAPI | – |
+| `PushButton2Sel` | InputTrigger 1, InputTrigger 2, then as `PushButtonSel` | – |
+| `StepSel` | InputTrigger 1–16, InputTriggerP, InputTriggerM, InputSel, Reset, InputDisable, Remanence, Max(P), Mode(P), Q1–16, AQ, OutputAPI | 3: `InputSel` ×2, `InputTrigger 2`, `Reset`, `AQ` ×2 |
+| `MultiFuncSW` | InputTrigger, On, Reset, InputDisable, TimeHigh(P), TimeWarn(P), Remanence, TimeTrigger(P), WarnTime(P), Q, OutputAPI | 2: `InputTrigger`, `TimeHigh`, `Q` ×2 |
+| `PI` | Input, InputAuto, InputReset, Target(P), P(P), I(P), Remanence, SampleTime(P), Trigger(P), MV(P), Min(P), Max(P), AQ | – |
+| `PID` | as `PI`, with D(P) after `I` | – |
+| `Ramp` | InputEnable, InputSelect, InputStop, Remanence, StartValue(P), Rate(P), Level1(P), Level2(P), AQ | – |
+| `DewPoint` | Temp, Humid, Baro, Off(P), DewP | – |
+| `BinDecoder` | Input, Q1–32 | 1: `Input`, `Q1`, `Q2` |
+| `BinEncoder` | Input1–32, Value | – |
+| `Shift` | Trigger, InputData, InputDir, Bit(P), Q | – |
+| `Sequencer` | InputTrigger, InputPos, Reset, InputDisable, Remanence, Max(P), Def(P), Q1–8, AQ | 8: `InputTrigger`, `Reset` ×8, `InputPos` ×3, every output |
+| `FlipFlop` | InputS, InputR, Remanence, Q | – |
+| `RSFlipFlop` | InputS, InputTrigger, InputR, Remanence, Q | – |
+| `Mod` | Input1(P), Input2(P), AQ, AQ2 | – |
+| `RandomGen` | InputEnable, Remanence, TimeOn(P), TimeOff(P), Q | – |
+| `Rand` | Input, InputEnable, Minimum(P), Maximum(P), Factor(P), AQ | – |
+| `RetOnDelay` | InputTrigger, Reset, Remanence, Time(P), Q | – |
+| `TextGenerator` | Trigger, I1–8, UserID, Td(P), Tu(P), TQ, TQ1–4, OutputAPI | 3: `Trigger` ×3, `I1` ×2, `TQ` ×3 |
+
+- A key can say the opposite of what the port does. *Display connections* on the block names each one:
+  `InputEnable` is *Off / Lock* on `PWM` and `Ramp`, *Enable* on `RandomGen`, and *Disable periphery control* on `Rand`.
+- `TextGenerator` keeps its texts in `Text=`, `Text2=` to `Text5=`. They belong to the outputs `Txt`, `Txt1` to `Txt4`.
+  Lox Logic names them after the output: `Text:`, `Text1:` to `Text4:`.
+- `StepSel` names its outputs like a `Radio2`: `T1=` to `T16=`, and `T17=` for *all off*.
+- A save writes `Fix="false"` on a `Ramp`. No pane shows it, so it is carried.
+- Not included: `2Point` and `3Point`, because a type name in Lox Logic cannot start with a digit, and
+  `SequenceController`, whose sequences are tables of their own.
+
+### The house batch: windows, charging, ventilation, heating, alarms, central blocks
+
+Seventeen types. The corpus holds eight of them, most with few wires. A bare block saved in Loxone Config 17.3 gave
+each shape. Then oracle session 107 wired every input, parameter and output of every type, and the save kept all
+wires, which proves each direction.
+
+| Type | In the app | Ports | In the corpus |
+|---|---|---|---|
+| `RoofWindow` | Window | 24: 12 inputs, 5 parameters, 6 outputs, OutputAPI | – |
+| `Wallbox` | Wallbox | 62: 32 inputs, 3 parameters, 26 outputs, OutputAPI | 2: `allow`, `prio`, `user` sink, 6 outputs source |
+| `WBEM` | Wallbox Manager | 9 | 1: `Pmax`, `Peco` sink, `Cp` source |
+| `ToiletFan` | Toilet Ventilation Controller | 10 | 2: `Trigger`, `Move` sink, both outputs source |
+| `MailBox` | Mail and Parcel Box | 13 | – |
+| `Ping` | Ping | 5 | 5: `Online` source |
+| `AlarmChain` | Alarm Chain | 26 | 2: `Alarm`, `Text1`, `Confirm` sink, `Level1–4`, `OutEmgService` source |
+| `EdgeWipingRelay` | Edge-Triggered Wiping Relay | 7 | – |
+| `Leaf` | Leaf Ventilation | 30 | – |
+| `Wind` | Wind Gauge | 8 | – |
+| `Heatmixer` | Mixing Valve Controller | 19 | 3: `Input`, `Temp`, `Time`, `Sample` sink, `AQ`, `Q1`, `Q2` source |
+| `Heatmixer2` | Flow Temperature Calculator | 23 | 1, not wired |
+| `CentralAlarm` | Burglar Alarm Central | 11 | – |
+| `CentralGate` | Garage / Gate Central | 10 | – |
+| `CentralPresence` | Presence Central | 8 | – |
+| `CentralRoofwindow` | Window Central | 12 | – |
+| `HvacAC` | AC Central Controller | 11 | 1, not wired |
+
+`loxl types <Type>` lists the ports of each in element order.
+
+Settings, from the pane of each type:
+
+| Type | Attribute | In the app |
+|---|---|---|
+| `Wallbox` | `P1=`, `P2=` | *Minimum* and *Maximum charging power* in kW |
+| `Wallbox` | `PwrN=`, `Un1=`, `Un2=` | name and unit of the power, unit of the energy |
+| `Leaf` | `Exh=` | *Extract / Supply permitted*, written either way |
+| `Ping` | `Addr=`, `WaitAfterRestart=` | address, start delay in seconds |
+| `AlarmChain` | `AT=`, `EST=` | the alarm text and the text for the emergency service |
+| `Heatmixer2` | `Cool=` | *Controller type*: absent for cooling, 1 heating, 2 inherited from the heating controller in `HVAC=` |
+
+- `HvacAC` swaps its limits: the key `TempLimitC` is *Temperature Limit Heating* and `TempLimitH` the one for cooling.
+- `Wallbox` has three inputs that no list in Loxone Config shows: `ocppAuth`, `sessStop` and `rebootDev`. The save
+  keeps their wires. They have no description.
+- Members (`rec=`) in Lox Logic: `Alarm` for a `CentralAlarm`, `Door` for a `CentralGate`, `PresenceDetector` for a
+  `CentralPresence`, `RoofWindow` for a `CentralRoofwindow`. An `HvacAC` has no list: each `AcControl` names it.
+- These need Loxone Config to be complete: a device for `Leaf` and `MailBox`, the fuses of a `WBEM` (`<root>`), the
+  charging modes of a `Wallbox` (`<Modes>`), and the heating controller of a `Heatmixer2` (`HVAC=`). Lox Logic keeps
+  them.
+- The window type of a `RoofWindow` is no setting, because Loxone Config 17.3 loses it
+  ([loxone-format.md](loxone-format.md)).
 
 ### VirtualIn
 
@@ -324,8 +529,8 @@ wire proves it; otherwise from the legacy map, provided no corpus wire
 contradicts it; an input never wired and never given a `Def` stays
 Input. A save in Loxone Config does not count as evidence here, since 17.2.8 keeps a wire drawn the wrong
 way. The internals the
-GUI writes (zones, timers, `statGrp`, meter attributes such as `PwrN`,
-`StatsType`) are carried per type, not modelled. NfcCodeTouch, Intercom
+GUI writes (zones, timers, `statGrp`, meter attributes such as `PwrN`)
+are carried per type, not modelled. NfcCodeTouch, Intercom
 and TpfController are adopt-only: Loxone Config creates them when it
 pairs the device.
 

@@ -3,6 +3,8 @@
 
 use super::*;
 use crate::doc::DocIndex;
+use crate::logic::ast::BindingKind;
+use crate::xml::Attr;
 
 /// Builds the managed `<C>` elements and inserts each into its pinned
 /// page, where the base had it. The index is taken once after
@@ -86,9 +88,41 @@ pub(super) fn emit_blocks(
     };
     for block in build_order {
         let mut el = element_attrs(cx, lock, params, &mut fresh, block)?;
+        check_hidden_ports(block, &el)?;
         push_connectors(cx, params, block, &mut el)?;
-        push_children(cx, params, block, &mut el);
+        push_children(cx, lock, params, &fresh, block, &mut el)?;
         insert_block(doc, &page_index, cx, block, el)?;
+    }
+    Ok(())
+}
+
+/// Refuses settings Loxone Config does not offer together, and a wire into
+/// a connector the block hides at its settings: a save would drop it.
+fn check_hidden_ports(block: &BlockDecl, el: &Element) -> Result<()> {
+    if block.block_type == "JoinWindowSensor"
+        && el.attr("PosW") == Some("1")
+        && el.attr("PosT") != Some("2")
+    {
+        return Err(Error::Compile(format!(
+            "block `{}`: `OpenSensor: \"handle side top\"` needs `TiltSensor: \"hinge side \
+             top\"`: both contacts cannot sit in the same corner",
+            block.slug
+        )));
+    }
+    let Some((hidden, why)) =
+        crate::connectors::hidden_ports(&block.block_type, |name| el.attr(name))
+    else {
+        return Ok(());
+    };
+    for b in block.bindings() {
+        let key = crate::port_names::key_or_raw(&block.block_type, &b.port);
+        if hidden.contains(&key) && matches!(b.kind, BindingKind::Wire(_) | BindingKind::Expr(_)) {
+            return Err(Error::Compile(format!(
+                "block `{}`: a Loxone Config save drops a wire into `{}` {why}, or give \
+                 `{}` a value",
+                block.slug, b.port, b.port
+            )));
+        }
     }
     Ok(())
 }
@@ -155,10 +189,10 @@ fn element_attrs(
     }
     if res.is_none()
         && let Some(p) = pt
-        && let Some(missing) = p
-            .required
-            .iter()
-            .find(|a| !managed_attrs.contains_key(&(block.slug.clone(), (**a).to_string())))
+        && let Some(missing) = p.required.iter().find(|a| {
+            let name = attr_name(&block.block_type, a).to_string();
+            !managed_attrs.contains_key(&(block.slug.clone(), name))
+        })
     {
         return Err(Error::Compile(format!(
             "block `{}`: a new {} needs `{missing}:` ({})",
@@ -180,10 +214,7 @@ fn element_attrs(
     // objects of the object tree have none.
     if plan.placed {
         let at = plan.layout.unwrap_or(Layout::at(0, 0, 0, 0));
-        el.set_attr("Px", &at.px.to_string());
-        el.set_attr("Py", &at.py.to_string());
-        el.set_attr("Px2", &at.px2.to_string());
-        el.set_attr("Py2", &at.py2.to_string());
+        at.write_to(&mut el);
     }
     // A block that existed in the base re-emits its GUI-owned display
     // state verbatim, including *absence* (some types lose `WF` on a GUI
@@ -238,7 +269,7 @@ fn element_attrs(
         && let Some(o) = lock.objects.get(&block.slug)
         && !o.states.is_empty()
     {
-        el.set_attr("SpStates", &o.states.join(","));
+        special_states(&mut el, &block.block_type, block_version, &o.states);
     }
     if let Some(m) = mirror_of.get(&block.slug) {
         match m.value {
@@ -278,6 +309,7 @@ fn element_attrs(
     }
     // A fresh room or category names its permission group last.
     if res.is_none()
+        && crate::logic::taxonomy::TYPES.contains(&block.block_type.as_str())
         && let Some(group) = lock
             .objects
             .get(&block.slug)
@@ -304,12 +336,20 @@ fn element_attrs(
     }
     for param in attr_params(&block.block_type) {
         let name = attr_name(&block.block_type, param);
+        // A cell of a row is written with the rows, see `push_children`.
+        if crate::rows::is_slot(name) {
+            continue;
+        }
         // A claimed attribute the base element has is written where the
         // base has it, by the carried pass below.
         if res.is_some_and(|r| r.attrs.iter().any(|(n, _)| n == name)) {
             continue;
         }
         if let Some(v) = claimed(name) {
+            el.set_attr(name, v);
+        } else if res.is_none()
+            && let Some(v) = crate::connectors::mint_default(&block.block_type, name)
+        {
             el.set_attr(name, v);
         }
     }
@@ -345,6 +385,27 @@ fn element_attrs(
                 el.set_attr_raw(n, v);
             }
         }
+    }
+    // Loxone Config sets the averaging interval to 15 minutes when it turns
+    // a load manager to a peak mode. Absent it would be 0.
+    let peak = |mode: Option<&str>| matches!(mode, Some("1" | "2"));
+    if block.block_type == "LoadShed"
+        && claimed("pmI").is_none()
+        && el.attr("pmI").is_none()
+        && peak(el.attr("opMode"))
+        && !peak(carried("opMode"))
+        && let Some(at) = el.attrs.iter().position(|a| a.name == "opMode")
+    {
+        el.attrs.insert(
+            at + 1,
+            Attr {
+                name: "pmI".into(),
+                value: "900000".into(),
+            },
+        );
+    }
+    if let Some(v) = claimed(crate::constant::SLOT) {
+        crate::constant::write(&mut el, v);
     }
     // What a save leaves out has no attribute: a bound `off` on an
     // unticked box of a virtual command or output, a bound 0 on a number.
@@ -399,11 +460,7 @@ fn push_connectors(
         } else if let Some(stale) = res.and_then(|r| r.stale_defs.get(key))
             && block.bindings().any(|b| {
                 crate::port_names::key_or_raw(&block.block_type, &b.port) == key
-                    && matches!(
-                        b.kind,
-                        crate::logic::ast::BindingKind::Wire(_)
-                            | crate::logic::ast::BindingKind::Expr(_)
-                    )
+                    && matches!(b.kind, BindingKind::Wire(_) | BindingKind::Expr(_))
             })
         {
             // A stale constant under a wire the source keeps.
@@ -441,7 +498,14 @@ fn push_connectors(
 /// The block's child elements after its connectors: a message ref's
 /// message, then the carried residue in base order or what a
 /// save gives a fresh object.
-fn push_children(cx: &Rebuild, params: &Params, block: &BlockDecl, el: &mut Element) {
+fn push_children(
+    cx: &Rebuild,
+    lock: &Lockfile,
+    params: &Params,
+    fresh: &Fresh,
+    block: &BlockDecl,
+    el: &mut Element,
+) -> Result<()> {
     let Rebuild {
         managed,
         residue,
@@ -454,13 +518,14 @@ fn push_children(cx: &Rebuild, params: &Params, block: &BlockDecl, el: &mut Elem
     let res = residue.get(&plan.uuid);
     let message_ref = block.block_type == "OutputRefLM";
     // The message of a message ref follows its connectors, as
-    // Loxone Config writes it: the notification, the texts it sends on
-    // and off (an empty one is left out), the least time between two
-    // messages, and `NL="1"`, which every notification carries.
+    // Loxone Config writes it: the target, the texts it sends on and off
+    // (an empty one is left out), the least time between two messages, and
+    // `NL="1"`, which every notification carries and no other target does.
     if message_ref && let Some(m) = mirror_of.get(&block.slug) {
         let msg = |k: &str| managed_msgs.get(&(block.slug.clone(), k.to_string()));
         let mut lm = Element::new("LoggerMailer");
-        lm.set_attr("RefNotification", &m.ref_uuid);
+        let target = message_target_attr(&m.target_type).expect("resolve_mirrors checked it");
+        lm.set_attr(target, &m.ref_uuid);
         for k in ["On", "Off"] {
             if let Some(text) = msg(k).filter(|t| !t.is_empty()) {
                 lm.set_attr(k, text);
@@ -470,7 +535,9 @@ fn push_children(cx: &Rebuild, params: &Params, block: &BlockDecl, el: &mut Elem
             "MinimumTime",
             msg("MinimumTime").map_or(DEFAULT_MINIMUM_TIME_MS, String::as_str),
         );
-        lm.set_attr("NL", "1");
+        if m.target_type == NOTIFICATION {
+            lm.set_attr("NL", "1");
+        }
         el.push_child(lm);
     }
     if let Some(r) = res {
@@ -493,14 +560,6 @@ fn push_children(cx: &Rebuild, params: &Params, block: &BlockDecl, el: &mut Elem
             c.self_closing = !open;
             el.push_child(c);
         }
-    } else if let Some((_, children)) = save_defaults(&block.block_type) {
-        for (name, attrs) in children {
-            let mut c = Element::new(*name);
-            for (k, v) in *attrs {
-                c.set_attr(k, v);
-            }
-            el.push_child(c);
-        }
     } else if block.block_type == "VirtualIn" {
         // What a save gives a fresh virtual input (oracle session
         // 18): shown in the app, one decimal — the GUI's from then on.
@@ -513,7 +572,47 @@ fn push_children(cx: &Rebuild, params: &Params, block: &BlockDecl, el: &mut Elem
         display.set_attr("Unit", "<v.1>");
         display.set_attr("StateOnly", "true");
         el.push_child(display);
+    } else if let Some(rows) = crate::rows::of(&block.block_type) {
+        let ids = lock
+            .objects
+            .get(&block.slug)
+            .map_or(&[][..], |o| o.companions.as_slice());
+        for row in rows.mint(ids) {
+            el.push_child(row);
+        }
     }
+    if res.is_none()
+        && let Some(d) = save_defaults(&block.block_type, &fresh.block_version)
+    {
+        if d.shown {
+            let mut io = Element::new("IoData");
+            io.set_attr("Visu", "true");
+            el.push_child(io);
+        }
+        if let Some(n) = d.history {
+            let mut history = Element::new("COHist");
+            history.set_attr("TRK_NE", n);
+            history.set_attr("TRK_MAX", "100");
+            el.push_child(history);
+        }
+    }
+    for param in crate::rows::params(&block.block_type) {
+        let slot = attr_name(&block.block_type, param);
+        if let Some(v) = params
+            .managed_attrs
+            .get(&(block.slug.clone(), slot.to_string()))
+        {
+            let left_out = omitted_value(&block.block_type, slot, v);
+            if !crate::rows::write(el, slot, (!left_out).then_some(v.as_str())) {
+                return Err(Error::Compile(format!(
+                    "block `{}`: `{param}:` has no row in the file. Save the project once in \
+                     Loxone Config, which creates the rows.",
+                    block.slug
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Inserts a built element: an object of the tree into its folder or
@@ -582,10 +681,30 @@ fn insert_block(
     Ok(())
 }
 
+/// The UUIDs a save gives a fresh block for its app entry, from the lock:
+/// the special states come first there, the further lists after them.
+fn special_states(el: &mut Element, block_type: &str, version: &str, uuids: &[String]) {
+    let mut special = uuids;
+    if let Some(d) = save_defaults(block_type, version)
+        && d.uuids() == uuids.len()
+    {
+        let mut rest;
+        (special, rest) = uuids.split_at(d.special);
+        for (attr, n) in d.lists {
+            let list;
+            (list, rest) = rest.split_at(*n);
+            el.set_attr(attr, &list.join(","));
+        }
+    }
+    el.set_attr("SpStates", &special.join(","));
+}
+
 /// A VirtualIn's input-dialog attributes in the order a Loxone
 /// Config save writes them. Each is the source's binding, else the base's
-/// value, else (on a fresh mint only) what a save fills in: an analog input gets `EnVal="true"`, a digital one the
-/// 0/1 range and its change filter.
+/// value, else (on a fresh mint only) what a save fills in: an analog input
+/// gets `EnVal="true"`, a digital one the 0/1 range and its change filter.
+/// A fresh analog input without a range also gets 0 to 100. A save adds none,
+/// and an absent `MaxVal=` is 0: the input would read 0 whatever it is sent.
 fn virtual_in_attrs(
     el: &mut Element,
     slug: &str,
@@ -621,8 +740,11 @@ fn virtual_in_attrs(
             return Err(Error::Compile(e));
         }
     }
-    let fresh: &[(&str, &str)] = if analog == "true" {
+    let ranged = bound("MinVal").is_some() || bound("MaxVal").is_some();
+    let fresh: &[(&str, &str)] = if analog == "true" && ranged {
         &[("Analog", "true"), ("EnVal", "true")]
+    } else if analog == "true" {
+        &[("Analog", "true"), ("EnVal", "true"), ("MaxVal", "100")]
     } else {
         &[
             ("Analog", "false"),

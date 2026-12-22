@@ -1,0 +1,1 @@
+- **`loxli logic`** refuses a `ValOT:` other than 0 and 1 on a virtual UDP command. Loxone Config offers only these two (#355)

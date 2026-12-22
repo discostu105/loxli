@@ -1115,6 +1115,308 @@ Session 100: the first save of session 99 with one `<PRM REF=… ACT="3"/>` adde
 its `REF=` naming no object, and `NUM=` raised to 2. Opened and saved.
 
 - **Finding:** no message. The save kept the entry and `NUM="2"`, and the semantic diff was empty.
+
+## The everyday batch: logic, buttons, dimmer (sessions 101 and 102) — passed, two findings
+
+Ran 2026-12-21 with Loxone Config 17.3.12.11 under `oracle.sh`, offline, in a copy of the oracle prefix on its
+own display. The base was `examples/library/lighting/lighting.Loxone`.
+
+Session 101: a page with one bare block (no connectors) of each candidate type, 37 in all. Opened and saved,
+then the property panes and the output dialogs were read.
+
+- Every block came back with its complete connector list, `Def=` values included. These are the shapes and
+  the GUI defaults of the tables.
+- The *Edit outputs* dialog of `Radio` and `Radio2`, with `T1=` to `T21=` set by hand: `T1=` to `T8=` (`T16=`)
+  are the output names, the next number is the name of the *All off* button.
+
+Session 102: fourteen types from source (`Xor`, `Add4`, `Average`, `Minmax`, `TimeMinmax`, `OnOffDelay`,
+`AnalogScaler`, `AnalogStepper`, `LongClick`, `MultiClick`, `Heatcurve`, `Radio`, `Radio2`, `PushDimmer`),
+each three times: every input wired and every output used, all defaults, every parameter set to another value.
+
+- All 42 blocks came back with identical connector keys, order, values, wires and UUIDs. The semantic diff
+  names none of them. The save added `IoData` and `COHist` to `Radio` and `Radio2`, and `IoData`, `PSD`,
+  `COHist` and two `SpStates=` to `PushDimmer`.
+- **Finding — an edge at 0 is absent.** A save writes no `Px=` for a block at the left edge of the page (`Px2=`
+  stays). Lox Logic read such a block as one without a position and wrote `Px="0"` back.
+- **Finding — keys with a space.** `loxl adopt` left out the wires of `InputTrigger 1` and its like, because it
+  tested the key and not the source name. No earlier type had such a key.
+- Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made
+  from it.
+
+## App settings (sessions 120 and 121, D143) — passed, three findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11 on a private prefix and display, offline. The
+base was `examples/library/lighting/lighting.Loxone`. Session 120 put bare blocks on a page, one
+per type of the table in *The app entry*, saved them, read each pane, and set *Use in User Interface*, the stars and the favourite by
+hand. It then injected `Visu="true" Rating="3" UseInFav="true"` into one object of each of 35 types in six
+real configs and saved those. Session 121 saved compiled output: 16 blocks and virtual inputs and
+outputs, two declared Tree inputs and outputs and two claimed externs, with settings on, off and left out.
+
+- Every `<IoData>` of session 121 came back as Lox Logic wrote it, and so did the three attributes on all
+  35 types.
+- **Finding — defaults per type.** A save gives a new block its type's own entry: a memory none, a light
+  controller one star, a room controller two, an AC unit controller five, an energy flow monitor the
+  favourite.
+- **Finding — `<IoData/>` is no entry.** The self-closing form gets the defaults, `<IoData></IoData>`
+  stays empty.
+- **Finding — off is absent.** `Rating="0"`, `Rating="11"`, `UseInFav="false"` and `Visu="false"` are
+  dropped.
+
+## Statistics (sessions 122 to 124, D144) — passed, four findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11 as sessions 120 and 121, on the same base. The facts are in
+[loxone-format.md](loxone-format.md) (*Statistics*).
+
+- **Session 122:** the pane of each type, read for a *Statistics* section. Where there is one, the box was ticked and
+  unticked, *Delete statistics* and *Differential recording* set, the codes matched to the pane's texts, and the project saved.
+- **Session 123:** `StatsType=`, `StatsAutoDel=` and `StatsAcc=` put by hand on some 370 inputs, outputs and flags in
+  seven real configs, then opened and saved. All but three objects kept them.
+- **Session 124:** compiled output, 24 objects: 21 blocks, virtual inputs and outputs, two declared Tree inputs and
+  outputs and a claimed extern, and every meter type, with `on` and each interval. A save changed none of them,
+  neither the attributes nor the groups. Turning three off and compiling onto the save changed those three only,
+  and that came back from a save as well. The module `loxl adopt` made from the save compiled to it byte for byte.
+- **Finding — no statistics on a switch.** `Switch`, `PushButton` and `State` have no such section.
+- **Finding — a runtime counter changes its code.** The first compiled `HourCounter` had `7`, as the pane writes it,
+  and came back with `5`. Lox Logic writes `5` now, reads both as `on`, and the diff treats them as one.
+- **Finding — a colour output loses them.** The three objects of session 123 were RGBW outputs (`CCap="31"`).
+- **Finding — a meter's groups grow back.** Unticking removes them, the next open and save adds the default ones.
+- Not tried: another interval on a single group of a meter, and what a Miniserver records.
+
+## Icons (session 125, D145) — passed
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11 as sessions 120 to 124, on the same base. The facts are in
+[loxone-format.md](loxone-format.md) (*Icons*).
+
+- **The dialog.** An icon picked on a push button wrote its number, the empty tile removed it. The pane shows the
+  picture the library names for the number (`login-key`, `lightbulb-3`, `garage-closed-2`).
+- **By hand.** `IconV=` on one block of each of the 36 types with an app entry, and on inputs, outputs and modes in
+  six real configs: a save kept all of them. An upper-case value came back in lower case, `IconV=""` was dropped.
+- **Finding — old symbols are replaced.** In a project of version 12, seven blocks with a symbol of the project came
+  back with a library icon.
+- **Compiled.** Seven objects with `Icon:` (blocks, a virtual input, a declared Tree input, a claimed extern) came
+  back unchanged, and the module `loxl adopt` made from the save compiled to it byte for byte.
+
+## App settings on the later block types (session 126, D143) — passed
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The 22 types of the energy, control
+and house batches that have an app entry, each three times: without settings, with `Visu: on, Rating: 7, UseFav: on` and
+an icon, and with all of them off.
+
+- All 44 entries with settings came back as Lox Logic wrote them. The 22 without got the default of their type, which
+  the table in `app_entry` now holds.
+- `Ping` and `AlarmChain` start like a `Memory`: not shown in the app, with an empty `<IoData></IoData>`.
+- The semantic diff of the save names none of the app settings. Compiled again onto the save, the file came back
+  byte-identical, and so did the module `loxl adopt` made from it.
+
+## Rooms and categories: icon, color, area, group (session 127, D146) — passed, one finding
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106.
+
+1. **60 rooms and categories written by hand**, each with one value of one attribute, opened and saved. The facts are in
+   *Creating a room or category* in [loxone-format.md](loxone-format.md).
+2. **The panes.** The seven colors beside green set by hand on seven rooms, an area of 18, and the list *Category Group*
+   read entry by entry on categories with known numbers.
+3. **11 rooms and 25 categories from source**, with every color word, three colors of our own, every group and icons,
+   compiled, opened and saved. All came back as written. Compiled again onto the save, the file was byte-identical.
+
+- **Finding — the area comes before the color.** The order in [loxone-format.md](loxone-format.md) had `BkColor` before
+  `Sqm`. A save writes `PType`, `Sqm`, `BkColor`, `RGR`.
+- A new room's sort node names the location pin in `ico=`, whatever icon the room has.
+
+## Climate, alarms, irrigation, password, hint text (session 128, D147) — passed, two findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The facts are in *Settings of the
+climate controller, the alarms and the irrigation* and *The app entry* in [loxone-format.md](loxone-format.md).
+
+1. **The panes** of `HeatIRoomController2`, `Alarm`, `SmokeAlarm` and `Irrigation`, one field changed at a time and
+   saved. The limits are those the fields accept.
+2. **The panes of 58 block types** with an app entry, read for the fields *Display Name*, *Hint Text* and *User
+   interface password*.
+3. **Every one of the 58 types from source** with `Desc:`, and with `Hint:` and `VisuPwd:` where the pane has the
+   field, plus a `VirtualIn`, a hint of 500 umlauts and one with a line break. All came back as written. The settings of
+   run 1 did as well, compiled and saved the same way.
+
+- **Finding — a smoke alarm is not a burglar alarm.** A save drops `WaitAfterRestart=` and `SuppressQ=` from a
+  `SmokeAlarm`, and its pane has neither field.
+- **Finding — 0 messages are 40.** A save turns `Entries="0"` into `Entries="40"`.
+- The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
+  unknown.
+
+## App entries from a stand-in Miniserver (session 134, D151) — passed, four findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11 in a network namespace without a way out, connected to a stand-in for the
+Miniserver ([oracle-wine.md](oracle-wine.md), *A stand-in for the Miniserver*). Question: what does Loxone Config write
+into `LoxAPP3.json` for each block type? The facts are in *The app catalogue* in [loxone-format.md](loxone-format.md).
+
+1. **One thing at a time:** every block type with an entry, then each setting and each wired input on its own.
+2. **At random:** four projects with a random mix of settings and wires per type.
+3. **From source:** nine freshly compiled projects. The generator's entries for the compiled program were compared with
+   the ones Loxone Config wrote when it saved it.
+4. **Two languages:** four projects saved in German and in English.
+
+- Lox Logic's entries are Loxone Config's byte for byte, but for the types it leaves out: `EFM`, `Intercom`,
+  `NfcCodeTouch`, and a light controller without circuits.
+- A save keeps the UUIDs the compile mints for a new block (`SpStates=`, `uuidSeqencing=`, `uuidSeqenceIx=`,
+  `UUIDTimer=`).
+- **Finding — the number of special states changes with the release.** A `SmokeAlarm` has 8 in 16.1 and 9 in 17.3, a
+  `LightController2` 13 and 17. The compile mints them for block version 179 only, except for seven types whose number
+  is the same from version 175 on.
+- **Finding — a dimmer circuit** is a `Dimmer` in the app, whatever its output drives.
+- **Finding — a master colour over circuits without an actuator** has the range 16000 to 0. loxli up to v0.110 wrote 1000
+  to 16000.
+- **Finding — the texts follow the language** of Loxone Config.
+
+## Every block type without settings (session 132) — passed, one finding
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. One page with a new block of
+each of the 136 types that compile without a setting, saved once and compared with `loxl diff`.
+
+- A save writes a default nobody set: `Tp="0"` on `Memory`, `Sec="0"` and `Typ="0"` on `PulseAt`, `Formula=""`
+  on `Formula`, `Code=""` on `Code16`. The diff and the fingerprint (from v21) now read these as no change.
+- Real changes, and still shown: a new `LightController2` gets its circuits and the moods *Bright* and *Off*, a
+  new `DayTimer` without times gets 00:00-24:00 on each day.
+- `loxl diff` shows nothing else: no wire, name, room or category, and no setting of another type.
+
+## Validation of virtual commands, and the login methods (session 131, D150) — passed
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The facts are in *Virtual and Modbus
+devices* and *Project and Miniserver settings* in [loxone-format.md](loxone-format.md).
+
+1. **By hand:** each box of the *Validation* section, and *Display Error Output*, ticked one at a time on a
+   `VirtualHttpInCmd` and a `VirtualUdpInCmd`, with a save after each.
+2. **From source:** five HTTP and three UDP commands that differ in range check, out-of-range value, default value,
+   receive timeout and monitoring, and `MultiFactorMethods = "email, passkey"`. The save changed none of their
+   attributes and kept their order.
+3. **Changed in source** on the saved file (range check and monitoring added to two commands, the methods set to
+   `"none"`) and saved again: the same values, the attributes in the save's order. Adopted from that save, the source
+   rebuilds it byte for byte.
+
+- **Open — the Miniserver.** No run has shown what it does with a value out of range, or where it reports one.
+
+## Constants (session 130, D149) — passed, one finding
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The facts are in *Constants* in
+[loxone-format.md](loxone-format.md).
+
+1. **One constant made by hand**, its value and *Use as digital input* changed one at a time, then drawn on a page.
+2. **From source:** seven constants (on, off, 21.5, 0, -0.123, 0.012, 1234567890), wired to block inputs and drawn as two
+   `InputRef`s. All came back with the values written. The save added the refs' feed wires and changed `Cl=` and `WF=`.
+3. **Two kinds changed in source**, from on to 3 and from 21.5 to on, and saved again. The refs had the right `Analog=`.
+4. **Fourteen numbers** from 0.0005 to 9007199254740993.
+
+- **Finding — three decimals.** -0.123456 came back as -0.123 and 0.000012 as 0. The compile refuses a fourth decimal.
+
+## A deleted block that is drawn on its page (session 133) — passed
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. A `Memory` from source with two
+`InputRef` (one feeds a `Not`), one `OutputRef` fed by a `VirtualIn` and a direct wire to a second `Not`. The `Memory` was
+deleted in the editor and the file saved.
+
+- The `Memory` and the wires from it are gone, also the direct one.
+- All three refs stay. `Ref=` became `RefL=` with the same UUID and in the same place. The wire from the `InputRef` to the
+  `Not` and the wire into the `OutputRef` stay.
+- `removed` in the source gives the same: the semantic diff to the saved file is empty. Loxone Config opens and saves
+  that file too: it changes `WF=` and the order of the objects on the page, nothing else.
+
+## Message targets, and what a deletion takes along (session 129, D148) — passed, two findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The facts are in *Message targets* in
+[loxone-format.md](loxone-format.md).
+
+1. **One of each target made by hand** in the *Messages* folder (push notification, tracker, logger, LOXONE Cloud
+   Mailer, mailer, caller, system message), its fields changed one at a time, then drawn on a page and saved.
+2. **The same from source:** two each of `Notification`, `Tracker`, `Mailer`, `Logger` and `CSysM`, one as it is and one
+   with every setting, and an `OutputRefLM` to each of the six types. All came back with the values
+   written. The save changed only `WF=`. Compiled again onto the save, the file came back byte-identical.
+3. **Three deletions in the editor.** A lighting controller with a right on it, in a `CentralLight`; one in a
+   `CentralLight` and an `Alarm` (a public config); a notification with a recipient and a page object.
+
+- **Finding — a deletion takes the references along.** The user's `<PRM>`, the UUID in `rec=` and the one in `Objects=`
+  went with the block. Session 48 saw a UUID stay in `Objects=`: that was a hidden ref, not a block.
+- **Finding — the page object stays.** The `OutputRefLM` of the deleted notification lost `Ref=` and its
+  `<LoggerMailer>` and shows *Not Assigned*.
+
+## The home batch: gate, windows, presence, climate, pulse meters (sessions 103 and 104) — passed, two findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11 as sessions 101 and 102, on the same base.
+
+Session 103: eleven types from source (`AlarmClock`, `Door`, `WindowsMonitor`, `JoinWindowSensor`,
+`PresenceDetector`, `AcControl`, `Ventilation`, `PVProductionForecast`, `MeterPUni`, `MeterPBi`, `MeterPSt`), each
+three times as in session 102, and ten more blocks with the settings of session 104.
+
+- All blocks came back with identical connector keys, order, values and UUIDs, and the semantic diff names none
+  of them. The save adds what a new block has: `SpStates=`, `IoData`, the histories, the names of an
+  `AcControl`'s modes, and the statistics groups of the meters.
+- **Finding — a wire into a hidden parameter is dropped.** The first run lost seven wires: two into the pulse times
+  of a `Door` with *Direct*, five into the Touch Nightlight parameters of an `AlarmClock`. The same `Door`
+  with *Separate Controller* keeps them, and values on them stay in both cases.
+- Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made
+  from it.
+
+Session 104: the property pane of each type, one field changed at a time and saved.
+
+- The fields and codes are in [connector-db.md](connector-db.md), *The home batch*.
+- **Finding — one field, two attributes.** *Sensor position* of a `JoinWindowSensor` writes `PosT=` for the first
+  two choices and `PosT="2"` with `PosW="1"` for the third.
+
+## The energy and message batch: loads, status, spot prices, mail, call (session 105) — passed, findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline. The base was `examples/library/lighting`, first as it is (block
+version 178), then opened and saved once by 17.3 (block version 179). Each type was minted bare, with every
+connector wired, and with its settings, 23 blocks in the last run.
+
+- All blocks came back with identical connectors, wires, rows, row ids and settings, and the semantic diff names none of
+  them. The save adds what a new block has: `SpStates=`, `IoData`, the histories, the statistics groups of a `SpotOpt`,
+  `opMode="0"` on a `LoadShed` and `Fm="I1"` on a `SpotOpt`.
+- **Finding — the type of a load is a guess until it is set.** A `LoadShed` whose status input has an analog source gets
+  `an="true"` on its row by itself. Only a type set in the table has `anc="true"` too.
+- **Finding — an older file loses the analog loads.** On the base with block version 178 the first save drops
+  `an="true"` from every load and writes `anc="true"` on every named one. On a file 17.3 has saved, both stay as
+  written. Compile onto a file that Loxone Config 17.3 has saved.
+- Choosing a peak mode in the pane writes `pmI="900000"`. A block without it stays without it.
+- The table of the energy manager was opened with `tpR=` 1, 2, 3, 4, 15, 26 and 27: Dusk, Sunrise, Dawn, 01:00, 12:00,
+  23:00 and 24:00. 28 and 29 are dropped by a save.
+- `maxOff=` and `minOn=` were written by hand and shown as *Maximum off time [s]* and *Minimum on time [s]*.
+- No wire was dropped: the inputs a mode hides keep theirs, as do the price inputs of a `SpotOpt` on the spot market.
+- Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made from it.
+
+## The control and value batch: limits, controllers, bits, switches, texts (session 106) — passed, three findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline. The base was `examples/library/lighting`, saved once by 17.3.
+The 27 types were first opened as bare blocks for their shapes, then minted from source three times each: every input,
+parameter and output wired, all defaults, and every parameter set to another value. With four more blocks for the
+texts that made 85.
+
+- Every block came back with identical connectors, values and wires, and the semantic diff names no wire. The save adds
+  `IoData` and `COHist` to the six types the app shows, `Display` to the two value switches, `PSD` and two `SpStates=` to
+  `MultiFuncSW`, `Fix="false"` to `Ramp` and the empty texts to `TextGenerator`.
+- **Finding — an empty text is no setting.** `loxl adopt` wrote `Text: ""`, which compile refuses. It now leaves it out.
+- **Finding — `InputEnable` can mean off.** The *Display connections* list calls it *Off / Lock* on `PWM` and `Ramp`.
+- **Finding — the texts are shifted by one.** The tooltip of the second editor says *Text Editor - Txt1*, and it edits
+  `Text2=`.
+- The text editor lists what a text can hold: `<v1>` to `<v8>`, `<v1.2>` with two decimals, `<date.DD>`, `<time.HH>`,
+  `<time.unix>`, `<user.name>` and other fields of the user at `Uid`, `<sysvar.outdoortemperature>` and others.
+- Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made from it.
+
+## The house batch: windows, charging, ventilation, heating, alarms, central blocks (session 107) — passed, three findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The 17 types were first opened as
+bare blocks for their shapes and their panes, then minted from source three times each: every input, parameter and
+output wired, all defaults, and every parameter set to another value. Thirteen more blocks carried the settings
+and the members of the central blocks.
+
+- Every block came back with identical connectors, values and wires, and the semantic diff names no wire. The save adds
+  `IoData` to 13 types, some with `Display` or `COHist`, `SpStates=` to ten, `Modes` and two `statGrp` to `Wallbox`,
+  `root` to `WBEM`, and the empty texts to `Ping` and `AlarmChain`.
+- **Finding — a window type does not survive.** Loxone Config writes it as a second `Type=` on the element. After opening
+  and saving its own file, all six window types were gone. Lox Logic therefore offers no setting for it, and keeps the
+  attribute.
+- **Finding — swapped names.** *Display connections* calls the key `TempLimitC` of an `HvacAC` *Temperature Limit
+  Heating*, and `TempLimitH` the limit for cooling.
+- **Finding — hidden inputs.** `ocppAuth`, `sessStop` and `rebootDev` of a `Wallbox` are in no list, and their wires stay.
+- The members of all four new central blocks came back in the order given.
+- Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made from it.
+
 ## Central block members, alarm members, energy units (sessions 47 to 50, #278, #253) — passed, findings
 
 Ran 2026-11-01 with Loxone Config 17.2 under `oracle.sh`, offline, on a private prefix and display. Each probe was

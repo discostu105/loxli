@@ -39,12 +39,14 @@ def builtin_ports() -> dict[str, list[str]]:
         m.group(1): re.findall(r'p\("([^"]+)", \w+\)', m.group(2))
         for m in re.finditer(r"const ([A-Z0-9_]+): &\[PortSpec\] = &\[(.*?)\];", src, re.S)
     }
-    start = src.index("pub fn builtin(")
+    start = src.index("fn builtin_raw(")
     body = src[start : src.index("\n}\n", start)]
     out = {}
     for arm in re.finditer(r"((?:\"\w+\"\s*\|?\s*)+)=> Some\((\w+)\)", body):
         for t in re.findall(r'"(\w+)"', arm.group(1)):
             out[t] = consts[arm.group(2)]
+    if not out:
+        sys.exit("no block types found in src/connectors.rs: has builtin_raw() moved?")
     return out
 
 

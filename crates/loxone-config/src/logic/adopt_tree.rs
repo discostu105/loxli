@@ -361,26 +361,74 @@ pub(super) fn adopt_device(
             }
             // A setting a save leaves out at 0 or unticked reads as such
             // where a fresh mint would fill in something else.
-            let v = el
-                .attr_decoded(name)
-                .or_else(|| crate::periphery::missing_value(&o.block_type, name).map(Into::into));
+            let attr = crate::connectors::attr_name(&o.block_type, name);
+            let v = crate::rows::read(el, attr)
+                .or_else(|| crate::periphery::missing_value(&o.block_type, attr).map(Into::into));
+            // An icon, a color, an area or a group, unless it is what a new
+            // room or category has, or source has no word for it.
+            if super::taxonomy::decodes(&o.block_type, name) {
+                if let Some(v) = v
+                    && crate::connectors::attr_save_default(&o.block_type, attr) != Some(&*v)
+                    && let Some(value) = super::taxonomy::decode(name, &v)
+                {
+                    args.push(ArgItem::Binding(Binding {
+                        port: (*name).to_string(),
+                        kind: BindingKind::Param(value),
+                        comment: None,
+                    }));
+                }
+                continue;
+            }
+            // What a new object has anyway.
+            if v.is_some()
+                && v.as_deref() == crate::connectors::attr_save_default(&o.block_type, attr)
+            {
+                continue;
+            }
             if let Some(v) = v {
+                let choices = crate::connectors::choice_values(&o.block_type, name);
+                let word = choices.and_then(|c| c.iter().find(|(_, stored)| *stored == v));
+                // A code without a word stays as it is in the program file.
+                let odd_timeout = (o.block_type.as_str(), *name) == ("VirtualUdpInCmd", "ValOT")
+                    && !matches!(&*v, "0" | "1");
+                if (choices.is_some() && word.is_none()) || odd_timeout {
+                    continue;
+                }
                 args.push(ArgItem::Binding(Binding {
                     port: (*name).to_string(),
-                    kind: BindingKind::Param(
-                        if crate::connectors::bool_params(&o.block_type).contains(name)
-                            && (v == "true" || v == "false")
-                        {
-                            Value::Bool(v == "true") // `on`/`off`
-                        } else {
-                            // A duration reads in its unit (`4s`, not `4000`).
-                            crate::logic::ast::duration_value(&o.block_type, name, &v)
-                                .unwrap_or_else(|| value_of(&v))
-                        },
-                    ),
+                    kind: BindingKind::Param(if let Some((word, _)) = word {
+                        Value::Str((*word).to_string())
+                    } else if crate::connectors::takes_on_off(&o.block_type, name)
+                        && (v == "true" || v == "false")
+                    {
+                        Value::Bool(v == "true") // `on`/`off`
+                    } else {
+                        // A duration reads in its unit (`4s`, not `4000`).
+                        crate::logic::ast::duration_value(&o.block_type, name, &v)
+                            .unwrap_or_else(|| value_of(&v))
+                    }),
                     comment: None,
                 }));
             }
+        }
+        // The name and the hint text the app shows.
+        let texts = ["Desc", "Hint"].into_iter().filter_map(|name| {
+            crate::connectors::text_params(&o.block_type)
+                .contains(&name)
+                .then(|| el.attr_decoded(crate::connectors::attr_name(&o.block_type, name)))
+                .flatten()
+                .filter(|v| !v.is_empty())
+                .map(|v| (name, Value::Str(v.into_owned())))
+        });
+        for (name, value) in texts
+            .chain(crate::app_entry::lifted(el))
+            .chain(crate::statistics::lifted(el).map(|v| (crate::statistics::SETTING, v)))
+        {
+            args.push(ArgItem::Binding(Binding {
+                port: name.to_string(),
+                kind: BindingKind::Param(value),
+                comment: None,
+            }));
         }
         // Wires the GUI drew into a sink: bindings from their source.
         for co in el.child_elements().filter(|c| c.name == "Co") {

@@ -38,12 +38,12 @@ Oracle sessions 47 to 50 ([oracle-sessions.md](../oracle-sessions.md)) and the c
 - **The drift fingerprint v13 includes both.** A lock recorded with v12 still reads as in sync.
 - **Still refused by name** (`connectors::unclaimed_reason`):
   - An alarm's `Objects=`: the hidden refs it names stay in the file, wired, whatever the list says.
-    `Entries=` and `CentralOut=`: no field, no known meaning.
+    `CentralOut=`: no field, no known meaning. (`Entries=` moved to source with [D147](0147-house-settings.md).)
   - An EFM's `StatsType=`: the statistics settings are not documented.
-  - `HeatIRoomController2` `SourceCap=`, `ExT=`, `custRU=`, `custRI=`, `srcName=`, `PrioH=`, `PrioC=`,
+  - `HeatIRoomController2` `SourceCap=`, `custRU=`, `custRI=`, `srcName=`, `PrioH=`, `PrioC=`,
     `Cap=`, `DefFan=`, `DefFanNP=`: nine blocks in six corpus configs, mostly one value each, and no
     documented meaning. `UUIDTimer=`, `Objects=`, `linkC=` name objects Loxone Config keeps.
-  - `Irrigation` `TRK_NE=`/`TRK_MAX=` and `TpfController` `PRE=`: no corpus block at all.
+  - `Irrigation` `TRK_MAX=` and `TpfController` `PRE=`: no field, no corpus block.
 
 ## Rejected
 

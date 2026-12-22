@@ -33,6 +33,7 @@ machine, `loxli <command> --help` shows every flag, and `loxli schema -o json` d
 | [Device health](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#device-health) | `health` |
 | [AI agents](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#command-schema-ai-agents) | `schema`, [`mcp`](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#mcp-server-ai-assistants), [error envelopes](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#error-envelopes) |
 | [Filesystem](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#filesystem) | `files` |
+| [Miniserver backup](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#miniserver-backup) | `backup` |
 | [Cache](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#cache), [token auth](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#token-auth) | `cache`, `token` |
 | [Raw commands](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#raw-commands) | `send`, `watch` |
 | [Terminal UI](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#terminal-ui) | `tui` and [its keys](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#keys) |

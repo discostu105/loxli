@@ -415,7 +415,7 @@ fn can_ask(ctx: &RunContext) -> bool {
 }
 
 /// Ask before a change; `--yes` skips the question.
-fn confirm(ctx: &RunContext, yes: bool, question: &str) -> Result<()> {
+pub(super) fn confirm(ctx: &RunContext, yes: bool, question: &str) -> Result<()> {
     if yes {
         return Ok(());
     }

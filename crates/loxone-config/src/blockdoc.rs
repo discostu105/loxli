@@ -143,6 +143,155 @@ pub fn summary(ty: &str) -> Option<&'static str> {
             "Analog memory: a rising edge at Trigger stores Input in AQ and holds it; \
              Reset sets AQ to 0."
         }
+        "Xor" => "Exclusive or: Q is on when exactly one of I1 and I2 is on.",
+        "Add4" => "Add up to four values: AQ is the sum of Input1 to Input4.",
+        "Average" => "Average: AQ is the average of the values at Input1 to Input4.",
+        "Minmax" => {
+            "Lowest and highest: AQmin and AQmax are the lowest and highest of the values at Input1 to Input4."
+        }
+        "TimeMinmax" => {
+            "Lowest and highest since the last reset: AQmin and AQmax follow the extremes of Input until Reset."
+        }
+        "OnOffDelay" => {
+            "Switch-on and switch-off delay: Q follows InputTrigger, on after TimeOn and off after TimeOff."
+        }
+        "AnalogScaler" => {
+            "Scaler: maps Input linearly so that Src1 gives Dst1 and Src2 gives Dst2."
+        }
+        "AnalogStepper" => {
+            "Stepper: each pulse at Trigger moves AQ by Step, up or down by Dir, up to Max."
+        }
+        "LongClick" => {
+            "Long click: a button with up to four functions; Q1 to Q4 pulse by how long InputTrigger was held."
+        }
+        "MultiClick" => {
+            "Multi-click: Q1 to Q4 pulse for a single, double, triple or quadruple click at InputTrigger."
+        }
+        "Heatcurve" => {
+            "Heating curve: AQ is the flow temperature for the room target at Input and the outdoor temperature at Outer."
+        }
+        "Radio" => {
+            "Radio buttons: one of eight outputs is on at a time; AQ is its number. Names show in the app."
+        }
+        "Radio2" => {
+            "Radio buttons with 16 outputs: one is on at a time; AQ is its number. Names show in the app."
+        }
+        "PushDimmer" => {
+            "Dimmer: a click switches AQ on or off, a long click dims it between Min and Max."
+        }
+        "AlarmClock" => {
+            "Alarm clock: Buzzer sounds at the alarm times set in the app until it is confirmed or snoozed."
+        }
+        "Door" => {
+            "Garage door or gate: opens, stops and closes a door by buttons or the app and knows its position."
+        }
+        "WindowsMonitor" => {
+            "Doors and windows: counts and names the open, tilted and unlocked ones among the connected sensors."
+        }
+        "JoinWindowSensor" => {
+            "Window contacts combined: up to three contacts of one window become one position."
+        }
+        "PresenceDetector" => {
+            "Presence in a room: on while a sensor or an input reports someone, and for the extend time after that."
+        }
+        "AcControl" => {
+            "Air conditioner: sets the power, mode, fan speed, air direction and target temperature of an AC unit."
+        }
+        "Ventilation" => {
+            "Room ventilation: sets the fan speed by presence, humidity, CO2 and temperature."
+        }
+        "PVProductionForecast" => {
+            "Solar forecast: the power and energy a PV system can produce, from the weather service."
+        }
+        "MeterPUni" => {
+            "Pulse meter: counts the pulses of a meter into power, a reading and period totals."
+        }
+        "MeterPBi" => {
+            "Pulse meter, bidirectional: consumption and delivery from two pulse inputs, with period totals."
+        }
+        "MeterPSt" => {
+            "Pulse meter, storage: discharge and charge of a battery from two pulse inputs, with period totals."
+        }
+        "StatusMonitor" => {
+            "Status monitor: shows the state of several objects and counts them per state."
+        }
+        "LoadShed" => "Load manager: locks loads by priority when the power exceeds MaxPower.",
+        "EnergyManager2" => {
+            "Energy manager: switches loads on by priority while there is surplus power."
+        }
+        "SpotOpt" => "Spot price optimizer: turns Active on in the cheapest hours of the period.",
+        "MailGen" => "Mail generator: sends an email on a rising edge of Trigger.",
+        "CallGen" => {
+            "Call generator: calls a phone number on a rising edge of Trigger and speaks a message (Caller Service)."
+        }
+        "AMinmax" => "Limits a value to the range from Min to Max.",
+        "AnalogMultiplexer" => "Multiplexer: passes on one of four values, picked by Select.",
+        "AnalogComparator" => {
+            "Comparator: on when two values differ by more than OnValue, off again below OffValue."
+        }
+        "AnalogDiffTrigger" => {
+            "Threshold switch whose second threshold is a difference: positive makes a window, negative a hysteresis."
+        }
+        "AnalogWatchdog" => "Watches a value: on when it leaves the range between two thresholds.",
+        "PWM" => "Pulse width modulation: turns a value from 0 to 10 into on and off times.",
+        "Validator" => {
+            "Passes on a value only while it is valid: within Min and Max, and not stuck."
+        }
+        "PushButton2" => "Switch with one input for on and one for off.",
+        "PushButtonSel" => {
+            "Value switch with one button: each pulse raises the value by a step, then it starts again at Min."
+        }
+        "PushButton2Sel" => "Value switch with two buttons: raises and lowers a value by a step.",
+        "StepSel" => "Step selector: picks one of up to 16 steps by button, value or app.",
+        "MultiFuncSW" => {
+            "Comfort switch: a short click switches on for a set time, a long click permanently."
+        }
+        "PI" => "PI controller: moves its output until the measured value reaches the setpoint.",
+        "PID" => "PID controller: moves its output until the measured value reaches the setpoint.",
+        "Ramp" => "Ramp: moves a value in small steps to one of two targets.",
+        "DewPoint" => "Dew point from temperature and relative humidity.",
+        "BinDecoder" => "Splits a number into its 32 bits.",
+        "BinEncoder" => "Combines 32 bits into a number.",
+        "Shift" => "Shift register: each pulse stores Data and shifts the stored bits.",
+        "Sequencer" => "Sequencer: each pulse switches to the next of up to eight outputs.",
+        "FlipFlop" => "Flip-flop: Set switches on, Reset switches off and wins.",
+        "RSFlipFlop" => "Flip-flop with toggle: Set switches on, Reset off, and Reset wins.",
+        "Mod" => "Modulo: the remainder of In1 divided by In2, as an integer and with decimals.",
+        "RandomGen" => "Random switch: switches its output on and off after random times.",
+        "Rand" => "Random number: each pulse gives a new number between Min and Max.",
+        "RetOnDelay" => "Switch-on delay that keeps its output on until a reset.",
+        "TextGenerator" => {
+            "Builds up to five texts from values, for example for a display or a notification."
+        }
+        "RoofWindow" => {
+            "Window: opens and closes a motorized window or skylight, with weather protection and position."
+        }
+        "Wallbox" => {
+            "Wallbox: allows charging, limits the power by charging mode and counts the energy per session."
+        }
+        "WBEM" => "Wallbox manager: shares the available power among several wallboxes.",
+        "ToiletFan" => {
+            "Toilet fan: starts after a delay when the room is used and runs on afterwards."
+        }
+        "MailBox" => "Mail and parcel box: shows whether mail or a package is waiting.",
+        "Ping" => "Ping: on while a device in the network answers.",
+        "AlarmChain" => "Alarm chain: alerts one person after the other until somebody confirms.",
+        "EdgeWipingRelay" => {
+            "Pulse train: a rising edge gives a set number of pulses, even when the trigger ends."
+        }
+        "Leaf" => "Leaf ventilation: drives a Loxone Leaf by humidity, CO2 and presence.",
+        "Wind" => "Wind gauge: wind speed from the pulses of an anemometer, with an alarm.",
+        "Heatmixer" => "Mixing valve: moves a valve until the flow has its target temperature.",
+        "Heatmixer2" => {
+            "Flow temperature: calculates it from the outdoor temperature and the demand of the rooms."
+        }
+        "CentralAlarm" => "Central burglar alarm: arms and disarms several burglar alarms at once.",
+        "CentralGate" => "Central garage and gate: opens and closes several gates at once.",
+        "CentralPresence" => "Central presence: on while anybody is in one of the rooms.",
+        "CentralRoofwindow" => "Central window: opens and closes several window blocks at once.",
+        "HvacAC" => {
+            "Central AC: switches the outdoor unit of several AC blocks between heating and cooling."
+        }
         "VirtualIn" => {
             "Virtual input: a switch, button or value in the app or set over the API; \
              Q is its value."
@@ -210,7 +359,10 @@ pub fn summary(ty: &str) -> Option<&'static str> {
         "VirtualUdpInCmd" => {
             "Virtual UDP input command: one value parsed from its VirtualUdpIn's packets."
         }
-        "VirtualTextIn" => "Virtual text input: a text set in the app or over the API (TQ).",
+        "VirtualTextIn" => {
+            "Virtual text input: a text set in the app or over the API (TQ). `Def:` sets its first \
+             value; a later change of it does not reach the Miniserver."
+        }
         "VirtualOut" => {
             "Virtual output: the address of a device spoken to over HTTP or UDP; its \
              commands (VirtualOutCmd) send to it."
@@ -235,6 +387,26 @@ pub fn summary(ty: &str) -> Option<&'static str> {
         "Mode" => {
             "Operating mode: Q on while the mode is active; schedules name modes by \
              title. A `Mode(\"…\")` declaration creates a user-defined one."
+        }
+        "Constant" => {
+            "Constant: always gives the same value, a number or on/off. For an input that \
+             ignores a value and needs a wire."
+        }
+        "Notification" => {
+            "Push notification: what an `OutputRefLM` sends to phones; a `recipients` set \
+             says whose."
+        }
+        "Tracker" => {
+            "Tracker: a list of the latest messages in the app; an `OutputRefLM` adds to it."
+        }
+        "Mailer" => {
+            "Mailer: the recipient and subject of the mail an `OutputRefLM` sends. A new one \
+             is a LOXONE Cloud Mailer, which must be registered in Loxone Config."
+        }
+        "Logger" => "Logger: a log file on the Miniserver an `OutputRefLM` writes to.",
+        "CSysM" => {
+            "System message: an entry of the project's own in the Miniserver's message center, \
+             sent by an `OutputRefLM`."
         }
         _ => return None,
     })
@@ -285,6 +457,75 @@ pub fn kb_page(ty: &str) -> Option<&'static str> {
         "Counter" => "counter",
         "PulseBy" => "pulse-by",
         "AMemory" => "analogue-memory",
+        "Xor" => "exclusive-or",
+        "Add4" => "add-4-way",
+        "Average" => "average",
+        "Minmax" => "minmax",
+        "TimeMinmax" => "minmax-since-reset",
+        "OnOffDelay" => "switch-on-and-off-delay",
+        "AnalogScaler" => "scaler",
+        "AnalogStepper" => "stepper",
+        "LongClick" => "long-click",
+        "MultiClick" => "multiclick",
+        "Heatcurve" => "heating-curve",
+        "Radio" => "radio-buttons",
+        "Radio2" => "radio-buttons-16x",
+        "PushDimmer" => "dimmer",
+        "AlarmClock" => "alarm-clock",
+        "Door" => "garagegate",
+        "WindowsMonitor" => "door-window-monitor",
+        "JoinWindowSensor" => "combined-window-contact",
+        "PresenceDetector" => "presence",
+        "AcControl" => "ac-control",
+        "Ventilation" => "ventilation",
+        "PVProductionForecast" => "pv-production-forecast",
+        "MeterPUni" => "pulse-meter",
+        "MeterPBi" => "pulse-meter-bidirectional",
+        "MeterPSt" => "pulse-meter-storage",
+        "StatusMonitor" => "status-monitor",
+        "LoadShed" => "load-manager",
+        "EnergyManager2" => "energy-manager-2",
+        "SpotOpt" => "spot-price-optimizer",
+        "MailGen" => "mail-generator",
+        "CallGen" => "call-generator",
+        "AMinmax" => "analogue-min-max-limiter",
+        "AnalogMultiplexer" => "analogue-multiplexer-4-way",
+        "AnalogComparator" => "comparator",
+        "AnalogDiffTrigger" => "differential-threshold-switch",
+        "AnalogWatchdog" => "analogue-watchdog",
+        "PWM" => "pulse-width-modulation",
+        "Validator" => "value-validator",
+        "PushButton2" => "selection-switch-onoff",
+        "PushButtonSel" => "selection-switch-plus",
+        "PushButton2Sel" => "selection-switch-plus-minus",
+        "MultiFuncSW" => "multifunction-switch",
+        "PI" => "pi-controller",
+        "PID" => "pid-controller",
+        "Ramp" => "ramp-controller",
+        "DewPoint" => "dewpoint-calculator",
+        "BinDecoder" => "binary-decoder",
+        "BinEncoder" => "binary-encoder",
+        "Shift" => "shift-register",
+        "Sequencer" => "sequencer",
+        "FlipFlop" => "flipflop",
+        "RSFlipFlop" => "flipflop-rs",
+        "Mod" => "modulo",
+        "RandomGen" => "random-controller",
+        "Rand" => "random-number-generator",
+        "RetOnDelay" => "saving-switch-on-delay",
+        "TextGenerator" => "text-generator",
+        "Wallbox" => "wallbox-block",
+        "WBEM" => "wallbox-manager",
+        "ToiletFan" => "toilet-ventilation-controller",
+        "MailBox" => "mail-and-parcel-box",
+        "Ping" => "ping-function-block",
+        "AlarmChain" => "alarm-chain",
+        "EdgeWipingRelay" => "edge-triggered-wiping-relay",
+        "Leaf" => "leaf-ventilation",
+        "Wind" => "wind-gauge",
+        "Heatmixer" => "mixing-valve-controller",
+        "CentralRoofwindow" => "window-central",
+        "HvacAC" => "ac-central-controller",
         "Code16" => "custom-script-programming",
         "AutoJalousie" => "automatic-blinds",
         "CentralShade" => "shading-overview",

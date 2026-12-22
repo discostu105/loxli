@@ -106,6 +106,12 @@ pub enum Action {
     /// Set an analog/virtual input value (already a plain value string)
     #[cfg_attr(not(feature = "tui"), allow(dead_code))]
     Value(String),
+    /// Run an action a system message offers. Sent to the message center, not
+    /// to a control; see [`crate::messages`]
+    Message {
+        entry: String,
+        action: i64,
+    },
     /// Raw command string, sent as-is
     Raw(String),
 }
@@ -115,7 +121,8 @@ pub enum Action {
 pub enum Risk {
     /// Harmless: lights, blinds, moods, thermostat targets
     None,
-    /// Needs a y/N confirmation: doors, gates opening, alarm, charger start
+    /// Needs a y/N confirmation: doors, gates opening, alarm, charger start,
+    /// system messages
     Confirm,
 }
 
@@ -202,6 +209,9 @@ impl Action {
             }
             Action::UnlockControl => one("unlockcontrol"),
             Action::Value(v) => vec![crate::util::encode_path_value(v)],
+            Action::Message { entry, action } => {
+                vec![loxone_client::messages::action_cmd(entry, *action)]
+            }
             Action::Raw(c) => vec![c.clone()],
         }
     }
@@ -221,6 +231,8 @@ impl Action {
             Action::Intercom(IntercomCmd::Open) => Risk::Confirm,
             Action::Charger(ChargerCmd::Start(_)) => Risk::Confirm,
             Action::LockControl(_) | Action::UnlockControl => Risk::Confirm,
+            // a confirmed message leaves everyone's list, and nothing brings it back
+            Action::Message { .. } => Risk::Confirm,
             _ => Risk::None,
         }
     }
@@ -273,6 +285,8 @@ impl Action {
             Action::LockControl(_) => "lock".into(),
             Action::UnlockControl => "unlock".into(),
             Action::Value(v) => format!("= {}", v),
+            Action::Message { action, .. } if is_message_confirm(*action) => "confirm".into(),
+            Action::Message { action, .. } => format!("action {}", action),
             Action::Raw(c) => c.clone(),
         }
     }
@@ -329,6 +343,13 @@ impl Action {
             Action::LockControl(reason) => format!("lock {n} --reason {}", shell_quote(reason)),
             Action::UnlockControl => format!("unlock {n}"),
             Action::Value(v) => format!("input set {n} {}", shell_quote(v)),
+            // by UUID: another message can have the same name
+            Action::Message { entry, action } if is_message_confirm(*action) => {
+                return format!("loxli messages confirm {entry}");
+            }
+            Action::Message { entry, action } => {
+                return format!("loxli messages run {entry} {action}");
+            }
             Action::Raw(c) => format!("send {n} {}", shell_quote(c)),
         };
         format!("loxli {body}{r}")
@@ -387,6 +408,12 @@ impl Action {
         }
         Ok(())
     }
+}
+
+/// Whether a message's action is its "Confirm" or "OK".
+pub fn is_message_confirm(action: i64) -> bool {
+    use loxone_client::messages::{ACTION_CONFIRM, ACTION_OK};
+    matches!(action, ACTION_CONFIRM | ACTION_OK)
 }
 
 /// IRoomControllerV2 `operatingMode` values (`setOperatingMode/{id}`).

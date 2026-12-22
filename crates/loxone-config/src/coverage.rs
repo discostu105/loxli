@@ -279,6 +279,9 @@ fn carried(doc: &LoxoneDoc, lock: &Lockfile, module: Option<&Module>) -> Vec<Car
                 if attr_params(&b.block_type).contains(&k) {
                     claims.insert((o.uuid.clone(), attr_name(&b.block_type, k).to_string()));
                 }
+                if crate::statistics::applies(&b.block_type, k) {
+                    claims.insert((o.uuid.clone(), crate::statistics::TYPE.to_string()));
+                }
                 // `Circuit<n>:` writes the circuit's name and presence flag.
                 if let Some(n) = crate::connectors::circuit_param(&b.block_type, k) {
                     for a in ["NameAI", "PresM"] {
@@ -328,7 +331,12 @@ fn carried(doc: &LoxoneDoc, lock: &Lockfile, module: Option<&Module>) -> Vec<Car
             {
                 continue;
             }
-            let param = attr_param(&o.block_type, name).or_else(|| circuit_of(&o.block_type, name));
+            let param = attr_param(&o.block_type, name)
+                .or_else(|| circuit_of(&o.block_type, name))
+                .or_else(|| {
+                    (name == crate::statistics::TYPE && crate::statistics::has(&o.block_type))
+                        .then_some(crate::statistics::SETTING)
+                });
             let c = out
                 .entry((o.block_type.clone(), name.to_string()))
                 .or_insert_with(|| CarriedAttr {
@@ -530,6 +538,33 @@ mod tests {
         assert!(rows(&both).is_empty());
         let text = coverage(&doc, &lock, None).to_text();
         assert!(text.contains("claim with `At:`"), "{text}");
+    }
+
+    #[test]
+    fn statistics_are_claimable() {
+        let base =
+            LoxoneDoc::parse(&std::fs::read("examples/library/lighting/lighting.Loxone").unwrap())
+                .unwrap();
+        let opts = CompileOptions {
+            machine: crate::uuid::parse_serial("504F94112233").unwrap(),
+            mint_time_unix: 1_767_225_600,
+            page_title: None,
+            allow_removals: false,
+            accept_version: None,
+            relayout: Vec::new(),
+        };
+        let src = "page \"Probe\" (room: \"Wohnzimmer\")\nm = Memory(\"M\", Statistics: on)\n";
+        let with = Module::parse(src).unwrap();
+        let without = Module::parse(&src.replace(", Statistics: on", "")).unwrap();
+        let mut lock = Lockfile::new();
+        let doc = compile(&base, &with, &mut lock, &opts).unwrap();
+        let rows = |m: &Module| -> Vec<Option<&'static str>> {
+            let carried = coverage(&doc, &lock, Some(m)).carried;
+            let kinds = carried.into_iter().filter(|c| c.attr == "StatsType");
+            kinds.map(|c| c.param).collect()
+        };
+        assert_eq!(rows(&with), []);
+        assert_eq!(rows(&without), [Some("Statistics")]);
     }
 
     #[test]

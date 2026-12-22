@@ -44,6 +44,7 @@
 extern crate self as loxone_config;
 
 pub mod access;
+pub(crate) mod app_entry;
 #[cfg(feature = "archive")]
 pub mod archive;
 pub(crate) mod autopilot;
@@ -58,6 +59,7 @@ pub mod catalogue;
 #[doc(hidden)]
 pub mod cli;
 pub mod connectors;
+pub(crate) mod constant;
 pub(crate) mod coverage;
 pub mod diff;
 pub mod doc;
@@ -65,6 +67,9 @@ pub mod error;
 #[doc(hidden)]
 pub mod gui_defaults;
 pub(crate) mod hardware;
+#[rustfmt::skip]
+pub(crate) mod icon_names;
+pub mod icons;
 pub mod layout;
 #[doc(hidden)]
 pub mod library;
@@ -85,10 +90,12 @@ pub mod port_meta;
 pub mod port_names;
 pub mod project;
 pub mod render;
+pub(crate) mod rows;
 pub(crate) mod scan;
 pub(crate) mod settings;
 pub(crate) mod settings_meta;
 pub mod sim;
+pub(crate) mod statistics;
 pub(crate) mod tree_kinds;
 pub mod uuid;
 pub mod xml;

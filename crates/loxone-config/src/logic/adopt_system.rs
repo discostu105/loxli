@@ -11,7 +11,9 @@ use crate::lock::{LockedExternal, Lockfile, sha256_hex};
 use crate::logic::adopt::AdoptedBlock;
 use crate::logic::adopt_tree::value_of;
 use crate::logic::ast::{ExternDecl, Item, MatchSpec, Module, PortRef, SetDecl, Value};
-use crate::settings::{SystemKind, SystemSetting, UPDATE_MODES, system_settings};
+use crate::settings::{
+    SystemKind, SystemSetting, UPDATE_MODES, decode_multi_factor, system_settings,
+};
 use crate::xml::Element;
 
 /// The value `s` holds on `el`, as source writes it; `None` where no
@@ -34,6 +36,7 @@ pub(crate) fn lift_setting(el: &Element, s: &SystemSetting) -> Option<Value> {
             let m: u32 = raw?.parse().ok()?;
             (m < 24 * 60).then(|| Value::Clock(format!("{:02}:{:02}", m / 60, m % 60)))
         }
+        SystemKind::MultiFactor => decode_multi_factor(&raw?).map(Value::Str),
         SystemKind::Updates => {
             let aue = el.attr("AUE");
             let word = match raw.as_deref() {

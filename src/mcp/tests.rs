@@ -2867,3 +2867,173 @@ async fn without_a_profile_nothing_is_hidden() {
         text
     );
 }
+
+// ── System messages ──────────────────────────────────────────────────────────
+
+const CENTER: &str = "1f000000-001a-0000-ffff000000000000";
+const DEVICE1: &str = "1f000000-0000-0000-ffff000000000000";
+
+/// A Miniserver with the sample messages: `Device 1` is in the Küche,
+/// `Device 2` is about the front door. Actions are recorded and run.
+async fn message_miniserver() -> (MockServer, Arc<Mutex<Vec<String>>>) {
+    use httpmock::{HttpMockRequest, HttpMockResponse};
+    let mut messages: Value = serde_json::from_str(include_str!(
+        "../../crates/loxone-client/tests/fixtures/message_center.json"
+    ))
+    .unwrap();
+    messages["entries"][0]["roomUuid"] = json!("r2");
+    messages["entries"][1]["affectedUuids"] = json!([DOOR]);
+    let messages = Arc::new(Mutex::new(messages));
+    let mut structure = structure();
+    structure["messageCenter"] =
+        json!({ CENTER: { "name": "Systemstatus", "uuidAction": CENTER } });
+    let reply = |value: String| {
+        HttpMockResponse::builder()
+            .status(200)
+            .body(json!({ "LL": { "value": value, "Code": "200" } }).to_string())
+            .build()
+    };
+    let ms = MockServer::start_async().await;
+    ms.mock_async(|when, then| {
+        when.method(GET).path("/data/LoxApp3.json");
+        then.status(200).json_body(structure);
+    })
+    .await;
+    let read = messages.clone();
+    ms.mock_async(|when, then| {
+        when.method(GET)
+            .path(format!("/jdev/sps/io/{CENTER}/getEntries/2"));
+        then.respond_with(move |_: &HttpMockRequest| reply(read.lock().unwrap().to_string()));
+    })
+    .await;
+    let actions: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sent = actions.clone();
+    ms.mock_async(|when, then| {
+        when.method(GET)
+            .path_includes(format!("/jdev/sps/io/{CENTER}/action/"));
+        then.respond_with(move |req: &HttpMockRequest| {
+            let path = req.uri().path().to_string();
+            let call = path.split("/action/").nth(1).unwrap().to_string();
+            let entry = call.split('/').next().unwrap().to_string();
+            for e in messages.lock().unwrap()["entries"].as_array_mut().unwrap() {
+                if e["entryUuid"] == *entry {
+                    e["confirmedAt"] = json!(1_767_300_000);
+                }
+            }
+            sent.lock().unwrap().push(call);
+            reply("1".into())
+        });
+    })
+    .await;
+    (ms, actions)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn list_messages_shows_the_open_ones_or_all() {
+    let (ms, actions) = message_miniserver().await;
+    let opts = ServerOptions {
+        read_only: true,
+        ..Default::default()
+    };
+    let client = session(&ms, opts, Lifecycle::Modern).await;
+    let tools = tool_names(&client).await;
+    assert!(tools.contains(&"list_messages".to_string()));
+    assert!(!tools.contains(&"confirm_message".to_string()));
+    let (out, err) = call(&client, "list_messages", json!({})).await;
+    assert!(!err, "{}", out);
+    assert_eq!((&out["count"], &out["open"]), (&json!(5), &json!(5)));
+    let d1 = &out["messages"][4];
+    assert_eq!(d1["name"], "Device 1");
+    assert_eq!(d1["room"], "Küche");
+    assert_eq!(d1["severity_text"], "important");
+    let (out, _) = call(&client, "list_messages", json!({ "all": true })).await;
+    assert_eq!((&out["count"], &out["open"]), (&json!(9), &json!(5)));
+    assert!(actions.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn list_messages_needs_a_message_center() {
+    let ms = miniserver().await;
+    let client = session(&ms, ServerOptions::default(), Lifecycle::Modern).await;
+    let (out, err) = call(&client, "list_messages", json!({})).await;
+    assert!(err, "{}", out);
+    assert_eq!(out["error"], "no_message_center");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn confirm_message_runs_confirm_after_the_user_agrees() {
+    for lifecycle in BOTH {
+        let (ms, actions) = message_miniserver().await;
+        let (client, tc) = user_session(&ms, lifecycle, UserAnswer::Accept).await;
+        let args = json!({ "message": "Device 1" });
+        let (out, err) = call(&client, "confirm_message", args.clone()).await;
+        assert!(!err, "{:?}: {}", lifecycle, out);
+        assert_eq!(out["confirmed_by_user"], true);
+        assert_eq!(out["message"]["state"], "confirmed");
+        assert_eq!(*actions.lock().unwrap(), [format!("{DEVICE1}/1005")]);
+        let questions = tc.questions.lock().unwrap().clone();
+        assert_eq!(questions.len(), 1);
+        assert!(
+            questions[0].contains("Device 1: Device Offline")
+                && questions[0].contains(&format!("loxli messages confirm {DEVICE1}")),
+            "{}",
+            questions[0]
+        );
+        // only "stop monitoring" is left, which this tool never runs
+        let (out, err) = call(&client, "confirm_message", args).await;
+        assert!(err, "{}", out);
+        assert_eq!(out["error"], "message_not_open");
+        assert_eq!(actions.lock().unwrap().len(), 1);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn confirm_message_without_a_yes_sends_nothing() {
+    let args = json!({ "message": DEVICE1 });
+    for (answer, error) in [
+        (UserAnswer::Decline, "declined_by_user"),
+        (UserAnswer::CannotAsk, "action_not_allowed"),
+    ] {
+        for lifecycle in BOTH {
+            let (ms, actions) = message_miniserver().await;
+            let (client, _) = user_session(&ms, lifecycle, answer).await;
+            let (out, err) = call(&client, "confirm_message", args.clone()).await;
+            assert!(err, "{:?}: {}", lifecycle, out);
+            assert_eq!(out["error"], error);
+            assert!(actions.lock().unwrap().is_empty());
+        }
+    }
+    let (ms, actions) = message_miniserver().await;
+    let (client, tc) = user_session(&ms, Lifecycle::Modern, UserAnswer::Accept).await;
+    let mut dry = args;
+    dry["dry_run"] = json!(true);
+    let (out, err) = call(&client, "confirm_message", dry).await;
+    assert!(!err, "{}", out);
+    assert_eq!(out["dry_run"], true);
+    assert!(out["request"].as_str().unwrap().ends_with("/1005"));
+    assert!(tc.questions.lock().unwrap().is_empty());
+    assert!(actions.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn messages_about_denied_rooms_and_controls_stay_hidden() {
+    let defined = "family:\n  controls:\n    deny_rooms: [küche]\n    deny_types: [DoorLock]\n";
+    let (ms, actions) = message_miniserver().await;
+    let client = session(
+        &ms,
+        with_profile("family", defined, false),
+        Lifecycle::Modern,
+    )
+    .await;
+    let (out, err) = call(&client, "list_messages", json!({})).await;
+    assert!(!err, "{}", out);
+    assert_eq!((&out["count"], &out["open"]), (&json!(3), &json!(3)));
+    let listed = out.to_string();
+    assert!(!listed.contains("Device 1") && !listed.contains("Device 2"));
+    for message in [DEVICE1, "Device 2"] {
+        let (out, err) = call(&client, "confirm_message", json!({ "message": message })).await;
+        assert!(err, "{}", out);
+        assert_eq!(out["error"], "message_not_found");
+    }
+    assert!(actions.lock().unwrap().is_empty());
+}

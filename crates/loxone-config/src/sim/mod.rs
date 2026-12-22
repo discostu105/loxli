@@ -12,6 +12,7 @@
 pub mod clock;
 pub mod formula;
 pub mod model;
+mod values;
 
 use crate::doc::{LoxoneDoc, PortView, ports};
 use clock::Clock;
@@ -83,6 +84,8 @@ impl Simulator {
         let mut objects = Vec::new();
         let mut by_uuid = HashMap::new();
         let mut port_owner = HashMap::new();
+        // What the constants give, from the start and for good.
+        let mut constants = HashMap::new();
         for obj in doc.objects() {
             let el = doc.element_at(&obj.path).expect("path from objects()");
             let ports: HashMap<String, PortView> =
@@ -90,6 +93,13 @@ impl Simulator {
             let wired = |k: &str| ports.get(k).is_some_and(|p| !p.inputs.is_empty());
             let support = Model::for_object(&obj.block_type, el, &wired);
             let ix = objects.len();
+            if let (Some(v), Some(p)) = (crate::constant::read(el), ports.get("AQ")) {
+                let v = match &*v {
+                    "true" => 1.0,
+                    n => n.parse().unwrap_or(0.0),
+                };
+                constants.insert(p.uuid.clone(), v);
+            }
             for p in ports.values() {
                 port_owner.insert(p.uuid.clone(), (ix, p.key.clone()));
             }
@@ -106,7 +116,7 @@ impl Simulator {
             objects,
             by_uuid,
             port_owner,
-            values: HashMap::new(),
+            values: constants,
             overrides: HashMap::new(),
             faults: HashMap::new(),
             refused: HashMap::new(),

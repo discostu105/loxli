@@ -1,6 +1,7 @@
 # D136: Rooms and categories from source
 
-Status: accepted (2026-11-15), reverses a non-goal of [vision.md](../vision.md) (#324)
+Status: accepted (2026-11-15), reverses a non-goal of [vision.md](../vision.md) (#324). The icon, color, area and
+group followed with [D146](0146-room-look.md)
 
 ## Context
 

@@ -158,7 +158,7 @@ fn wrong_members_are_refused() {
     );
     refused(
         "l1.members = (l2)",
-        "members belong to a `CentralLight` or a `CentralShade`",
+        "members belong to a central block (`CentralLight`, `CentralShade`, …), but `l1` is a `LightController2`",
     );
     refused("zentral.members = (l1, nix)", "undeclared slug `nix`");
     refused("zentral.members = (l1, l1)", "`l1` is listed twice");
@@ -186,4 +186,45 @@ fn the_claim_prints_as_written() {
     let claims = "zentral.members = (l1, l2) # all lights\nz2.members = ()\n";
     let text = Module::parse(&format!("{src}{claims}")).unwrap().to_text();
     assert!(text.ends_with(claims), "{text}");
+}
+
+#[test]
+fn a_long_claim_spans_lines() {
+    let names: Vec<String> = (1..=5)
+        .map(|i| format!("licht_im_zimmer_nummer_{i}"))
+        .collect();
+    let mut src: String = names
+        .iter()
+        .map(|n| format!("{n} = LightController2(\"{n}\")\n"))
+        .collect();
+    src.push_str("zentral = CentralLight(\"Zentral\")\n");
+    let wrapped = format!(
+        "zentral.members = (\n\t{},\n) # all lights\n",
+        names.join(",\n\t")
+    );
+    let one_line = format!("zentral.members = ({}) # all lights\n", names.join(", "));
+    let a = Module::parse(&format!("{src}{wrapped}")).unwrap();
+    let b = Module::parse(&format!("{src}{one_line}")).unwrap();
+    assert_eq!(a, b);
+    // Printing breaks the long line and keeps the wrapped one.
+    assert!(b.to_text().ends_with(&wrapped), "{}", b.to_text());
+    assert_eq!(a.to_text(), b.to_text());
+
+    for bad in ["(,)", "(a,,)", "(a b)"] {
+        let e = Module::parse(&format!("zentral.members = {bad}\n")).unwrap_err();
+        assert!(e.to_string().contains("`<instance>.<block>`"), "{bad}: {e}");
+    }
+}
+
+#[test]
+fn an_instance_as_a_member_names_its_blocks() {
+    let e = try_build(
+        &base(),
+        "template Licht(name: string)\n\tlc = LightController2(\"{name}\")\nend\n\
+         wohnen = Licht(name: \"Wohnen\")\nzentral = CentralLight(\"Zentral\")\n\
+         zentral.members = (wohnen)\n",
+        &mut Lockfile::default(),
+    )
+    .unwrap_err();
+    assert!(e.contains("Name one of its blocks: `wohnen.lc`"), "{e}");
 }

@@ -72,7 +72,11 @@ pub fn migrate_templates(module: &mut Module, whole: &[&Module]) -> usize {
                 let primary = t.primary.take().or_else(|| {
                     let mut it = t.body_slugs();
                     match (it.next(), it.next()) {
-                        (Some(only), None) if t.outputs.is_empty() => Some(only.to_string()),
+                        // A block without a default output (a light
+                        // controller) declares none.
+                        (Some(only), None) if t.outputs.is_empty() => block_type(only)
+                            .is_some_and(|ty| default_output(&ty).is_some())
+                            .then(|| only.to_string()),
                         _ => None,
                     }
                 });

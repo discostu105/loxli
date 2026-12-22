@@ -103,6 +103,7 @@ fn log_body(body: &str) {
 }
 
 use crate::connection::Connection;
+use crate::system::parse_json;
 
 /// The User-Agent of every HTTP request.
 pub const USER_AGENT: &str = concat!("loxone-client/", env!("CARGO_PKG_VERSION"));
@@ -268,7 +269,7 @@ impl LoxClient {
         self.get_json_with(Retry::Read, path)
     }
 
-    fn get_json_with(&self, policy: Retry, path: &str) -> Result<Value> {
+    pub(crate) fn get_json_with(&self, policy: Retry, path: &str) -> Result<Value> {
         let url = self.conn.url(path);
         if verbose() >= 1 {
             eprintln!("GET {}", redact_url(&url));
@@ -290,13 +291,11 @@ impl LoxClient {
                 }
                 .into());
             }
+            let body = resp.bytes()?;
             if verbose() >= 2 {
-                let text = resp.text()?;
-                log_body(&text);
-                serde_json::from_str::<Value>(&text).map_err(Into::into)
-            } else {
-                resp.json::<Value>().map_err(Into::into)
+                log_body(&String::from_utf8_lossy(&body));
             }
+            parse_json(&body).map_err(Into::into)
         })
     }
 
@@ -1473,13 +1472,10 @@ mod tests {
 
     #[test]
     fn a_command_that_cannot_connect_is_retried() {
-        // Nothing listens on the port, so no attempt reaches a Miniserver.
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
-        let conn = Connection::new(format!("http://127.0.0.1:{port}"), "test", "test");
+        // Nothing listens on port 1, and the system never hands it out: a port
+        // just freed can go to the mock server of a test that runs at the
+        // same time.
+        let conn = Connection::new("http://127.0.0.1:1", "test", "test");
         let client = LoxClient::new(conn).unwrap();
         let started = std::time::Instant::now();
         let err = client.send_cmd(UUID, "on").unwrap_err();

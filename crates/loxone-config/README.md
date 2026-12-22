@@ -59,7 +59,7 @@ what you changed.
   `CentralLight` or `CentralShade` drives, in the order the app lists them.
 - **PicoC programs.** `Code: file("hue.c")` on a `Code16` block takes the program from a file.
 - **Also:** DayTimer schedules, Automatic Designer rules, Touch Pure Flex tiles, operating modes,
-  virtual inputs, push notifications and the settings of physical inputs and outputs. The full list is
+  virtual inputs, push notifications, mails, log files and the settings of physical inputs and outputs. The full list is
   [docs/language.md](docs/language.md).
 
 ## Why
@@ -154,6 +154,7 @@ loxl adopt current.Loxone --out-module modules/haus.loxl \
 loxl types [<Type>]                  # block types the compiler can create: ports, what they do, units
 loxl types --search hysteresis       # search names and descriptions
 loxl templates [<name>]              # the template library
+loxl icons [<text>]                  # icon names for `Icon:`
 loxl roundtrip current.Loxone        # byte-fidelity self-check
 loxl repair current.Loxone --out fixed.Loxone   # turn `&#xA;` text back into line breaks
 loxl scan configs/                   # find personal data in configs (exit 1 if any)

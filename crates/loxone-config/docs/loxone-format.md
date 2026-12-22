@@ -52,7 +52,7 @@ under Wine ([oracle-wine.md](oracle-wine.md); the log of each run is [oracle-ses
 
 ## Not actually XML
 
-Two deviations break conforming parsers:
+Three deviations break conforming parsers:
 
 1. **Attribute names may start with digits**: `12hTF="true"`.
 2. **Attribute values may contain raw, unescaped newlines** — the `Code=`
@@ -62,6 +62,13 @@ Two deviations break conforming parsers:
    parser normalizes these to spaces on re-serialization, corrupting the
    program, and a standard writer's `&#xA;` is no way out either (see
    below).
+3. **An element can carry one attribute twice.** Loxone Config 17.3 writes the
+   *Window Type* of a window block as a second `Type=`:
+   `<C Type="RoofWindow" … Type="4">` (0 or absent opens at the top, 1 at the
+   bottom, 2 left, 3 right, 4 slides left, 5 right, 6 to the middle). It
+   forgets the value when it opens the file again, so its next save drops it
+   (oracle session 107). In the corpus, one `LoxAIRDevice` has `DType=` twice.
+   Lox Logic reads the second one as `Type#2` and writes both back.
 
 Entities used: `&amp; &lt; &gt; &quot; &apos;`, and nothing else.
 
@@ -178,9 +185,11 @@ rendered inline (`<Key>2B35</Key>`).
     their display fields in `PwrN=` (*Anzeigename* of the power value),
     `Un1=` and `Un2=` (the two *Einheit* fields) and, on `MeterAbsSt`,
     `UnSt=` and `MaxLvl=` (storage unit, *Max. Speicherstand*). A save
-    keeps them; a minted meter gets none of them, only `Rec=""`. `Rec=`
+    keeps them and adds none. Without `Un1=` the app shows the power as a bare
+    number (live, 2026-12-22), so a minted meter gets `Un1="<v.3>kW"`, the
+    value of every corpus meter. `Rec=`
     holds the UUID of the energy flow monitor the meter belongs to.
-    `StatsType=` is 8 on every corpus meter. Source: corpus, oracle
+    `StatsType=` is 8 on every corpus meter (see *Statistics*). Source: corpus, oracle
     session 43.
   - A `MeterDig` takes a wired power (live, house config, 2026-12-19).
     With `Ppwr` wired from a formula and `A` wired from a block that is
@@ -198,8 +207,9 @@ rendered inline (`<Key>2B35</Key>`).
     `MinChange=` to 0.5. Source: oracle sessions 43 and 44.
   - `Alarm` and `SmokeAlarm` list their members in `Objects=`, a comma
     list that mixes block UUIDs (music players, lighting and shading
-    blocks, central blocks) with hidden refs. `Entries=` is 40 on every
-    corpus block; `CentralOut=` is 1 or 2, meaning unknown. A save keeps
+    blocks, central blocks) with hidden refs. `Entries=` is the number of
+    messages (see *Settings of the climate controller, the alarms and the
+    irrigation*); `CentralOut=` is 1 or 2, meaning unknown. A save keeps
     `Objects=` in the order written. The hidden refs are `InputRef`s
     (`WF="22528"`) wired into the alarm's hidden inputs (`HI<n>`), and the
     list does not own them: a UUID dropped from the list leaves its ref in
@@ -273,6 +283,16 @@ rendered inline (`<Key>2B35</Key>`).
   directly into page blocks. The GUI's own pattern inserts an `InputRef`
   when a mode is dragged onto a page (nine corpus configs). A save keeps
   the direct wire and creates no `InputRef`. Source: oracle, 2026-08-25.
+- **Which inputs the Miniserver reads** (live, firmware 17.3.12.11, 2026-12-22). For some inputs the wire is not
+  enough. The Miniserver asks the device only when an `InputRef` names the input in `Ref=`, the input has its own
+  app entry (`<IoData Visu="true">`), or it records a statistic. Otherwise it stays 0.
+  - `ModbusASensor` and `ModbusSensor`: judged one by one. In a house config the unused sensors of a device
+    read 0 while its used ones had values: a battery at 0.0 V and 10 % charge, a hot water tank at 0.0 °C below and
+    38.5 °C on top. The registers differ, so this is strong but not direct evidence.
+  - `VirtualHttpInCmd`: judged per device. One command in use has the page fetched, and every command of the device
+    gets its value.
+  - `VirtualUdpInCmd` and Tree sensors work with a direct wire. The device sends by itself.
+  - `on="true"` on the element changes nothing.
 - A connector may hold several `<In>`: a wire added onto an already-wired
   extern connector survives a save next to the old one.
 - A save keeps a wire drawn in the wrong direction. A save therefore never
@@ -518,6 +538,56 @@ Evidence: the house config (all 113 uuid-pinned ref externs resolved,
 Evidence: the house config, the 133 corpus configs (113 with at least one
 `Notification`), and oracle session 15 (Config 17.2.8: a notification
 created in *Messages*, placed on a page, a recipient ticked, saved).
+
+### Message targets
+
+The *Messages* folder (`LoggerOutCaption`) holds every object a message can go to. A new one is appended. This is what a
+save of Loxone Config 17.3 writes for a fresh one:
+
+```xml
+<C Type="Notification" … WF="16384" Entries="10"><IoData Cr="<category>"/></C>
+<C Type="Tracker" … WF="16384" Entries="10" Rem="false"><IoData Visu="true" Cr="…" Pr="…"/></C>
+<C Type="Logger" … WF="16384" Address="/log/user.log" MailSubjText=""/>
+<C Type="Mailer" … WF="16384" Cloud="true" Msg="false" EnableSys="true" SmtpReceiver="" SmtpSubject=""/>
+<C Type="CSysM" … WF="16384" sev="1"><IoData Cr="…" Pr="…"/></C>
+<C Type="Caller" … WF="16384" Phone="" EnableSys="true">…ten CallerVirtualIn…</C>
+```
+
+| Attribute | Field in Loxone Config | Values |
+|---|---|---|
+| `Tracker` `Entries` | *Number of messages* | 1 to 100 |
+| `Tracker` `Rem` | *Remanence* | `true` / `false`, always written |
+| `Logger` `Address` | *Address* | a path under `/log/`; 19 of 117 loggers in the corpus have an empty one |
+| `Mailer` `SmtpReceiver`, `SmtpSubject` | *Recipient*, *Subject* | text, empty allowed |
+| `Mailer` `Msg` | *Use for System Status Messages* | `true` / `false`, always written |
+| `Mailer`, `Caller` `EnableSys` | *Monitor Service* | `true` / `false`, always written |
+| `CSysM` `sev` | *Severity* | 1 Info, 2 Warning, 3 Important, 4 Critical |
+
+- `Cloud="true"` is the LOXONE Cloud Mailer. A mailer with a server of its own has `Cloud="false"` and
+  `SmtpServer=`, `SmtpUser=`, `SmtpPwd=` and `SmtpSender=`.
+- `Std="true"` marks the standard logger, `Sys="true"` the system notification, `ES=` the callers for the fire brigade,
+  the police and the ambulance. Every project has them, and four callers for emergency contacts.
+- `Entries="10"` on a notification has no field.
+- **On a page** each is an `OutputRefLM` like the one above. The `<LoggerMailer>` names the target with
+  `RefNotification`, `RefTracker`, `RefLogger`, `RefMailer`, `RefCaller` or `RefSysM`. Only a notification has `NL="1"`.
+  A system message shows one text field, for `On=`.
+- **An input, an output or a block that sends by itself** has the same `<LoggerMailer>` in its `<IoData>` (28 in the
+  corpus). A sensor that mails its statistics names the mailer in `Mailer=` (6, on `Lox1wireAsensor`).
+- Placing a target on a page sets `WF="16400"` and `Cl="238,238,238"` on it and gives it the page's room and category.
+- **Deleting a target** leaves its page object without `Ref=` and `<LoggerMailer>` (*Not Assigned*). The rights on it go.
+
+Evidence: oracle session 129.
+
+### What deleting an object takes along
+
+Deleting a block in Loxone Config removes the rights on it (`<PRM REF=…>`, with `NUM=` counted anew), its UUID in the
+`rec=` of a central block and its UUID in the `Objects=` of an alarm. An emptied `rec=` is not written. A file that still
+has a right on a missing object opens without a message and keeps it (session 100). Evidence: oracle session 129.
+
+An `InputRef` or `OutputRef` to the block stays: its `Ref=` becomes `RefL=` with the same UUID. The wires from the
+removed block go, the ref's own wires stay. In the corpus a ref can have both attributes, always with the same UUID, and
+only `RefL=` exactly when the object is gone (125 refs). No `Ref=` names a missing object. Evidence: oracle session 133,
+the corpus.
 
 ## Users changed in the app
 
@@ -792,6 +862,72 @@ Evidence: three public corpus configs with 16 tiles in all
 1), plus the house config. Inputs and face: all five corpus devices
 with tiles (four Tree, one Air), 28 tiles in all.
 
+## The app entry: `<IoData>`
+
+What the app shows of an object is in its `<IoData>` child, after the connectors. Loxone Config 17.3
+writes the attributes in this order (oracle sessions 120 and 121):
+
+| Attribute | Pane | Written |
+|---|---|---|
+| `Visu` | Use in User Interface | `true`, absent when off |
+| `VisuPwd` | User interface password | `true`, absent when off |
+| `Cr`, `Pr` | Category, Room | see below |
+| `Ugr`, `Ugx` | | carried |
+| `Rating` | Rating | `1` to `10`, absent at none |
+| `UseInFav` | Default favourite | `true`, absent when off |
+| `St`, `Sf`, `Sm` | | carried |
+| `IconV` | Icon | see *Icons* |
+
+- A save drops `Visu="false"`, `UseInFav="false"`, `Rating="0"` and `Rating="11"`.
+- Hiding an object keeps its `Rating` and `UseInFav`. The pane only hides their rows.
+- `<IoData/>` counts as missing: a save replaces it with the type's default. `<IoData></IoData>` is an
+  entry with everything off, and stays. A save adds nothing to an entry that has attributes.
+- A save removes the element from blocks without an entry (`And`, `Code16`).
+- `VisuPwd` only says that the app asks for the user's visualization password. The panes of `JoinWindowSensor`, `Ping`,
+  `AlarmChain`, `State`, `StateV`, `SmokeAlarm` and `WindowsMonitor` have no such field, those of the other blocks with
+  an entry do (oracle session 128).
+- The three settings sit on hardware, virtual and Modbus inputs and outputs, operating modes, system
+  values and weather data too, and a save keeps them there. `VirtualOut` and calendar entries have no
+  such rows in their panes.
+
+What a save gives a block that has no `<IoData>`:
+
+| Types | `<IoData>` |
+|---|---|
+| `Memory`, `JoinWindowSensor` | empty |
+| `PushButton`, `PButtonT`, `AutoJalousie`, `PulseAt`, `DayTimer`, `StairwayLS`, `State`, `StateV`, `HourCounter`, `Radio`, `Radio2`, `PushDimmer`, `AlarmClock`, `PresenceDetector`, `Ventilation`, `PVProductionForecast`, the meters, `Alarm`, `SmokeAlarm` | `Visu="true"` |
+| `Door` | `Visu="true" St="4"` |
+| `VirtualIn` | `Visu="true" St="2"` |
+| `LightController2`, `CentralShade`, `CentralLight`, `WindowsMonitor`, `Irrigation` | `Visu="true" Rating="1"` |
+| `HeatIRoomController2` | `Visu="true" Rating="2" St="4"` |
+| `AcControl` | `Visu="true" Rating="5"` |
+| `EFM` | `Visu="true" UseInFav="true"` |
+| gates, comparators, arithmetic, counters, timers, `Formula`, `Switch2Button`, `Code16` | no element |
+
+## Icons
+
+`IconV` on `<IoData>` holds a UUID, as `Icon=` does on a room and a category. There are three kinds:
+
+| Value | Refers to |
+|---|---|
+| `0000NNNN-00ff-0000-0000000000000000` | icon number `NNNN` (hexadecimal) of the library Loxone Config installs |
+| `00000000-…-2000…`, `…-2100…`, `…-2200…` | an `IconCat`, `IconPlace` or `IconState` object of the program: the symbols of older versions |
+| any other | an icon the user added, an `IconCat`, `IconPlace`, `IconState` or `Icon` object with the picture in `Icon=` |
+
+- **The library** is `IconLibrary.zip` in Loxone Config's ProgramData folder. Its `IconLibrary.xml` gives each number
+  a file name (`Id="location-pin.svg"`) and search words, the pictures are in `IconsFilled/`. Its 644 numbers and
+  names are the same in 17.1.7.27, 17.2.8.28, 17.3.11.12 and 17.3.12.11. All 4994 library values in the corpus are
+  among them.
+- 20 of the 644 have no picture, and one more is not marked as filled.
+- **The app catalogue** names an icon by its file, `IconsFilled/<name>.svg`.
+- The icon dialog's first tile is empty and removes `IconV`. It writes the number in lower case.
+- A save keeps the value on every object with an app entry, last in `<IoData>`, also while the object is hidden. It
+  drops `IconV=""`, and keeps a number that is no icon.
+- Opening a project of version 12 replaces a block's old symbol with a library icon.
+
+Source: oracle session 125, corpus. Lox Logic writes the library icons with a picture, by name
+([D145](decisions/0145-icons.md)).
+
 ## Rooms and categories: `<IoData Cr=… Pr=…>`
 
 Rooms are `<C Type="Place">` elements under the `PlaceCaption` folder,
@@ -806,7 +942,8 @@ The only exceptions are one hand-written non-Config file carrying them on
 `<C>`, and the exports.
 
 On managed blocks `IoData` is GUI-owned residue, carried forward unchanged
-([D19](decisions/0019-gui-residue-carried-forward.md)), unless the source sets the room or category ([D63](decisions/0063-managed-room-category.md)). On externs Lox
+([D19](decisions/0019-gui-residue-carried-forward.md)), unless the source sets the room or category ([D63](decisions/0063-managed-room-category.md))
+or an app setting ([D143](decisions/0143-app-settings.md)). On externs Lox
 Logic reads it for composite matching (`room:` / `category:`). It writes it
 only for an attribute claim (`x.room = "…"` / `x.category = "…"`, [D39](decisions/0039-attribute-claims.md)),
 which rewrites an existing `Pr=`/`Cr=` value in place and never adds the
@@ -843,13 +980,32 @@ Config 17.3.11.12 and read back the save:
   before its rooms; a new one carries `ico=`. The GUI inserted it in the middle of the list; a save
   keeps the nodes in the order it finds them, so one appended after the last is as good.
 - **Settings and their order:** `Icon`, `First` (the built-in "not assigned"), `Rating`, `UseFav`,
-  `CatGroup` / `PGroup`, `PType`, `BkColor`, `Sqm`, `RGR`. `Rating=` is the default rating in stars,
+  `CatGroup` / `PGroup`, `PType`, `Sqm`, `BkColor`, `RGR`. `Rating=` is the default rating in stars,
   absent at 0. `UseFav="true"` marks a favourite, absent when off. `PType=` is the room type: 1
   Bedroom, 2 Common Room, 3 Thoroughfare, 4 Central, 5 Other, 6 Outdoor area. The *Create room* dialog
   asks for one; a category carries `PType="2"`.
 - **Default icons:** a room `0000015c-00ff-…` (`IconsFilled/location-pin.svg` in the catalogue), a
   category `00000038-00ff-…` (`IconsFilled/binders.svg`). A new category has no `CatGroup=` ("not
   assigned"); its catalogue entry has `"type":"undefined"`.
+- **`Icon=`** holds the same values as `IconV=` ([Icons](#icons)), and `00000000-0000-0000-0000000000000000` without
+  an icon. A save writes it in lower case. The sort node's `ico=` is the location pin also when the room has another
+  icon.
+- **`BkColor="r,g,b"`** is the accent color, in decimal. The pane offers eight: 141,255,112 (green, the default, which
+  a save writes as no attribute), 255,0,84 (red), 255,125,48 (orange), 255,230,71 (yellow), 115,224,255 (light blue),
+  255,92,221 (pink), 164,112,255 (purple) and 15,164,255 (blue), and a dialog for any other. A save keeps other values,
+  drops 0,0,0, a word and `#RRGGBB`, and wraps a number over 255.
+- **`Sqm=`** is a room's area in square meters, absent at 0. A save drops trailing zeros. A category has none.
+- **`CatGroup=`** is the category group, absent at 0 ("Not Assigned"). The names are those of the English pane:
+
+  | | | | |
+  |---|---|---|---|
+  | 1 Shading | 7 Valve Actuator | 15 Garage Door | 43 Alarm Clock |
+  | 2 Lighting | 8 Heating | 16 Wellness | 48 Weather |
+  | 3 Indoor temperature | 9 Presence Detection | 31 Access | 51 Energy |
+  | 4 Multimedia | 10 Ventilation | 33 Load | 52 Settings |
+  | 5 Climate | 12 Security | 35 Irrigation | 57 Controls |
+  | 6 Sensors | 14 Alarm | 41 Electric Vehicle | 58 Window |
+
 - **A load fills in what is missing.** A room written with only `U` and `Title` comes back with a null
   icon, `PType="2"`, a group and a node; a category with a null icon and `PType="2"` but no group. Lox
   Logic writes the full shape, which a save keeps byte for byte.
@@ -857,7 +1013,10 @@ Config 17.3.11.12 and read back the save:
   17.3); a save leaves an existing room's (178 in a 17.2 project) as it is.
 - **The app catalogue** lists rooms under `rooms` and categories under `cats`, keyed by plain UUID:
   `{"uuid","name","image","defaultRating","isFavorite",["default":true],"type","color":"#8DFF70"}`,
-  with the room type as `type`.
+  with the room type as `type`. `color` is `BkColor=` as `#RRGGBB`. The yellow has a darker tone next to it,
+  `"color":"#FFE647","colorShade":"#D6B900"`, and no other color has one (structure-file-1700, *cats*). A category's
+  `type` is `shading`, `lights`, `indoortemperature` or `multimedia` for the groups 1 to 4, and `undefined` for all
+  others (seen for each but 35).
 
 ## Virtual and Modbus devices
 
@@ -904,6 +1063,20 @@ Virtual inputs, virtual and Modbus devices are not page blocks. They live in fix
   `VirtualHttpInCmd`'s panel has no receive timeout, and the corpus has none of the three on one
   (186 of them). Corpus: 28 of 247 UDP commands have `ValOT="1"`, one `MaxTime`. Oracle sessions 84
   to 86.
+- The rest of the *Validation* section is the same on `VirtualHttpInCmd` and `VirtualUdpInCmd` (oracle
+  session 131, Loxone Config 17.3.12.11):
+
+  | Pane field | Attribute | Values |
+  |---|---|---|
+  | Monitor validation | `ValMsgs` | ticked (a new command): absent. Unticked: `"true"` |
+  | Value Range Validation | `EnVal` | ticked: `"true"`, else absent |
+  | Minimum Value, Maximum Value | `MinVal`, `MaxVal` | shown while the range is checked, always in the file |
+  | Value when out of range | `ValORe` | *Default Value*: absent. The last value: `"1"` |
+  | Default Value | `DefVal` | absent at 0. A UDP command has one for the range and the timeout |
+
+  A save writes them as `…WF, ValMsgs, ValOT, ValORe, EV, Check, Signed, Analog, EnVal, SourceValLow, …`. It
+  keeps `ValORe` and `DefVal` when the range is not checked. `EV="true"` is *Display Error Output* (in
+  *Settings*): it adds no connector to the file, and Lox Logic does not write it.
 
 Lox Logic creates these objects ([D54](decisions/0054-virtual-inputs.md),
 [D64](decisions/0064-virtual-modbus-devices.md)). Source: corpus (175 `VirtualIn`s); oracle sessions 18, 26
@@ -1011,6 +1184,9 @@ units. Units and ranges are those of the attribute.
 | `ModbusASensor`, `ModbusSensor` | `ModbusPollingCycle` | Abfragezyklus [s] | s | 0…4095 | oracle session 70 |
 | `ModbusASensor`, `ModbusSensor` | `MaxTime` | Zeitüberschreitung Empfang [s] | ms | 0 or more | oracle session 70 |
 | `VirtualUdpInCmd` | `MinTime` | Minimaler Zeitabstand [s] | ms | 0 or more | oracle session 70 |
+| `Alarm` | `WaitAfterRestart` | Delay after start [s] | s | 0…3600 | oracle session 128 |
+| `Alarm`, `SmokeAlarm` | `Entries` | Number of messages | none | 1…100 | oracle session 128 |
+| `Irrigation` | `TRK_NE` | Number of messages | none | 0…50 | oracle session 128 |
 
 The `VirtualHttpIn` attributes match the properties by name. The corpus agrees: all 19
 `VirtualHttpIn`s have `Timeout="4000"` (the mint default), and every `Poll` is 10 or more (10 to
@@ -1027,6 +1203,35 @@ property panel instead ([oracle session 70](oracle-sessions.md#units-of-modbus-a
 
 A Modbus sensor's `MinTime` has no entry and stays a bare number: the panel does not show it on
 either sensor type (nor `MinChange`).
+
+## Settings of the climate controller, the alarms and the irrigation
+
+From the panes of Loxone Config 17.3.12.11, one field changed at a time and saved (oracle session 128):
+
+| Block | Pane field | Attribute |
+|---|---|---|
+| `HeatIRoomController2` | Use all configured sources at the same time | `AllS="true"`, absent when off |
+| `HeatIRoomController2` | Enable PWM Outputs | `AQDig="true"`, absent when off |
+| `HeatIRoomController2` | Use single comfort temperature | `ComfHC="true"`, absent when off |
+| `HeatIRoomController2` | Monitor Temperature | `DMtc="true"` when **un**ticked, else absent |
+| `HeatIRoomController2` | Allow surplus heating, Allow surplus cooling | `ExT`: the sum of 1 and 2, written at 0 too |
+| `HeatIRoomController2` | Number of activity entries | `<COHist TRK_NE=…>`, 0 switches the log off |
+| `Alarm`, `SmokeAlarm` | Number of messages | `Entries`, default 40. A save turns 0 into 40 |
+| `Alarm` | Delay after start [s] | `WaitAfterRestart`, absent at 0 |
+| `Alarm` | Suppressed outputs | `SuppressQ="true"`, absent when off |
+| `Irrigation` | Number of messages | `TRK_NE`, 1 to 50. A new block stores 0 and shows 1. `TRK_MAX="50"` is the maximum |
+| every block with an app entry | Display Name, Hint Text, Documentation | `Desc`, `NTXT`, `NDOC` |
+
+- **Order of a save.** Climate: `… LtE UUIDTimer AllS AQDig ComfHC SourceCap DMtc ExT SpStates custRU custRI srcName
+  DefFan DefFanNP NTXT NDOC`. Alarm: `Entries WaitAfterRestart SpStates SuppressQ`. Irrigation: `SpStates TRK_NE
+  TRK_MAX`.
+- A save drops `WaitAfterRestart` and `SuppressQ` from a `SmokeAlarm`.
+- A new climate controller gets `ExT="3"`: both allowed.
+- `NTXT` holds up to 500 characters, a line break as a line feed. The app shows it in the object's menu. `NDOC` is
+  seen in Loxone Config only. `JoinWindowSensor` and `AlarmChain` have no hint text, all 58 block types have a display
+  name.
+- **Unknown:** `SourceCap`, `custRU`, `custRI`, `srcName`, `DefFan`, `DefFanNP`, `PrioH`, `PrioC` and `Cap`. They
+  belong to the dialog *Configure Sources*, which is empty until a source is linked.
 
 ## Project and Miniserver settings
 
@@ -1063,8 +1268,9 @@ Config 17.3 writes them as follows (oracle session 94):
 - `MfaM` is in every save of Loxone Config 17.3.12.11. 17.3.11.12 does not write it, and the first save
   of such a project adds `MfaM="14"`. Source: oracle session 97.
 
-Lox Logic writes the settings in the table but `12hTF` and `MfaM`
-([D135](decisions/0135-project-and-miniserver-settings.md)).
+Lox Logic writes the settings in the table but `12hTF`
+([D135](decisions/0135-project-and-miniserver-settings.md),
+[D150](decisions/0150-validation-and-login-methods.md)).
 
 ## Settings of physical inputs and outputs
 
@@ -1090,26 +1296,69 @@ Lox Logic writes these settings ([D65](decisions/0065-physical-io-settings.md)).
 save kept description, unit, low end, averaging and time on two Air sensors); live check on the house
 Miniserver.
 
-### Statistics: `StatsType=`
+## Statistics: `StatsType=`
 
-An input or output with statistics carries `StatsType=`, often with
-`StatsAutoDel="1"`; without statistics it has neither. The value is the
-recording kind. Every hardware I/O with statistics in the corpus and the
-house config uses one per type:
+The *Statistics* section of the pane writes three attributes on the object. Facts are from Loxone Config
+17.3.12.11, oracle sessions 122 to 124, unless noted.
 
-| Type | `StatsType` |
+| Attribute | Pane | Written |
+|---|---|---|
+| `StatsType` | the tick box, *Recording interval* | a code below, absent when off |
+| `StatsAutoDel` | Delete statistics | months: `1`, `3`, `6`, `12`, `24`. Absent at *Never* |
+| `StatsAcc` | Differential recording (numbers only) | `true`, absent when off |
+
+| `StatsType` | Records |
 |---|---|
-| `TreeSensor`, `TreeActor`, `LoxAIRsensor`, `LoxAIRactor`, `DigitalIn` | `7` |
-| `TreeAsensor`, `LoxAIRAsensor` | `11` |
-| `Lox1wireAsensor` | `10` or `11` |
-| `VoltageIn` | `6` |
+| `1` | each change, at most one value a minute |
+| `2` to `6` | the average over 1, 5, 10, 30 and 60 minutes. The pane shows them and no longer offers them |
+| `7` | every change |
+| `8`, `9`, `12`, `10`, `11` | a value every 5, 10, 15, 30 and 60 minutes |
 
-The structure file's statistic `frequency` gives the meaning: 1 is every
-change, 2 to 6 averages (deprecated), 8 to 11 intervals. The app
-catalogue maps `7` to frequency 1 and `11` to frequency 11. A save keeps
-`StatsType` added or removed, with or without `StatsAutoDel` (oracle
-session 51). Lox Logic writes `7` and `11` only
-([D101](decisions/0101-hardware-declarations.md)).
+- **What ticking the box writes.** On an object that is on or off, `7` with `StatsAutoDel="1"`, and the pane
+  offers no other code. On a number, `11` with `StatsAutoDel="1"`. On a meter, `8` without `StatsAutoDel`.
+- Unticking it removes all three. A save drops `StatsType="0"`.
+- **On or off:** `HourCounter`, `PresenceDetector`, `TreeSensor`, `TreeActor`, `LoxAIRsensor`, `LoxAIRactor`,
+  `Actor`, `ModbusSensor`, `ModbusActor`, a `Memory` with `Tp="0"` and a `DigitalIn`.
+- **A number:** `AnalogStepper`, `HeatIRoomController2`, `TreeAsensor`, `TreeAactor`, `LoxAIRAsensor`,
+  `LoxAIRAactor`, `VoltageOut`, `Lox1wireAsensor`, `ModbusASensor`, `ModbusAActor`, a `Memory` with `Tp="1"`
+  and a `DigitalIn` with `Counter="true"` (*Frequency Counter*).
+- **By `Analog="true"`:** `VirtualIn`, `StateV`, `VirtualHttpInCmd`, `VirtualUdpInCmd`, `VirtualOutCmd`,
+  `VoltageIn`. Making a `VoltageIn` digital in the pane turns `11` into `7`.
+- `SysVar` and `WeatherData` have the section too. Nothing in the file says whether one is a number, so Lox
+  Logic leaves them alone.
+- **An `HourCounter` always ends at `5`.** The pane writes `7`, and opening and saving the project turns that,
+  `1`, `8` and `11` into `5`.
+- **A colour output records nothing.** A save removes all three attributes from a `TreeAactor` or
+  `LoxAIRAactor` with `CCap=`.
+- **No section:** `Switch`, `PushButton`, `PButtonT`, `State`, a `Memory` with `Tp="2"` (text),
+  `AutoJalousie`, `Door`, `JoinWindowSensor`, `WindowsMonitor`, `AcControl`, `Irrigation`, `Ventilation`,
+  `PVProductionForecast`, `SmokeAlarm`, `Alarm`, `CentralLight`, `CentralShade`, `StairwayLS`, `PulseAt`,
+  `LightController2`, `DayTimer`, `Radio`, `Radio2`, `PushDimmer`, `AlarmClock`, `VirtualTextIn`, `VirtualOut`,
+  `Mode`, calendar entries, and the logic blocks.
+- **Not looked at:** `SpotOpt`, `Wallbox` and `Energy`. They carry `StatsType` in the corpus.
+- **Order.** The three come after the type's own attributes and before
+  `MailMode Mailer TRK_NE TRK_MAX NTXT NDOC`.
+
+A meter and an `EFM` record several values, each in a `<statGrp>` child of its own: `id` names the value, `m` is
+a code from the table, `acc="true"` is the differential recording.
+
+| `id` | Value | What a save gives a new meter |
+|---|---|---|
+| `1` | power | `m="10"` |
+| `2` | meter reading | `m="11" acc="true"` |
+| `3` | storage level (`MeterAbsSt`, `MeterPSt`) | `m="11"` |
+
+- Unticking the box on a meter removes the groups. The next open and save puts the ones above back, without
+  `StatsType`.
+- An `EFM` has a greyed box that is always on. Its groups are 3, 1, 4 and 2, and touching the pane writes
+  `StatsType="8"`.
+
+The structure file's `frequency` and `mode` use the same numbers for 2 to 6 and 8 to 12 and give them the same
+meaning (reference `structure-file-1700`, *Statistic* and *StatisticV2*). In `frequency` every change is `1` and 7 is
+reserved: the app catalogue has 1 for a `StatsType` of `7`, and 11 for `11`.
+
+Lox Logic writes every code of the second table but 2 to 6
+([D144](decisions/0144-statistics.md)).
 
 ## Hardware identity: `Serial=`
 
@@ -1215,6 +1464,45 @@ the version's ProgramData gives `maxCountPerMiniserver`. What a save writes (ora
   attributes above and an online status. A plugin with `<SET>` but no online status gets one.
 - **Exosphere.** A 17.3 save moves an `Exo` plugin into a `LoxCaption CaptionType="36"` (*Exosphere*).
 - A plugin the save already finds complete is kept as it is, `V=` raised with the version.
+
+## Constants
+
+A `Constant` lives in the *Constants* folder (`ConstantCaption`). Source: oracle session 130 and the 117 constants of
+the corpus.
+
+```xml
+<C Type="Constant" V="179" U="…" Title="Grenze" Cl="0,0,0" Nio="1" WF="16384" Analog="true" AnalogConstant="21.5">
+	<Co K="AQ" U="…"/>
+</C>
+```
+
+- `Analog="true"` marks a number, in `AnalogConstant=`. A 0 has no `AnalogConstant=`.
+- Without `Analog=` the constant is digital (*Use as digital input* in the pane). `Constant="true"` is on, no attribute
+  is off.
+- Changing the kind leaves the other kind's attribute behind. The save keeps it, and it has no effect.
+- A save rounds `AnalogConstant=` to 3 decimals (`0.0005` becomes `0.001`). 1234567.125 and -1000000000.5 came back as
+  written.
+- There is no `<IoData>`, so no room or category.
+- A page draws it as an `InputRef` with `LinkRefType="17"`, and `Analog="true"` for an analog one. A wire straight from
+  the constant to a block is kept as well.
+
+### Constants on inputs
+
+A value on an input is the `Def=` of its `<Co>`. The Miniserver ignores it on some inputs. Measured on firmware
+17.3.12.11 on 2026-12-19, with a program that reports what it reads (#493), and a meter (#496):
+
+| Source of the value | What the block reads |
+|---|---|
+| Text in `Def=` on a program's text input (`TI1`) | an empty text |
+| Text in `Def=` on a text `Memory`, wired to `TI1` | an empty text |
+| `VirtualTextIn` wired to `TI1`, set over the API | the text, also after a restart of the program |
+| `VirtualTextIn` with `Def=`, wired to `TI1` | the text, from the first read on |
+| The same after a push that changes that `Def=` | still the old text: `Def=` sets the first value only |
+| Number in `Def=` on a program's analog input (`I7`) | the number, from the first read on, and after a push the new one |
+| `Def="1"` on `A` of a `MeterDig` | off: the meter does not run. With `A` wired to a block that is on, it does |
+
+No config of the corpus has a `Def=` on a digital input of a logic block. Loxone Config users wire a `Constant` there.
+Other digital inputs have not been measured.
 
 ## Time functions: per-project singletons
 
@@ -1476,8 +1764,10 @@ as `/data/LoxApp3.json` exactly as uploaded and reports its
 `lastModified` equals the program's `Date=`.
 
 Evidence: three Loxone Config 17.2 saves of one installation
-(2026-10-29, 148 controls each) and two pushes to the same Miniserver
-(2026-10-30).
+(2026-10-29, 148 controls each), two pushes to the same Miniserver
+(2026-10-30), and oracle session 134: 25 saves by 17.3.12.11 to a
+stand-in Miniserver, each block type with its settings and wires in many
+combinations, four of the projects in German and in English.
 
 - **Text.** UTF-8 with a BOM, one line, compact, no escapes beyond JSON's
   own (`/` and non-ASCII unescaped). The keys of `controls`, `modes`,
@@ -1487,6 +1777,13 @@ Evidence: three Loxone Config 17.2 saves of one installation
 - **Every control.** `name` is the object's `Desc=` when set, else its
   `Title=`; `room`/`cat` are `<IoData Pr=/Cr=>`; `isFavorite` is
   `UseInFav="true"`. 148 of 148 in each save.
+- **Language.** Loxone Config puts texts of its own into some entries, in
+  the language it runs in (`msInfo.languageCode`: `DEU`, `ENU`): the texts
+  of a digital state, of a day timer, of the masters of a light controller,
+  of a meter's statistics, of a room controller's modes, of a ventilation's
+  profiles and of an alarm clock's sounds. `src/catalogue/texts.rs` has both
+  languages. In another language Lox Logic writes only the entries without
+  such a text.
 - **Which objects are listed.** Not every `Visu="true"` object: a
   `VirtualIn` no `InputRef` uses (2 in each save), a `PushButton` with
   neither room nor category (1), the weather server, the device monitor,
@@ -1495,27 +1792,28 @@ Evidence: three Loxone Config 17.2 saves of one installation
 - **Entries by block type.** Key order `name, type, uuidAction, room,
   cat, defaultRating, isFavorite, isSecured (false),
   [hasControlNotes], defaultIcon, restrictions (0), details, states,
-  [statistic | statisticV2]`. `defaultRating` is `<IoData Rating=>`
+  [statistic | statisticV2]`. `isSecured` is `true` with `<IoData VisuPwd="true">`. `defaultRating` is `<IoData Rating=>`
   (0 without). A jalousie's and a central block's entry have no
   `defaultIcon`. `hasControlNotes` (`true`) is there when the object has
   notes (`NTXT=`, one object; the documentation `NDOC=` adds nothing).
   `defaultIcon` is `null` without `IconV=`; with one it is a file name
-  (`IconsFilled/login-key.svg`) the program does not carry.
+  (`IconsFilled/login-key.svg`, see *Icons*).
   - `PButtonT` → `Pushbutton`, details `{"jLockable":true}`, states
     `jLocked` (the `Reset` connector with the top bit of its first byte
     set: `1de6…` → `9de6…`), `active` (`Q`).
-  - `PushButton` → `Switch` when its last `<Display>` has `Type="1"`,
-    else `Pushbutton`; details `{"jLockable":true}`, states `jLocked` (as
-    above), `active` (`Q`), `lockedOn` (the third `SpStates=` UUID).
+  - `PushButton` → `Switch` when its last `<Display>` has `Type="1"` or it
+    has none, else `Pushbutton`; details `{"jLockable":true}`, states
+    `jLocked` (as above), `active` (`Q`), `lockedOn` (the third `SpStates=` UUID).
   - `VirtualIn` with `Analog="false"` → `InfoOnlyDigital` when its
     `<Display>` has `StateOnly="true"` (details `jLockable` false, texts
     `Aus`/`Ein`, colours `#FF0054`/`#8DFF70`), else `Switch` (details
     `{"jLockable":false,"type":71}`); states `active`: the input's own
-    UUID.
+    UUID. With a history (`<COHist TRK_NE>`) both have
+    `"controlHistory":true,"hasHistory":N` after `jLockable`.
   - `Memory`, `DigitalIn`, `LoxAIRsensor`, `LoxAIRactor` with a
     `<Display StateOnly="true">` (no attributes beyond `Type`, `Unit`,
     `StateOnly`) → `InfoOnlyDigital`, details and `active` as the
-    virtual input's.
+    virtual input's. A `Memory` without a `<Display>` has the same entry.
   - `TreeAsensor`, `LoxAIRAsensor`, `Lox1wireAsensor`, `ModbusASensor`,
     `ModbusAActor`, likewise → `InfoOnlyAnalog`, details
     `{"jLockable":false,"format":F}`: the display unit with `<v>` as
@@ -1528,8 +1826,13 @@ Evidence: three Loxone Config 17.2 saves of one installation
     for an `InfoOnlyDigital` with `StatsType="7"`, and
     `{"frequency":11,"outputs":[{"id":0,"name":N,"format":F,"uuid":U,"visuType":0}]}`
     for an `InfoOnlyAnalog` with `StatsType="11"` (`F` with `%` as it
-    is); `N` the entry's name, `U` the first `<Co>`. No other
-    `StatsType` was seen.
+    is); `N` the entry's name, `U` the first `<Co>`. A `PresenceDetector`
+    has the digital one (`U` its `OutputActive`), an `HourCounter`
+    `"frequency":5` with the name `Betriebsstunden`, the format `<v.t>` and
+    `visuType` 2 (`U` its `AQs`), a `HeatIRoomController2` `"frequency":11`
+    with three outputs of `id` and `visuType` 0 only. Lox Logic writes
+    `8`, `9`, `10` and `12` with their own number as `frequency`, because
+    both use the same numbers (see *Statistics*).
   - `PulseAt` → `PulseAt`, details
     `{"jLockable":true,"pulseDurationLocked":false}`, states `jLocked`
     (the `InputDisable` connector, top bit set), `isActive` (`Q`),
@@ -1540,7 +1843,8 @@ Evidence: three Loxone Config 17.2 saves of one installation
     states `jLocked` (`Reset`, top bit set), `mode` (`AQm`), `override`
     (`AQmt`), `value` (`AQ`), `needsActivation` and `modeList` (the two
     `SpStates=`), `entriesAndDefaultValue` (the object's UUID),
-    `resetActive` (`Reset`).
+    `resetActive` (`Reset`). `On=` and `Off=` replace the texts. With
+    `Analog="true"` the details are `"analog":true,"format":F` instead.
   - `AutoJalousie` → `Jalousie`, details
     `{"jLockable":true,"controlHistory":true,"hasHistory":H,"isAutomatic":true,"animation":0,"type":348}`
     (`H` the `<COHist TRK_NE>`; 16 of 16 alike), states `jLocked`
@@ -1560,25 +1864,28 @@ Evidence: three Loxone Config 17.2 saves of one installation
   - `MeterDig`, `MeterAbsUni` (`unidirectional`), `MeterAbsBi`
     (`bidirectional`), `MeterAbsSt` (`storage`) → `Meter`, details
     `{"jLockable":false,"type":T,"displayType":0,"actualFormat":F,"totalFormat":"","powerName":P}`
-    (`F` from `Un1=` as above, `P` the `PwrN=`; the storage adds
-    `storageFormat` from `UnSt=` and `storageMax`, `MaxLvl=` as a
-    float); states `jLocked` (`R`, top bit set), `actual` (`OPf`),
+    (`F` from `Un1=` as above, `totalFormat` from `Un2=` likewise, `P` the
+    `PwrN=`; the storage adds `storageFormat` from `UnSt=` and `storageMax`,
+    `MaxLvl=` with three decimals: `100.000`); states `jLocked` (`R`, top
+    bit set), `actual` (`OPf`),
     `total` (`OMr`) or `total`/`totalNeg` (`OMr1`/`OMr2`), the storage's
     `storage` (`Slvl`), then the day/week/month/year readings (`ORd`,
     `ORw`, `ORm`, `ORy`; `…1` and `…2` for the bidirectional ones as
     `total…` and `totalNeg…`). `statisticV2` after `states`: one group
     per `<statGrp id m [acc]>` (`{"id":"1","mode":m,[ "accumulated":true,]"dataPoints":[…]}`):
     group 1 the power (title `P`, format `0.000kW` for `<v.3>kW`),
-    group 2 the reading(s) (title `Zählerstand`, format `""`), group 3
-    the storage level (`Speicherstand`, `0%`). Seen only with
-    `StatsType="8"` and no `Un2=`.
+    group 2 the reading(s) (title `Zählerstand`, format `0.0kWh` for
+    `<v.1>kWh`), group 3 the storage level (`Speicherstand`, `0%`). The
+    format is `""` without a unit. Seen only with `StatsType="8"`.
   - `LightController2` → `LightControllerV2`, no `defaultIcon`. Details
     `{"jLockable":true,"controlHistory":true,"hasHistory":N,"movementScene":M[,"masterValue":"U/masterValue"][,"masterColor":"U/masterColor"]}`
     (`N` the `<COHist TRK_NE=>`, `M` the place of the `Move="true"` mood
     in `<LightscenesC>`, from 1); states `jLocked` (`Reset`, top bit
     set), `activeMoods`, `moodList`, `activeMoodsNum`, `favoriteMoods`,
     `additionalMoods`, `circuitNames`, `daylightConfig`, `presence`
-    (`SpStates[2, 3, 10, 4, 5, 9, 11, 12]`). After the states
+    (`SpStates[2, 3, 10, 4, 5, 9, 11, 12]`). 17.3 has 17 special states
+    and, before `presence`, `automaticConfig`, `prevMoods` and
+    `moodOutputsVersion` (`SpStates[14, 15, 16]`). After the states
     `subControls`: the masters, then a circuit `U/AI<n>` per
     `NameAI<n-1>=` (output `AQ<n>`), each
     `{"name","type","uuidAction","defaultRating":0,"isFavorite":false,"isSecured":false,"restrictions":0[,"details"],"states"}`.
@@ -1586,23 +1893,28 @@ Evidence: three Loxone Config 17.2 saves of one installation
     onto the block (`CapAI<i>=`, the actuator's `CCap=`): `31` a
     `ColorPickerV2` `Rgb`, `80` one `TunableWhite`, details
     `{"pickerType":K,"TWMin":a,"TWMax":b}` from the `TWMIN=`/`TWMAX=` of
-    the actuator an `OutputRef` on the output names (2200/6500 without),
-    states `color` (`AQ<n>`), `sequence`/`sequenceColorIdx`
-    (`uuidSeqencing[n-1]`/`uuidSeqenceIx[n-1]`); without a capability a
-    `Switch` (`active`: `AQ<n>`), or, when every mood's `Q<n>` has
-    prefix 5, a `ColorPickerV2` with
-    `{"pickerType":"Lumitech","TWMin":1000,"TWMax":16000}` and the
-    colour states (one controller with one such circuit, written by
-    Loxone Config 17.2). With two circuits or more a master:
+    the actuator an `OutputRef` on the output names, states `color`
+    (`AQ<n>`), `sequence`/`sequenceColorIdx`
+    (`uuidSeqencing[n-1]`/`uuidSeqenceIx[n-1]`). Without those two
+    attributes 17.3 writes 2000/6500 for an actuator and 1000/16000 for a
+    circuit that drives none, an older release 2200/6500. Without a
+    capability the kind is the prefix every mood's `Q<n>` has: 0 a
+    `Switch` (`active`: `AQ<n>`), 1 a `Dimmer` (`position` `AQ<n>`,
+    `min`/`max`/`step` the `Min`, `Max` and `Step` connectors), 5 a
+    `ColorPickerV2` with `"pickerType":"Lumitech"` and the colour states.
+    What the output drives does not matter: a dimmer circuit on a relay is
+    a `Dimmer`. With two circuits or more a master:
     `Master-Schalter` (`Switch`, `AQ20`) over switches only, else
     `Master-Helligkeit` (`Dimmer`: `position` `AQ20`, `min`/`max`
     `SpStates[7]`/`[8]`, `step` `Step`); `Master-Farbe` (`ColorPickerV2`
-    `Rgb` over the circuits' widest range, `AQ19`, the sequence lists'
-    19th) when every circuit is a colour. A Lumitech circuit counts as
-    a colour for the masters. No save of Loxone Config shows the masters
-    next to one. Live on a Miniserver (17.3, 2026-12-19) after a push
-    wrote them, for a switch with a Lumitech circuit and for two
-    Lumitech circuits:
+    `Rgb` over the widest range of the circuits that drive an actuator,
+    `AQ19`, the sequence lists' 19th) when every circuit is a colour. A
+    Lumitech circuit counts as a colour for the masters. When no circuit
+    drives an actuator, 17.3 writes the master's range as
+    `"TWMin":16000,"TWMax":0`. loxli up to v0.110 wrote 1000/16000 there:
+    such an entry stays and counts as Lox Logic's own. Live on a
+    Miniserver (17.3, 2026-12-19) after a push wrote them, for a switch
+    with a Lumitech circuit and for two Lumitech circuits:
     - The circuit's `color` state reads `temp(40,3000)`, and
       `U/AI<n>/temp(…)` sets the output.
     - `Master-Helligkeit` reports a `position`, and `U/masterValue/30`
@@ -1610,9 +1922,104 @@ Evidence: three Loxone Config 17.2 saves of one installation
     - `Master-Farbe` reports `hsv(0,0,60)`, and `U/masterColor/temp(…)`
       and `hsv(…)` set both circuits.
 
-    How the app draws these controls was not recorded. Not derived: a circuit without a capability whose moods mix prefixes or
-    carry values other than `0`/`1` under prefix 0, one an analog
-    `OutputRef` takes, other capabilities.
+    How the app draws these controls was not recorded. Not derived: a
+    circuit without a capability whose moods mix prefixes or carry values
+    other than `0`/`1` under prefix 0, a switched one an analog
+    `OutputRef` takes, a dimmer that drives nothing, a Lumitech circuit on
+    a colour actuator, other capabilities.
+  - **The function blocks**, from saves of 17.3 (block version 179). The
+    states name a connector, `~` its UUID with the top bit set, `#n` the
+    n-th special state from 0, `@` the block itself. `jLocked` and the
+    other states come in this order.
+
+    | Block | Control | Special states | States |
+    |---|---|---|---|
+    | `AcControl` | `AcControl` | 7 | `jLocked=~off status=status mode=mode fan=fan ventMode=airDir targetTemperature=tempTarget temperature=tempCurr pauseTime=parPause silentMode=SilentMode minTemp=minTemp maxTemp=maxTemp operatingModes=#0 fanspeeds=#2 airflows=#1 override=#3 pauseUntil=#4 pauseReason=#5 settings=#6` |
+    | `Alarm` | `Alarm` | 9 | `jLocked=~Inactive armed=Q nextLevel=#0 nextLevelDelay=#1 nextLevelDelayTotal=#2 level=#3 startTime=#4 armedAt=#7 nextLevelAt=#8 armedDelay=AQr armedDelayTotal=Delay sensors=@ disabledMove=#5 events=#6` |
+    | `AlarmClock` | `AlarmClock` | 14 | `jLocked=~Reset isEnabled=#8 isAlarmActive=Qa confirmationNeeded=#0 entryList=#1 currentEntry=#2 nextEntry=#3 nextEntryMode=#9 ringingTime=#4 ringDuration=#5 prepareDuration=#6 snoozeTime=AQs snoozeDuration=#7 nextEntryTime=#10 deviceState=#11 deviceSettings=#12 wakeAlarmSoundSettings=#13` |
+    | `CentralAlarm` | `CentralAlarm` | 1 | `jLocked=~Inactive events=#0` |
+    | `CentralGate` | `CentralGate` | 1 | `jLocked=~InputStop events=#0` |
+    | `CentralPresence` | `CentralPresence` | 0 | `jLocked=~InputReset` |
+    | `CentralRoofwindow` | `CentralWindow` | 1 | `jLocked=~Reset events=#0` |
+    | `Door` | `Gate` | 2 | `jLocked=~InputStop position=OutputPos active=OutputActive preventOpen=#0 preventClose=#1` |
+    | `EnergyManager2` | `EnergyManager2` | 1 | `jLocked=~Reset Gpwr=Gpwr Spwr=Spwr Ppwr=Ppwr Ssoc=Soc MinSoc=MinSoc MaxSpwr=MaxSpwr loads=#0` |
+    | `HeatIRoomController2` | `IRoomControllerV2` | 21 | `jLocked=~Reset tempActual=Temp tempTarget=AQt comfortTemperature=TComfort comfortTemperatureCool=TComfortC comfortTolerance=TDiff absentMinOffset=TSaveL absentMaxOffset=TSaveU frostProtectTemperature=TDeepSleep heatProtectTemperature=TMax shadingCoolTemp=TShadeCool shadingHeatTemp=TShadeHeat co2=InCo2 humidityActual=InHumid actualOutdoorTemp=TempO currentMode=AQs shadingOut=Qs active=AQhc activeMode=#4 comfortTemperatureOffset=#0 overrideEntries=#1 prepareState=#2 useOutdoor=#3 operatingMode=#5 overrideReason=#7 excessEnergyTempOffset=#8 averageOutdoorTemp=#9 temperatureBoundaryInfo=#10 capabilities=#12 fan=#14 ventMode=#15 co2Target=#16 airDeviceState=#17 openWindow=Window` |
+    | `Heatmixer` | `Heatmixer` | 0 | `jLocked=~Stop tempActual=Temp tempTarget=Input` |
+    | `HourCounter` | `Hourcounter` | 2 | `total=AQ remaining=AQr lastActivation=AQl overdue=Q maintenanceInterval=Maintenance stateUnit=Unit totalTime=AQs active=#0 overdueSince=#1` |
+    | `HvacAC` | `ClimateControllerUS` | 15 | `jLocked=~Stop controls=#0 currentStatus=#1 demandCool=#4 demandHeat=#5 mode=Mode maximumTempHeating=TempLimitC minimumTempCooling=TempLimitH actualOutdoorTemp=Temp modeTimerUntil=#6 emergencyTimerUntil=#8 fanTimerUntil=#7 fan=#10 emergencyOverride=#11 humidity=#12 threshold=#13 stage=#9 outdoorTempInfo=#14 outdoorTempMode=TOm` |
+    | `Irrigation` | `Irrigation` | 3 | `jLocked=~Reset expectedPrecipitation=Rf rainActive=Ra maxExpectedPrecipitation=MaxP active=Qp currentZone=AQv zones=#1 rainTime=#2` |
+    | `Leaf`, `Ventilation` | `Ventilation` | 12 | `jLocked=~IN_S ventReason=OUT_R speed=OUT_V absenceMax=IN_V_MAX absenceMin=IN_V_MIN presenceMax=IN_V_P_MAX presenceMin=IN_V_P_MIN humidityIndoor=IN_H_I humidityMax=IN_H_MAX airQualityMax=IN_A_MAX airQualityIndoor=IN_A_I stoppedBy=#0 controlInfo=#1 activeTimerProfile=#2 presence=#5 overwriteUntil=#3 mode=#4 temperatureIndoor=#6 temperatureOutdoor=#7 temperatureTarget=#8 temperatureSupport=#9 frostTemp=#10 activeMode=#11 heatExchanger=OUT_HE` |
+    | `LoadShed` | `LoadManager` | 5 | `jLocked=~Reset currentPower=#2 peakOverloadPower=#3 maxPower=maxP maxTp=maxTp maxPowerExceeded=maxPe availablePower=aP availablePowerPeak=aPPeak lockedLoads=#0 statusLoads=#1 reducedLoads=#4` |
+    | `MailBox` | `MailBox` | 3 | `notificationsDisabledInput=IDisNot packetReceived=Qp mailReceived=Qm disableEndTime=#1` |
+    | `MultiFuncSW` | `TimedSwitch` | 2 | `jLocked=~Reset deactivationDelay=@ deactivationDelayTotal=TimeHigh` |
+    | `StairwayLS` | `TimedSwitch` | 2 | `jLocked=~Reset deactivationDelay=@ deactivationDelayTotal=TimeHigh` |
+    | `PVProductionForecast` | `PvProductionForecast` | 5 | `jLocked=~Off inputperiod=Period period=Pp today=Ptd tomorrow=Pnd ready=Ready timestamp=#0 cycleFrom=#1 cycleUntil=#2 after=#3 errorInfo=#4` |
+    | `Ping` | `InfoOnlyDigital` | 0 | `jLocked=~InputDisable active=@` |
+    | `PresenceDetector` | `PresenceDetector` | 5 | `jLocked=~InputReset active=OutputActive locked=InputReset events=OutputPresence time=ParamTOn activeSince=#1 infoText=#2 lockedUntil=#3 activeUntil=#4` |
+    | `PushButton2` | `Switch` | 0 | `jLocked=~Reset active=Q` |
+    | `PushButton2Sel` | `ValueSelector` | 0 | `jLocked=~Reset min=Min max=Max step=Step value=AQ` |
+    | `PushButtonSel` | `ValueSelector` | 0 | `jLocked=~Reset min=Min max=Max step=Step value=AQ` |
+    | `PushDimmer` | `Dimmer` | 2 | `jLocked=~Reset position=AQ min=Min max=Max step=Step` |
+    | `Radio` | `Radio` | 0 | `jLocked=~Reset activeOutput=AQ` |
+    | `Radio2` | `Radio` | 0 | `jLocked=~Reset activeOutput=AQ` |
+    | `StepSel` | `Radio` | 0 | `jLocked=~Reset activeOutput=AQ` |
+    | `RoofWindow` | `Window` | 1 | `jLocked=~Reset position=Position direction=Direction lockedReason=ProtectionOut targetPosition=#0` |
+    | `SmokeAlarm` | `SmokeAlarm` | 9 | `jLocked=~Reset sensors=@ testAlarm=OutAlarmTest acousticAlarm=OutHorn level=#0 nextLevel=#1 nextLevelDelay=#2 nextLevelDelayTotal=#3 timeServiceMode=#4 alarmCause=#5 startTime=#6 areAlarmSignalsOff=#7 spdPendingAcknowledge=#8` |
+    | `SpotOpt` | `SpotPriceOptimizer` | 4 | `jLocked=~R active=Act current=Uc veryHigh=vHigh high=High low=Low veryLow=vLow demand=Tn period=Ta minRuntime=Mrt manualMax=Mvh forecastsTimestamp=#0 cycleFrom=#1 cycleUntil=#2 currentPriceCategory=#3` |
+    | `State` | `TextState` | 0 | `textAndIcon=@ iconAndColor=I1` |
+    | `StateV` | `InfoOnlyDigital` | 0 | `active=@` |
+    | `StatusMonitor` | `StatusMonitor` | 1 | `numState0=Cs1 numState1=Cs2 numState2=Cs3 numState3=Cs4 numState4=Cs5 numState5=Cs6 numState6=Cs7 numState7=Cs8 numState8=Cs9 numState9=Cs10 numDef=Csr inputStates=#0` |
+    | `WBEM` | `WallboxManager` | 1 | `jLocked=~Off priceEco=PrEco pricePrio=PrPrio priceHour=PrHour Peco=Peco Pmax=Pmax Cp=Cp Ap=Ap limitedBy=#0` |
+    | `Wallbox` | `Wallbox2` | 15 | `jLocked=~off actual=outPower total=outMeterReading totalDay=outConsDay totalWeek=outConsWeek totalMonth=outConsMonth totalYear=outConsYear connected=outConnected enabled=outAllow loadshed=#12 active=outActive stateOfCharge=outStateOfCharge mode=outMode limit=outLimit modeUnplug=modeUnplug priority=prio pricePerHour=priceHour session=#1 modes=#2 phaseSwitching=#3 temporaryLimitation=#6 pricePerkWh=#4 vehicleLearnResult=#11 vehicleLearned=#13` |
+    | `WindowsMonitor` | `WindowMonitor` | 2 | `numOpen=AQo numClosed=AQc numTilted=AQt numOffline=AQof numLocked=AQl numUnlocked=AQu windowStates=#0` |
+
+    Their details, after `jLockable` (`true` but for the ones marked) and the
+    history:
+
+    - A **mask** adds up the bits of the connectors something is wired to.
+    - `HourCounter`, `State`: no `details` at all. `MailBox`, `Wallbox`, `WindowsMonitor`, `StatusMonitor`
+      and `StateV`: `jLockable` is `false`.
+    - `Heatmixer`, `Irrigation`, `PushButton2`, `PushDimmer`: nothing more.
+    - `Ping`, digital `StateV`: `text` and `color`. The texts follow `<Display IxText=>`: 0 `Aus`/`Ein`, 2
+      `Offen`/`Geschlossen`, 8 `Offline`/`Online` (a `Ping` without a `<Display>`). Other numbers were not
+      looked at.
+    - An analog `StateV` is an `InfoOnlyAnalog`.
+    - `AcControl`: `modes` 1 to 5, `airflow` 1 to 8 and `fanspeed` 0 to 7, each `{"id","used":true}`, and the
+      masks `connectedInputs` and `connectedParameters`. A mode taken out of use was not looked at.
+    - `Alarm`: `alert` `true`, `presenceConnected` when `I1` or `HI1` is wired.
+    - `AlarmClock`: `hasNightLight` `false`, `snoozeDurationConnected`, four more `…Connected` that are
+      `false`, and `wakeAlarmSounds` with five sounds.
+    - `CentralAlarm`, `CentralGate`, `CentralPresence`, `CentralRoofwindow`: `controls` as a central light's, and
+      `parameterConnections` (1 when `ParamTAbsence` is wired).
+    - `Door`: `animation`, the value of `Type`.
+    - `EnergyManager2`: whether `MinSoc`, `MaxSpwr`, `Spwr` and `Soc` are wired.
+    - `HeatIRoomController2`: `timerModes`, `format`, the mask `connectedInputs`, `possibleCapabilities` 3,
+      `singleComfortTemperature` (`ComfHC=`), and empty `sources` and `linkedAcControls`. Its schedule is a
+      sub-control of type `IRCV2Daytimer` under the UUID in `UUIDTimer=`.
+    - `HvacAC`: `type` 0, `ctype` 536, `capabilities` 3, and masks of the inputs, parameters and outputs.
+    - `Leaf`, `Ventilation`: which inputs are wired, `modes` and `timerProfiles` (two more of each with
+      `Exh="true"`), `type` `Leaf` or `Generic`, `hasHeatExchanger`.
+    - `LoadShed`: `loads` from the `<Load>` rows that have a name, and `mode` (`opMode=`).
+    - `MultiFuncSW`, `StairwayLS`: `isStairwayLs`. `RoofWindow`: `type` 0.
+    - `PVProductionForecast`: `periodByLogic`, four automations that are `false`, `maxPower` (`Pwr=`).
+    - `PresenceDetector`: `parameterConnections`, 1 for `ParamTOn` and 2 for `ParamTWarn`.
+    - `PushButtonSel`, `PushButton2Sel`: `increaseOnly` (`true` for the first) and `format` from the display.
+    - `Radio` (8 outputs), `Radio2`, `StepSel` (16): `allOff` and `outputs`, the texts `T<n>=` that are set. The
+      text after the last output is `allOff`.
+    - `SmokeAlarm`: `hasAcousticAlarm` `false`, the mask `availableAlarms` (1 smoke, 2 water, 4 temperature, 8
+      arc).
+    - `SpotOpt`: `format` (`Un=`), whether `Tn`, `Ta` and `Mrt` are wired, `hasAutomation` `false`.
+    - `StatusMonitor`: `inputs`, the wired objects in their order, and `status`, the `<State>` rows with a value and
+      always row 10.
+    - `WindowsMonitor`: `windows`, the wired objects.
+    - `WBEM`: `actualFormat` `%.3fkW` and `nodes`, empty without wallboxes. With wallboxes the entry is not
+      known.
+    - `Wallbox`: like a meter, with `min`/`max` (`P1=`, `P2=`), five `modes` and mode 99, and the mask
+      `connectedInputs`.
+    - **Lists of events** are a sub-control of type `Tracker` with `maxEntries`: `sensors` of an `Alarm` and a
+      `SmokeAlarm` (`Entries=`, 40 without) and of a `PresenceDetector`, `events` of a `MailBox` (`TE=`),
+      `activities` of an `Irrigation`, `history` of a `Wallbox` (`<COHist TRK_NE=>`).
+
   - **A listed light controller's circuits.** A push that names a
     circuit rewrites the entry's `details` and `subControls`, when
     everything they hold is what the live program derives. That also
@@ -1642,19 +2049,24 @@ Evidence: three Loxone Config 17.2 saves of one installation
   time. `permissions.bin` follows the catalogue's control order (above).
 - **A minted block lacks what a save adds.** Loxone Config gives a new
   block its special states on the first save (see *What a first save
-  adds*); the catalogue entry names them. Lox Logic mints a jalousie's
-  ([D66](decisions/0066-app-blocks.md)), which the save keeps.
+  adds*), and the entry names them. Lox Logic mints them with the block,
+  and the save keeps them ([D66](decisions/0066-app-blocks.md), oracle
+  session 134). An `AutoJalousie`, `Alarm`, `DayTimer`, `PulseAt`,
+  `PushButton`, `CentralLight` and `CentralShade` get them at every block
+  version Lox Logic writes, the others from 179 on, because the number
+  differs between releases (a smoke alarm has 8 in 16.1 and 9 in 17.3). A light controller also gets `uuidSeqencing=`
+  and `uuidSeqenceIx=` (20 UUIDs each), a room controller `UUIDTimer=`. A
+  block pushed by an older loxli has none: save the project once in Loxone
+  Config to get it into the app.
 - **Unknown:**
   - the entries of the other block types, taken over as they are: the
-    energy flow monitor, intercom, alarms, irrigation, room controllers.
-    The corpus has one each, with details and states no setting or
-    connector explains (the irrigation's `maxExpectedPrecipitation` names
-    a connector the block does not write);
-  - a light controller minted from source: it has no `NameAI<n>=` and no
-    circuits until its mood editor is confirmed (see *LightController2
-    moods*);
-  - analog day timers, display texts of an object's own, and other
-    `StatsType` values;
+    energy flow monitor, the intercom, the Code Touch, a wallbox manager
+    with wallboxes;
+  - a light controller without moods and named circuits: a block minted
+    from source has none until it declares one (`Circuit1:`) or its mood
+    editor is confirmed (see *LightController2 moods*);
+  - display texts and colours of an object's own, and the `StatsType`
+    values 1 to 6 and an analog `7`;
   - whether Loxone Config drops an entry when the room is removed, and
     where it puts a new entry (Lox Logic appends it).
 
@@ -1935,7 +2347,9 @@ its own evidence; these are leads, marked by how far they hold.
 - **A `VirtualIn` outside its range reads 0.** An analog virtual input
   with `MaxVal="1000"` fed air pressure (~1024 hPa) read 0 until
   `MaxVal` was raised. `MinVal=`/`MaxVal=` are attribute parameters
-  ([D54](decisions/0054-virtual-inputs.md)); set them to cover the values the input will receive.
+  ([D54](decisions/0054-virtual-inputs.md)); set them to cover the values the input will receive. With
+  neither attribute the range is 0 to 0, so the input always reads 0 and the Miniserver reports it as out of range.
+  A save adds neither. Live, 2026-12-22.
 - **LightController2 moods** ([D58](decisions/0058-lighting-moods.md)).
   - **Shape.** A `<LightscenesC Num= Outputs= FC=>` holds one
     `<LightsceneC Name= UUID= [Move="true"|ReadOnly="true"] Outputs= SID=
