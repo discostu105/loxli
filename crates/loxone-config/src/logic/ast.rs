@@ -2978,7 +2978,8 @@ impl Module {
         port: &str,
     ) -> Result<Cow<'m, str>> {
         let app = crate::app_entry::applies(block_type, port);
-        if app || crate::statistics::applies(block_type, port) {
+        let room = super::taxonomy::takes(block_type, port).is_some();
+        if app || room || crate::statistics::applies(block_type, port) {
             let literal = match value {
                 Value::Ref(name) => match self.lets().find(|l| l.name == *name) {
                     Some(l) => &l.value,
@@ -2988,6 +2989,8 @@ impl Module {
             };
             return if app {
                 crate::app_entry::encode(port, literal)
+            } else if room {
+                super::taxonomy::encode(port, literal)
             } else {
                 crate::statistics::encode(block_type, literal)
             }

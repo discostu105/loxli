@@ -1613,6 +1613,8 @@ fn setting_detail(ty: &str, param: &str) -> String {
         "setting: on or off".to_string()
     } else if let Some(takes) = statistics_values(ty, param) {
         format!("setting: {takes}")
+    } else if let Some(takes) = crate::connectors::taxonomy_values(ty, param) {
+        format!("setting: {takes}")
     } else if is_rating(param) {
         "setting: 0 to 10 stars".to_string()
     } else if is_icon(ty, param) {

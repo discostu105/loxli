@@ -2544,7 +2544,11 @@ fn cmd_drift(args: &[&str]) -> Result<ExitCode, AnyError> {
     // current one.
     use loxone_config::diff as d;
     type Form = fn(&LoxoneDoc) -> String;
-    let older: [(Form, &str); 19] = [
+    let older: [(Form, &str); 20] = [
+        (
+            d::semantic_fingerprint_v20,
+            "icons, colors, areas and groups of rooms and categories",
+        ),
         (d::semantic_fingerprint_v19, "app settings and statistics"),
         (
             d::semantic_fingerprint_v18,
@@ -2973,6 +2977,8 @@ fn cmd_types(args: &[&str]) -> Result<ExitCode, AnyError> {
                 } else if connectors::is_switch(t, &a) {
                     println!("  {shown:<18} attr   on or off");
                 } else if let Some(takes) = connectors::statistics_values(t, &a) {
+                    println!("  {shown:<18} attr   {takes}");
+                } else if let Some(takes) = connectors::taxonomy_values(t, &a) {
                     println!("  {shown:<18} attr   {takes}");
                 } else if connectors::is_rating(&a) {
                     println!("  {shown:<18} attr   0 to 10 stars");

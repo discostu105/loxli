@@ -650,8 +650,8 @@ struct Out<'a> {
 
 /// Where a compile changes rooms (`section` "rooms", `ty` "Place") or
 /// categories ("cats", "Category"): a new one gets its entry, a renamed
-/// one its name, a deleted one loses its entry. Its rating, favourite flag
-/// and room type follow the source. Returns the entries added (lowercase
+/// one its name, a deleted one loses its entry. Its icon, color, rating,
+/// favourite flag, room type and category group follow the source. Returns the entries added (lowercase
 /// UUID, name).
 fn taxonomy(
     body: &str,
@@ -736,6 +736,59 @@ fn taxonomy(
             let kind = |el: &Element| el.attr("PType").unwrap_or("0").to_string();
             set("type", kind(&old), kind(&new), kind(&new));
         }
+        use crate::logic::taxonomy::{self, NO_ICON};
+        // A value the catalogue's form is not known for stays with Loxone
+        // Config.
+        let mut leave = |what: String| left.push(change(&uuid, &title(&new), what));
+        let attr = |el: &Element, n: &str| el.attr(n).unwrap_or("").to_ascii_lowercase();
+        let differs = |n: &str| attr(&old, n) != attr(&new, n);
+        if differs("Icon") {
+            let name = |el: &Element| match el.attr("Icon") {
+                Some(NO_ICON) | None => crate::icons::NONE.to_string(),
+                Some(v) => crate::icons::name(v).unwrap_or(v).to_string(),
+            };
+            let what = format!("{what} icon {} → {}", name(&old), name(&new));
+            match (field("image"), taxonomy::image(&new)) {
+                (Some(r), Some(image)) => {
+                    edits.push((r, json_str(&image)));
+                    applied.push(change(&uuid, &title(&new), what));
+                }
+                _ => leave(what),
+            }
+        }
+        if ty == "Category" && differs("CatGroup") {
+            let word = |el: &Element| {
+                let n = el.attr("CatGroup").unwrap_or("0");
+                let known = taxonomy::GROUPS.iter().find(|(_, g)| *g == n);
+                known.map_or(n, |(w, _)| w).to_string()
+            };
+            let what = format!("{what} group {} → {}", word(&old), word(&new));
+            match (field("type"), taxonomy::kind(&new)) {
+                (Some(r), Some(kind)) => {
+                    edits.push((r, json_str(kind)));
+                    applied.push(change(&uuid, &title(&new), what));
+                }
+                _ => leave(what),
+            }
+        }
+        if differs("BkColor") {
+            let (from, to) = (taxonomy::colors(&old), taxonomy::colors(&new));
+            let shown = |c: &Option<(String, _)>| c.as_ref().map_or("?", |c| &c.0).to_string();
+            let what = format!("{what} color {} → {}", shown(&from), shown(&to));
+            // The shade stands right behind the color.
+            let at = fields.iter().position(|f| f.key == "color");
+            let shade = fields.iter().position(|f| f.key == "colorShade");
+            match (at, to) {
+                (Some(at), Some((color, tone))) if shade.is_none_or(|s| s == at + 1) => {
+                    let end = fields[shade.unwrap_or(at)].value.end;
+                    let tone = tone.map_or(String::new(), |t| format!(r#","colorShade":"{t}""#));
+                    let json = json_str(&color) + &tone;
+                    edits.push((fields[at].value.start..end, json));
+                    applied.push(change(&uuid, &title(&new), what));
+                }
+                _ => leave(what),
+            }
+        }
     }
     edits.extend(removal_spans(&members, &removed).map(|r| (r, String::new())));
     let listed: BTreeSet<String> = members.iter().map(|m| m.key.to_ascii_lowercase()).collect();
@@ -747,7 +800,11 @@ fn taxonomy(
         }
         let name = title(el);
         let Some(json) = taxonomy_entry(el) else {
-            left.push(change(uuid, &name, format!("{what} not added: its icon")));
+            left.push(change(
+                uuid,
+                &name,
+                format!("{what} not added: its icon or group"),
+            ));
             continue;
         };
         if !added.is_empty() || removed.len() < members.len() {
@@ -767,27 +824,23 @@ fn taxonomy(
 
 /// The catalogue entry of a room or category Lox Logic creates, as Loxone
 /// Config 17.3 writes it (the house's catalogue, oracle session 95): only
-/// for the icon and colour a fresh one has; another is left to a save.
+/// where its icon and group are known there; another is left to a save.
 fn taxonomy_entry(el: &Element) -> Option<String> {
+    use crate::logic::taxonomy;
     let room = el.attr("Type") == Some("Place");
-    let image = match (room, el.attr("Icon")?) {
-        (true, crate::logic::taxonomy::ROOM_ICON) => "IconsFilled/location-pin.svg",
-        (false, crate::logic::taxonomy::CATEGORY_ICON) => "IconsFilled/binders.svg",
-        _ => return None,
-    };
-    if el.attr("BkColor").is_some() || el.attr("CatGroup").is_some() {
-        return None;
-    }
+    let image = taxonomy::image(el)?;
+    let (color, shade) = taxonomy::colors(el)?;
     let kind = if room {
         el.attr("PType").unwrap_or("2").to_string()
     } else {
-        json_str("undefined")
+        json_str(taxonomy::kind(el)?)
     };
+    let shade = shade.map_or(String::new(), |s| format!(r#","colorShade":"{s}""#));
     Some(format!(
-        "{{\"uuid\":{},\"name\":{},\"image\":{},\"defaultRating\":{},\"isFavorite\":{},\"type\":{kind},\"color\":\"#8DFF70\"}}",
+        "{{\"uuid\":{},\"name\":{},\"image\":{},\"defaultRating\":{},\"isFavorite\":{},\"type\":{kind},\"color\":\"{color}\"{shade}}}",
         json_str(el.attr("U")?),
         json_str(&el.attr_decoded("Title").unwrap_or_default()),
-        json_str(image),
+        json_str(&image),
         el.attr("Rating").unwrap_or("0"),
         el.attr("UseFav") == Some("true"),
     ))

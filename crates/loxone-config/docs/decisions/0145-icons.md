@@ -25,7 +25,7 @@ which is also what the app catalogue calls the icon.
 
 ## Not decided
 
-- The icon of a room or a category (`Icon=`). It uses the same values.
+- The icon of a room or a category (`Icon=`). It uses the same values. Decided in [D146](0146-room-look.md).
 - Pictures of the user's own.
 
 ## Evidence

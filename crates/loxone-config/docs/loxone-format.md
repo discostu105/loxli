@@ -914,13 +914,32 @@ Config 17.3.11.12 and read back the save:
   before its rooms; a new one carries `ico=`. The GUI inserted it in the middle of the list; a save
   keeps the nodes in the order it finds them, so one appended after the last is as good.
 - **Settings and their order:** `Icon`, `First` (the built-in "not assigned"), `Rating`, `UseFav`,
-  `CatGroup` / `PGroup`, `PType`, `BkColor`, `Sqm`, `RGR`. `Rating=` is the default rating in stars,
+  `CatGroup` / `PGroup`, `PType`, `Sqm`, `BkColor`, `RGR`. `Rating=` is the default rating in stars,
   absent at 0. `UseFav="true"` marks a favourite, absent when off. `PType=` is the room type: 1
   Bedroom, 2 Common Room, 3 Thoroughfare, 4 Central, 5 Other, 6 Outdoor area. The *Create room* dialog
   asks for one; a category carries `PType="2"`.
 - **Default icons:** a room `0000015c-00ff-…` (`IconsFilled/location-pin.svg` in the catalogue), a
   category `00000038-00ff-…` (`IconsFilled/binders.svg`). A new category has no `CatGroup=` ("not
   assigned"); its catalogue entry has `"type":"undefined"`.
+- **`Icon=`** holds the same values as `IconV=` ([Icons](#icons)), and `00000000-0000-0000-0000000000000000` without
+  an icon. A save writes it in lower case. The sort node's `ico=` is the location pin also when the room has another
+  icon.
+- **`BkColor="r,g,b"`** is the accent color, in decimal. The pane offers eight: 141,255,112 (green, the default, which
+  a save writes as no attribute), 255,0,84 (red), 255,125,48 (orange), 255,230,71 (yellow), 115,224,255 (light blue),
+  255,92,221 (pink), 164,112,255 (purple) and 15,164,255 (blue), and a dialog for any other. A save keeps other values,
+  drops 0,0,0, a word and `#RRGGBB`, and wraps a number over 255.
+- **`Sqm=`** is a room's area in square meters, absent at 0. A save drops trailing zeros. A category has none.
+- **`CatGroup=`** is the category group, absent at 0 ("Not Assigned"). The names are those of the English pane:
+
+  | | | | |
+  |---|---|---|---|
+  | 1 Shading | 7 Valve Actuator | 15 Garage Door | 43 Alarm Clock |
+  | 2 Lighting | 8 Heating | 16 Wellness | 48 Weather |
+  | 3 Indoor temperature | 9 Presence Detection | 31 Access | 51 Energy |
+  | 4 Multimedia | 10 Ventilation | 33 Load | 52 Settings |
+  | 5 Climate | 12 Security | 35 Irrigation | 57 Controls |
+  | 6 Sensors | 14 Alarm | 41 Electric Vehicle | 58 Window |
+
 - **A load fills in what is missing.** A room written with only `U` and `Title` comes back with a null
   icon, `PType="2"`, a group and a node; a category with a null icon and `PType="2"` but no group. Lox
   Logic writes the full shape, which a save keeps byte for byte.
@@ -928,7 +947,10 @@ Config 17.3.11.12 and read back the save:
   17.3); a save leaves an existing room's (178 in a 17.2 project) as it is.
 - **The app catalogue** lists rooms under `rooms` and categories under `cats`, keyed by plain UUID:
   `{"uuid","name","image","defaultRating","isFavorite",["default":true],"type","color":"#8DFF70"}`,
-  with the room type as `type`.
+  with the room type as `type`. `color` is `BkColor=` as `#RRGGBB`. The yellow has a darker tone next to it,
+  `"color":"#FFE647","colorShade":"#D6B900"`, and no other color has one (structure-file-1700, *cats*). A category's
+  `type` is `shading`, `lights`, `indoortemperature` or `multimedia` for the groups 1 to 4, and `undefined` for all
+  others (seen for each but 35).
 
 ## Virtual and Modbus devices
 

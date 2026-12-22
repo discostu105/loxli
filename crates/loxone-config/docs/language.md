@@ -1052,8 +1052,8 @@ are never wired in the corpus; the mode's `Q` is the output to use.
 ### Rooms and categories — minted into "Räume" and "Kategorien"
 
 ```text
-werkstatt = Place("Werkstatt", PType: 6, Rating: 2, UseFav: on)
-garten = Category("Garten")
+werkstatt = Place("Werkstatt", Icon: "sofa-1", Color: "yellow", Area: 16.25, PType: 6)
+garten = Category("Garten", Group: "irrigation", Rating: 2, UseFav: on)
 extern kueche = Place(uuid: "1d75ef25-0123-6252-ffffed57184a04d2")
 
 licht.room = werkstatt             # by slug: a declared or extern room
@@ -1068,6 +1068,10 @@ the app catalogue.
 
 | Setting | Values | Default |
 |---|---|---|
+| `Icon` | the name of an icon (`loxl icons` lists them), or `"none"` | `"location-pin"`, a category `"binders"` |
+| `Color` | `"green"`, `"red"`, `"orange"`, `"yellow"`, `"cyan"`, `"pink"`, `"purple"`, `"blue"`, or `"#RRGGBB"` | `"green"` |
+| `Area` (rooms only) | square meters, up to 3 decimals | 0 |
+| `Group` (categories only) | what the category is for, such as `"lighting"` or `"shading"`: `loxl types Category` lists them | `"none"` |
 | `PType` (rooms only) | 1 Bedroom, 2 Common Room, 3 Thoroughfare, 4 Central, 5 Other, 6 Outdoor area | 2 |
 | `Rating` | the default rating in the app, in stars | 0 |
 | `UseFav` | `on` / `off`: shown under favourites | `off` |
@@ -1079,8 +1083,8 @@ the app catalogue.
   in the config still names the room or category; give those another one first.
 - **Existing rooms and categories** are externs, or `adopt --uuid <room> --as <slug>` takes one over
   with its UUID. Bulk `adopt` leaves them in the config.
-- The icon, the colour, the category group and the area stay with Loxone Config: they are kept, not
-  claimable.
+- **A setting left out** keeps what the config has. An icon you added to the project yourself has no name, so
+  `adopt` writes no `Icon:` for it and it stays.
 - A page's `room:` must name a room the config already has: pages are made before rooms are minted.
 
 ### `<-` — wire onto a port

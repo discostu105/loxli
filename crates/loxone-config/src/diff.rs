@@ -50,6 +50,7 @@ fn diff_attrs_v(block_type: &str, version: u8) -> impl Iterator<Item = &'static 
             .filter(|_| version >= 17 || !since_v17(block_type))
             .filter(|_| version >= 18 || !since_v18(block_type))
             .filter(|_| version >= 19 || !since_v19(block_type))
+            .filter(|p| version >= 21 || !since_v21(block_type, p))
             .collect()
     };
     // A central block's members (`rec=`) joined in v13, those of the house
@@ -178,7 +179,14 @@ fn since_v19(block_type: &str) -> bool {
     )
 }
 
-const FINGERPRINT_VERSION: u8 = 20;
+/// The icon, the color, the area and the group of rooms and categories
+/// joined in v21.
+fn since_v21(block_type: &str, param: &str) -> bool {
+    crate::logic::taxonomy::TYPES.contains(&block_type)
+        && matches!(param, "Icon" | "Color" | "Area" | "Group")
+}
+
+const FINGERPRINT_VERSION: u8 = 21;
 
 /// One compared attribute of an object: its own, or `Unit` on its
 /// `<Display>` for a physical input or output.
@@ -218,6 +226,19 @@ fn shown_attr(block_type: &str, attr: &str, value: Option<String>) -> (String, O
                 .as_deref()
                 .and_then(|v| v.parse().ok().and_then(crate::logic::clock_text));
             (p.to_string(), clock.or(value))
+        }
+        // An icon, a color or a group of a room or category, by its name.
+        Some(p) if crate::logic::taxonomy::TYPES.contains(&block_type) => {
+            use crate::logic::{Value, taxonomy};
+            let name = match value.as_deref() {
+                Some(v) if taxonomy::decodes(block_type, p) => taxonomy::decode(p, v),
+                _ => None,
+            };
+            let name = name.map(|v| match v {
+                Value::Str(s) => s,
+                other => other.to_string(),
+            });
+            (p.to_string(), name.or(value))
         }
         Some(p) => (p.to_string(), value),
         None => (attr.to_string(), value),
@@ -786,11 +807,18 @@ pub fn semantic_fingerprint(doc: &LoxoneDoc) -> String {
     fingerprint(doc, FINGERPRINT_VERSION)
 }
 
-/// Fingerprint version 19: the current version without the app settings
-/// (`Visu`, `Rating`, `UseFav`, `Icon`) and the statistics of the types beside
-/// the Tree and Air inputs and outputs.
+/// Fingerprint version 20: the current version without the icon, color, area
+/// and group of rooms and categories.
 /// `loxl drift` accepts every older version, so an upgrade alone does not
 /// read as drift. The next compile records the current version.
+#[doc(hidden)] // older forms, for drift checks against old locks
+pub fn semantic_fingerprint_v20(doc: &LoxoneDoc) -> String {
+    fingerprint(doc, 20)
+}
+
+/// Fingerprint version 19: version 20 without the app settings (`Visu`,
+/// `Rating`, `UseFav`, `Icon`) and the statistics of the types beside the Tree
+/// and Air inputs and outputs. Accepted like [`semantic_fingerprint_v20`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v19(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 19)
