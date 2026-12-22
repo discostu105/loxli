@@ -10,6 +10,28 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.112.0] — 2026-12-22
+
+### Added
+- **`loxli user add`, `edit` and `rm`** create, change and delete the Miniserver's users: name, groups, state and
+  validity. loxli refuses to lock out its own user or the last administrator. One of ten deletions we tested
+  restarted the Miniserver, and the user was back: check with `loxli user ls`
+- **`loxli user group add/rm`** puts a user in a group or takes them out. A group that makes the user an
+  administrator is named as such before you confirm
+- **`loxli user password set` and `user visu-password set`** set a new password from a hidden prompt or stdin. Only a
+  hash goes to the Miniserver, and no log shows it
+- **`loxli hw pair <serial>`** pairs a new Tree or Air device with a name, a room and whatever else the device
+  offers. **`loxli hw replace <old> <new>`** puts a new device in the place of a paired one. Both follow the Loxone
+  App and are untested on a Miniserver.
+- **`loxli hw search`** names each device's capabilities (`81 (place, autoconfig, room)`) and also searches the other
+  technologies the Miniserver offers, which is untested
+- **`loxli config push`** names a device that was paired but is missing in the program, also when the change belongs to
+  its Air base or Tree extension
+
+### Fixed
+- **`-vv`** no longer logs hashes, salts and keys from the Miniserver's answers, such as the hashed access codes in
+  `loxli user show`
+
 ## [0.111.0] — 2026-12-22 — the web UI switches the house; 74 more block types, miniserver backup
 
 The web UI now has a clear line: see and switch the house in one part, change the Miniserver's program in Config.
