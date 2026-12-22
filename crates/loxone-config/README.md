@@ -59,7 +59,7 @@ what you changed.
   `CentralLight` or `CentralShade` drives, in the order the app lists them.
 - **PicoC programs.** `Code: file("hue.c")` on a `Code16` block takes the program from a file.
 - **Also:** DayTimer schedules, Automatic Designer rules, Touch Pure Flex tiles, operating modes,
-  virtual inputs, push notifications and the settings of physical inputs and outputs. The full list is
+  virtual inputs, push notifications, mails, log files and the settings of physical inputs and outputs. The full list is
   [docs/language.md](docs/language.md).
 
 ## Why

@@ -385,6 +385,22 @@ pub fn summary(ty: &str) -> Option<&'static str> {
             "Operating mode: Q on while the mode is active; schedules name modes by \
              title. A `Mode(\"…\")` declaration creates a user-defined one."
         }
+        "Notification" => {
+            "Push notification: what an `OutputRefLM` sends to phones; a `recipients` set \
+             says whose."
+        }
+        "Tracker" => {
+            "Tracker: a list of the latest messages in the app; an `OutputRefLM` adds to it."
+        }
+        "Mailer" => {
+            "Mailer: the recipient and subject of the mail an `OutputRefLM` sends. A new one \
+             is a LOXONE Cloud Mailer, which must be registered in Loxone Config."
+        }
+        "Logger" => "Logger: a log file on the Miniserver an `OutputRefLM` writes to.",
+        "CSysM" => {
+            "System message: an entry of the project's own in the Miniserver's message center, \
+             sent by an `OutputRefLM`."
+        }
         _ => return None,
     })
 }

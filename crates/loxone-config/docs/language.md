@@ -1315,6 +1315,8 @@ object from bases older than the deployment of that output.
   removal is done, or the slug is a typo) compiles and does nothing; `loxl lint` reports it as
   `stale-lifecycle`.
 - Declaring a slug and `removed`-ing it in the same module is an error.
+- What names the block goes with it, as when it is deleted in Loxone Config: the rights users and groups
+  have on it, and its place in a central block's and an alarm's member list.
 
 The same statement deletes a named rule (`rule <slug> "Name"`) in
 place of its declaration: the rule the lock pins is deleted with its
@@ -2208,10 +2210,13 @@ mood "Lesen": all on -> AQ1 80%`) plus the order of the names; the
 semantic fingerprint (v7) includes them, so `loxl drift` reports moods
 edited in Loxone Config or the app.
 
-### Push notifications: `OutputRefLM` and `recipients`
+### Messages: `Notification`, `Mailer`, `Logger`, `Tracker`, `CSysM`, `OutputRefLM` and `recipients`
 
 ```text
-extern frost = Notification(title: "Frostwarnung Garten")
+extern feuerwehr = Caller(title: "Feuerwehr")
+
+frost = Notification("Frostwarnung Garten")
+ereignisse = Tracker("Ereignisse", Messages: 50, Remanence: on)
 
 warn = OutputRefLM(
 	mirrors: frost,
@@ -2220,6 +2225,7 @@ warn = OutputRefLM(
 	Off: "Kein Frost mehr",                      # optional
 	MinimumTime: 12h,                            # optional, default 5 s
 )
+notiz = OutputRefLM(mirrors: ereignisse, AI: zu_kalt.Q, On: "Frost", Off: "Frost vorbei")
 
 recipients familie
 	user "alice"
@@ -2229,36 +2235,56 @@ end
 frost.recipients = familie
 ```
 
-A push notification (*Benachrichtigung*, type `Notification`) is
-periphery: Loxone Config creates it under *Messages*, and the module
-names it as an extern. Two things about it come from source:
+A message takes two objects: the target it goes to, and an `OutputRefLM` that sends it.
 
-- **What it says, and when.** An `OutputRefLM` block is the notification drawn on a page: a new mirror
-  (`mirrors:` names the extern `Notification`) with the message parameters Loxone Config keeps in its
-  `<LoggerMailer>` child.
-  - `On:` is sent when `AI` turns on, `Off:` when it turns off. No text means no message.
-  - `MinimumTime:` is the least time between two messages, a duration (`12h`, `30min`, or seconds as a
-    number) that compiles to milliseconds.
-  - The parameters take values, never wires. The block's title follows the notification's, like every
-    ref's.
-- **Who gets it.** A `recipients` set names users and groups. A claim
-  `<notification>.recipients = <set>` makes them the recipients of one extern `Notification`: everyone
-  the set lists gets the message, and nobody else. It works like `access` without schedules.
-  - Compiling grants what the set lists (`ACT=` on the notification) and revokes the users and groups
-    it leaves out.
-  - Several notifications may claim one set. Notifications without a claim keep their recipients.
-  - Members of the *Full access* group get every notification whatever the set says. Loxone
-    Config shows them as inherited recipients.
+**Targets** are objects of the *Messages* folder, like a virtual input: no position, no `page`.
 
-Rules for `recipients` are those of `access` — a claim on an extern of
-the right type (here `Notification`), one claim per extern, each
+| Type | What it is | Settings |
+|---|---|---|
+| `Notification` | a push notification | `Desc` |
+| `Tracker` | a list of the latest messages in the app | `Messages` (1 to 100, default 10), `Remanence` (`on` keeps the list over a restart), `Desc`, `Hint`, and the [app settings](#app-settings) |
+| `Mailer` | a mail through the LOXONE Cloud Mailer | `Recipient` (required), `Subject`, `SystemMessages` and `MonitorService` (`on` / `off`: the boxes *Use for System Status Messages*, off by default, and *Monitor Service*, on by default) |
+| `Logger` | a log file on the Miniserver | `Address` (default `/log/user.log`) |
+| `CSysM` | an entry in the Miniserver's message center | `Severity`: `"info"` (default), `"warning"`, `"important"` or `"critical"` |
+| `Caller` | a phone call | an extern only |
+
+- **Create** one by declaring it. **Remove** it with `removed <slug>`: the rights on it go along. The compile
+  refuses while an object in the config still sends to it.
+- **Existing targets** are externs, or `adopt --uuid <target> --as <slug>` takes one over. Bulk `adopt`
+  leaves them in the config.
+- A **LOXONE Cloud Mailer** has to be registered once in Loxone Config. A mailer with a mail server of its own
+  holds a password, so create it there. `Recipient:` and `Subject:` can be set on it.
+- `loxli config push` cannot add a new `Tracker` to the app's list of controls and says so. The app shows it
+  after a save from Loxone Config.
+
+**An `OutputRefLM`** is the target drawn on a page: a mirror (`mirrors:` names one of the types above, declared
+in the module or an extern) with the message Loxone Config keeps in its `<LoggerMailer>` child.
+
+- `On:` is sent when `AI` turns on, `Off:` when it turns off. No text means no message. `<v>` in a text is the
+  value. A `CSysM` has one text, `On:`.
+- `MinimumTime:` is the least time between two messages, a duration (`12h`, `30min`, or seconds as a
+  number) that compiles to milliseconds.
+- The parameters take values, never wires. The block's title follows the target's, like every ref's.
+
+**Who gets a push notification.** A `recipients` set names users and groups. A claim
+`<notification>.recipients = <set>` makes them the recipients of one `Notification`: everyone
+the set lists gets the message, and nobody else. It works like `access` without schedules.
+
+- Compiling grants what the set lists (`ACT=` on the notification) and revokes the users and groups
+  it leaves out.
+- Several notifications may claim one set. Notifications without a claim keep their recipients.
+- Members of the *Full access* group get every notification whatever the set says. Loxone
+  Config shows them as inherited recipients.
+
+Rules for `recipients` are those of `access` — a claim on an object of
+the right type (here `Notification`), one claim per notification, each
 principal once, titles that name exactly one user or group, no lock
 state, sets declared at the top level, the v1 form `recipients <extern>`
 an error naming the replacement — and a recipient takes no schedule.
-`loxl decompile` and `loxl adopt` lift both: a notification with recipients or an `OutputRefLM` becomes
-an extern, its recipients a set and a claim (notifications with the same recipients share one set,
-named after the first, `<slug>_recipients`), and each `OutputRefLM` whose message names its own
-notification a managed block with `mirrors:` and its message.
+`loxl decompile` and `loxl adopt` lift both: a target an `OutputRefLM` sends to, or a notification with
+recipients, becomes an extern, its recipients a set and a claim (notifications with the same recipients share one
+set, named after the first, `<slug>_recipients`), and each `OutputRefLM` whose message names its own
+target a managed block with `mirrors:` and its message.
 
 ### `.members` — the blocks a central block drives
 

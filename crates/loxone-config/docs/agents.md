@@ -275,8 +275,10 @@ no-ops once applied. `--allow-removals` authorizes every pending removal at once
 - **A Tree device can be created:** `melder = TreeDevice("Melder", kind: "PresenceSensorTree", tree:
   tree1)`, for the kinds in `tree_kinds.rs` only. It is added unpaired; pair it in Loxone Config.
   Delete it with `removed melder`. Never delete other hardware.
-- **Push notifications** are created in Loxone Config and named as an extern `Notification(…)`.
-  `OutputRefLM(mirrors: <it>, AI: x.Q, On: "…")` sends one, and a `recipients <set> … end`
+- **Messages** go to a target: `Notification("…")` (push), `Tracker("…")` (list in the app),
+  `Mailer("…", Recipient: "…")`, `Logger("…")` or `CSysM("…", Severity: "warning")` (message center).
+  Declare it, or name an existing one as an extern; a `Caller` is always an extern.
+  `OutputRefLM(mirrors: <it>, AI: x.Q, On: "…")` sends to it. For a push, a `recipients <set> … end`
   (`user "<title>"`) claimed with `<it>.recipients = <set>` says who gets it. `loxl adopt` lifts
   both.
 - **Central blocks.** `zentral.members = (licht_1, licht_2)` lists the `LightController2`s of a
@@ -400,7 +402,9 @@ it only when it matches what you intended.
 | `needs a real room for a page` | `page … (room: "Nicht zugeordnet")` | name the room the page belongs to |
 | `page "…" (…) is titled "…" in the base config` | a page Lox Logic created was renamed in Loxone Config | write the new title in the source (without arguments the page belongs to Loxone Config), or rename it back |
 | `page "…" (…) is titled "…" already` | a `was:` rename would give two pages one title | rename the other page too (`was:`), or pick another title |
-| `recipients belong to a push notification` / `mirrors a push notification` | a `.recipients` claim or an `OutputRefLM` on something other than a `Notification` | name an extern `Notification(…)`; create the notification in Loxone Config first |
+| `recipients belong to a push notification` | a `.recipients` claim on something other than a `Notification` | claim it on a `Notification`, declared or an extern |
+| `must be an object of the messages folder` | an `OutputRefLM` whose `mirrors:` names another kind of object | name a `Notification`, `Mailer`, `Caller`, `CSysM`, `Tracker` or `Logger` |
+| `is removed, but it is still used by` | the source removed a message target something in the config still sends to | remove that object as well, or give it another target |
 | `a recipient takes no schedule` | `user "x": "…"` in a `recipients` body | write `user "x"` |
 | `members belong to a` / `the members of a … are` | `.members` on a block that is no central block, or a member of the wrong type | claim `.members` on a central block, with the member type the message names |
 | `a rule belongs to an Automatic Designer rule` / `not an Automatic Designer rule` | `rule` on a block of another type | declare `rule` only on an `AutopilotRule` extern |
@@ -429,6 +433,8 @@ run again.
   - tile programs it declared;
   - access rights (`TIM=`) on Code Touches with an `access` claim;
   - recipients (`ACT=`) of notifications with a `recipients` claim;
+  - what names a block it removes: rights on it, and its place in the `rec=` of a central block and the
+    `Objects=` of an alarm;
   - the `APC=`/`STA=` of rules with a `rule` declaration whose content changed;
   - the moods (`<LightscenesC>`) of controllers with a `moods` claim;
   - schedules of DayTimers with a `schedule` claim, and the settings it claimed.

@@ -1,0 +1,1 @@
+- **`loxli logic`** creates push notifications, trackers, cloud mailers, log files and messages for the Miniserver's message center: `frost = Notification("Frost")`, `post = Mailer("Post", Recipient: "a@example.com")`. An `OutputRefLM` now sends to all of them, and to a caller

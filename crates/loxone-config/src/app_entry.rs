@@ -115,6 +115,8 @@ const OTHERS: &[&str] = &[
     "ModbusAActor",
     "ModbusActor",
     "Mode",
+    // A tracker, the list of messages the app shows.
+    "Tracker",
     // Hardware inputs and outputs, and the system's own values.
     "TreeSensor",
     "TreeAsensor",

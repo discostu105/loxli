@@ -50,8 +50,9 @@
 
 use crate::connectors::central_member_type;
 use crate::connectors::{
-    BUILTIN_TYPES, MESSAGE_REF_TARGET, attr_name, attr_params, attr_save_default, bool_params,
-    carried_children, choice_values, clock_params, container_type, file_params, text_params,
+    BUILTIN_TYPES, NOTIFICATION, attr_name, attr_params, attr_save_default, bool_params,
+    carried_children, choice_values, clock_params, container_type, file_params,
+    message_target_attr, text_params,
 };
 use crate::doc::{LoxoneDoc, ObjectSummary, ports};
 use crate::error::Result;
@@ -1264,9 +1265,10 @@ impl Scan<'_> {
         with_rights
     }
 
-    /// Push notifications, in both scopes: the one each managed message
-    /// ref mirrors, and every one with recipients, which the `recipients`
-    /// claim needs. Lifted as externs; returns those with recipients.
+    /// Message targets, in both scopes: the one each managed message ref
+    /// mirrors, and every push notification with recipients, which the
+    /// `recipients` claim needs. Lifted as externs; returns those with
+    /// recipients.
     fn notifications(
         &self,
         managed: &[usize],
@@ -1281,16 +1283,17 @@ impl Scan<'_> {
             .collect();
         let mut with_recipients = Vec::new();
         for (i, o) in objects.iter().enumerate() {
-            if o.block_type != MESSAGE_REF_TARGET {
+            if message_target_attr(&o.block_type).is_none() {
                 continue;
             }
-            let recipients = model
-                .users
-                .iter()
-                .map(|u| &u.permissions)
-                .chain(model.groups.iter().map(|g| &g.permissions))
-                .flatten()
-                .any(|p| p.target == o.uuid && p.ui.is_some());
+            let recipients = o.block_type == NOTIFICATION
+                && model
+                    .users
+                    .iter()
+                    .map(|u| &u.permissions)
+                    .chain(model.groups.iter().map(|g| &g.permissions))
+                    .flatten()
+                    .any(|p| p.target == o.uuid && p.ui.is_some());
             if recipients {
                 with_recipients.push(i);
             }
@@ -1831,7 +1834,7 @@ impl Scan<'_> {
                     comment: None,
                 }));
             }
-            // A message ref: the notification it mirrors and the message
+            // A message ref: the target it mirrors and the message
             // its `<LoggerMailer>` holds.
             if let Some(target) = (o.block_type == "OutputRefLM")
                 .then(|| message_of(doc, objects, o))
@@ -2229,8 +2232,9 @@ fn recipient_grants(
         .collect())
 }
 
-/// The notification a message ref (`OutputRefLM`) sends, when its
-/// `Ref=` and its message's `RefNotification=` both name one.
+/// The object a message ref (`OutputRefLM`) sends to, when its `Ref=` and
+/// its message's attribute for that type (`RefNotification=`,
+/// `RefMailer=` …) both name it.
 pub(super) fn message_of<'a>(
     doc: &'a LoxoneDoc,
     objects: &[ObjectSummary],
@@ -2239,11 +2243,11 @@ pub(super) fn message_of<'a>(
     let el = doc.element_at(&o.path)?;
     let target = el.attr("Ref")?;
     let lm = el.child_elements().find(|c| c.name == "LoggerMailer")?;
-    (lm.attr("RefNotification") == Some(target)
-        && objects
-            .iter()
-            .any(|x| x.uuid == target && x.block_type == MESSAGE_REF_TARGET))
-    .then_some(target)
+    let by = objects
+        .iter()
+        .find(|x| x.uuid == target)
+        .and_then(|x| message_target_attr(&x.block_type))?;
+    (lm.attr(by) == Some(target)).then_some(target)
 }
 
 /// Move every `<-` statement onto an extern the list declares into that

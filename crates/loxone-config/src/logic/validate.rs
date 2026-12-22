@@ -8,9 +8,9 @@
 
 use super::ast::{Module, Value};
 use crate::connectors::{
-    BUILTIN_TYPES, MESSAGE_REF_TARGET, PortDir, attr_params, bool_params, builtin, choice_values,
-    clock_params, empty_ok, file_params, message_params, save_rewrite_error, text_params,
-    title_save_rewrite, title_underscored,
+    BUILTIN_TYPES, PortDir, attr_params, bool_params, builtin, choice_values, clock_params,
+    empty_ok, file_params, message_params, message_target_attr, message_target_list,
+    save_rewrite_error, text_params, title_save_rewrite, title_underscored,
 };
 use crate::error::{Error, Result};
 use crate::port_meta::port_meta;
@@ -590,19 +590,25 @@ fn check_block(module: &Module, block: &super::ast::BlockDecl) -> Result<()> {
                 block.slug, block.block_type
             )));
         }
-        // A message ref shows a notification and nothing else.
+        // A message ref shows an object of the messages folder and nothing
+        // else.
         if block.block_type == "OutputRefLM"
             && let Some(target) = mirrors
         {
             let t = module
                 .externs()
                 .find(|e| &e.slug == target)
-                .map(|e| e.block_type.as_str());
-            if t != Some(MESSAGE_REF_TARGET) {
+                .map(|e| e.block_type.as_str())
+                .or_else(|| {
+                    let b = module.blocks().find(|b| &b.slug == target)?;
+                    Some(b.block_type.as_str())
+                });
+            if t.and_then(message_target_attr).is_none() {
                 return Err(Error::Compile(format!(
-                    "block `{}`: an OutputRefLM mirrors a push notification, so \
-                     `{target}` must be an extern `{MESSAGE_REF_TARGET}(…)`",
-                    block.slug
+                    "block `{}`: `{target}` must be an object of the messages folder ({}), \
+                     declared in this module or an extern",
+                    block.slug,
+                    message_target_list()
                 )));
             }
         }

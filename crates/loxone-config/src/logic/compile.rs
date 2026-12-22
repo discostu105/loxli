@@ -33,9 +33,10 @@
 //!   connectors (and their wires) on save, so minting them would lose logic.
 
 use crate::connectors::{
-    MESSAGE_REF_TARGET, PortDir, RefValue, VERIFIED_BLOCK_VERSIONS, adopt_only, attr_name,
-    attr_param, attr_params, builtin, carried_attrs, carried_children, container_type,
-    message_params, object_tree, omitted_value, ref_link_type, save_defaults,
+    NOTIFICATION, PortDir, RefValue, VERIFIED_BLOCK_VERSIONS, adopt_only, attr_name, attr_param,
+    attr_params, builtin, carried_attrs, carried_children, container_type, message_params,
+    message_target_attr, message_target_list, object_tree, omitted_value, ref_link_type,
+    save_defaults,
 };
 use crate::doc::{Counters, GUI_OWNED_ATTRS, GUI_OWNED_CHILDREN, LoxoneDoc, WireView, ports};
 use crate::error::{Error, Result};
@@ -371,6 +372,8 @@ fn compile_expanded(
     owned::apply_owned(&mut doc, lock, &cx)?;
 
     super::taxonomy::apply(&mut doc, base, lock)?;
+
+    super::gone::apply(&mut doc, base)?;
 
     apply_features(&mut doc, base, lock, &mut minter, &cx)?;
 

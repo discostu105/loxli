@@ -380,26 +380,43 @@ pub(super) fn adopt_device(
                 }
                 continue;
             }
+            // What a new object has anyway.
+            if v.is_some()
+                && v.as_deref() == crate::connectors::attr_save_default(&o.block_type, attr)
+            {
+                continue;
+            }
             if let Some(v) = v {
+                let word = crate::connectors::choice_values(&o.block_type, name)
+                    .and_then(|c| c.iter().find(|(_, stored)| *stored == v));
                 args.push(ArgItem::Binding(Binding {
                     port: (*name).to_string(),
-                    kind: BindingKind::Param(
-                        if crate::connectors::bool_params(&o.block_type).contains(name)
-                            && (v == "true" || v == "false")
-                        {
-                            Value::Bool(v == "true") // `on`/`off`
-                        } else {
-                            // A duration reads in its unit (`4s`, not `4000`).
-                            crate::logic::ast::duration_value(&o.block_type, name, &v)
-                                .unwrap_or_else(|| value_of(&v))
-                        },
-                    ),
+                    kind: BindingKind::Param(if let Some((word, _)) = word {
+                        Value::Str((*word).to_string())
+                    } else if crate::connectors::bool_params(&o.block_type).contains(name)
+                        && (v == "true" || v == "false")
+                    {
+                        Value::Bool(v == "true") // `on`/`off`
+                    } else {
+                        // A duration reads in its unit (`4s`, not `4000`).
+                        crate::logic::ast::duration_value(&o.block_type, name, &v)
+                            .unwrap_or_else(|| value_of(&v))
+                    }),
                     comment: None,
                 }));
             }
         }
-        for (name, value) in crate::app_entry::lifted(el)
-            .into_iter()
+        // The name and the hint text the app shows.
+        let texts = ["Desc", "Hint"].into_iter().filter_map(|name| {
+            crate::connectors::text_params(&o.block_type)
+                .contains(&name)
+                .then(|| el.attr_decoded(crate::connectors::attr_name(&o.block_type, name)))
+                .flatten()
+                .filter(|v| !v.is_empty())
+                .map(|v| (name, Value::Str(v.into_owned())))
+        });
+        for (name, value) in texts
+            .chain(crate::app_entry::lifted(el))
             .chain(crate::statistics::lifted(el).map(|v| (crate::statistics::SETTING, v)))
         {
             args.push(ArgItem::Binding(Binding {
