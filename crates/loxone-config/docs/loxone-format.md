@@ -205,8 +205,9 @@ rendered inline (`<Key>2B35</Key>`).
     `MinChange=` to 0.5. Source: oracle sessions 43 and 44.
   - `Alarm` and `SmokeAlarm` list their members in `Objects=`, a comma
     list that mixes block UUIDs (music players, lighting and shading
-    blocks, central blocks) with hidden refs. `Entries=` is 40 on every
-    corpus block; `CentralOut=` is 1 or 2, meaning unknown. A save keeps
+    blocks, central blocks) with hidden refs. `Entries=` is the number of
+    messages (see *Settings of the climate controller, the alarms and the
+    irrigation*); `CentralOut=` is 1 or 2, meaning unknown. A save keeps
     `Objects=` in the order written. The hidden refs are `InputRef`s
     (`WF="22528"`) wired into the alarm's hidden inputs (`HI<n>`), and the
     list does not own them: a UUID dropped from the list leaves its ref in
@@ -807,7 +808,7 @@ writes the attributes in this order (oracle sessions 120 and 121):
 | Attribute | Pane | Written |
 |---|---|---|
 | `Visu` | Use in User Interface | `true`, absent when off |
-| `VisuPwd` | visualization password | never by Lox Logic |
+| `VisuPwd` | User interface password | `true`, absent when off |
 | `Cr`, `Pr` | Category, Room | see below |
 | `Ugr`, `Ugx` | | carried |
 | `Rating` | Rating | `1` to `10`, absent at none |
@@ -820,6 +821,9 @@ writes the attributes in this order (oracle sessions 120 and 121):
 - `<IoData/>` counts as missing: a save replaces it with the type's default. `<IoData></IoData>` is an
   entry with everything off, and stays. A save adds nothing to an entry that has attributes.
 - A save removes the element from blocks without an entry (`And`, `Code16`).
+- `VisuPwd` only says that the app asks for the user's visualization password. The panes of `JoinWindowSensor`, `Ping`,
+  `AlarmChain`, `State`, `StateV`, `SmokeAlarm` and `WindowsMonitor` have no such field, those of the other blocks with
+  an entry do (oracle session 128).
 - The three settings sit on hardware, virtual and Modbus inputs and outputs, operating modes, system
   values and weather data too, and a save keeps them there. `VirtualOut` and calendar entries have no
   such rows in their panes.
@@ -1104,6 +1108,9 @@ units. Units and ranges are those of the attribute.
 | `ModbusASensor`, `ModbusSensor` | `ModbusPollingCycle` | Abfragezyklus [s] | s | 0…4095 | oracle session 70 |
 | `ModbusASensor`, `ModbusSensor` | `MaxTime` | Zeitüberschreitung Empfang [s] | ms | 0 or more | oracle session 70 |
 | `VirtualUdpInCmd` | `MinTime` | Minimaler Zeitabstand [s] | ms | 0 or more | oracle session 70 |
+| `Alarm` | `WaitAfterRestart` | Delay after start [s] | s | 0…3600 | oracle session 128 |
+| `Alarm`, `SmokeAlarm` | `Entries` | Number of messages | none | 1…100 | oracle session 128 |
+| `Irrigation` | `TRK_NE` | Number of messages | none | 0…50 | oracle session 128 |
 
 The `VirtualHttpIn` attributes match the properties by name. The corpus agrees: all 19
 `VirtualHttpIn`s have `Timeout="4000"` (the mint default), and every `Poll` is 10 or more (10 to
@@ -1120,6 +1127,35 @@ property panel instead ([oracle session 70](oracle-sessions.md#units-of-modbus-a
 
 A Modbus sensor's `MinTime` has no entry and stays a bare number: the panel does not show it on
 either sensor type (nor `MinChange`).
+
+## Settings of the climate controller, the alarms and the irrigation
+
+From the panes of Loxone Config 17.3.12.11, one field changed at a time and saved (oracle session 128):
+
+| Block | Pane field | Attribute |
+|---|---|---|
+| `HeatIRoomController2` | Use all configured sources at the same time | `AllS="true"`, absent when off |
+| `HeatIRoomController2` | Enable PWM Outputs | `AQDig="true"`, absent when off |
+| `HeatIRoomController2` | Use single comfort temperature | `ComfHC="true"`, absent when off |
+| `HeatIRoomController2` | Monitor Temperature | `DMtc="true"` when **un**ticked, else absent |
+| `HeatIRoomController2` | Allow surplus heating, Allow surplus cooling | `ExT`: the sum of 1 and 2, written at 0 too |
+| `HeatIRoomController2` | Number of activity entries | `<COHist TRK_NE=…>`, 0 switches the log off |
+| `Alarm`, `SmokeAlarm` | Number of messages | `Entries`, default 40. A save turns 0 into 40 |
+| `Alarm` | Delay after start [s] | `WaitAfterRestart`, absent at 0 |
+| `Alarm` | Suppressed outputs | `SuppressQ="true"`, absent when off |
+| `Irrigation` | Number of messages | `TRK_NE`, 1 to 50. A new block stores 0 and shows 1. `TRK_MAX="50"` is the maximum |
+| every block with an app entry | Display Name, Hint Text, Documentation | `Desc`, `NTXT`, `NDOC` |
+
+- **Order of a save.** Climate: `… LtE UUIDTimer AllS AQDig ComfHC SourceCap DMtc ExT SpStates custRU custRI srcName
+  DefFan DefFanNP NTXT NDOC`. Alarm: `Entries WaitAfterRestart SpStates SuppressQ`. Irrigation: `SpStates TRK_NE
+  TRK_MAX`.
+- A save drops `WaitAfterRestart` and `SuppressQ` from a `SmokeAlarm`.
+- A new climate controller gets `ExT="3"`: both allowed.
+- `NTXT` holds up to 500 characters, a line break as a line feed. The app shows it in the object's menu. `NDOC` is
+  seen in Loxone Config only. `JoinWindowSensor` and `AlarmChain` have no hint text, all 58 block types have a display
+  name.
+- **Unknown:** `SourceCap`, `custRU`, `custRI`, `srcName`, `DefFan`, `DefFanNP`, `PrioH`, `PrioC` and `Cap`. They
+  belong to the dialog *Configure Sources*, which is empty until a source is linked.
 
 ## Project and Miniserver settings
 
@@ -1631,7 +1667,7 @@ Evidence: three Loxone Config 17.2 saves of one installation
 - **Entries by block type.** Key order `name, type, uuidAction, room,
   cat, defaultRating, isFavorite, isSecured (false),
   [hasControlNotes], defaultIcon, restrictions (0), details, states,
-  [statistic | statisticV2]`. `defaultRating` is `<IoData Rating=>`
+  [statistic | statisticV2]`. `isSecured` is `true` with `<IoData VisuPwd="true">`. `defaultRating` is `<IoData Rating=>`
   (0 without). A jalousie's and a central block's entry have no
   `defaultIcon`. `hasControlNotes` (`true`) is there when the object has
   notes (`NTXT=`, one object; the documentation `NDOC=` adds nothing).

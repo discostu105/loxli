@@ -42,7 +42,7 @@ How it was collected:
 | Rooms and categories: create, rename, rating | yes | |
 | Rooms and categories: icon, colour, area, group | yes | An icon of your own still needs Loxone Config |
 | Use in user interface, rating, favourite, icon | yes | `Visu:`, `Rating:`, `UseFav:`, `Icon:` |
-| Hint text, UI password | part | Kept as they are (#253, #335) |
+| Hint text, UI password | yes | `Hint:`, `VisuPwd:` |
 | Permissions per object | part | NFC Code Touch access and push recipients only |
 | Statistics | part | `Statistics:` on the types Loxone Config was seen to record. The intervals of a meter and *Delete statistics* are kept as they are |
 | Logging, mail, call, track per object | no | |

@@ -33,7 +33,8 @@ child, in the module `app_entry`.
 ## Not decided
 
 - The display texts and `St=`. The icon followed with [D145](0145-icons.md).
-- The visualization password: it is a secret, and stays out of source.
+- The visualization password: it is a secret, and stays out of source. Whether the app asks for it followed with
+  [D147](0147-house-settings.md).
 
 ## Evidence
 

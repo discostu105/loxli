@@ -370,6 +370,41 @@ fn update_once(
                 }
             )));
         }
+        if new.secured != old.secured {
+            let what = match new.secured {
+                true => "asks for the visualization password",
+                false => "no longer asks for the visualization password",
+            };
+            match field("isSecured") {
+                Some(m) => {
+                    edits.push((m.value.clone(), new.secured.to_string()));
+                    applied.push(change(what.to_string()));
+                }
+                None => left.push(change(what.to_string())),
+            }
+        }
+        if new.hint != old.hint {
+            let what = match new.hint {
+                true => "hint text added",
+                false => "hint text removed",
+            };
+            let at = fields.iter().position(|m| m.key == "hasControlNotes");
+            match (new.hint, at, field("isSecured")) {
+                (true, None, Some(m)) => {
+                    let end = m.value.end;
+                    edits.push((end..end, r#","hasControlNotes":true"#.to_string()));
+                    applied.push(change(what.to_string()));
+                }
+                (false, Some(at), _) => {
+                    edits.extend(
+                        removal_spans(&fields, &BTreeSet::from([at])).map(|r| (r, String::new())),
+                    );
+                    applied.push(change(what.to_string()));
+                }
+                (true, Some(_), _) | (false, None, _) => {}
+                (true, None, None) => left.push(change(what.to_string())),
+            }
+        }
     }
 
     // New entries, for the block types whose entries Lox Logic reproduces.
@@ -1232,7 +1267,7 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
         Some(_) => format!(r#","statistic":{}"#, statistic(el, ty)?),
     };
     // Notes on the object (`NTXT=`, not the documentation `NDOC=`).
-    let notes = if el.attr("NTXT").is_some_and(|t| !t.is_empty()) {
+    let notes = if v.hint {
         r#""hasControlNotes":true,"#
     } else {
         ""
@@ -1243,13 +1278,14 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
         false => String::new(),
     };
     Some(format!(
-        r#"{{"name":{},"type":"{ty}","uuidAction":{},"room":{},"cat":{},"defaultRating":{},"isFavorite":{},"isSecured":false,{notes}{icon}"restrictions":0,"details":{details},"states":{states}{statistic}{tail}}}"#,
+        r#"{{"name":{},"type":"{ty}","uuidAction":{},"room":{},"cat":{},"defaultRating":{},"isFavorite":{},"isSecured":{},{notes}{icon}"restrictions":0,"details":{details},"states":{states}{statistic}{tail}}}"#,
         json_str(&v.name),
         json_str(uuid),
         json_str(v.room.as_deref()?),
         json_str(v.cat.as_deref()?),
         v.rating,
         v.favorite,
+        v.secured,
     ))
 }
 
@@ -1682,6 +1718,10 @@ struct AppView {
     favorite: bool,
     /// `<IoData Rating=…>`, the stars in the app
     rating: u32,
+    /// `NTXT=`: a hint text
+    hint: bool,
+    /// `<IoData VisuPwd=…>`: the app asks for the visualization password
+    secured: bool,
 }
 
 fn view(el: &Element) -> AppView {
@@ -1702,6 +1742,8 @@ fn view(el: &Element) -> AppView {
         room: io_attr("Pr"),
         cat: io_attr("Cr"),
         favorite: io.and_then(|io| io.attr("UseInFav")) == Some("true"),
+        hint: el.attr("NTXT").is_some_and(|t| !t.is_empty()),
+        secured: io.and_then(|io| io.attr("VisuPwd")) == Some("true"),
         rating: io
             .and_then(|io| io.attr("Rating"))
             .and_then(|r| r.parse().ok())
@@ -2559,6 +2601,46 @@ mod tests {
         let u = update(&cat, &with, &dangling, NOW).unwrap();
         assert_eq!(whats(&u).1, ["deleted: other entries refer to it"]);
         assert_eq!(u.text, cat);
+    }
+
+    #[test]
+    fn the_password_and_a_hint_text_reach_the_entry() {
+        let plain = doc("Licht", ROOM, "");
+        // An edit of the button, not of the input and the page before it.
+        let edit = |from: &str, to: &str| {
+            let text = String::from_utf8(plain.to_bytes()).unwrap();
+            let (head, button) = text.split_once(r#"<C Type="PushButton""#).unwrap();
+            assert!(button.contains(from), "{from}: {button}");
+            let button = button.replacen(from, to, 1);
+            LoxoneDoc::parse(format!(r#"{head}<C Type="PushButton"{button}"#).as_bytes()).unwrap()
+        };
+        let locked = edit(
+            r#"<IoData Visu="true""#,
+            r#"<IoData Visu="true" VisuPwd="true""#,
+        );
+        let hint = edit(r#"Title="Licht""#, r#"Title="Licht" NTXT="Nur nachts""#);
+        let light = |t: &str| {
+            let v: Value = serde_json::from_str(&t[3..]).unwrap();
+            v["controls"][format!("U:{BUTTON}")].clone()
+        };
+        let cat = catalogue("");
+        let u = update(&cat, &plain, &locked, NOW).unwrap();
+        assert_eq!(whats(&u).0, ["asks for the visualization password"]);
+        assert_eq!(light(&u.text)["isSecured"], true);
+        let back = update(&u.text, &locked, &plain, NOW).unwrap();
+        assert_eq!(light(&back.text)["isSecured"], false);
+
+        let u = update(&cat, &plain, &hint, NOW).unwrap();
+        assert_eq!(whats(&u).0, ["hint text added"]);
+        assert!(
+            u.text
+                .contains(r#""isSecured":false,"hasControlNotes":true,"defaultIcon""#),
+            "{}",
+            u.text
+        );
+        let back = update(&u.text, &hint, &plain, NOW).unwrap();
+        assert_eq!(whats(&back).0, ["hint text removed"]);
+        assert!(light(&back.text).get("hasControlNotes").is_none());
     }
 
     #[test]

@@ -180,10 +180,26 @@ fn since_v19(block_type: &str) -> bool {
 }
 
 /// The icon, the color, the area and the group of rooms and categories
-/// joined in v21.
+/// joined in v21, and with them the hint text, the settings of the climate
+/// controller, the alarms and the irrigation, and the app name of nine
+/// types. `VisuPwd:` did as well, see [`fingerprint`].
 fn since_v21(block_type: &str, param: &str) -> bool {
-    crate::logic::taxonomy::TYPES.contains(&block_type)
-        && matches!(param, "Icon" | "Color" | "Area" | "Group")
+    match (block_type, param) {
+        (_, "Hint") => true,
+        ("HeatIRoomController2", p) => p != "Desc",
+        ("Alarm" | "SmokeAlarm" | "Irrigation", _) => true,
+        (
+            "JoinWindowSensor"
+            | "StateV"
+            | "HourCounter"
+            | "PVProductionForecast"
+            | "EFM"
+            | "AcControl",
+            "Desc",
+        ) => true,
+        (t, "Icon" | "Color" | "Area" | "Group") => crate::logic::taxonomy::TYPES.contains(&t),
+        _ => false,
+    }
 }
 
 const FINGERPRINT_VERSION: u8 = 21;
@@ -336,8 +352,8 @@ fn placement(doc: &LoxoneDoc, o: &ObjectSummary) -> [(&'static str, Option<Strin
     [("room", get("Pr")), ("category", get("Cr"))]
 }
 
-/// The app settings of one object (`Visu`, `Rating`, `UseFav`, `Icon`), from the
-/// same child. One that is off or 0 is left out, as a save leaves it out.
+/// The app settings of one object (`Visu`, `VisuPwd`, `Rating`, `UseFav`,
+/// `Icon`), from the same child. One that is off or 0 is left out, as a save leaves it out.
 fn app_settings(doc: &LoxoneDoc, o: &ObjectSummary) -> BTreeMap<&'static str, String> {
     doc.element_at(&o.path)
         .map(|el| crate::app_entry::fields(el).into_iter().collect())
@@ -808,7 +824,8 @@ pub fn semantic_fingerprint(doc: &LoxoneDoc) -> String {
 }
 
 /// Fingerprint version 20: the current version without the icon, color, area
-/// and group of rooms and categories.
+/// and group of rooms and categories, the visualization password (`VisuPwd`)
+/// and the settings of the climate controller, the alarms and the irrigation.
 /// `loxl drift` accepts every older version, so an upgrade alone does not
 /// read as drift. The next compile records the current version.
 #[doc(hidden)] // older forms, for drift checks against old locks
@@ -1063,6 +1080,9 @@ fn fingerprint(doc: &LoxoneDoc, version: u8) -> String {
         }
         if version >= 20 {
             for (name, v) in app_settings(doc, o) {
+                if version < 21 && name == crate::app_entry::PASSWORD {
+                    continue;
+                }
                 field(&mut buf, b'i', name);
                 field(&mut buf, b'v', &v);
             }

@@ -1,6 +1,7 @@
 //! The app settings of an object: what its `<IoData>` child holds beside
 //! the room and the category. *Use in User Interface* (`Visu=`), the stars
-//! (`Rating=`), the favourite (`UseInFav=`) and the icon (`IconV=`), as the
+//! (`Rating=`), the favourite (`UseInFav=`), *User interface password*
+//! (`VisuPwd=`) and the icon (`IconV=`), as the
 //! properties pane of Loxone Config 17.3 shows them on a block, an input or
 //! an output.
 //!
@@ -14,7 +15,11 @@ use crate::xml::{Attr, Element, Node, escape};
 /// The settings, in the order Loxone Config writes their attributes. The
 /// favourite and the icon have the names they have on a room (`UseFav=`,
 /// `Icon=`).
-pub const SETTINGS: [&str; 4] = ["Visu", "Rating", "UseFav", ICON];
+pub const SETTINGS: [&str; 5] = ["Visu", PASSWORD, "Rating", "UseFav", ICON];
+
+/// The setting that asks for the visualization password before the object
+/// can be switched.
+pub(crate) const PASSWORD: &str = "VisuPwd";
 
 /// The setting for the icon, see [`crate::icons`].
 pub(crate) const ICON: &str = "Icon";
@@ -26,6 +31,7 @@ const STARS: u32 = 10;
 fn attr(name: &str) -> Option<&'static str> {
     match name {
         "Visu" => Some("Visu"),
+        PASSWORD => Some("VisuPwd"),
         "Rating" => Some("Rating"),
         "UseFav" => Some("UseInFav"),
         ICON => Some("IconV"),
@@ -140,12 +146,30 @@ pub fn is_setting(name: &str) -> bool {
 /// Whether `name` is an app setting of `block_type`. A room's or
 /// category's `Rating` is not: it is an attribute of the object itself.
 pub fn applies(block_type: &str, name: &str) -> bool {
-    is_setting(name) && has_entry(block_type)
+    is_setting(name) && has_entry(block_type) && (name != PASSWORD || has_password(block_type))
+}
+
+/// Whether Loxone Config asks for the visualization password on the type:
+/// the panes of the blocks have the field, except those that only show
+/// something, and the smoke alarm, which anybody may acknowledge (oracle
+/// session 128). Beside them the types real configs carry it on.
+fn has_password(block_type: &str) -> bool {
+    match block_type {
+        "JoinWindowSensor" | "AlarmChain" | "Ping" | "State" | "StateV" | "SmokeAlarm"
+        | "WindowsMonitor" => false,
+        "NfcCodeTouch" => true,
+        t => has_default(t),
+    }
+}
+
+/// Whether the type is a block or a virtual input a save gives an app entry.
+pub(crate) fn has_default(block_type: &str) -> bool {
+    block_default(block_type).is_some()
 }
 
 /// Whether the setting is `on` or `off`.
 pub(crate) fn is_switch(name: &str) -> bool {
-    matches!(name, "Visu" | "UseFav")
+    matches!(name, "Visu" | PASSWORD | "UseFav")
 }
 
 /// The stored form of a source value, or what the setting takes.
@@ -302,6 +326,7 @@ pub(crate) fn lifted(el: &Element) -> Vec<(&'static str, Value)> {
     };
     SETTINGS
         .iter()
+        .filter(|name| applies(block_type, name))
         .filter_map(|name| {
             let now = read(el, name);
             if now.as_deref() == default(name) {
