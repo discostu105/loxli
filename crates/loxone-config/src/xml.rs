@@ -222,15 +222,26 @@ fn write_element(out: &mut String, e: &Element, depth: usize, nl: &str) {
 // Parser
 // ---------------------------------------------------------------------------
 
+/// How deep elements may nest. The parser calls itself for each level, and a
+/// damaged or hostile file must not overflow the stack. Real program files
+/// (102 public ones) go 10 deep.
+const MAX_DEPTH: usize = 200;
+
 struct Parser<'a> {
     s: &'a str,
     pos: usize,
     line: usize,
+    depth: usize,
 }
 
 impl<'a> Parser<'a> {
     fn new(s: &'a str) -> Self {
-        Parser { s, pos: 0, line: 1 }
+        Parser {
+            s,
+            pos: 0,
+            line: 1,
+            depth: 0,
+        }
     }
 
     fn err(&self, msg: impl Into<String>) -> Error {
@@ -329,7 +340,14 @@ impl<'a> Parser<'a> {
                 Some('>') => {
                     self.advance(1);
                     el.self_closing = false;
+                    if self.depth == MAX_DEPTH {
+                        return Err(self.err(format!(
+                            "elements nest more than {MAX_DEPTH} deep, so this is no program file"
+                        )));
+                    }
+                    self.depth += 1;
                     self.parse_children(&mut el)?;
+                    self.depth -= 1;
                     return Ok(el);
                 }
                 Some(_) => {
@@ -480,6 +498,14 @@ pub fn escape(s: &str) -> Cow<'_, str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deep_nesting_is_an_error_not_a_crash() {
+        let nested = |n: usize| format!("{}{}", "<C>".repeat(n), "</C>".repeat(n));
+        assert!(XmlDocument::parse(nested(MAX_DEPTH).as_bytes()).is_ok());
+        let err = XmlDocument::parse(nested(1_000_000).as_bytes()).unwrap_err();
+        assert!(err.to_string().contains("nest more than 200 deep"), "{err}");
+    }
 
     const SAMPLE: &str = "\u{feff}<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n\
         <ControlList Version=\"1\" NextObj=\"3\">\r\n\

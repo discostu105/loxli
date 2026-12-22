@@ -559,6 +559,8 @@ save of Loxone Config 17.3 writes for a fresh one:
 - **On a page** each is an `OutputRefLM` like the one above. The `<LoggerMailer>` names the target with
   `RefNotification`, `RefTracker`, `RefLogger`, `RefMailer`, `RefCaller` or `RefSysM`. Only a notification has `NL="1"`.
   A system message shows one text field, for `On=`.
+- **An input, an output or a block that sends by itself** has the same `<LoggerMailer>` in its `<IoData>` (28 in the
+  corpus). A sensor that mails its statistics names the mailer in `Mailer=` (6, on `Lox1wireAsensor`).
 - Placing a target on a page sets `WF="16400"` and `Cl="238,238,238"` on it and gives it the page's room and category.
 - **Deleting a target** leaves its page object without `Ref=` and `<LoggerMailer>` (*Not Assigned*). The rights on it go.
 

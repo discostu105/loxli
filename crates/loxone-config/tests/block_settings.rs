@@ -927,3 +927,61 @@ fn an_older_fingerprint_is_blind_to_the_house_settings() {
         );
     }
 }
+
+/// A save writes `opMode="0"`, so on a saved file the mode is replaced and
+/// not added. The peak modes get their interval there too.
+#[test]
+fn a_peak_mode_gets_its_interval_on_a_saved_load_manager() {
+    let mut lock = Lockfile::new();
+    let bare = build(&base(), "l = LoadShed(\"L\")\n", &mut lock);
+    for (saved, mode, interval) in [
+        ("0", "peak", Some("900000")),
+        ("0", "peak and overload", Some("900000")),
+        ("0", "overload", None),
+        // Set to 0 by hand in a peak mode, and left there.
+        ("1", "peak and overload", None),
+    ] {
+        let mut doc = bare.clone();
+        let o = doc
+            .objects()
+            .into_iter()
+            .find(|o| o.title.as_deref() == Some("L"))
+            .unwrap();
+        doc.element_at_mut(&o.path)
+            .unwrap()
+            .set_attr("opMode", saved);
+        let src = format!("l = LoadShed(\"L\", Mode: \"{mode}\")\n");
+        let out = build(&doc, &src, &mut lock.clone());
+        assert_eq!(
+            attr(&out, "L", "pmI").as_deref(),
+            interval,
+            "{saved} {mode}"
+        );
+        if interval.is_some() {
+            let names = names(&out, "L");
+            let at = names.iter().position(|n| n == "opMode").unwrap();
+            assert_eq!(names[at + 1], "pmI", "{names:?}");
+        }
+    }
+}
+
+/// Without its rows a block has no place for a cell, and the value must not
+/// get lost without a word.
+#[test]
+fn a_cell_without_a_row_is_an_error() {
+    let mut lock = Lockfile::new();
+    let mut doc = build(&base(), "l = LoadShed(\"L\")\n", &mut lock);
+    let o = doc
+        .objects()
+        .into_iter()
+        .find(|o| o.title.as_deref() == Some("L"))
+        .unwrap();
+    let el = doc.element_at_mut(&o.path).unwrap();
+    el.children
+        .retain(|n| !matches!(n, loxone_config::xml::Node::Element(e) if e.name == "Load"));
+    let src = module("l = LoadShed(\"L\", Load3: \"Boiler\")\n");
+    let e = compile(&doc, &src, &mut lock, &opts())
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("`Load3:` has no row"), "{e}");
+}

@@ -1042,7 +1042,7 @@ pub fn lint_dead_outputs(
     let mut efm_reads: BTreeSet<String> = BTreeSet::new();
     for (i, obj) in objects.iter().enumerate() {
         let el = compiled.element_at(&obj.path).expect("path from objects()");
-        messages[i] = el.child_elements().any(|c| c.name == "LoggerMailer");
+        messages[i] = crate::connectors::message_of(el).is_some();
         plumbing[i] = matches!(
             obj.block_type.as_str(),
             "InputRef" | "OutputRef" | "OutputRefLM"

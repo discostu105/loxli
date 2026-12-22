@@ -385,27 +385,37 @@ fn a_target_in_use_is_not_removed() {
                frost = Notification(\"Frost\")\n";
     let mut lock = Lockfile::new();
     let xml = try_compile(&fixture(), src, &mut lock).unwrap();
-    // Somebody lets an input notify in Loxone Config.
+    // Somebody lets an input notify in Loxone Config: a message of a block is
+    // in its `<IoData>`, the one drawn on a page is not.
     let u = uuid(&xml, "Notification", "Frost");
     let cover = uuid(&xml, "VirtualIn", "Abdeckung offen");
     let at = xml.find(&format!("U=\"{cover}\"")).unwrap();
     let end = at + xml[at..].find("</C>").unwrap();
-    let used = format!(
-        "{}<LoggerMailer RefNotification=\"{u}\" On=\"x\" MinimumTime=\"5000\" NL=\"1\"/>{}",
-        &xml[..end],
-        &xml[end..]
+    let message =
+        format!("<LoggerMailer RefNotification=\"{u}\" On=\"x\" MinimumTime=\"5000\" NL=\"1\"/>");
+    // A sensor mails its statistics to an attribute.
+    let mailing = xml.replacen(
+        &format!("U=\"{cover}\""),
+        &format!("U=\"{cover}\" Mailer=\"{u}\""),
+        1,
     );
-    let e = try_compile(
-        &used,
-        "extern cover = VirtualIn(title: \"Abdeckung offen\")\nremoved frost\n",
-        &mut lock,
-    )
-    .unwrap_err();
-    assert!(
-        e.contains("the Notification \"Frost\"")
-            && e.contains("still used by VirtualIn \"Abdeckung offen\""),
-        "{e}"
-    );
+    for used in [
+        format!("{}{message}{}", &xml[..end], &xml[end..]),
+        format!("{}<IoData>{message}</IoData>{}", &xml[..end], &xml[end..]),
+        mailing,
+    ] {
+        let e = try_compile(
+            &used,
+            "extern cover = VirtualIn(title: \"Abdeckung offen\")\nremoved frost\n",
+            &mut lock.clone(),
+        )
+        .unwrap_err();
+        assert!(
+            e.contains("the Notification \"Frost\"")
+                && e.contains("still used by VirtualIn \"Abdeckung offen\""),
+            "{e}"
+        );
+    }
 }
 
 #[test]
@@ -462,4 +472,56 @@ fn a_removed_block_leaves_no_reference() {
     for left in [zwei.as_str(), " rec=", " Objects=", "<PH "] {
         assert!(!out.contains(left), "{left}");
     }
+}
+
+/// An input, an output or a block has its message in `<IoData>`.
+#[test]
+fn a_changed_message_of_an_input_is_a_change() {
+    use loxone_config::diff;
+    let xml = fixture();
+    let cover = uuid(&xml, "VirtualIn", "Abdeckung offen");
+    let at = xml.find(&format!("U=\"{cover}\"")).unwrap();
+    let end = at + xml[at..].find("</C>").unwrap();
+    let with = |text: &str| {
+        let xml = format!(
+            "{}<IoData><LoggerMailer RefLogger=\"{cover}\" On=\"{text}\"/></IoData>{}",
+            &xml[..end],
+            &xml[end..]
+        );
+        loxone_config::LoxoneDoc::parse(xml.as_bytes()).unwrap()
+    };
+    let (a, b) = (with("open"), with("wide open"));
+    let changes = diff::diff(&a, &b).param_changes;
+    assert_eq!(changes.len(), 1, "{changes:?}");
+    assert_eq!(changes[0].port_key, "message On");
+    assert_ne!(
+        diff::semantic_fingerprint(&a),
+        diff::semantic_fingerprint(&b)
+    );
+    // The form of an older lock does not see it, as before.
+    assert_eq!(
+        diff::semantic_fingerprint_v20(&a),
+        diff::semantic_fingerprint_v20(&b)
+    );
+}
+
+/// The description of a notification joined in v21, so a file that has one
+/// still matches the lock of an older release.
+#[test]
+fn a_described_notification_keeps_the_older_fingerprint() {
+    use loxone_config::diff::{semantic_fingerprint, semantic_fingerprint_v20};
+    let doc = |src: &str| {
+        let xml = try_compile(&fixture(), src, &mut Lockfile::new()).unwrap();
+        loxone_config::LoxoneDoc::parse(xml.as_bytes()).unwrap()
+    };
+    let plain = doc("frost = Notification(\"Frost\")\n");
+    let described = doc("frost = Notification(\"Frost\", Desc: \"Cold\")\n");
+    assert_eq!(
+        semantic_fingerprint_v20(&plain),
+        semantic_fingerprint_v20(&described)
+    );
+    assert_ne!(
+        semantic_fingerprint(&plain),
+        semantic_fingerprint(&described)
+    );
 }

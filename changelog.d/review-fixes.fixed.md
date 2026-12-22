@@ -1,0 +1,4 @@
+- **`loxli config push`** and **`loxli logic drift`** no longer stop at a new `Memory`, `PulseAt`, `Formula` or `Code16` after a save in Loxone Config that only wrote its default settings
+- **`loxli logic diff`** and **`loxli logic drift`** show a changed message (log, mail, tracker) of an input, an output or a block
+- **`loxli logic lint`** no longer calls a block unused that only logs, mails or notifies
+- **`loxli logic`** refuses a file whose elements nest more than 200 deep, instead of crashing

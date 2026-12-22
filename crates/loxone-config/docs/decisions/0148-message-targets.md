@@ -27,7 +27,9 @@ With notifications created and removed from source, that would happen more often
   `rec=` of central blocks, `Objects=` of alarms.
 - **A target still in use is not removed.** Loxone Config would keep the page object without a target, and the message
   would be lost without a word. The compile names the objects that still send to it.
-- **The drift fingerprint v21 compares the new settings.** It had not been released.
+- **The drift fingerprint v21 compares the new settings**, and the messages in the `<IoData>` of an input, an output or a
+  block. It had not been released. It has a tag of its own, unlike v14 to v20: with a shared one, the first setting only
+  v21 compares would read as in sync.
 
 ## Not decided
 

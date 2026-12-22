@@ -472,6 +472,47 @@ fn a_file_that_changed_since_the_listing_is_read_once_more() {
 }
 
 #[test]
+fn a_backup_without_a_file_that_is_still_there_is_incomplete() {
+    let (_dir, target) = backup();
+    let without = |answer: &str| {
+        let tampered = rewrite(
+            &target,
+            |m| {
+                m.unreadable.push(Unreadable {
+                    path: "/log/other.log".into(),
+                    size: 11,
+                    answer: answer.into(),
+                })
+            },
+            &[],
+        );
+        Archive::open(&tampered).unwrap().verify()
+    };
+    assert!(without("550 No such file").ok());
+    let v = without("425 Can't open data connection");
+    assert_eq!(
+        v.incomplete,
+        ["/log/other.log could not be read from the Miniserver \
+             (425 Can't open data connection)"]
+    );
+}
+
+#[test]
+fn settings_that_are_shorter_than_listed_are_incomplete() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut fake = Fake::miniserver().answering(
+        SETTINGS,
+        517,
+        [Sends(b"<cut".into()), Sends(b"<cut".into())],
+    );
+    let created = back_up(&mut fake, &dir.path().join("ms.zip")).unwrap();
+    assert_eq!(
+        created.verification.incomplete,
+        [format!("{SETTINGS} changed while it was read")]
+    );
+}
+
+#[test]
 fn a_file_that_vanished_is_recorded_and_the_backup_goes_on() {
     let dir = tempfile::tempdir().unwrap();
     let target = dir.path().join("ms.zip");

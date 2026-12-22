@@ -394,3 +394,55 @@ fn the_entry_a_save_fills_in_is_no_change() {
     let hidden = fresh("p = PushButton(\"Bare\", Visu: off)\nk = AcControl(\"Bare AC\")\n");
     assert_eq!(diff::diff(&a, &hidden).param_changes.len(), 1);
 }
+
+/// What a save writes for a setting nobody made is no change either: Loxone
+/// Config 17.3.12.11 saved each of these blocks with the attributes below.
+#[test]
+fn a_default_a_save_writes_is_no_change() {
+    use loxone_config::diff;
+    let a = fresh(
+        "m = Memory(\"Flag\")\np = PulseAt(\"Pulse\")\nf = Formula(\"Sum\")\nc = Code16(\"Program\")\n",
+    );
+    let set = |text: String, ty: &str, attrs: &str| {
+        let tag = format!("<C Type=\"{ty}\" ");
+        assert_eq!(text.matches(&tag).count(), 1, "{ty}");
+        text.replace(&tag, &format!("{tag}{attrs} "))
+    };
+    let mut saved = String::from_utf8(a.to_bytes()).unwrap();
+    for (ty, attrs) in [
+        ("Memory", r#"Tp="0""#),
+        ("PulseAt", r#"Sec="0" Typ="0""#),
+        ("Formula", r#"Formula="""#),
+        ("Code16", r#"Code="""#),
+    ] {
+        saved = set(saved, ty, attrs);
+    }
+    let b = LoxoneDoc::parse(saved.as_bytes()).unwrap();
+    let changes = diff::diff(&a, &b).param_changes;
+    assert!(changes.is_empty(), "{changes:?}");
+    assert_eq!(
+        diff::semantic_fingerprint(&a),
+        diff::semantic_fingerprint(&b)
+    );
+    // Another value is one.
+    let later = LoxoneDoc::parse(saved.replace(r#"Sec="0""#, r#"Sec="60""#).as_bytes()).unwrap();
+    assert_eq!(diff::diff(&a, &later).param_changes.len(), 1);
+    assert_ne!(
+        diff::semantic_fingerprint(&a),
+        diff::semantic_fingerprint(&later)
+    );
+}
+
+/// A lock of an older release is blind to a setting that joined later, and
+/// must stay so: the settings of v21 do not enter v20. And the first such
+/// setting in a file must not read as in sync against a lock of today.
+#[test]
+fn the_fingerprint_v21_is_apart_from_the_older_forms() {
+    use loxone_config::diff::{semantic_fingerprint, semantic_fingerprint_v20};
+    let without = fresh("p = PushButton(\"Bell\")\n");
+    let with = fresh("p = PushButton(\"Bell\", Hint: \"Press\")\n");
+    let old = semantic_fingerprint_v20(&with);
+    assert_eq!(old, semantic_fingerprint_v20(&without));
+    assert_ne!(old, semantic_fingerprint(&without));
+    assert_ne!(semantic_fingerprint(&with), semantic_fingerprint(&without));
+}

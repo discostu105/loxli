@@ -6,7 +6,7 @@ use crate::backup::{self, About, Archive, Created, FileRecord, LeftOut, Plan, Se
 use crate::config::Config;
 use crate::gitops;
 use crate::util::clean;
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use chrono::{DateTime, Local};
 use clap::Subcommand;
 use loxone_client::ftp::FileSession;
@@ -89,7 +89,7 @@ pub fn cmd_backup(ctx: &RunContext, action: BackupCmd) -> Result<()> {
 fn cmd_create(ctx: &RunContext, save_as: Option<PathBuf>, selection: &Selection) -> Result<bool> {
     let cfg = Config::load()?;
     let about = about(&cfg);
-    let target = target_file(save_as, &default_name(&cfg, &about));
+    let target = target_file(save_as, &default_name(&cfg, &about))?;
     backup::refuse_existing(&target)?;
 
     let mut line = StatusLine::new(ctx);
@@ -184,12 +184,27 @@ fn default_name(cfg: &Config, about: &About) -> String {
 }
 
 /// Where `--save-as` puts the backup. In a directory it gets its default name.
-fn target_file(save_as: Option<PathBuf>, default_name: &str) -> PathBuf {
-    match save_as {
-        None => default_name.into(),
-        Some(dir) if dir.is_dir() => dir.join(default_name),
+/// An error when the directory is missing: writing starts only after the
+/// download.
+fn target_file(save_as: Option<PathBuf>, default_name: &str) -> Result<PathBuf> {
+    let file = match save_as {
+        None => return Ok(default_name.into()),
+        Some(dir) if dir.is_dir() => return Ok(dir.join(default_name)),
         Some(file) => file,
+    };
+    let names_directory = file.to_string_lossy().ends_with(std::path::is_separator);
+    let directory = match file.parent() {
+        _ if names_directory => file.as_path(),
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => return Ok(file),
+    };
+    if !directory.is_dir() {
+        bail!(
+            "There is no directory {}. Create it first.",
+            directory.display()
+        );
     }
+    Ok(file)
 }
 
 fn dry_run_output(ctx: &RunContext, plan: &Plan, target: &Path) -> Result<String> {
@@ -611,14 +626,22 @@ mod tests {
     #[test]
     fn a_directory_gets_the_default_name() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(target_file(None, "m.zip"), Path::new("m.zip"));
+        let file = |save_as| target_file(save_as, "m.zip").unwrap();
+        assert_eq!(file(None), Path::new("m.zip"));
+        assert_eq!(file(Some("x.zip".into())), Path::new("x.zip"));
+        assert_eq!(file(Some(dir.path().into())), dir.path().join("m.zip"));
         assert_eq!(
-            target_file(Some(dir.path().into()), "m.zip"),
-            dir.path().join("m.zip")
-        );
-        assert_eq!(
-            target_file(Some(dir.path().join("x.zip")), "m.zip"),
+            file(Some(dir.path().join("x.zip"))),
             dir.path().join("x.zip")
         );
+    }
+
+    #[test]
+    fn a_missing_directory_is_refused_before_the_download() {
+        let dir = tempfile::tempdir().unwrap();
+        for typed in ["missing/", "missing/x.zip"] {
+            let err = target_file(Some(dir.path().join(typed)), "m.zip").unwrap_err();
+            assert!(err.to_string().contains("There is no directory"), "{err}");
+        }
     }
 }

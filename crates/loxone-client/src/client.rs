@@ -247,7 +247,7 @@ impl LoxClient {
         self.get_json_with(Retry::Read, path)
     }
 
-    fn get_json_with(&self, policy: Retry, path: &str) -> Result<Value> {
+    pub(crate) fn get_json_with(&self, policy: Retry, path: &str) -> Result<Value> {
         let url = self.conn.url(path);
         if verbose() >= 1 {
             eprintln!("GET {}", redact_url(&url));

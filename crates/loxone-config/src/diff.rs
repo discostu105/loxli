@@ -185,7 +185,7 @@ fn since_v19(block_type: &str) -> bool {
 
 /// The icon, the color, the area and the group of rooms and categories
 /// joined in v21, and with them the hint text, the settings of the climate
-/// controller, the alarms and the irrigation, the app name of nine types
+/// controller, the alarms and the irrigation, the app name of ten types
 /// and the validation of a virtual command. `VisuPwd:` did as well, see
 /// [`fingerprint`].
 fn since_v21(block_type: &str, param: &str) -> bool {
@@ -204,7 +204,8 @@ fn since_v21(block_type: &str, param: &str) -> bool {
             | "HourCounter"
             | "PVProductionForecast"
             | "EFM"
-            | "AcControl",
+            | "AcControl"
+            | "Notification",
             "Desc",
         ) => true,
         (t, "Icon" | "Color" | "Area" | "Group") => crate::logic::taxonomy::TYPES.contains(&t),
@@ -227,6 +228,20 @@ fn setting_value(doc: &LoxoneDoc, o: &ObjectSummary, name: &str) -> Option<Strin
         el
     };
     crate::rows::read(el, name).map(|v| v.into_owned())
+}
+
+/// `value`, but `None` where it is what a save writes for a setting nobody
+/// made: a new memory flag has no `Tp=` until Loxone Config saves it as
+/// `Tp="0"`, which changes nothing.
+fn unless_default(block_type: &str, attr: &str, value: Option<String>) -> Option<String> {
+    let default = match (block_type, attr) {
+        // Midnight. Decompile states it, so it is not in the list.
+        ("PulseAt", "Sec") => Some("0"),
+        // A block nobody wrote a formula or a program for yet.
+        ("Formula", "Formula") | ("Code16" | "Code8", "Code") => Some(""),
+        _ => crate::connectors::attr_save_default(block_type, attr),
+    };
+    value.filter(|v| default != Some(v))
 }
 
 /// The comparison/fingerprint form of one such attribute value. `APC=`
@@ -420,11 +435,15 @@ fn tile_functions(doc: &LoxoneDoc, o: &ObjectSummary) -> BTreeMap<String, String
 /// logger, mailer, caller or tracker it reports to, the texts it sends on
 /// and off, and the least time between two messages — one entry per
 /// attribute, keyed `message <attr>`. A message ref (`OutputRefLM`) is one
-/// of these; Loxone Config puts the same child on inputs and outputs that
-/// log or notify. An object without one projects nothing.
-fn message_fields(doc: &LoxoneDoc, o: &ObjectSummary) -> BTreeMap<String, String> {
+/// of these; Loxone Config puts the same element in the `<IoData>` of an
+/// input, an output or a block that logs or notifies, which joined in v21.
+/// An object without one projects nothing.
+fn message_fields(doc: &LoxoneDoc, o: &ObjectSummary, version: u8) -> BTreeMap<String, String> {
     doc.element_at(&o.path)
-        .and_then(|el| el.child_elements().find(|c| c.name == "LoggerMailer"))
+        .and_then(|el| match version {
+            21.. => crate::connectors::message_of(el),
+            _ => el.child_elements().find(|c| c.name == "LoggerMailer"),
+        })
         .map(|lm| {
             lm.attrs
                 .iter()
@@ -688,8 +707,8 @@ pub fn diff(a: &LoxoneDoc, b: &LoxoneDoc) -> DocDiff {
                 // function.
                 let (mut ta, mut tb) = (tile_functions(a, oa), tile_functions(b, ob));
                 // …and the message of a `<LoggerMailer>`.
-                ta.extend(message_fields(a, oa));
-                tb.extend(message_fields(b, ob));
+                ta.extend(message_fields(a, oa, FINGERPRINT_VERSION));
+                tb.extend(message_fields(b, ob, FINGERPRINT_VERSION));
                 for key in ta.keys().chain(tb.keys()).collect::<BTreeSet<_>>() {
                     let (from, to) = (ta.get(key), tb.get(key));
                     if from != to {
@@ -776,7 +795,10 @@ pub fn diff(a: &LoxoneDoc, b: &LoxoneDoc) -> DocDiff {
                 }
                 for name in diff_attrs(&ob.block_type) {
                     let (va, vb) = (setting_value(a, oa, name), setting_value(b, ob, name));
-                    if canonical_attr(name, &va) != canonical_attr(name, &vb) {
+                    let compared = |v: &Option<String>| {
+                        canonical_attr(name, &unless_default(&ob.block_type, name, v.clone()))
+                    };
+                    if compared(&va) != compared(&vb) {
                         let (port_key, from, to) = if name == "StatsType" {
                             let shown = |doc: &LoxoneDoc, o: &ObjectSummary| {
                                 crate::statistics::shown(doc.element_at(&o.path)?)
@@ -1021,7 +1043,10 @@ fn fingerprint(doc: &LoxoneDoc, version: u8) -> String {
         10 => b"lxir-fingerprint-v10".to_vec(),
         11 => b"lxir-fingerprint-v11".to_vec(),
         12 => b"lxir-fingerprint-v12".to_vec(),
-        _ => b"lxir-fingerprint-v13".to_vec(),
+        13..=20 => b"lxir-fingerprint-v13".to_vec(),
+        // Its own again: with a shared one, the first setting only v21
+        // compares would read as in sync, since v20 does not see it.
+        _ => b"lxir-fingerprint-v21".to_vec(),
     };
     let mut objects = doc.objects();
     objects.sort_by(|a, b| a.uuid.cmp(&b.uuid));
@@ -1050,7 +1075,10 @@ fn fingerprint(doc: &LoxoneDoc, version: u8) -> String {
             if version < 3 && file_params(&o.block_type).contains(&name) {
                 continue;
             }
-            let value = setting_value(doc, o, name);
+            let mut value = setting_value(doc, o, name);
+            if version >= 21 {
+                value = unless_default(&o.block_type, name, value);
+            }
             if let Some(v) = canonical_attr(name, &value) {
                 field(&mut buf, b'a', name);
                 field(&mut buf, b'v', &v);
@@ -1071,7 +1099,7 @@ fn fingerprint(doc: &LoxoneDoc, version: u8) -> String {
             }
         }
         if version >= 5 {
-            for (key, v) in message_fields(doc, o) {
+            for (key, v) in message_fields(doc, o, version) {
                 field(&mut buf, b'm', &key);
                 field(&mut buf, b'v', &v);
             }

@@ -16,7 +16,7 @@
 
 use serde_json::Value;
 
-use crate::client::{LoxClient, is_uuid, validate_uuid};
+use crate::client::{LoxClient, Retry, is_uuid, validate_uuid};
 use crate::error::{Result, bail, err};
 use crate::system::check_ll;
 
@@ -334,8 +334,18 @@ impl LoxClient {
     /// The messages of the message center `center`, in the Miniserver's
     /// order: open, confirmed and past ones. Marks nothing as read.
     pub fn messages(&self, center: &str) -> Result<Messages> {
+        self.messages_with(Retry::Read, center)
+    }
+
+    /// Like [`messages`](Self::messages), but asks only once after a timeout
+    /// or a server error: for a caller that can do without the answer.
+    pub fn messages_once(&self, center: &str) -> Result<Messages> {
+        self.messages_with(Retry::Command, center)
+    }
+
+    fn messages_with(&self, policy: Retry, center: &str) -> Result<Messages> {
         validate_uuid(center)?;
-        let v = self.get_json(&format!("/jdev/sps/io/{center}/getEntries/2"))?;
+        let v = self.get_json_with(policy, &format!("/jdev/sps/io/{center}/getEntries/2"))?;
         check_ll("Reading the system messages", &v)?;
         let Some(value) = v.pointer("/LL/value") else {
             bail!("The message center's answer has no value");
@@ -526,6 +536,17 @@ mod tests {
         });
         let e = client(&server).messages(CENTER).unwrap_err();
         assert_eq!(e.http_status().map(|s| s.status), Some(403));
+    }
+
+    #[test]
+    fn messages_once_does_not_repeat_a_failed_read() {
+        let server = MockServer::start();
+        let m = server.mock(|when, then| {
+            when.method(GET);
+            then.status(503);
+        });
+        assert!(client(&server).messages_once(CENTER).is_err());
+        m.assert_calls(1);
     }
 
     #[test]

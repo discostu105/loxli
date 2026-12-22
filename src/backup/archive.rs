@@ -271,8 +271,13 @@ impl Archive {
                 }
             }
             if record.changed {
-                v.notes
-                    .push(format!("{} changed while it was read", record.path));
+                let line = format!("{} changed while it was read", record.path);
+                // It may be cut off. For the program, opening it tells.
+                if record.path == SETTINGS {
+                    v.incomplete.push(line);
+                } else {
+                    v.notes.push(line);
+                }
             }
         }
 
@@ -282,7 +287,9 @@ impl Archive {
                 "{} could not be read from the Miniserver ({})",
                 file.path, file.answer
             );
-            if needed(&file.path) {
+            // 550 is a file that is gone, such as a log deleted since the
+            // listing. With any other answer it is still there.
+            if needed(&file.path) || !file.answer.starts_with("550") {
                 v.incomplete.push(line);
             } else {
                 v.notes.push(line);

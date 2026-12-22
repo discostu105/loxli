@@ -201,19 +201,20 @@ pub(crate) fn read<'a>(el: &'a Element, name: &str) -> Option<Cow<'a, str>> {
 }
 
 /// Writes the claimed value of a slot into its row, or removes the
-/// attribute where a save leaves it out (`value` is `None`).
-pub(crate) fn write(el: &mut Element, slot: &str, value: Option<&str>) {
+/// attribute where a save leaves it out (`value` is `None`). `false` when the
+/// block does not have the row.
+pub(crate) fn write(el: &mut Element, slot: &str, value: Option<&str>) -> bool {
     let Some((_, n, attr)) = parse(slot) else {
-        return;
+        return false;
     };
     let Some(rows) = el.attr("Type").and_then(of) else {
-        return;
+        return false;
     };
     let row = el.children.iter_mut().find_map(|c| match c {
         Node::Element(e) if rows.is_row(e, n) => Some(e),
         _ => None,
     });
-    let Some(row) = row else { return };
+    let Some(row) = row else { return false };
     match value {
         Some(v) => rows.set(row, attr, v),
         None => {
@@ -223,6 +224,7 @@ pub(crate) fn write(el: &mut Element, slot: &str, value: Option<&str>) {
     if let Some((_, flag)) = rows.by_hand.iter().find(|(a, _)| *a == attr) {
         rows.set(row, flag, "true");
     }
+    true
 }
 
 impl Rows {

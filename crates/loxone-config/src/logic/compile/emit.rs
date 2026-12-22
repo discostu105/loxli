@@ -4,6 +4,7 @@
 use super::*;
 use crate::doc::DocIndex;
 use crate::logic::ast::BindingKind;
+use crate::xml::Attr;
 
 /// Builds the managed `<C>` elements and inserts each into its pinned
 /// page, where the base had it. The index is taken once after
@@ -89,7 +90,7 @@ pub(super) fn emit_blocks(
         let mut el = element_attrs(cx, lock, params, &mut fresh, block)?;
         check_hidden_ports(block, &el)?;
         push_connectors(cx, params, block, &mut el)?;
-        push_children(cx, lock, params, block, &mut el);
+        push_children(cx, lock, params, block, &mut el)?;
         insert_block(doc, &page_index, cx, block, el)?;
     }
     Ok(())
@@ -333,7 +334,6 @@ fn element_attrs(
             block.slug
         )));
     }
-    let peak = |mode: Option<&str>| matches!(mode, Some("1" | "2"));
     for param in attr_params(&block.block_type) {
         let name = attr_name(&block.block_type, param);
         // A cell of a row is written with the rows, see `push_children`.
@@ -347,10 +347,6 @@ fn element_attrs(
         }
         if let Some(v) = claimed(name) {
             el.set_attr(name, v);
-        } else if name == "pmI" && peak(el.attr("opMode")) && !peak(carried("opMode")) {
-            // Loxone Config sets the averaging interval to 15 minutes when
-            // it turns a load manager to a peak mode. Absent it would be 0.
-            el.set_attr(name, "900000");
         }
     }
     // A formula travels with its `Valid=`. Loxone Config checks a formula
@@ -385,6 +381,24 @@ fn element_attrs(
                 el.set_attr_raw(n, v);
             }
         }
+    }
+    // Loxone Config sets the averaging interval to 15 minutes when it turns
+    // a load manager to a peak mode. Absent it would be 0.
+    let peak = |mode: Option<&str>| matches!(mode, Some("1" | "2"));
+    if block.block_type == "LoadShed"
+        && claimed("pmI").is_none()
+        && el.attr("pmI").is_none()
+        && peak(el.attr("opMode"))
+        && !peak(carried("opMode"))
+        && let Some(at) = el.attrs.iter().position(|a| a.name == "opMode")
+    {
+        el.attrs.insert(
+            at + 1,
+            Attr {
+                name: "pmI".into(),
+                value: "900000".into(),
+            },
+        );
     }
     if let Some(v) = claimed(crate::constant::SLOT) {
         crate::constant::write(&mut el, v);
@@ -486,7 +500,7 @@ fn push_children(
     params: &Params,
     block: &BlockDecl,
     el: &mut Element,
-) {
+) -> Result<()> {
     let Rebuild {
         managed,
         residue,
@@ -577,9 +591,16 @@ fn push_children(
             .get(&(block.slug.clone(), slot.to_string()))
         {
             let left_out = omitted_value(&block.block_type, slot, v);
-            crate::rows::write(el, slot, (!left_out).then_some(v.as_str()));
+            if !crate::rows::write(el, slot, (!left_out).then_some(v.as_str())) {
+                return Err(Error::Compile(format!(
+                    "block `{}`: `{param}:` has no row in the file. Save the project once in \
+                     Loxone Config, which creates the rows.",
+                    block.slug
+                )));
+            }
         }
     }
+    Ok(())
 }
 
 /// Inserts a built element: an object of the tree into its folder or

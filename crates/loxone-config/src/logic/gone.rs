@@ -98,13 +98,22 @@ fn drop_rights(el: &mut Element, gone: &BTreeSet<&str>) {
     super::access::close_list(el);
 }
 
-/// The objects under `el` whose message names `uuid`, for an error message.
+/// Whether a `<LoggerMailer>` of the object `el` itself names `uuid`.
+fn message_names(el: &Element, uuid: &str) -> bool {
+    el.child_elements().filter(|c| c.name != "C").any(|c| {
+        (c.name == "LoggerMailer" && c.attrs.iter().any(|a| a.value == uuid))
+            || message_names(c, uuid)
+    })
+}
+
+/// The objects under `el` that send to the message target `uuid`, for an error
+/// message: in an attribute (`Ref=` on what is drawn on a page, `Mailer=` on a
+/// sensor that mails its statistics) or in a `<LoggerMailer>`, which a block
+/// has in its `<IoData>`.
 fn senders(el: &Element, uuid: &str, out: &mut Vec<String>) {
     for c in el.child_elements() {
         let sends = c.name == "C"
-            && (c.attr("Ref") == Some(uuid)
-                || c.child_elements()
-                    .any(|m| m.name == "LoggerMailer" && m.attrs.iter().any(|a| a.value == uuid)));
+            && (c.attrs.iter().any(|a| a.name != "U" && a.value == uuid) || message_names(c, uuid));
         if sends {
             out.push(format!(
                 "{} \"{}\" ({})",

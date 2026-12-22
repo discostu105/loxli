@@ -297,7 +297,7 @@ pub fn summary(lox: &mut LoxClient) -> Option<Result<Summary>> {
         Err(e) => return Some(Err(e.into())),
     };
     Some(
-        lox.messages(&center.uuid)
+        lox.messages_once(&center.uuid)
             .map(|m| Summary::new(&m.entries))
             .map_err(Into::into),
     )

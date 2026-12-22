@@ -123,6 +123,19 @@ fn a_switch_nothing_reads_is_dead_even_in_the_app() {
 }
 
 #[test]
+fn a_block_that_only_logs_is_used() {
+    // Loxone Config keeps the message of a block in its `<IoData>`.
+    let src = format!("{QUELLE}und = And(In1: quelle.Q)\n");
+    assert_eq!(of(&lint(&src), LintKind::DeadOutputs), ["und"]);
+    let logs = "<IoData><LoggerMailer RefLogger=\"x\" On=\"on\"/></IoData>";
+    let findings = lint_with(&src, |lock, xml| with_child(lock, &xml, "und", logs));
+    assert!(
+        of(&findings, LintKind::DeadOutputs).is_empty(),
+        "{findings:?}"
+    );
+}
+
+#[test]
 fn a_controller_that_drives_nothing_names_what_to_wire() {
     // The type is changed after compiling, as a GUI save of the
     // controller would leave it: in the app, its outputs unwired.

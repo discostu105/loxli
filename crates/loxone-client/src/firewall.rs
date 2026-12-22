@@ -14,7 +14,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::client::LoxClient;
-use crate::error::{Result, bail, err};
+use crate::error::{HttpStatusError, Result, bail, err};
+use crate::system::code_of;
 
 /// What the firewall reports.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -171,11 +172,18 @@ pub const UNBLOCK_ALL: &str = "/jdev/sys/firewall/unblock/all";
 pub const END_LOCKDOWN: &str = "/jdev/sys/firewall/endlockdown";
 
 impl LoxClient {
-    /// The firewall's status. Changes nothing. An HTTP 404 means a firmware
-    /// without the firewall.
+    /// The firewall's status. Changes nothing. The error is an HTTP 404 on a
+    /// firmware without the firewall, also when the 404 comes in the envelope.
     pub fn firewall_status(&self) -> Result<FirewallStatus> {
         let path = "/jdev/sys/firewallstatus";
         let answer = self.get_text(path)?;
+        if serde_json::from_str(&answer).is_ok_and(|v| code_of(&v) == Some(404)) {
+            return Err(HttpStatusError {
+                status: 404,
+                path: path.into(),
+            }
+            .into());
+        }
         // a refusal comes in the usual envelope
         Self::value_of(path, &answer)?;
         FirewallStatus::parse(&answer)
@@ -200,6 +208,8 @@ impl LoxClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::connection::Connection;
+    use httpmock::prelude::*;
 
     const SAMPLE: &str = include_str!("../tests/fixtures/firewallstatus.json");
 
@@ -234,6 +244,23 @@ mod tests {
     fn something_else_is_no_status() {
         for answer in ["", "<html/>", "{}", r#"{"LL":{"value":"1","Code":"200"}}"#] {
             assert!(FirewallStatus::parse(answer).is_err(), "{answer}");
+        }
+    }
+
+    #[test]
+    fn a_firmware_without_the_firewall_is_a_404_in_either_form() {
+        for (status, body) in [
+            (404, ""),
+            (200, r#"{"LL":{"control":"x","value":"","Code":"404"}}"#),
+        ] {
+            let server = MockServer::start();
+            server.mock(|when, then| {
+                when.method(GET).path("/jdev/sys/firewallstatus");
+                then.status(status).body(body);
+            });
+            let lox = LoxClient::new(Connection::new(server.base_url(), "test", "test")).unwrap();
+            let e = lox.firewall_status().unwrap_err();
+            assert_eq!(e.http_status().map(|s| s.status), Some(404), "{body}");
         }
     }
 

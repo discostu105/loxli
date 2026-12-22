@@ -17,6 +17,7 @@
 
 use crate::doc::{LoxoneDoc, ports};
 use crate::uuid::LoxUuid;
+use crate::xml::Element;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -2360,6 +2361,15 @@ pub const MESSAGE_TARGETS: &[(&str, &str)] = &[
     ("Tracker", "RefTracker"),
     ("Logger", "RefLogger"),
 ];
+
+/// The message of an object: a child of what is drawn on a page, and in
+/// `<IoData>` on an input, an output or a block.
+pub(crate) fn message_of(el: &Element) -> Option<&Element> {
+    let io = el.child_elements().filter(|c| c.name == "IoData");
+    el.child_elements()
+        .chain(io.flat_map(Element::child_elements))
+        .find(|c| c.name == "LoggerMailer")
+}
 
 /// The `<LoggerMailer>` attribute that names a message target of this type,
 /// `None` when a message ref cannot mirror the type.

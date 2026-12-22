@@ -55,8 +55,8 @@ These stay out:
 - `/sys/remoteconnect/sshconnectkeyRc`, a key the Miniserver never sends.
 
 By their names and sizes, all but the last two are parts of the firmware. Nobody has tested that a firmware
-install brings each of them back. `--all` reads everything. It takes `/web/stats` and `/web/data` only if they differ
-from `/stats` and `/data`.
+install brings each of them back. `--all` reads everything. It takes `/web/stats` and `/web/data` only if their
+file names or sizes differ from `/stats` and `/data`.
 
 `--exclude /log` leaves out more, and you can repeat it. `/prog` and `/sys/config.xml` cannot be left out.
 
@@ -67,7 +67,7 @@ from `/stats` and `/data`.
 | The connection drops, or a directory cannot be listed | An error, and no ZIP |
 | A log or statistics file changes while it is read | It is read again. If it still changes, the backup has the last content and a warning names the file |
 | A file vanishes before it is read | A warning names the file, and the manifest lists it under `unreadable` |
-| The newest program or `/sys/config.xml` cannot be read, or the program does not open | The ZIP is kept with what it has, and the command exits with 1 |
+| A file is still there but cannot be read, or `/sys/config.xml` changes while it is read, or the newest program does not open | The ZIP is kept with what it has, and the command exits with 1 |
 
 If you kill loxli during a backup, a file `.miniserver-….zip.<number>.partial` stays behind. Delete it.
 
@@ -90,9 +90,9 @@ loxli backup extract FILE              # everything, into a directory named like
 loxli backup extract FILE /prog --to restore   # one directory
 ```
 
-`verify` compares every file with its SHA-256 in the manifest, opens the newest program and checks that
-`/sys/config.xml` is there. This finds a damaged ZIP. It does not find a forged one, because the manifest is in the
-same ZIP.
+`verify` compares every file with its SHA-256 in the manifest and opens the newest program. It exits with 1 if a file
+that was still on the Miniserver could not be read, and warns if there was no `/sys/config.xml`. This finds a damaged
+ZIP. It does not find a forged one, because the manifest is in the same ZIP.
 
 It is a normal ZIP: the Miniserver's files are under `files/`, and `manifest.json` lists them with size and SHA-256,
 the firmware, the serial number, and what is missing and why.

@@ -1242,6 +1242,17 @@ climate controller, the alarms and the irrigation* and *The app entry* in [loxon
 - The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
   unknown.
 
+## Every block type without settings (session 132) — passed, one finding
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. One page with a new block of
+each of the 136 types that compile without a setting, saved once and compared with `loxl diff`.
+
+- A save writes a default nobody set: `Tp="0"` on `Memory`, `Sec="0"` and `Typ="0"` on `PulseAt`, `Formula=""`
+  on `Formula`, `Code=""` on `Code16`. The diff and the fingerprint (from v21) now read these as no change.
+- Real changes, and still shown: a new `LightController2` gets its circuits and the moods *Bright* and *Off*, a
+  new `DayTimer` without times gets 00:00-24:00 on each day.
+- `loxl diff` shows nothing else: no wire, name, room or category, and no setting of another type.
+
 ## Validation of virtual commands, and the login methods (session 131, D150) — passed
 
 Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The facts are in *Virtual and Modbus
