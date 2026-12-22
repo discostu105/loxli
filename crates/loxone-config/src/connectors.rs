@@ -3789,7 +3789,7 @@ pub fn carried_children(block_type: &str) -> &'static [&'static str] {
 }
 
 /// What a Loxone Config save gives a block minted from source, as far as its
-/// app entry names it (oracle session 134, D151): UUIDs, minted once and pinned in
+/// app entry names it (oracle session 134): UUIDs, minted once and pinned in
 /// the lock, and child elements. A block the base carries keeps its own.
 #[derive(Debug, Clone, Copy)]
 pub struct SaveDefaults {
