@@ -1771,7 +1771,10 @@ impl Scan<'_> {
             for param in attr_params(&o.block_type) {
                 let name = attr_name(&o.block_type, param);
                 let clock = clock_params(&o.block_type).contains(&param);
-                if file_params(&o.block_type).contains(&param) {
+                if file_params(&o.block_type).contains(&param)
+                    || crate::app_entry::applies(&o.block_type, param)
+                    || crate::statistics::applies(&o.block_type, param)
+                {
                     continue;
                 }
                 // A setting a save leaves out at 0 or unticked reads as
@@ -1807,6 +1810,18 @@ impl Scan<'_> {
                 };
                 args.push(ArgItem::Binding(Binding {
                     port: param.to_string(),
+                    kind: BindingKind::Param(value),
+                    comment: None,
+                }));
+            }
+            // Its app settings, where they differ from a new block's, and
+            // the statistics it records.
+            for (name, value) in crate::app_entry::lifted(el)
+                .into_iter()
+                .chain(crate::statistics::lifted(el).map(|v| (crate::statistics::SETTING, v)))
+            {
+                args.push(ArgItem::Binding(Binding {
+                    port: name.to_string(),
                     kind: BindingKind::Param(value),
                     comment: None,
                 }));

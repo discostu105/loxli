@@ -41,6 +41,10 @@ fn diff_attrs_v(block_type: &str, version: u8) -> impl Iterator<Item = &'static 
     } else {
         attr_params(block_type)
             .into_iter()
+            // On `<IoData>`, for every object: see [`app_settings`]. The
+            // statistics follow below.
+            .filter(|p| !crate::app_entry::applies(block_type, p))
+            .filter(|p| !crate::statistics::applies(block_type, p))
             .filter(|p| version >= 12 || !since_v12(block_type, p))
             .filter(|p| version >= 13 || !since_v13(block_type, p))
             .filter(|_| version >= 17 || !since_v17(block_type))
@@ -54,7 +58,8 @@ fn diff_attrs_v(block_type: &str, version: u8) -> impl Iterator<Item = &'static 
         && (version >= 19 || !since_v19(block_type))
         && crate::connectors::central_member_type(block_type).is_some();
     // Device settings (#197) joined in v9, the extensions' and the
-    // statistics of hardware inputs and outputs in v11.
+    // statistics of Tree and Air inputs and outputs in v11, those of every
+    // other type in v20.
     let extension = matches!(block_type, "LoxTree" | "LoxAIR");
     // The project's and the Miniserver's settings joined in v14.
     let system = crate::settings::SYSTEM_TYPES.contains(&block_type);
@@ -71,7 +76,11 @@ fn diff_attrs_v(block_type: &str, version: u8) -> impl Iterator<Item = &'static 
     } else {
         Vec::new()
     };
-    let stats = version >= 11 && crate::hardware::stats_value(block_type).is_some();
+    let stats = match block_type {
+        "TreeSensor" | "TreeActor" | "TreeAsensor" | "LoxAIRsensor" | "LoxAIRactor"
+        | "LoxAIRAsensor" => version >= 11,
+        t => version >= 20 && crate::statistics::has(t),
+    };
     params
         .into_iter()
         .map(move |p| attr_name(block_type, p))
@@ -169,12 +178,15 @@ fn since_v19(block_type: &str) -> bool {
     )
 }
 
-const FINGERPRINT_VERSION: u8 = 19;
+const FINGERPRINT_VERSION: u8 = 20;
 
 /// One compared attribute of an object: its own, or `Unit` on its
 /// `<Display>` for a physical input or output.
 fn setting_value(doc: &LoxoneDoc, o: &ObjectSummary, name: &str) -> Option<String> {
     let el = doc.element_at(&o.path)?;
+    if name == "StatsType" {
+        return crate::statistics::compared(el);
+    }
     let el = if name == "Unit" && crate::settings::setting(&o.block_type, name).is_some() {
         el.child_elements().find(|e| e.name == "Display")?
     } else {
@@ -301,6 +313,14 @@ fn placement(doc: &LoxoneDoc, o: &ObjectSummary) -> [(&'static str, Option<Strin
         .and_then(|el| el.child_elements().find(|c| c.name == "IoData"));
     let get = |name: &str| io.and_then(|io| io.attr_decoded(name).map(|v| v.into_owned()));
     [("room", get("Pr")), ("category", get("Cr"))]
+}
+
+/// The app settings of one object (`Visu`, `Rating`, `UseFav`, `Icon`), from the
+/// same child. One that is off or 0 is left out, as a save leaves it out.
+fn app_settings(doc: &LoxoneDoc, o: &ObjectSummary) -> BTreeMap<&'static str, String> {
+    doc.element_at(&o.path)
+        .map(|el| crate::app_entry::fields(el).into_iter().collect())
+        .unwrap_or_default()
 }
 
 /// The programmed functions of a Touch Pure Flex's tiles, keyed
@@ -689,11 +709,37 @@ pub fn diff(a: &LoxoneDoc, b: &LoxoneDoc) -> DocDiff {
                         });
                     }
                 }
+                let (pa, pb) = (app_settings(a, oa), app_settings(b, ob));
+                for name in crate::app_entry::SETTINGS {
+                    let (from, to) = (pa.get(name), pb.get(name));
+                    if from != to {
+                        // An icon by its name, where it has one.
+                        let shown = |v: Option<&String>| {
+                            let icon = v.and_then(|v| crate::icons::name(v));
+                            icon.map(str::to_string).or(v.cloned())
+                        };
+                        out.param_changes.push(ParamChange {
+                            object_uuid: uuid.clone(),
+                            block_type: ob.block_type.clone(),
+                            port_key: name.to_string(),
+                            from: shown(from),
+                            to: shown(to),
+                        });
+                    }
+                }
                 for name in diff_attrs(&ob.block_type) {
                     let (va, vb) = (setting_value(a, oa, name), setting_value(b, ob, name));
                     if canonical_attr(name, &va) != canonical_attr(name, &vb) {
-                        let (port_key, from) = shown_attr(&ob.block_type, name, va);
-                        let (_, to) = shown_attr(&ob.block_type, name, vb);
+                        let (port_key, from, to) = if name == "StatsType" {
+                            let shown = |doc: &LoxoneDoc, o: &ObjectSummary| {
+                                crate::statistics::shown(doc.element_at(&o.path)?)
+                            };
+                            let key = crate::statistics::SETTING.to_string();
+                            (key, shown(a, oa), shown(b, ob))
+                        } else {
+                            let (port_key, from) = shown_attr(&ob.block_type, name, va);
+                            (port_key, from, shown_attr(&ob.block_type, name, vb).1)
+                        };
                         out.param_changes.push(ParamChange {
                             object_uuid: uuid.clone(),
                             block_type: ob.block_type.clone(),
@@ -740,11 +786,20 @@ pub fn semantic_fingerprint(doc: &LoxoneDoc) -> String {
     fingerprint(doc, FINGERPRINT_VERSION)
 }
 
-/// Fingerprint version 18: the current version without the settings and
-/// members of the house blocks (`AlarmText:` on an alarm chain, the gates of
-/// a central gate block).
+/// Fingerprint version 19: the current version without the app settings
+/// (`Visu`, `Rating`, `UseFav`, `Icon`) and the statistics of the types beside
+/// the Tree and Air inputs and outputs.
 /// `loxl drift` accepts every older version, so an upgrade alone does not
 /// read as drift. The next compile records the current version.
+#[doc(hidden)] // older forms, for drift checks against old locks
+pub fn semantic_fingerprint_v19(doc: &LoxoneDoc) -> String {
+    fingerprint(doc, 19)
+}
+
+/// Fingerprint version 18: version 19 without the settings and
+/// members of the house blocks (`AlarmText:` on an alarm chain, the gates of
+/// a central gate block).
+/// Accepted by `loxl drift` like [`semantic_fingerprint_v19`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v18(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 18)
@@ -753,7 +808,7 @@ pub fn semantic_fingerprint_v18(doc: &LoxoneDoc) -> String {
 /// Fingerprint version 17: version 18 without the settings of the
 /// control and value blocks (`Text:` on a text generator, `Name1:` on a
 /// step selector).
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v18`].
+/// Accepted by `loxl drift` like [`semantic_fingerprint_v19`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v17(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 17)
@@ -975,6 +1030,12 @@ fn fingerprint(doc: &LoxoneDoc, version: u8) -> String {
         if version >= 7 {
             for (key, v) in crate::moods::mood_fields(doc, o) {
                 field(&mut buf, b'l', &key);
+                field(&mut buf, b'v', &v);
+            }
+        }
+        if version >= 20 {
+            for (name, v) in app_settings(doc, o) {
+                field(&mut buf, b'i', name);
                 field(&mut buf, b'v', &v);
             }
         }

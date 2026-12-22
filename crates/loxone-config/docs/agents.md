@@ -51,6 +51,7 @@ loxl observe current.Loxone              # port evidence per block type
 loxl types --search delay                 # which type does what (name or purpose)
 loxl types Monoflop                       # purpose, ports (with what each does), units, labels
 loxl templates                            # the template library (loxl templates <name> prints one)
+loxl icons light                          # icon names for `Icon:` that contain a text
 
 # 1. Edit the module (.loxl). Whole-line # comments are preserved.
 

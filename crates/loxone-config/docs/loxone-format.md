@@ -187,7 +187,7 @@ rendered inline (`<Key>2B35</Key>`).
     `UnSt=` and `MaxLvl=` (storage unit, *Max. Speicherstand*). A save
     keeps them; a minted meter gets none of them, only `Rec=""`. `Rec=`
     holds the UUID of the energy flow monitor the meter belongs to.
-    `StatsType=` is 8 on every corpus meter. Source: corpus, oracle
+    `StatsType=` is 8 on every corpus meter (see *Statistics*). Source: corpus, oracle
     session 43.
   - A `MeterDig` takes a wired power (live, house config, 2026-12-19).
     With `Ppwr` wired from a formula and `A` wired from a block that is
@@ -799,6 +799,69 @@ Evidence: three public corpus configs with 16 tiles in all
 1), plus the house config. Inputs and face: all five corpus devices
 with tiles (four Tree, one Air), 28 tiles in all.
 
+## The app entry: `<IoData>`
+
+What the app shows of an object is in its `<IoData>` child, after the connectors. Loxone Config 17.3
+writes the attributes in this order (oracle sessions 120 and 121):
+
+| Attribute | Pane | Written |
+|---|---|---|
+| `Visu` | Use in User Interface | `true`, absent when off |
+| `VisuPwd` | visualization password | never by Lox Logic |
+| `Cr`, `Pr` | Category, Room | see below |
+| `Ugr`, `Ugx` | | carried |
+| `Rating` | Rating | `1` to `10`, absent at none |
+| `UseInFav` | Default favourite | `true`, absent when off |
+| `St`, `Sf`, `Sm` | | carried |
+| `IconV` | Icon | see *Icons* |
+
+- A save drops `Visu="false"`, `UseInFav="false"`, `Rating="0"` and `Rating="11"`.
+- Hiding an object keeps its `Rating` and `UseInFav`. The pane only hides their rows.
+- `<IoData/>` counts as missing: a save replaces it with the type's default. `<IoData></IoData>` is an
+  entry with everything off, and stays. A save adds nothing to an entry that has attributes.
+- A save removes the element from blocks without an entry (`And`, `Code16`).
+- The three settings sit on hardware, virtual and Modbus inputs and outputs, operating modes, system
+  values and weather data too, and a save keeps them there. `VirtualOut` and calendar entries have no
+  such rows in their panes.
+
+What a save gives a block that has no `<IoData>`:
+
+| Types | `<IoData>` |
+|---|---|
+| `Memory`, `JoinWindowSensor` | empty |
+| `PushButton`, `PButtonT`, `AutoJalousie`, `PulseAt`, `DayTimer`, `StairwayLS`, `State`, `StateV`, `HourCounter`, `Radio`, `Radio2`, `PushDimmer`, `AlarmClock`, `PresenceDetector`, `Ventilation`, `PVProductionForecast`, the meters, `Alarm`, `SmokeAlarm` | `Visu="true"` |
+| `Door` | `Visu="true" St="4"` |
+| `VirtualIn` | `Visu="true" St="2"` |
+| `LightController2`, `CentralShade`, `CentralLight`, `WindowsMonitor`, `Irrigation` | `Visu="true" Rating="1"` |
+| `HeatIRoomController2` | `Visu="true" Rating="2" St="4"` |
+| `AcControl` | `Visu="true" Rating="5"` |
+| `EFM` | `Visu="true" UseInFav="true"` |
+| gates, comparators, arithmetic, counters, timers, `Formula`, `Switch2Button`, `Code16` | no element |
+
+## Icons
+
+`IconV` on `<IoData>` holds a UUID, as `Icon=` does on a room and a category. There are three kinds:
+
+| Value | Refers to |
+|---|---|
+| `0000NNNN-00ff-0000-0000000000000000` | icon number `NNNN` (hexadecimal) of the library Loxone Config installs |
+| `00000000-…-2000…`, `…-2100…`, `…-2200…` | an `IconCat`, `IconPlace` or `IconState` object of the program: the symbols of older versions |
+| any other | an icon the user added, an `IconCat`, `IconPlace`, `IconState` or `Icon` object with the picture in `Icon=` |
+
+- **The library** is `IconLibrary.zip` in Loxone Config's ProgramData folder. Its `IconLibrary.xml` gives each number
+  a file name (`Id="location-pin.svg"`) and search words, the pictures are in `IconsFilled/`. Its 644 numbers and
+  names are the same in 17.1.7.27, 17.2.8.28, 17.3.11.12 and 17.3.12.11. All 4994 library values in the corpus are
+  among them.
+- 20 of the 644 have no picture, and one more is not marked as filled.
+- **The app catalogue** names an icon by its file, `IconsFilled/<name>.svg`.
+- The icon dialog's first tile is empty and removes `IconV`. It writes the number in lower case.
+- A save keeps the value on every object with an app entry, last in `<IoData>`, also while the object is hidden. It
+  drops `IconV=""`, and keeps a number that is no icon.
+- Opening a project of version 12 replaces a block's old symbol with a library icon.
+
+Source: oracle session 125, corpus. Lox Logic writes the library icons with a picture, by name
+([D145](decisions/0145-icons.md)).
+
 ## Rooms and categories: `<IoData Cr=… Pr=…>`
 
 Rooms are `<C Type="Place">` elements under the `PlaceCaption` folder,
@@ -813,7 +876,8 @@ The only exceptions are one hand-written non-Config file carrying them on
 `<C>`, and the exports.
 
 On managed blocks `IoData` is GUI-owned residue, carried forward unchanged
-([D19](decisions/0019-gui-residue-carried-forward.md)), unless the source sets the room or category ([D63](decisions/0063-managed-room-category.md)). On externs Lox
+([D19](decisions/0019-gui-residue-carried-forward.md)), unless the source sets the room or category ([D63](decisions/0063-managed-room-category.md))
+or an app setting ([D143](decisions/0143-app-settings.md)). On externs Lox
 Logic reads it for composite matching (`room:` / `category:`). It writes it
 only for an attribute claim (`x.room = "…"` / `x.category = "…"`, [D39](decisions/0039-attribute-claims.md)),
 which rewrites an existing `Pr=`/`Cr=` value in place and never adds the
@@ -1097,26 +1161,69 @@ Lox Logic writes these settings ([D65](decisions/0065-physical-io-settings.md)).
 save kept description, unit, low end, averaging and time on two Air sensors); live check on the house
 Miniserver.
 
-### Statistics: `StatsType=`
+## Statistics: `StatsType=`
 
-An input or output with statistics carries `StatsType=`, often with
-`StatsAutoDel="1"`; without statistics it has neither. The value is the
-recording kind. Every hardware I/O with statistics in the corpus and the
-house config uses one per type:
+The *Statistics* section of the pane writes three attributes on the object. Facts are from Loxone Config
+17.3.12.11, oracle sessions 122 to 124, unless noted.
 
-| Type | `StatsType` |
+| Attribute | Pane | Written |
+|---|---|---|
+| `StatsType` | the tick box, *Recording interval* | a code below, absent when off |
+| `StatsAutoDel` | Delete statistics | months: `1`, `3`, `6`, `12`, `24`. Absent at *Never* |
+| `StatsAcc` | Differential recording (numbers only) | `true`, absent when off |
+
+| `StatsType` | Records |
 |---|---|
-| `TreeSensor`, `TreeActor`, `LoxAIRsensor`, `LoxAIRactor`, `DigitalIn` | `7` |
-| `TreeAsensor`, `LoxAIRAsensor` | `11` |
-| `Lox1wireAsensor` | `10` or `11` |
-| `VoltageIn` | `6` |
+| `1` | each change, at most one value a minute |
+| `2` to `6` | the average over 1, 5, 10, 30 and 60 minutes. The pane shows them and no longer offers them |
+| `7` | every change |
+| `8`, `9`, `12`, `10`, `11` | a value every 5, 10, 15, 30 and 60 minutes |
 
-The structure file's statistic `frequency` gives the meaning: 1 is every
-change, 2 to 6 averages (deprecated), 8 to 11 intervals. The app
-catalogue maps `7` to frequency 1 and `11` to frequency 11. A save keeps
-`StatsType` added or removed, with or without `StatsAutoDel` (oracle
-session 51). Lox Logic writes `7` and `11` only
-([D101](decisions/0101-hardware-declarations.md)).
+- **What ticking the box writes.** On an object that is on or off, `7` with `StatsAutoDel="1"`, and the pane
+  offers no other code. On a number, `11` with `StatsAutoDel="1"`. On a meter, `8` without `StatsAutoDel`.
+- Unticking it removes all three. A save drops `StatsType="0"`.
+- **On or off:** `HourCounter`, `PresenceDetector`, `TreeSensor`, `TreeActor`, `LoxAIRsensor`, `LoxAIRactor`,
+  `Actor`, `ModbusSensor`, `ModbusActor`, a `Memory` with `Tp="0"` and a `DigitalIn`.
+- **A number:** `AnalogStepper`, `HeatIRoomController2`, `TreeAsensor`, `TreeAactor`, `LoxAIRAsensor`,
+  `LoxAIRAactor`, `VoltageOut`, `Lox1wireAsensor`, `ModbusASensor`, `ModbusAActor`, a `Memory` with `Tp="1"`
+  and a `DigitalIn` with `Counter="true"` (*Frequency Counter*).
+- **By `Analog="true"`:** `VirtualIn`, `StateV`, `VirtualHttpInCmd`, `VirtualUdpInCmd`, `VirtualOutCmd`,
+  `VoltageIn`. Making a `VoltageIn` digital in the pane turns `11` into `7`.
+- `SysVar` and `WeatherData` have the section too. Nothing in the file says whether one is a number, so Lox
+  Logic leaves them alone.
+- **An `HourCounter` always ends at `5`.** The pane writes `7`, and opening and saving the project turns that,
+  `1`, `8` and `11` into `5`.
+- **A colour output records nothing.** A save removes all three attributes from a `TreeAactor` or
+  `LoxAIRAactor` with `CCap=`.
+- **No section:** `Switch`, `PushButton`, `PButtonT`, `State`, a `Memory` with `Tp="2"` (text),
+  `AutoJalousie`, `Door`, `JoinWindowSensor`, `WindowsMonitor`, `AcControl`, `Irrigation`, `Ventilation`,
+  `PVProductionForecast`, `SmokeAlarm`, `Alarm`, `CentralLight`, `CentralShade`, `StairwayLS`, `PulseAt`,
+  `LightController2`, `DayTimer`, `Radio`, `Radio2`, `PushDimmer`, `AlarmClock`, `VirtualTextIn`, `VirtualOut`,
+  `Mode`, calendar entries, and the logic blocks.
+- **Not looked at:** `SpotOpt`, `Wallbox` and `Energy`. They carry `StatsType` in the corpus.
+- **Order.** The three come after the type's own attributes and before
+  `MailMode Mailer TRK_NE TRK_MAX NTXT NDOC`.
+
+A meter and an `EFM` record several values, each in a `<statGrp>` child of its own: `id` names the value, `m` is
+a code from the table, `acc="true"` is the differential recording.
+
+| `id` | Value | What a save gives a new meter |
+|---|---|---|
+| `1` | power | `m="10"` |
+| `2` | meter reading | `m="11" acc="true"` |
+| `3` | storage level (`MeterAbsSt`, `MeterPSt`) | `m="11"` |
+
+- Unticking the box on a meter removes the groups. The next open and save puts the ones above back, without
+  `StatsType`.
+- An `EFM` has a greyed box that is always on. Its groups are 3, 1, 4 and 2, and touching the pane writes
+  `StatsType="8"`.
+
+The structure file's `frequency` and `mode` use the same numbers for 2 to 6 and 8 to 12 and give them the same
+meaning (reference `structure-file-1700`, *Statistic* and *StatisticV2*). In `frequency` every change is `1` and 7 is
+reserved: the app catalogue has 1 for a `StatsType` of `7`, and 11 for `11`.
+
+Lox Logic writes every code of the second table but 2 to 6
+([D144](decisions/0144-statistics.md)).
 
 ## Hardware identity: `Serial=`
 
@@ -1507,7 +1614,7 @@ Evidence: three Loxone Config 17.2 saves of one installation
   `defaultIcon`. `hasControlNotes` (`true`) is there when the object has
   notes (`NTXT=`, one object; the documentation `NDOC=` adds nothing).
   `defaultIcon` is `null` without `IconV=`; with one it is a file name
-  (`IconsFilled/login-key.svg`) the program does not carry.
+  (`IconsFilled/login-key.svg`, see *Icons*).
   - `PButtonT` → `Pushbutton`, details `{"jLockable":true}`, states
     `jLocked` (the `Reset` connector with the top bit of its first byte
     set: `1de6…` → `9de6…`), `active` (`Q`).
@@ -1536,7 +1643,9 @@ Evidence: three Loxone Config 17.2 saves of one installation
     `{"frequency":11,"outputs":[{"id":0,"name":N,"format":F,"uuid":U,"visuType":0}]}`
     for an `InfoOnlyAnalog` with `StatsType="11"` (`F` with `%` as it
     is); `N` the entry's name, `U` the first `<Co>`. No other
-    `StatsType` was seen.
+    `StatsType` was seen. Lox Logic writes `8`, `9`, `10` and `12` with
+    their own number as `frequency`, because both use the same numbers
+    (see *Statistics*).
   - `PulseAt` → `PulseAt`, details
     `{"jLockable":true,"pulseDurationLocked":false}`, states `jLocked`
     (the `InputDisable` connector, top bit set), `isActive` (`Q`),
@@ -1660,8 +1769,8 @@ Evidence: three Loxone Config 17.2 saves of one installation
   - a light controller minted from source: it has no `NameAI<n>=` and no
     circuits until its mood editor is confirmed (see *LightController2
     moods*);
-  - analog day timers, display texts of an object's own, and other
-    `StatsType` values;
+  - analog day timers, display texts of an object's own, and the
+    `StatsType` values 1 to 6 and an analog `7`;
   - whether Loxone Config drops an entry when the room is removed, and
     where it puts a new entry (Lox Logic appends it).
 

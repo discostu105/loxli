@@ -140,6 +140,17 @@ pub fn validate_ports(module: &Module) -> Result<()> {
         }
     }
 
+    // The app settings and statistics of a declared input or output.
+    for o in module.owned() {
+        for (name, v) in &o.settings {
+            if crate::app_entry::applies(&o.block_type, name)
+                || crate::statistics::applies(&o.block_type, name)
+            {
+                errors.check(module.resolve_value_for(v, &o.block_type, &o.slug, name));
+            }
+        }
+    }
+
     // Test statements: a referenced port on a managed block must
     // exist. Direction is deliberately unrestricted — the simulator
     // injects into inputs and overrides outputs alike, and `expect` reads
@@ -278,6 +289,16 @@ fn check_block(module: &Module, block: &super::ast::BlockDecl) -> Result<()> {
                  takes a file. Write other values inline",
                 block.slug
             )));
+        }
+        // An app setting (stars, or on and off) or the statistics. A
+        // template parameter is checked where it is bound.
+        if crate::app_entry::applies(&block.block_type, key)
+            || crate::statistics::applies(&block.block_type, key)
+        {
+            if !matches!(v, Value::Ref(name) if !module.lets().any(|l| l.name == *name)) {
+                module.resolve_value_for(v, &block.block_type, &block.slug, key)?;
+            }
+            continue;
         }
         // A time of day (`At: 19:00`) binds a time-of-day parameter,
         // and such a parameter takes nothing else (#248).

@@ -28,7 +28,10 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `src/autopilot_caps.rs` | GENERATED (`scripts/autopilot_caps.py`): the Miniserver's condition and action codes per app control type | codes only, no localized texts |
 | `src/settings.rs` | settings of physical inputs and outputs the source may claim (description, unit, correction, timing) | only attributes the corpus shows on these types; the original is kept in the lock |
 | `src/periphery.rs` | virtual devices and Modbus: the object-tree objects a source can create, and their I/Os | |
-| `src/hardware.rs` | the Tree and Air devices and extensions a declaration can take over, the I/O types below each, the statistics values | matches existing hardware only |
+| `src/hardware.rs` | the Tree and Air devices and extensions a declaration can take over, the I/O types below each | matches existing hardware only |
+| `src/app_entry.rs` | app settings in `<IoData>`: shown, stars, favourite, icon, and what a save gives a new block | one list of types |
+| `src/icons.rs`, `src/icon_names.rs` | icon names and numbers; the table is GENERATED (`scripts/icon_names.py`) | names only, no pictures |
+| `src/statistics.rs` | `Statistics:`: which types record, what `on` and an interval write, a meter's groups | only types whose pane was seen |
 | `src/tree_kinds.rs` | the Tree device kinds a declaration can create, each element as a save writes it | only verified kinds ([connector-db.md](connector-db.md#tree-devices)) |
 | `src/archive.rs` | feature `archive`: backup ZIPs, the LoxCC codec, `stage_upload_zip` | bytes only, no transport; other entries copied raw |
 | `src/catalogue.rs` | `LoxAPP3.json`: carries a compile's renames, rooms, categories, deletions, light controller circuits and new entries into the app catalogue | new entries only for types in `KNOWN` |

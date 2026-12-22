@@ -362,7 +362,7 @@ fn compile_expanded(
 
     wires::draw_wires(&mut doc, lock, &cx, &prior)?;
 
-    claims::apply_sets(&mut doc, lock, &cx)?;
+    claims::apply_sets(&mut doc, lock, &cx, &prior)?;
     claims::retire_sets(lock, &prior);
 
     claims::apply_claims(&mut doc, lock, &cx)?;
@@ -1693,9 +1693,10 @@ fn current_def(doc: &mut LoxoneDoc, port_uuid: &str) -> Option<String> {
 /// Whether an absent value of `port_uuid` reads as 0: always on a
 /// connector's `Def=` ([`crate::connectors::def_written`]), and on a
 /// setting a save writes only when it is not 0
-/// ([`crate::connectors::omitted_when_zero`]).
+/// ([`crate::connectors::omitted_when_zero`]) or, in the app settings, off.
 fn zero_when_absent(doc: &LoxoneDoc, port_uuid: &str) -> bool {
     match crate::settings::split_key(port_uuid) {
+        Some((_, name)) if crate::app_entry::is_setting(name) => true,
         Some((owner, name)) => find_c(&doc.xml.root, owner).is_some_and(|c| {
             crate::connectors::omitted_when_zero(c.attr("Type").unwrap_or(""), name)
         }),
@@ -1764,10 +1765,22 @@ fn restore_def(doc: &mut LoxoneDoc, port_uuid: &str, original: Option<&str>) {
     }
 }
 
-/// A setting of a physical input or output: an attribute of the
-/// object, or `Unit=` of its `<Display>`.
+/// Whether the object has an `<IoData>` to set an app setting on.
+fn has_app_entry(doc: &LoxoneDoc, uuid: &str) -> bool {
+    find_c(&doc.xml.root, uuid).is_some_and(crate::app_entry::present)
+}
+
+/// A setting of an extern: an attribute of the object, `Unit=` of its
+/// `<Display>`, an app setting on its `<IoData>`, or its statistics as one
+/// text ([`crate::statistics::read`]).
 fn read_setting(doc: &LoxoneDoc, owner: &str, name: &str) -> Option<String> {
     let c = find_c(&doc.xml.root, owner)?;
+    if crate::app_entry::is_setting(name) {
+        return crate::app_entry::read(c, name);
+    }
+    if name == crate::statistics::SETTING {
+        return crate::statistics::read(c);
+    }
     let el = if name == "Unit" {
         c.child_elements().find(|e| e.name == "Display")?
     } else {
@@ -1782,6 +1795,14 @@ fn write_setting(doc: &mut LoxoneDoc, owner: &str, name: &str, value: Option<&st
     let Some(c) = find_c_mut(&mut doc.xml.root, owner) else {
         return;
     };
+    if crate::app_entry::is_setting(name) {
+        crate::app_entry::write(c, name, value);
+        return;
+    }
+    if name == crate::statistics::SETTING {
+        crate::statistics::restore(c, value);
+        return;
+    }
     // A save writes these numbers only when they are not 0.
     let zero = value.is_some_and(crate::connectors::is_zero)
         && crate::connectors::omitted_when_zero(c.attr("Type").unwrap_or(""), name);
@@ -1814,6 +1835,15 @@ fn write_setting(doc: &mut LoxoneDoc, owner: &str, name: &str, value: Option<&st
             );
         }
     }
+}
+
+/// Writes the resolved value of a `Statistics:` binding or claim.
+fn write_statistics(doc: &mut LoxoneDoc, uuid: &str, slug: &str, value: &str) -> Result<()> {
+    let Some(c) = find_c_mut(&mut doc.xml.root, uuid) else {
+        return Ok(());
+    };
+    crate::statistics::write(c, value)
+        .map_err(|why| Error::Compile(format!("`{slug}.{}` {why}", crate::statistics::SETTING)))
 }
 
 /// Set an attribute, inserting it before the first of `before` when absent
@@ -1911,35 +1941,23 @@ fn wired_from(doc: &LoxoneDoc, uuid: &str) -> Option<String> {
 }
 
 /// Bind a managed block to a room and/or category: `Pr=`/`Cr=` on its
-/// `<IoData>`. A block without one — minted, never saved by Loxone
-/// Config — gets the element Loxone Config gives a new block: after its
-/// connectors, shown in the user interface (`Visu="true"`), so the
-/// assignment puts it in the app.
+/// `<IoData>`. A block without one gets the element Loxone Config gives a
+/// new block ([`crate::app_entry::ensure`]), so the assignment puts it in
+/// the app.
 fn write_binding(doc: &mut LoxoneDoc, uuid: &str, room: Option<&str>, category: Option<&str>) {
     let Some(c) = find_c_mut(&mut doc.xml.root, uuid) else {
         return;
     };
-    if !c.child_elements().any(|e| e.name == "IoData") {
-        let mut io = Element::new("IoData");
-        io.set_attr("Visu", "true");
-        let at = c
-            .children
-            .iter()
-            .rposition(|n| matches!(n, crate::xml::Node::Element(e) if e.name == "Co"))
-            .map_or(c.children.len(), |i| i + 1);
-        c.self_closing = false;
-        c.children.insert(at, crate::xml::Node::Element(io));
-    }
+    crate::app_entry::ensure(c);
     let io = c
         .child_elements_mut()
         .find(|e| e.name == "IoData")
         .expect("inserted above");
-    // Loxone Config's attribute order: `Cr` before `Pr`.
     if let Some(v) = category {
-        io.set_attr("Cr", v);
+        crate::app_entry::set(io, "Cr", v);
     }
     if let Some(v) = room {
-        io.set_attr("Pr", v);
+        crate::app_entry::set(io, "Pr", v);
     }
 }
 

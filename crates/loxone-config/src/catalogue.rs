@@ -295,6 +295,68 @@ fn update_once(
                 Circuits::Leave(what) => left.push(change(what)),
             }
         }
+        // Its icon.
+        if let (Some(el_now), Some(el_was)) = (shown, was.shown(&uuid)) {
+            let icon = |el| crate::app_entry::read(el, crate::app_entry::ICON);
+            let (to, from) = (icon(el_now), icon(el_was));
+            if to != from {
+                let name = |v: &Option<String>| match v {
+                    Some(v) => crate::icons::name(v).unwrap_or(v).to_string(),
+                    None => crate::icons::NONE.to_string(),
+                };
+                let what = format!("icon {} → {}", name(&from), name(&to));
+                let json = match &to {
+                    None => Some("null".to_string()),
+                    Some(v) => crate::icons::file(v).map(|f| json_str(&f)),
+                };
+                match (field("defaultIcon"), json) {
+                    (Some(m), Some(json)) => {
+                        edits.push((m.value.clone(), json));
+                        applied.push(change(what));
+                    }
+                    _ => left.push(change(what)),
+                }
+            }
+        }
+        // What it records: `statistic`, a meter's `statisticV2`.
+        if let (Some(el_now), Some(el_was)) = (shown, was.shown(&uuid))
+            && crate::statistics::compared(el_now) != crate::statistics::compared(el_was)
+        {
+            let kind = |el: &Element| crate::statistics::shown(el).unwrap_or("off".to_string());
+            let what = format!("statistics {} → {}", kind(el_was), kind(el_now));
+            let states = field("states");
+            match recording(el_now, value["type"].as_str().unwrap_or("")) {
+                Some((key, json)) if states.is_some() || field(key).is_some() => {
+                    if let Some(at) = fields.iter().position(|m| m.key == key) {
+                        // A new unit is in the new text already.
+                        let span = &fields[at].span;
+                        edits.retain(|(r, _)| r.start < span.start || r.end > span.end);
+                        match json {
+                            Some(json) => edits.push((fields[at].value.clone(), json)),
+                            None => edits.extend(
+                                removal_spans(&fields, &BTreeSet::from([at]))
+                                    .map(|r| (r, String::new())),
+                            ),
+                        }
+                    } else if let (Some(json), Some(states)) = (json, states) {
+                        let end = states.value.end;
+                        edits.push((end..end, format!(r#","{key}":{json}"#)));
+                    }
+                    applied.push(change(what));
+                }
+                _ => left.push(change(what)),
+            }
+        }
+        if new.rating != old.rating {
+            let what = format!("rating {} → {}", old.rating, new.rating);
+            match field("defaultRating") {
+                Some(m) => {
+                    edits.push((m.value.clone(), new.rating.to_string()));
+                    applied.push(change(what));
+                }
+                None => left.push(change(what)),
+            }
+        }
         if new.favorite != old.favorite
             && let Some(m) = field("isFavorite")
         {
@@ -844,14 +906,25 @@ const ON_OFF: &str = r##"{"jLockable":false,"text":{"off":"Aus","on":"Ein"},"col
 
 /// The catalogue entry Loxone Config writes for `el`, compact, in its key
 /// order; `None` for a type (or variant) whose entry is not known, and for
-/// an object with an icon of its own (`IconV=`), whose file name the
-/// program does not carry.
+/// an object with an icon (`IconV=`) loxl has no name for or whose entry has
+/// no place for one.
 fn entry(el: &Element, objs: &Objects) -> Option<String> {
     let io = el.child_elements().find(|c| c.name == "IoData")?;
-    if io.attr("IconV").is_some() {
-        return None;
+    let entry = entry_any_icon(el, objs)?;
+    match io.attr("IconV") {
+        Some(v) => entry.contains(&default_icon(Some(v))?).then_some(entry),
+        None => Some(entry),
     }
-    entry_any_icon(el, objs)
+}
+
+/// The member that names an object's icon, `null` without one. `None` for
+/// a value without a file name.
+fn default_icon(value: Option<&str>) -> Option<String> {
+    let file = match value {
+        Some(v) => json_str(&crate::icons::file(v)?),
+        None => "null".to_string(),
+    };
+    Some(format!(r#""defaultIcon":{file},"#))
 }
 
 /// The app's view of the document's blocks, as the catalogue derives it:
@@ -1103,28 +1176,7 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
     let statistic = match el.attr("StatsType") {
         None => String::new(),
         Some(_) if ty == "Meter" => String::new(),
-        Some(stats) => {
-            // The first connector is the one recorded.
-            let recorded = el.child_elements().find(|c| c.name == "Co")?.attr("U")?;
-            let output = match (ty, stats) {
-                ("InfoOnlyDigital", "7") => format!(
-                    r#"{{"frequency":1,"outputs":[{{"id":0,"name":{},"uuid":{},"visuType":1}}]}}"#,
-                    json_str(&v.name),
-                    json_str(recorded)
-                ),
-                ("InfoOnlyAnalog", "11") => {
-                    let (_, plain) = value_format(&display?.attr_decoded("Unit")?)?;
-                    format!(
-                        r#"{{"frequency":11,"outputs":[{{"id":0,"name":{},"format":{},"uuid":{},"visuType":0}}]}}"#,
-                        json_str(&v.name),
-                        json_str(&plain),
-                        json_str(recorded)
-                    )
-                }
-                _ => return None,
-            };
-            format!(r#","statistic":{output}"#)
-        }
+        Some(_) => format!(r#","statistic":{}"#, statistic(el, ty)?),
     };
     // Notes on the object (`NTXT=`, not the documentation `NDOC=`).
     let notes = if el.attr("NTXT").is_some_and(|t| !t.is_empty()) {
@@ -1132,7 +1184,11 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
     } else {
         ""
     };
-    let icon = if icon { r#""defaultIcon":null,"# } else { "" };
+    let own = crate::app_entry::read(el, crate::app_entry::ICON);
+    let icon = match icon {
+        true => default_icon(own.as_deref()).or(default_icon(None))?,
+        false => String::new(),
+    };
     Some(format!(
         r#"{{"name":{},"type":"{ty}","uuidAction":{},"room":{},"cat":{},"defaultRating":{},"isFavorite":{},"isSecured":false,{notes}{icon}"restrictions":0,"details":{details},"states":{states}{statistic}{tail}}}"#,
         json_str(&v.name),
@@ -1342,6 +1398,61 @@ fn light_controller(
         json_str(sp[12]),
     );
     Some((details, states, subs.join(",")))
+}
+
+/// The `statistic` of an object that records (`StatsType=`), on an app
+/// control of type `ty`. Known for the info displays: every change of a
+/// digital one, a value per interval of an analog one. An interval has the
+/// same number in both files (8 to 12, the structure file's `frequency`).
+fn statistic(el: &Element, ty: &str) -> Option<String> {
+    let name = view(el).name;
+    // The first connector is the one recorded.
+    let recorded = el.child_elements().find(|c| c.name == "Co")?.attr("U")?;
+    Some(match (ty, el.attr("StatsType")?) {
+        ("InfoOnlyDigital", "7") => format!(
+            r#"{{"frequency":1,"outputs":[{{"id":0,"name":{},"uuid":{},"visuType":1}}]}}"#,
+            json_str(&name),
+            json_str(recorded)
+        ),
+        ("InfoOnlyAnalog", interval @ ("8" | "9" | "10" | "11" | "12")) => {
+            let display = el.child_elements().filter(|c| c.name == "Display").last();
+            let (_, plain) = value_format(&display?.attr_decoded("Unit")?)?;
+            format!(
+                r#"{{"frequency":{interval},"outputs":[{{"id":0,"name":{},"format":{},"uuid":{},"visuType":0}}]}}"#,
+                json_str(&name),
+                json_str(&plain),
+                json_str(recorded)
+            )
+        }
+        _ => return None,
+    })
+}
+
+/// The member of a listed control's entry that names what it records, and
+/// its value, `None` for an object that records nothing. The outer `None`
+/// is a control or a recording kind whose member is not known.
+fn recording(el: &Element, control: &str) -> Option<(&'static str, Option<String>)> {
+    let meter_entry = control == "Meter";
+    let key = if meter_entry {
+        "statisticV2"
+    } else {
+        "statistic"
+    };
+    if el.attr("StatsType").is_none() {
+        return Some((key, None));
+    }
+    let value = if meter_entry {
+        let co = |k: &str| {
+            el.child_elements()
+                .find(|c| c.name == "Co" && c.attr("K") == Some(k))
+                .and_then(|c| c.attr("U"))
+                .map(str::to_string)
+        };
+        format!(r#"{{"groups":[{}]}}"#, meter(el, &co)?.2)
+    } else {
+        statistic(el, control)?
+    };
+    Some((key, Some(value)))
 }
 
 /// A meter's details, states and statistic groups. Known for the units
@@ -2437,6 +2548,137 @@ mod tests {
         assert!(u.applied.is_empty());
         assert_eq!(u.text, cat);
         assert!(whats(&u).1[0].ends_with("which the catalogue does not list"));
+    }
+
+    #[test]
+    fn a_rating_and_a_favourite_reach_the_entry() {
+        let cat = catalogue("");
+        let old = doc("Licht", ROOM, "");
+        let entry = format!(
+            r#"<IoData Visu="true" Pr="{ROOM}" Cr="{CAT}"/>
+				<Display Type="1" Unit="&lt;v.1&gt;"/>"#
+        );
+        let text = String::from_utf8(old.to_bytes()).unwrap();
+        assert_eq!(text.matches(&entry).count(), 1);
+        let new = LoxoneDoc::parse(
+            text.replace(
+                &entry,
+                &entry.replace("/>\n", " Rating=\"4\" UseInFav=\"true\"/>\n"),
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        let u = update(&cat, &old, &new, NOW).unwrap();
+        assert_eq!(whats(&u).0, ["rating 0 → 4", "added to the favourites"]);
+        assert!(whats(&u).1.is_empty());
+        let light = |t: &str| {
+            let v: Value = serde_json::from_str(&t[3..]).unwrap();
+            v["controls"][format!("U:{BUTTON}")].clone()
+        };
+        assert_eq!(light(&u.text)["defaultRating"], 4);
+        assert_eq!(light(&u.text)["isFavorite"], true);
+        // And back.
+        let u = update(&u.text, &new, &old, NOW).unwrap();
+        assert_eq!(light(&u.text), light(&cat));
+    }
+
+    #[test]
+    fn an_icon_reaches_the_entry() {
+        let shown = |icon: &str| {
+            let el = format!(
+                r#"<C Type="Memory" U="{NEW}" Title="Wert">
+					<Co K="Q" U="0f000000-0000-0042-01ff000000000000"/>
+					<IoData Visu="true" Cr="{CAT}" Pr="{ROOM}"{icon}/>
+					<Display Unit="&lt;v.1&gt;" StateOnly="true"/>
+				</C>"#
+            );
+            doc("Licht", ROOM, &el)
+        };
+        let own = |d: &LoxoneDoc| {
+            let o = d.objects().into_iter().find(|o| o.uuid == NEW).unwrap();
+            entry(d.element_at(&o.path).unwrap(), &Objects::of(d))
+        };
+        let bulb = shown(r#" IconV="00000153-00ff-0000-0000000000000000""#);
+        let (none, symbol) = (
+            shown(""),
+            shown(r#" IconV="00000000-0000-001a-2000000000000000""#),
+        );
+        let listing = |d: &LoxoneDoc| catalogue(&format!(",\"U:{NEW}\":{}", own(d).unwrap()));
+        assert!(
+            own(&bulb)
+                .unwrap()
+                .contains(r#""isSecured":false,"defaultIcon":"IconsFilled/lightbulb-3.svg","#)
+        );
+        let u = update(&listing(&none), &none, &bulb, NOW).unwrap();
+        assert_eq!(whats(&u).0, ["icon none → lightbulb-3"]);
+        assert_eq!(u.text, listing(&bulb).replace("2026-10-29 17:15:28", NOW));
+        let u = update(&listing(&bulb), &bulb, &none, NOW).unwrap();
+        assert_eq!(u.text, listing(&none).replace("2026-10-29 17:15:28", NOW));
+        // The file of a symbol of the project is not known.
+        assert_eq!(own(&symbol), None);
+        let u = update(&listing(&bulb), &bulb, &symbol, NOW).unwrap();
+        assert!(u.applied.is_empty());
+        assert_eq!(whats(&u).1.len(), 1);
+    }
+
+    #[test]
+    fn a_statistic_reaches_the_entry_and_leaves_it() {
+        let shown = |ty: &str, attrs: &str, unit: &str| {
+            let el = format!(
+                r#"<C Type="{ty}" U="{NEW}" Title="Wert"{attrs}>
+					<Co K="AQ" U="0f000000-0000-0041-00ff000000000000"/>
+					<Co K="Q" U="0f000000-0000-0042-01ff000000000000"/>
+					<IoData Visu="true" Cr="{CAT}" Pr="{ROOM}"/>
+					<Display Unit="{unit}" StateOnly="true"/>
+				</C>"#
+            );
+            doc("Licht", ROOM, &el)
+        };
+        let el = |d: &LoxoneDoc| {
+            let o = d.objects().into_iter().find(|o| o.uuid == NEW).unwrap();
+            entry(d.element_at(&o.path).unwrap(), &Objects::of(d)).unwrap()
+        };
+        let listing = |d: &LoxoneDoc| catalogue(&format!(",\"U:{NEW}\":{}", el(d)));
+        let unit = "&lt;v.1&gt;W";
+        let hourly = r#" StatsType="11" StatsAutoDel="1""#;
+        // From nothing to a value every hour, to one every 5 minutes with
+        // a new unit, and back to nothing: always the entry Loxone Config
+        // would write anew.
+        let steps = [
+            (shown("LoxAIRAsensor", "", unit), "statistics off → 60min"),
+            (
+                shown("LoxAIRAsensor", hourly, unit),
+                "statistics 60min → 5min",
+            ),
+            (
+                shown("LoxAIRAsensor", r#" StatsType="8""#, "&lt;v.2&gt;kW"),
+                "statistics 5min → off",
+            ),
+            (shown("LoxAIRAsensor", "", "&lt;v.2&gt;kW"), ""),
+        ];
+        for pair in steps.windows(2) {
+            let ((was, what), (now, _)) = (&pair[0], &pair[1]);
+            let u = update(&listing(was), was, now, NOW).unwrap();
+            assert!(whats(&u).0.contains(what), "{:?}", whats(&u));
+            assert!(whats(&u).1.is_empty(), "{:?}", whats(&u));
+            assert_eq!(u.text, listing(now).replace("2026-10-29 17:15:28", NOW));
+        }
+        // A flag records every change.
+        let (off, on) = (
+            shown("Memory", "", unit),
+            shown("Memory", r#" StatsType="7""#, unit),
+        );
+        let u = update(&listing(&off), &off, &on, NOW).unwrap();
+        assert_eq!(whats(&u).0, ["statistics off → on"]);
+        assert_eq!(u.text, listing(&on).replace("2026-10-29 17:15:28", NOW));
+        // How the catalogue names every change of a number is not known.
+        let (off, all) = (
+            shown("LoxAIRAsensor", "", unit),
+            shown("LoxAIRAsensor", r#" StatsType="7""#, unit),
+        );
+        let u = update(&listing(&off), &off, &all, NOW).unwrap();
+        assert!(u.applied.is_empty());
+        assert_eq!(whats(&u).1, ["statistics off → every change"]);
     }
 
     #[test]

@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 use crate::doc::{LoxoneDoc, ObjectSummary, element_serial, ports, same_serial};
 use crate::error::{Error, Result};
-use crate::hardware::{MINISERVER, STATISTICS, ios, is_device, parents, stats_value};
+use crate::hardware::{MINISERVER, ios, is_device, parents};
 use crate::lock::{LockedExternal, Lockfile, sha256_hex};
 use crate::logic::adopt::{AdoptedBlock, check_promotable};
 use crate::logic::adopt_tree::value_of;
@@ -255,6 +255,9 @@ pub(super) fn adopt(
                 args.push(param(name, value_of(&v)));
             }
         }
+        for (name, value) in crate::app_entry::lifted(el) {
+            args.push(param(name, value));
+        }
         // A plugin's settings: its package's parameters as `<SET>` holds
         // them, those shown in its properties (all, for a package the
         // table does not know).
@@ -277,12 +280,8 @@ pub(super) fn adopt(
                 }
             }
         }
-        // Statistics the type records with; any other kind stays with
-        // Loxone Config.
-        if let Some(want) = stats_value(&o.block_type)
-            && el.attr("StatsType") == Some(want)
-        {
-            args.push(param(STATISTICS, Value::Bool(true)));
+        if let Some(value) = crate::statistics::lifted(el) {
+            args.push(param(crate::statistics::SETTING, value));
         }
         if promoted.contains(&s) {
             for item in &raw.items {

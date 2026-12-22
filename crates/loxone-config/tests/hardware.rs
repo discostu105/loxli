@@ -144,6 +144,41 @@ fn removing_a_declaration_leaves_the_hardware_as_it_is() {
     assert!(lock.externals.is_empty());
 }
 
+/// The app settings of an input (`Visu:`, `Rating:`, `UseFav:`), next to
+/// the room its `<IoData>` holds.
+#[test]
+fn a_declared_input_takes_its_app_settings() {
+    let src = "taster = TreeDevice(\"Taster Flur\", serial: \"B0A1B2C3\")\n\
+               temp = TreeAsensor(\"Raum\", device: taster, iname: \"AI0\", Visu: on, Rating: 3, UseFav: on)\n";
+    let module = Module::parse(src).unwrap();
+    let mut lock = Lockfile::default();
+    let out = compile(&base(), &module, &mut lock, &opts()).unwrap();
+    assert_eq!(io_data(&out, TEMP, "Visu").as_deref(), Some("true"));
+    assert_eq!(io_data(&out, TEMP, "Rating").as_deref(), Some("3"));
+    assert_eq!(io_data(&out, TEMP, "UseInFav").as_deref(), Some("true"));
+    assert_eq!(io_data(&out, TEMP, "Pr").as_deref(), Some(FLUR));
+    let again = compile(&out, &module, &mut lock, &opts()).unwrap();
+    assert_eq!(out.to_bytes(), again.to_bytes());
+
+    // Adopting the device takes them back into source.
+    let empty = Module::parse("").unwrap();
+    let mut lock = Lockfile::default();
+    compile(&out, &empty, &mut lock, &opts()).unwrap();
+    let adopted = adopt_one(&out, DEVICE, "taster", &empty, &mut lock).unwrap();
+    let text = Module {
+        items: adopted.items,
+    }
+    .to_text();
+    for want in ["Visu: on", "Rating: 3", "UseFav: on"] {
+        assert!(text.contains(want), "{want}: {text}");
+    }
+    let again = compile(&out, &Module::parse(&text).unwrap(), &mut lock, &opts()).unwrap();
+    assert_eq!(out.to_bytes(), again.to_bytes());
+
+    let e = refusal(&src.replace("Rating: 3", "Rating: 12"));
+    assert!(e.contains("0 to 10 stars"), "{e}");
+}
+
 fn refusal(src: &str) -> String {
     let module = match Module::parse(src) {
         Ok(m) => m,

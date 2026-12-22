@@ -2975,7 +2975,7 @@ fn parse_call_args(call: &mut BlockDecl, toks: &[Tok], lineno: usize) -> Result<
                     };
                     if let BindingKind::Param(Value::Str(text)) = &kind
                         && (text == "true" || text == "false")
-                        && crate::connectors::bool_params(&call.block_type).contains(&port.as_str())
+                        && crate::connectors::is_switch(&call.block_type, port)
                     {
                         return Err(err(bool_hint(port, text)));
                     }

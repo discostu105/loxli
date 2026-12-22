@@ -65,7 +65,10 @@ it has come.
 
 - Pairing hardware. Air learn mode and the Tree search stay in Loxone Config (#323). Once a device is
   paired, its element, its I/Os and their settings are facts a source file can hold (#317, #320).
-  Visualization still stays in Loxone Config. Rooms and categories moved to source with
+  Of the visualization, source sets whether the app shows an object, its stars, the favourite
+  ([D143](decisions/0143-app-settings.md)) and its icon ([D145](decisions/0145-icons.md)), and what it
+  records ([D144](decisions/0144-statistics.md)). Display texts stay in Loxone Config. Rooms and
+  categories moved to source with
   [D136](decisions/0136-rooms-and-categories.md) (#324): they are created there, their icons and colours
   are still set in Loxone Config.
 - Transport. Talking to the Miniserver (FTP, HTTP, credentials) belongs to `loxli`. The library stays

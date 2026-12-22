@@ -154,6 +154,7 @@ loxl adopt current.Loxone --out-module modules/haus.loxl \
 loxl types [<Type>]                  # block types the compiler can create: ports, what they do, units
 loxl types --search hysteresis       # search names and descriptions
 loxl templates [<name>]              # the template library
+loxl icons [<text>]                  # icon names for `Icon:`
 loxl roundtrip current.Loxone        # byte-fidelity self-check
 loxl repair current.Loxone --out fixed.Loxone   # turn `&#xA;` text back into line breaks
 loxl scan configs/                   # find personal data in configs (exit 1 if any)

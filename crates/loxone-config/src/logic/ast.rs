@@ -2977,6 +2977,23 @@ impl Module {
         slug: &str,
         port: &str,
     ) -> Result<Cow<'m, str>> {
+        let app = crate::app_entry::applies(block_type, port);
+        if app || crate::statistics::applies(block_type, port) {
+            let literal = match value {
+                Value::Ref(name) => match self.lets().find(|l| l.name == *name) {
+                    Some(l) => &l.value,
+                    None => return self.resolve_value(value),
+                },
+                v => v,
+            };
+            return if app {
+                crate::app_entry::encode(port, literal)
+            } else {
+                crate::statistics::encode(block_type, literal)
+            }
+            .map(Cow::Owned)
+            .map_err(|why| Error::Compile(format!("`{slug}.{port}` {why}")));
+        }
         let suffixed = match value {
             Value::Unit { number, unit } => Some((number, *unit)),
             Value::Ref(name) => {

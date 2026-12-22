@@ -540,7 +540,7 @@ pub(crate) fn push_saying(
                 }
                 say(
                     "The live config differs from the base outside the logic (users, layout, \
-                     visualization or save noise); compiling against the live download keeps it.",
+                     display texts or save noise); compiling against the live download keeps it.",
                 );
                 // Users and access rights belong to Loxone Config and the app:
                 // whatever changed there since the base is kept, and named.
@@ -2555,10 +2555,14 @@ mod tests {
     #[test]
     fn push_compiles_against_live_when_only_non_logic_bytes_differ() {
         let dir = project();
-        // A change outside the logic: the sensor was taken out of the
-        // visualization in the app.
+        // A change outside the logic: an attribute of the sensor's app entry that no source sets.
         let base_xml = String::from_utf8(base(dir.path())).unwrap();
-        let live = base_xml.replacen("<IoData Visu=\"true\" ", "<IoData ", 1);
+        let state = "Sf=\"7\"";
+        let live = base_xml.replacen(
+            "<IoData Visu=\"true\" ",
+            &format!("<IoData {state} Visu=\"true\" "),
+            1,
+        );
         assert_ne!(live, base_xml);
         let ms = FakeMiniserver::new(config_zip(live.as_bytes()));
 
@@ -2567,11 +2571,19 @@ mod tests {
         assert_eq!(report.outcome, "pushed");
         assert!(report.rebased);
         let compiled = String::from_utf8(fs::read(report.compiled.unwrap()).unwrap()).unwrap();
-        assert_eq!(
-            compiled.matches("Visu=\"true\"").count(),
-            live.matches("Visu=\"true\"").count(),
-            "the live visualization setting is kept"
-        );
+        assert!(compiled.contains(state), "the live attribute is kept");
+    }
+
+    #[test]
+    fn a_changed_app_setting_is_drift() {
+        let dir = project();
+        let base_xml = String::from_utf8(base(dir.path())).unwrap();
+        let live = base_xml.replacen("<IoData Visu=\"true\" ", "<IoData ", 1);
+        assert_ne!(live, base_xml);
+        let ms = FakeMiniserver::new(config_zip(live.as_bytes()));
+
+        let error = push(&ms, &options(dir.path(), true), true).unwrap_err();
+        assert!(error.to_string().contains("1 parameter changes"), "{error}");
     }
 
     fn merge_options(dir: &Path, dry_run: bool) -> MergeOptions {

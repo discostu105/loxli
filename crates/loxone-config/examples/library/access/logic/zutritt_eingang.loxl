@@ -8,6 +8,7 @@ extern api_connector = ApiActor( # periphery
 extern tueroeffner_haustuer = Actor(iname: "Q1", In: code_touch_eingang.Q1) # periphery
 
 code_touch_eingang = NfcCodeTouch(
+	Visu: on,
 	Authentication: 1,
 	Brightness: 50,
 	PulseTime: 3s,

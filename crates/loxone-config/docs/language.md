@@ -630,13 +630,74 @@ ueberschuss = EnergyManager2("Überschuss", GridPower: netz.Pf, ProductionPower:
   the display and sound parameters of an `AlarmClock` only when it has a Touch Nightlight. A value is fine.
 - Some attributes stay with Loxone Config and are refused by name: the
   member lists of alarms (`Objects=`, `Entries=`, `CentralOut=`), a
-  meter's energy flow monitor (`Rec=`), statistics settings
-  (`StatsType=`), a virtual input's hidden `MinChange=`, `MinTime=`,
+  meter's energy flow monitor (`Rec=`), a virtual input's hidden `MinChange=`, `MinTime=`,
   `ValOT=` and `Idx=`, the settings of a room controller, an irrigation
   and a `TpfController` that no document or real config explains, and a
   program's `Task="1"`, which every save writes. A central block's
   members (`rec=`) are a claim: [`.members`](#members--the-blocks-a-central-block-drives).
 - `loxl types <Type>` lists the settings a type takes and their values.
+
+#### App settings
+
+What the app does with a block is set like a block setting:
+
+| Parameter | Takes | Loxone Config field |
+|-----------|-------|---------------------|
+| `Visu:` | `on` or `off` | Use in User Interface: the app shows the object |
+| `Rating:` | `0` to `10` stars | Rating: more stars put it further up in the app |
+| `UseFav:` | `on` or `off` | Default favourite |
+| `Icon:` | the name of an icon, or `"none"` | Icon |
+
+```text
+licht = LightController2("Licht", Rating: 5, UseFav: on, Icon: "lightbulb-3")
+hilfe = PushButton("Hilfsschalter", Visu: off)
+urlaub = Memory("Urlaub", Visu: on, In: schalter.Q)
+```
+
+- Every object with an entry in the app takes them: blocks, virtual, Modbus and hardware inputs and
+  outputs, operating modes, the NFC Code Touch and the intercom. Gates, comparators and the other blocks
+  the app never shows refuse them. `loxl types <Type>` lists them.
+- Left out, a setting stays as Loxone Config has it. A new block starts as Loxone Config starts it: most
+  blocks are shown, a `Memory`, a `Ping` and an `AlarmChain` are not, and a few types start with stars (`LightController2` 1,
+  `AcControl` 5). Decompile and adopt state only what differs from that.
+- `Rating: 0` and `UseFav: off` remove the stars and the favourite. `Visu: off` hides the object and
+  keeps both.
+- On an extern they are claims like its other settings: `temp.Rating = 5`, `temp.Visu = off`. The value
+  from before comes back when the statement leaves the source. An object Loxone Config never gave app
+  settings refuses them: save the project there once.
+- `loxl icons [<text>]` lists the names `Icon:` takes: the icons Loxone Config installs. Its icon dialog shows
+  the pictures without the names. `Icon: "none"` removes the icon. A picture of your own stays with Loxone Config:
+  leave the setting out, and it is kept.
+
+#### Statistics
+
+`Statistics:` records an object's value, for the curves in the app:
+
+```text
+urlaub = Memory("Urlaub", Statistics: on)
+zisterne = VirtualIn("Zisterne", Analog: on, Statistics: 15min)
+strom = MeterDig("Strom", Statistics: on, Input: s0.Q)
+```
+
+| The object records | `on` | Also |
+|--------------------|------|------|
+| on and off, such as a digital `Memory`, a `PresenceDetector`, an `Actor` | every change | |
+| a number, such as an analog `VirtualIn`, a `HeatIRoomController2`, a `TreeAsensor` | a value every 60 minutes | `5min`, `10min`, `15min`, `30min`, `60min`, `"every change"`, `"every minute"` (a change, at most once a minute) |
+| several values: the meters | power every 30 minutes, reading and storage level every hour | |
+
+- These types take it: `Memory`, `StateV`, `HourCounter`, `PresenceDetector`, `AnalogStepper`,
+  `HeatIRoomController2`, the meters, `VirtualIn`, the commands of virtual inputs and outputs, the Modbus,
+  Tree and Air inputs and outputs, `Actor`, `DigitalIn`, `VoltageIn`, `VoltageOut` and `Lox1wireAsensor`.
+  Loxone Config offers no statistics on a `Switch`, a `PushButton` or a `State`: wire the output to a
+  `Memory` and record that.
+- A digital object takes `on` and `off` only. A `Memory` of type `"text"` and a colour output record nothing
+  and refuse it.
+- `off` stops the recording. Left out, the statistics stay as Loxone Config has them.
+- Values are kept forever unless *Delete statistics* is set. That and *Differential recording* are set in
+  Loxone Config, and so are the intervals of a meter's values. A compile keeps all three.
+- An `EFM` always records. How often is set in Loxone Config.
+- On an extern it is a claim: `temp.Statistics = 5min`. The recording from before comes back when the
+  statement leaves the source.
 
 `Code:` on `Code16` holds the PicoC program. A program is hundreds
 of lines, so its value is a **file**:
@@ -723,8 +784,8 @@ wire directly into blocks on any page.
   while bound, the GUI's value otherwise (like `Code:`). Make the range
   cover what the input will receive: a value outside it is reported to
   read 0 ([loxone-format.md](loxone-format.md)).
-- The room/category binding (`<IoData>`) and display settings stay
-  with Loxone Config.
+- `.room`, `.category` and the [app settings](#app-settings) work as on a block. The display settings
+  (unit, on and off texts) stay with Loxone Config.
 - A base without the folder is a compile error. An existing virtual
   input is an extern (`extern x = VirtualIn(iname: "VI3")`) or, with
   `loxl adopt --uuid <it> --as <slug>`, a managed block: rebuilt
@@ -813,10 +874,7 @@ states. They are written on every compile.
 - **Settings** are those of `=` on a setting (below), with the same
   rules for adding one. The extensions have `Installation`,
   `SwitchBoard`, `SwitchBoardRow` and `SwitchBoardPos`, rewritten only.
-- **`Statistics: on`** records the I/O's value: `StatsType="7"` on a
-  digital input or output, `11` on an analog sensor (TreeAsensor,
-  LoxAIRAsensor). `off` removes it. Left out, the statistics stay as
-  Loxone Config set them.
+- **`Statistics:`** records the I/O's value, as on a block: see [Statistics](#statistics).
 - **Ports** are bound in the argument list (`I: klingel.Q`). An output
   refuses a constant (`I: on`), because the Miniserver ignores it: feed
   it from a block, such as a `Not` without an input, which outputs 1.
@@ -1086,6 +1144,8 @@ leaves the source.
   one the object does not carry is an error.
 - `Desc` is the name the app shows; setting it renames the control in
   the app.
+- `Visu`, `Rating` and `UseFav`, the [app settings](#app-settings), are claimed the same way, also on
+  virtual and Modbus inputs and outputs, operating modes and system values.
 - On any other type a setting name is an error.
 
 An Air or Tree device (`LoxAIRDevice`, `TreeDevice`) has settings of its

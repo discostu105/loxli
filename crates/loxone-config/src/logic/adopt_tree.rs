@@ -382,6 +382,16 @@ pub(super) fn adopt_device(
                 }));
             }
         }
+        for (name, value) in crate::app_entry::lifted(el)
+            .into_iter()
+            .chain(crate::statistics::lifted(el).map(|v| (crate::statistics::SETTING, v)))
+        {
+            args.push(ArgItem::Binding(Binding {
+                port: name.to_string(),
+                kind: BindingKind::Param(value),
+                comment: None,
+            }));
+        }
         // Wires the GUI drew into a sink: bindings from their source.
         for co in el.child_elements().filter(|c| c.name == "Co") {
             let key = co.attr_decoded("K").unwrap_or_default().into_owned();

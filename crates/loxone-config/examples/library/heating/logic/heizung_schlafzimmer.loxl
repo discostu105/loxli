@@ -11,6 +11,7 @@ extern stellantrieb_schlafzimmer = TreeAactor( # periphery
 )
 
 raumregelung_schlafzimmer = HeatIRoomController2(
+	Rating: 0,
 	Mode: 1,
 	RoomTemp: temperatur,
 	Window: fenster_schlafzimmer,

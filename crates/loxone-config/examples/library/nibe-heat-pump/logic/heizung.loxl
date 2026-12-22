@@ -1,5 +1,6 @@
 page "Heizung"
 
+defaults State(Visu: off)
 defaults Monoflop(Time: 2s)
 
 extern bad_temperatur_2 = InputRef(mirrors: bad_temperatur)

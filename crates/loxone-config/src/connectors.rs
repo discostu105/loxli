@@ -2597,6 +2597,9 @@ pub fn added_default(block_type: &str, key: &str) -> Option<&'static str> {
 /// [`crate::doc::GUI_OWNED_ATTRS`] and [`carried_attrs`]) is a *claim*:
 /// carried verbatim from the base until the source binds it, written from
 /// source while it does. Decompile lifts every one but program text.
+///
+/// The app settings (`Rating`, `UseFav`, `Visu`) come last. They are
+/// attributes of the `<IoData>` child, on every type with an app entry.
 pub fn attr_params(block_type: &str) -> Vec<&'static str> {
     let own: &[&str] = match block_type {
         "Formula" => &["Formula"],
@@ -2635,6 +2638,12 @@ pub fn attr_params(block_type: &str) -> Vec<&'static str> {
     v.extend(crate::rows::params(block_type));
     if DESC_TYPES.contains(&block_type) {
         v.push("Desc");
+    }
+    if crate::app_entry::has_entry(block_type) {
+        v.extend(crate::app_entry::SETTINGS);
+    }
+    if crate::statistics::has(block_type) {
+        v.push(crate::statistics::SETTING);
     }
     v
 }
@@ -3029,7 +3038,16 @@ pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
         ("Alarm" | "SmokeAlarm", "Entries" | "CentralOut") => {
             "Loxone Config shows no field for it and its meaning is not documented"
         }
-        ("EFM", "StatsType") => "the statistics settings are not documented yet",
+        ("EFM", "StatsType" | "Statistics") => {
+            "the monitor always records statistics; how often is set in Loxone Config"
+        }
+        (t, "StatsType" | "StatsAutoDel" | "StatsAcc") if crate::statistics::has(t) => {
+            "write what it records as `Statistics: on`; when old values are deleted and \
+             differential recording are set in Loxone Config"
+        }
+        (t, "Statistics") if !crate::statistics::has(t) => {
+            "Loxone Config offers no statistics on this type, or loxl does not know them"
+        }
         (
             "HeatIRoomController2",
             "SourceCap" | "ExT" | "custRU" | "custRI" | "srcName" | "PrioH" | "PrioC" | "Cap"
@@ -3049,11 +3067,6 @@ pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
             | "MeterPSt",
             "Rec",
         ) => "it names the energy flow monitor the meter belongs to, set in Loxone Config",
-        (
-            "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
-            | "MeterPSt" | "Memory",
-            "StatsType",
-        ) => "the statistics settings are not documented yet",
         ("Code16" | "Code8", "Task") => "every save writes `Task=\"1\"`; there is nothing to set",
         _ => return None,
     })
@@ -3103,6 +3116,30 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
         "LoadShed" | "EnergyManager2" => LOAD_BOOLS,
         _ => &[],
     }
+}
+
+/// Whether the parameter is `on` or `off` in source and nothing else: one
+/// of [`bool_params`], or an app setting (`UseFav:`, `Visu:`).
+pub fn is_switch(block_type: &str, param: &str) -> bool {
+    bool_params(block_type).contains(&param)
+        || (crate::app_entry::applies(block_type, param) && crate::app_entry::is_switch(param))
+}
+
+/// What `Statistics:` takes on a type, `None` for another parameter.
+pub fn statistics_values(block_type: &str, param: &str) -> Option<&'static str> {
+    crate::statistics::applies(block_type, param).then(|| crate::statistics::takes(block_type))
+}
+
+/// Whether the parameter is the icon the app shows, by its name
+/// ([`crate::icons`]).
+pub fn is_icon(block_type: &str, param: &str) -> bool {
+    param == crate::app_entry::ICON && crate::app_entry::applies(block_type, param)
+}
+
+/// Whether the parameter is a rating, 0 to 10 stars: an app setting, or a
+/// room's or category's own.
+pub fn is_rating(param: &str) -> bool {
+    param == "Rating"
 }
 
 /// Whether a save writes this text-boolean attribute only when it is

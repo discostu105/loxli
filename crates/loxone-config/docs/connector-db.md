@@ -299,7 +299,7 @@ to V174). Oracle session 38 minted all thirteen in that order and saved them in 
 | `AMemory` | Input, Trigger, Reset, Remanence, AQ | 38 instances. `Input`/`Trigger` sink ×38, `Reset` sink ×7, `AQ` source; `Remanence` inert-flag |
 
 Content Loxone Config owns on these types, carried verbatim: `Tx=`, `NTXT=` and `linkC=` on `StateV`
-(`Analog=`, `StatsType=` and the display children are carried for every type), and `WTA=` on `PulseBy`, which holds
+(`Analog=` and the display children are carried for every type), and `WTA=` on `PulseBy`, which holds
 a search pattern (corpus values such as `*10001*`). The block takes up to four patterns, and where the
 others are stored is unknown, so the search patterns stay with Loxone Config.
 
@@ -529,8 +529,8 @@ wire proves it; otherwise from the legacy map, provided no corpus wire
 contradicts it; an input never wired and never given a `Def` stays
 Input. A save in Loxone Config does not count as evidence here, since 17.2.8 keeps a wire drawn the wrong
 way. The internals the
-GUI writes (zones, timers, `statGrp`, meter attributes such as `PwrN`,
-`StatsType`) are carried per type, not modelled. NfcCodeTouch, Intercom
+GUI writes (zones, timers, `statGrp`, meter attributes such as `PwrN`)
+are carried per type, not modelled. NfcCodeTouch, Intercom
 and TpfController are adopt-only: Loxone Config creates them when it
 pairs the device.
 

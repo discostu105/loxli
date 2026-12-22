@@ -1142,6 +1142,72 @@ each three times: every input wired and every output used, all defaults, every p
   tested the key and not the source name. No earlier type had such a key.
 - Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made
   from it.
+
+## App settings (sessions 120 and 121, D143) — passed, three findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11 on a private prefix and display, offline. The
+base was `examples/library/lighting/lighting.Loxone`. Session 120 put bare blocks on a page, one
+per type of the table in *The app entry*, saved them, read each pane, and set *Use in User Interface*, the stars and the favourite by
+hand. It then injected `Visu="true" Rating="3" UseInFav="true"` into one object of each of 35 types in six
+real configs and saved those. Session 121 saved compiled output: 16 blocks and virtual inputs and
+outputs, two declared Tree inputs and outputs and two claimed externs, with settings on, off and left out.
+
+- Every `<IoData>` of session 121 came back as Lox Logic wrote it, and so did the three attributes on all
+  35 types.
+- **Finding — defaults per type.** A save gives a new block its type's own entry: a memory none, a light
+  controller one star, a room controller two, an AC unit controller five, an energy flow monitor the
+  favourite.
+- **Finding — `<IoData/>` is no entry.** The self-closing form gets the defaults, `<IoData></IoData>`
+  stays empty.
+- **Finding — off is absent.** `Rating="0"`, `Rating="11"`, `UseInFav="false"` and `Visu="false"` are
+  dropped.
+
+## Statistics (sessions 122 to 124, D144) — passed, four findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11 as sessions 120 and 121, on the same base. The facts are in
+[loxone-format.md](loxone-format.md) (*Statistics*).
+
+- **Session 122:** the pane of each type, read for a *Statistics* section. Where there is one, the box was ticked and
+  unticked, *Delete statistics* and *Differential recording* set, the codes matched to the pane's texts, and the project saved.
+- **Session 123:** `StatsType=`, `StatsAutoDel=` and `StatsAcc=` put by hand on some 370 inputs, outputs and flags in
+  seven real configs, then opened and saved. All but three objects kept them.
+- **Session 124:** compiled output, 24 objects: 21 blocks, virtual inputs and outputs, two declared Tree inputs and
+  outputs and a claimed extern, and every meter type, with `on` and each interval. A save changed none of them,
+  neither the attributes nor the groups. Turning three off and compiling onto the save changed those three only,
+  and that came back from a save as well. The module `loxl adopt` made from the save compiled to it byte for byte.
+- **Finding — no statistics on a switch.** `Switch`, `PushButton` and `State` have no such section.
+- **Finding — a runtime counter changes its code.** The first compiled `HourCounter` had `7`, as the pane writes it,
+  and came back with `5`. Lox Logic writes `5` now, reads both as `on`, and the diff treats them as one.
+- **Finding — a colour output loses them.** The three objects of session 123 were RGBW outputs (`CCap="31"`).
+- **Finding — a meter's groups grow back.** Unticking removes them, the next open and save adds the default ones.
+- Not tried: another interval on a single group of a meter, and what a Miniserver records.
+
+## Icons (session 125, D145) — passed
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11 as sessions 120 to 124, on the same base. The facts are in
+[loxone-format.md](loxone-format.md) (*Icons*).
+
+- **The dialog.** An icon picked on a push button wrote its number, the empty tile removed it. The pane shows the
+  picture the library names for the number (`login-key`, `lightbulb-3`, `garage-closed-2`).
+- **By hand.** `IconV=` on one block of each of the 36 types with an app entry, and on inputs, outputs and modes in
+  six real configs: a save kept all of them. An upper-case value came back in lower case, `IconV=""` was dropped.
+- **Finding — old symbols are replaced.** In a project of version 12, seven blocks with a symbol of the project came
+  back with a library icon.
+- **Compiled.** Seven objects with `Icon:` (blocks, a virtual input, a declared Tree input, a claimed extern) came
+  back unchanged, and the module `loxl adopt` made from the save compiled to it byte for byte.
+
+## App settings on the later block types (session 126, D143) — passed
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The 22 types of the energy, control
+and house batches that have an app entry, each three times: without settings, with `Visu: on, Rating: 7, UseFav: on` and
+an icon, and with all of them off.
+
+- All 44 entries with settings came back as Lox Logic wrote them. The 22 without got the default of their type, which
+  the table in `app_entry` now holds.
+- `Ping` and `AlarmChain` start like a `Memory`: not shown in the app, with an empty `<IoData></IoData>`.
+- The semantic diff of the save names none of the app settings. Compiled again onto the save, the file came back
+  byte-identical, and so did the module `loxl adopt` made from it.
+
 ## The home batch: gate, windows, presence, climate, pulse meters (sessions 103 and 104) — passed, two findings
 
 Ran 2026-12-22 with Loxone Config 17.3.12.11 as sessions 101 and 102, on the same base.

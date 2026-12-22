@@ -409,6 +409,14 @@ pub(super) fn collect_params(module: &Module) -> Result<Params> {
             {
                 continue;
             }
+            // Written once the block stands: the app settings onto its
+            // `<IoData>`, with the room and the category, and the statistics
+            // by what it records.
+            if crate::app_entry::applies(&block.block_type, k)
+                || crate::statistics::applies(&block.block_type, k)
+            {
+                continue;
+            }
             if message_params(&block.block_type).contains(&k) {
                 let value = resolve(v)?;
                 let value = if k == "MinimumTime" {

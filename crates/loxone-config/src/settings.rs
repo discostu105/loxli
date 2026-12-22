@@ -296,12 +296,19 @@ fn settings_of(block_type: &str) -> Vec<(&'static str, bool)> {
     }
 }
 
-/// `Some(addable)` when `name` is a claimable setting of `block_type`.
+/// `Some(addable)` when `name` is a claimable setting of `block_type`: one
+/// of the type's own, an app setting (`Rating`, `UseFav`, `Visu`) or
+/// `Statistics`.
 pub fn setting(block_type: &str, name: &str) -> Option<bool> {
     settings_of(block_type)
         .into_iter()
         .find(|(n, _)| *n == name)
         .map(|(_, a)| a)
+        .or_else(|| {
+            (crate::app_entry::applies(block_type, name)
+                || crate::statistics::applies(block_type, name))
+            .then_some(true)
+        })
 }
 
 /// Whether `name` is a setting of some physical input, output or device.
@@ -316,7 +323,7 @@ pub fn is_setting(name: &str) -> bool {
             .any(|s| s.name == name)
 }
 
-/// The settings of a type, for messages.
+/// The settings of a type beside its app settings and its statistics.
 pub fn names(block_type: &str) -> Vec<&'static str> {
     settings_of(block_type)
         .into_iter()
@@ -364,7 +371,7 @@ pub fn insert_position_for(block_type: &str, attrs: &[&str], name: &str) -> usiz
     }
 }
 
-fn insert_position_in(order: &[&str], attrs: &[&str], name: &str) -> usize {
+pub(crate) fn insert_position_in(order: &[&str], attrs: &[&str], name: &str) -> usize {
     if name == "Desc" {
         return attrs.iter().position(|a| *a == "Type").map_or(0, |p| p + 1);
     }

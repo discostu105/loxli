@@ -335,6 +335,17 @@ With a name, prints the library file to copy into the module directory.
 "#,
     },
     Command {
+        name: "icons",
+        usage: &["loxl icons [<text>]"],
+        summary: "List the icons a block can have in the app",
+        details: r#"Prints one name per line, for `Icon: "<name>"`.
+With a text, only the names that contain it.
+
+Examples:
+  loxl icons light
+"#,
+    },
+    Command {
         name: "roundtrip",
         usage: &["loxl roundtrip <cfg.Loxone>"],
         summary: "Check that a config is written back byte for byte",
@@ -528,6 +539,9 @@ fn run(args: &[&str]) -> Result<ExitCode, AnyError> {
         ["templates"] => cmd_templates(None),
         ["templates", name] => cmd_templates(Some(name)),
         ["templates", ..] => Err(usage_error("templates")),
+        ["icons"] => cmd_icons(""),
+        ["icons", text] => cmd_icons(text),
+        ["icons", ..] => Err(usage_error("icons")),
         ["roundtrip", path] => cmd_roundtrip(path),
         ["roundtrip", ..] => Err(usage_error("roundtrip")),
         ["render", rest @ ..] => cmd_render(rest),
@@ -2530,7 +2544,8 @@ fn cmd_drift(args: &[&str]) -> Result<ExitCode, AnyError> {
     // current one.
     use loxone_config::diff as d;
     type Form = fn(&LoxoneDoc) -> String;
-    let older: [(Form, &str); 18] = [
+    let older: [(Form, &str); 19] = [
+        (d::semantic_fingerprint_v19, "app settings and statistics"),
         (
             d::semantic_fingerprint_v18,
             "settings and members of the house blocks",
@@ -2628,6 +2643,17 @@ fn in_sync_older(config: &str, lock_path: &str, blind_to: &str) -> String {
 
 /// `loxl types`: the builtin table with its documented port facts — the
 /// reference an author (or agent) writes a block against.
+/// `loxl icons [<text>]`: the names `Icon:` takes.
+fn cmd_icons(text: &str) -> Result<ExitCode, AnyError> {
+    let names = loxone_config::icons::search(text);
+    if names.is_empty() {
+        eprintln!("no icon name contains `{text}`");
+        return Ok(ExitCode::FAILURE);
+    }
+    println!("{}", names.join("\n"));
+    Ok(ExitCode::SUCCESS)
+}
+
 fn cmd_templates(name: Option<&str>) -> Result<ExitCode, AnyError> {
     use loxone_config::library;
     let Some(name) = name else {
@@ -2944,8 +2970,17 @@ fn cmd_types(args: &[&str]) -> Result<ExitCode, AnyError> {
                     );
                 } else if let Some(c) = connectors::choice_values(t, &a) {
                     println!("  {shown:<18} attr   {}", connectors::choice_list(c));
-                } else if connectors::bool_params(t).contains(&a.as_str()) {
+                } else if connectors::is_switch(t, &a) {
                     println!("  {shown:<18} attr   on or off");
+                } else if let Some(takes) = connectors::statistics_values(t, &a) {
+                    println!("  {shown:<18} attr   {takes}");
+                } else if connectors::is_rating(&a) {
+                    println!("  {shown:<18} attr   0 to 10 stars");
+                } else if connectors::is_icon(t, &a) {
+                    println!(
+                        "  {shown:<18} attr   an icon's name (`{} icons` lists them), or \"none\"",
+                        prog()
+                    );
                 } else if connectors::text_params(t).contains(&a.as_str()) {
                     println!("  {shown:<18} attr   text");
                 } else if let Some(u) = connectors::port_unit(t, &a) {

@@ -70,6 +70,7 @@ pub const GUI_OWNED_ATTRS: &[&str] = &[
     "NDOC",         // block documentation text (PushButton)
     "StatsType",    // statistics settings (PushButton, Memory)
     "StatsAutoDel", // statistics settings (PushButton, Memory)
+    "StatsAcc",     // statistics settings: differential recording
     // PulseAt fire time in seconds since midnight. Carried until the
     // source claims it with `At:` (#248).
     "Sec",

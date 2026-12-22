@@ -259,3 +259,6 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D140 | [Renaming pages from source](decisions/0140-page-rename.md) | accepted, extends [D28](decisions/0028-page-statement.md) and [D56](decisions/0056-creating-pages.md) |
 | D141 | [Naming a circuit from source, and its app entry](decisions/0141-named-lumitech-circuits.md) | accepted, extends [D96](decisions/0096-circuits-from-source.md), [D72](decisions/0072-light-controllers-catalogue.md) and [D61](decisions/0061-app-catalogue.md) |
 | D142 | [Circuits 6 to 18, and the app entry of a deleted control](decisions/0142-circuits-6-to-18.md) | accepted, extends [D96](decisions/0096-circuits-from-source.md) and [D61](decisions/0061-app-catalogue.md) |
+| D143 | [App settings from source: shown, stars, favourite](decisions/0143-app-settings.md) | accepted, narrows a non-goal of [vision.md](vision.md), extends [D95](decisions/0095-block-settings.md) and [D136](decisions/0136-rooms-and-categories.md) |
+| D144 | [Statistics from source](decisions/0144-statistics.md) | accepted, extends [D101](decisions/0101-hardware-declarations.md) and [D139](decisions/0139-miniserver-and-extension-io.md) |
+| D145 | [Icons from source](decisions/0145-icons.md) | accepted, extends [D143](decisions/0143-app-settings.md) |

@@ -97,4 +97,5 @@ pub use tiles::{
     TileFunction, TileProgram, abbreviations, addressed_types, api_linked, lint_tiles,
     program as tile_program,
 };
+pub(crate) use validate::suggest;
 pub use validate::validate_ports;

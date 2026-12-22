@@ -9,7 +9,8 @@
 //! the diagnostic.
 
 use crate::connectors::{
-    BUILTIN_TYPES, PortDir, attr_params, bool_params, builtin, choice_values, text_params,
+    BUILTIN_TYPES, PortDir, attr_params, builtin, choice_values, is_icon, is_rating, is_switch,
+    statistics_values, text_params,
 };
 use crate::doc::{LoxoneDoc, ports};
 use crate::logic::{
@@ -1201,7 +1202,7 @@ impl Workspace {
             }));
         }
         if let Some((key, ty)) = value_position(&text, line, &before[..partial])
-            && bool_params(&ty).contains(&key.as_str())
+            && (is_switch(&ty, &key) || statistics_values(&ty, &key).is_some())
         {
             out.extend(["on", "off"].map(|word| Completion {
                 label: word.to_string(),
@@ -1608,8 +1609,14 @@ fn type_hover(ty: &str) -> String {
 fn setting_detail(ty: &str, param: &str) -> String {
     if let Some(choices) = choice_values(ty, param) {
         format!("setting: {}", crate::connectors::choice_list(choices))
-    } else if bool_params(ty).contains(&param) {
+    } else if is_switch(ty, param) {
         "setting: on or off".to_string()
+    } else if let Some(takes) = statistics_values(ty, param) {
+        format!("setting: {takes}")
+    } else if is_rating(param) {
+        "setting: 0 to 10 stars".to_string()
+    } else if is_icon(ty, param) {
+        "setting: the name of an icon, such as \"lightbulb-3\", or \"none\"".to_string()
     } else if text_params(ty).contains(&param) {
         "setting: text".to_string()
     } else {
