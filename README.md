@@ -269,6 +269,15 @@ recompressing it, and the Miniserver loads it on its next start.
 
 Guide: [Config versioning](docs/guides/config-versioning.md).
 
+Git keeps the program only. For everything else on the SD card (changes made in the app, certificates, statistics):
+
+```bash
+loxli backup create                      # read the Miniserver's files into one ZIP (changes nothing)
+loxli backup verify FILE                 # every file is intact, the program opens
+```
+
+Guide: [Miniserver backup](docs/guides/miniserver-backup.md), with what loxli can put back and what nobody has tested.
+
 ---
 
 ## Config as code (Lox Logic)
@@ -384,8 +393,8 @@ TLS uses rustls. The Miniserver's self-signed certificate is accepted unless you
 - [COMMANDS.md](COMMANDS.md): every command and flag
 - [Getting started](docs/getting-started.md)
 - Guides: [AI agents](docs/guides/ai-agents.md), [Terminal UI](docs/guides/tui.md), [Web UI](docs/guides/web.md),
-  [Config versioning](docs/guides/config-versioning.md), [Config as code](docs/guides/config-as-code.md),
-  [Scenes](docs/guides/scenes.md), [OpenTelemetry](docs/guides/opentelemetry.md)
+  [Config versioning](docs/guides/config-versioning.md), [Miniserver backup](docs/guides/miniserver-backup.md),
+  [Config as code](docs/guides/config-as-code.md), [Scenes](docs/guides/scenes.md), [OpenTelemetry](docs/guides/opentelemetry.md)
 - [Architecture](docs/architecture.md) and [contributing](docs/contributing.md)
 - The docs as a website: [discostu105.github.io/loxli](https://discostu105.github.io/loxli)
 

@@ -987,7 +987,7 @@ fn update_serial(cfg: &Config, client: &loxone_client::LoxClient) -> Option<Stri
 }
 
 /// The serial in a MAC address: `50:4F:94:A2:62:36` → `504F94A26236`.
-fn mac_serial(mac: &str) -> Option<String> {
+pub(super) fn mac_serial(mac: &str) -> Option<String> {
     let serial: String = mac.chars().filter(char::is_ascii_hexdigit).collect();
     (serial.len() == 12).then(|| serial.to_ascii_uppercase())
 }

@@ -1013,6 +1013,35 @@ Without `--save-as` the file is saved under its own name in the current director
 
 ---
 
+## Miniserver Backup
+
+Read the files on the Miniserver's SD card into one ZIP. Restoring is not a command: what each part is good for is in the
+[guide](docs/guides/miniserver-backup.md).
+
+```bash
+loxli backup create                      # miniserver-<serial>-<time>.zip in the current directory
+loxli backup create --dry-run            # what it would read, and how much
+loxli backup create --save-as ~/backups/ # a directory, or a file name
+loxli backup create --exclude /log       # leave out more (repeatable)
+loxli backup create --all                # also temporary files and parts of the firmware
+loxli backup verify FILE                 # every file is intact, the program opens (exit 1 if not)
+loxli backup ls FILE                     # directories and sizes
+loxli backup ls FILE /prog               # the files under a path
+loxli backup extract FILE                # everything, into a directory named like the ZIP
+loxli backup extract FILE /prog --to dir # one directory or file
+```
+
+- `create` changes nothing on the Miniserver. It needs an administrator, and FTP sends the password in plain text.
+- The ZIP holds password hashes, tokens and keys. It is readable by your user only, and not encrypted.
+- `create` and `extract` never replace a file.
+- A dropped connection or a directory that cannot be listed ends `create` without a ZIP.
+- A file that vanished or changed while it was read is a warning on stderr. With `-o json` it is in `unreadable` or
+  `changed`.
+- `create` exits with 1 when the newest program or `/sys/config.xml` could not be read. The ZIP is kept.
+- `-o json` works for all four. `-o csv` works for `ls` and `create --dry-run`.
+
+---
+
 ## Cache
 
 ```bash

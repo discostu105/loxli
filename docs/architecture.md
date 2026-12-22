@@ -70,6 +70,23 @@ on; loxli puts it into a program ZIP with the other files of the newest ZIP, so 
 `push` and `download` read one form. `loxli config ls` marks such a file. The facts are in
 [loxone-format.md](../crates/loxone-config/docs/loxone-format.md), *Program files on the Miniserver*.
 
+## Backups
+
+`loxli backup create` (`src/backup/`) lists the directories and then reads one file after the other, all on one FTP
+session (`loxone_client::ftp::FileSession`).
+
+- An answer the Miniserver gives to one request, such as `550`, concerns that file or directory. A listing that is
+  refused ends the backup, because nobody would know what is missing. A file that is refused twice is recorded.
+- A dropped connection, `421` or `530` ends the backup.
+- The archive is written as `.<name>.<pid>.partial`, read back, and gets its name only then.
+- `manifest.json` in the archive has every file with size and SHA-256, the empty directories, and what is missing and
+  why. Its `format_version` goes up when an older loxli could not read it.
+- A backup may come from someone else. `verify`, `ls` and `extract` limit what it can unpack to, refuse paths that lead
+  out of the directory or have control characters, and print its texts without control characters. `extract` gives a file
+  its name only after its SHA-256 was checked.
+
+What a backup is good for is in the guide [Miniserver Backup](guides/miniserver-backup.md).
+
 ## Automatic rules
 
 Automatic rules (autopilot) are made in the Loxone app. There is no API to run or edit them.
@@ -184,7 +201,7 @@ GET /jdev/sps/LoxAPPversion3        → structure file version check
 GET /binstatisticdata/{uuid}/{period} → binary statistics (u32 ts + f64[] values)
 GET /dev/sps/getStatistic/{uuid}/raw/{fromUtc}/{toUtc}/all/{group}[/{output}] → Statistics V2 (u32 unix ts + f64[])
 GET /data/weatheru.bin              → binary weather data (108-byte entries)
-GET /dev/fsget/{path}               → filesystem access
+GET /dev/fsget/{path}, /dev/fslist/{path} → filesystem access: read a file, list a directory
 GET /jdev/sys/reboot                → reboot Miniserver
 GET /jdev/sps/restart, /jdev/sps/state → restart the program (loads sps_new.zip), PLC state (5 = running)
 GET /jdev/sys/updatetolatestrelease → firmware update
@@ -194,6 +211,7 @@ GET /jdev/sps/livelearn/identify/{base}/{serial|0}, identifystop    → let a de
 WSS /ws/rfc6455                     → WebSocket: token auth key exchange, state streaming
 WSS jdev/sys/checktoken, refreshjwt, killtoken → token management (encrypted, after authwithtoken)
 FTP /prog, /sys/custom              → config download and upload, custom changes
+FTP /                               → `loxli backup create`: lists and reads every directory, read-only
 UDP :7070                           → Miniserver discovery (broadcast)
 HTTP :7091/zone/{n}/{cmd}           → Music server API (unofficial)
 ```
