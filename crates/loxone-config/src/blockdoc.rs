@@ -359,7 +359,10 @@ pub fn summary(ty: &str) -> Option<&'static str> {
         "VirtualUdpInCmd" => {
             "Virtual UDP input command: one value parsed from its VirtualUdpIn's packets."
         }
-        "VirtualTextIn" => "Virtual text input: a text set in the app or over the API (TQ).",
+        "VirtualTextIn" => {
+            "Virtual text input: a text set in the app or over the API (TQ). `Def:` sets its first \
+             value; a later change of it does not reach the Miniserver."
+        }
         "VirtualOut" => {
             "Virtual output: the address of a device spoken to over HTTP or UDP; its \
              commands (VirtualOutCmd) send to it."
@@ -384,6 +387,10 @@ pub fn summary(ty: &str) -> Option<&'static str> {
         "Mode" => {
             "Operating mode: Q on while the mode is active; schedules name modes by \
              title. A `Mode(\"…\")` declaration creates a user-defined one."
+        }
+        "Constant" => {
+            "Constant: always gives the same value, a number or on/off. For an input that \
+             ignores a value and needs a wire."
         }
         "Notification" => {
             "Push notification: what an `OutputRefLM` sends to phones; a `recipients` set \

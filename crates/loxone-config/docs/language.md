@@ -174,7 +174,7 @@ mood-value = "on" | "off" | integer "%"
            | integer ;                             (* the stored value verbatim *)
 moods-claim = ref "." "moods" "=" slug [ comment ] ;
                                     (* LightController2, extern or managed *)
-members-claim = ref "." "members" "=" "(" [ ref { "," ref } ] ")" [ comment ] ;
+members-claim = ref "." "members" "=" "(" [ ref { "," ref } [ "," ] ] ")" [ comment ] ;
                                     (* a central block, such as CentralLight *)
 rule       = "rule" slug [ comment ]               (* Automatic Designer rule *)
              { comment | rule-line }
@@ -1005,6 +1005,23 @@ wins; that mode keeps its title there. Another spelling is an error that states 
 `party 18:00-24:00` instead of `"Party" 18:00-24:00`. `loxl check` catches what the source shows,
 `loxl compile` the rest (a mode an extern matches by UUID, a built-in mode by title). `loxl fmt` on a
 module directory rewrites the spellings the source shows; `decompile` and `adopt` write them.
+
+### Constants — minted into the "Constants" folder
+
+```text
+immer = Constant("Immer ein", Value: on)
+grenze = Constant("Grenzwert", Value: 21.5)
+
+zaehler = MeterDig("Pumpe", Active: immer)
+```
+
+A `Constant` is an object that always gives the same value. Use it for an input that ignores a value and needs a
+wire ([Lint](#lint) lists the known ones). For any other input a value (`In2: 21.5`) or a `let` is enough.
+
+- `Value:` is required: a number, or `on`/`off` for a digital constant. A `let` works as well.
+- A number has up to 3 decimals, because Loxone Config rounds to that.
+- It has one output, so its name alone is the wire. It has no room, no category and no `page`.
+- `adopt --uuid <constant> --as <slug>` takes over one made in Loxone Config.
 
 ### Calendar entries — the *Betriebszeiten* that switch a mode on
 
@@ -2313,6 +2330,9 @@ managed block or an extern:
 - The list is written in the order given, which is the order the app lists them in. Loxone Config
   keeps it as written.
 - `()` empties the list.
+- A long list may span lines, one member per line and a comma after the last. `loxl fmt` breaks a claim over
+  100 columns that way.
+- A block of a template instance is `<instance>.<block>` (`licht_wohnen.lc`).
 - One claim per central block. The claim is allowed in a template body, with object parameters as
   members.
 - Removing the claim leaves the members as last written.
@@ -2441,6 +2461,10 @@ fixed.
 like the argument it stands for; write it in the block's argument list, where a reader looks for
 what feeds the block. The statement form is for a binding written in another file than the
 declaration.
+
+`ignored-constant` reports a value on an input where the Miniserver ignores it. The compile accepts it, and so does
+Loxone Config, but the block never sees it. Known are the text inputs of a program (`TextIn1` to `TextIn3`), a text on
+the input of a `Memory`, and `Active` of a `MeterDig`. Wire a `VirtualTextIn` with a `Def:`, or a `Constant`.
 
 `stale-lifecycle` reports a `removed` or `moved` statement the lockfile has nothing left for: a
 `removed` of a slug that is no managed block, no pinned rule and no pending removal, or a `moved`

@@ -59,6 +59,7 @@ pub mod catalogue;
 #[doc(hidden)]
 pub mod cli;
 pub mod connectors;
+pub(crate) mod constant;
 pub(crate) mod coverage;
 pub mod diff;
 pub mod doc;

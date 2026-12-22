@@ -50,9 +50,8 @@
 
 use crate::connectors::central_member_type;
 use crate::connectors::{
-    BUILTIN_TYPES, NOTIFICATION, attr_name, attr_params, attr_save_default, bool_params,
-    carried_children, choice_values, clock_params, container_type, file_params,
-    message_target_attr, text_params,
+    BUILTIN_TYPES, NOTIFICATION, attr_name, attr_params, attr_save_default, carried_children,
+    choice_values, clock_params, container_type, file_params, message_target_attr, text_params,
 };
 use crate::doc::{LoxoneDoc, ObjectSummary, ports};
 use crate::error::Result;
@@ -1805,7 +1804,7 @@ impl Scan<'_> {
                         Some((word, _)) => Value::Str((*word).to_string()),
                         None => continue,
                     }
-                } else if bool_params(&o.block_type).contains(&param)
+                } else if crate::connectors::takes_on_off(&o.block_type, param)
                     && (v == "true" || v == "false")
                 {
                     // A text-boolean attribute reads `on`/`off`.

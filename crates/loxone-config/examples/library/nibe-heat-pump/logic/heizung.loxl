@@ -18,7 +18,7 @@ heizungsmodus = Radio(
 )
 
 betriebsmodus_heizung = State(In1: heizungsmodus, In2: o752)
-o752 = LessEqual(In1: aussentemperatur_gemittelt, In2: heizungsstop.AQ)
+o752 = LessEqual(In1: aussentemperatur_gemittelt, In2: heizungsstop)
 loxone_2_nibe_temp = State(In1: bad_temperatur_2.Q, In2: bad_zieltemperatur_2.Q)
 loxone_2_nibe_mode = State(In1: anwesenheitsmodus_heizung)
 

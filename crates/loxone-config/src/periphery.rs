@@ -100,9 +100,10 @@ const CMD_IN_SETTINGS: &[&str] = &[
     "MaxVal",
 ];
 
-/// IoData and Display as the save writes them on a fresh I/O.
 /// The folder the message targets live in.
 const MESSAGES: &str = "LoggerOutCaption";
+
+/// IoData and Display as the save writes them on a fresh I/O.
 const IODATA: MintChild = ("IoData", &[], true);
 
 // A calendar entry (#211): `I` and `Q` like a mode's (`-00ff`/`-01ff`
@@ -208,6 +209,18 @@ pub const PERIPHERY: &[PeripheryType] = &[
         required: &[],
         mint_attrs: &[("Nio", Some("2")), ("WF", Some("147456"))],
         mint_children: &[IODATA, ("Display", &[("StateOnly", "true")], false)],
+    },
+    // A fixed value for an input that needs a wire. Its `Analog=`,
+    // `Constant=` and `AnalogConstant=` are written by `crate::constant`.
+    PeripheryType {
+        block_type: "Constant",
+        home: Home::Folder("ConstantCaption"),
+        ports: &[port("AQ", Output)],
+        iname: None,
+        settings: &["Value"],
+        required: &["Value"],
+        mint_attrs: &[("Cl", Some("0,0,0")), ("WF", Some("16384"))],
+        mint_children: &[],
     },
     // The message targets of the "Messages" folder, what an `OutputRefLM`
     // mirrors. Each is what a save writes for the fresh object (oracle

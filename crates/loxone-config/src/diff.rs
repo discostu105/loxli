@@ -188,7 +188,7 @@ fn since_v21(block_type: &str, param: &str) -> bool {
         (_, "Hint") => true,
         ("HeatIRoomController2", p) => p != "Desc",
         ("Alarm" | "SmokeAlarm" | "Irrigation", _) => true,
-        ("Tracker" | "Mailer" | "Logger" | "CSysM", _) => true,
+        ("Tracker" | "Mailer" | "Logger" | "CSysM" | "Constant", _) => true,
         (
             "JoinWindowSensor"
             | "StateV"

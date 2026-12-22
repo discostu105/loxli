@@ -386,6 +386,9 @@ fn element_attrs(
             }
         }
     }
+    if let Some(v) = claimed(crate::constant::SLOT) {
+        crate::constant::write(&mut el, v);
+    }
     // What a save leaves out has no attribute: a bound `off` on an
     // unticked box of a virtual command or output, a bound 0 on a number.
     for param in attr_params(&block.block_type) {

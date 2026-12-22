@@ -1,0 +1,2 @@
+- **`loxli logic`** creates constants: `immer = Constant("Immer ein", Value: on)`, for an input that ignores a value and needs a wire
+- **`loxli logic lint`** reports a value the Miniserver ignores (`ignored-constant`): `Active: on` on a `MeterDig`, a text on a program's text input or on a `Memory` (#493)

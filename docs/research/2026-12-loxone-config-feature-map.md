@@ -30,7 +30,7 @@ How it was collected:
 | Project Validation | part | `lint` finds dead blocks, unused inputs and broken references. Weak passwords and unused devices are missing |
 | Operating modes, operating times, schedules | yes | `Mode`, calendar entries, `schedule` |
 | Automatic rules, scenes | yes | `rule`, `scene` |
-| Constants, memory flags, system variables | part | Existing ones are referenced |
+| Constants, memory flags, system variables | part | Constants and flags from source; system variables are referenced |
 | Auto Configuration (blocks per room from the paired devices) | no | An assistant with the template library does this job |
 | Start a project from nothing | no | Every compile needs a base file |
 

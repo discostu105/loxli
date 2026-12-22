@@ -472,6 +472,14 @@ impl<'m> Scopes<'m> {
                         .collect::<Vec<_>>()
                         .join(", ")
                 ),
+                RefUse::Object => format!(
+                    "`{name}` is a `{}` instance. Name one of its blocks: {}",
+                    t.name,
+                    t.body_slugs()
+                        .map(|b| format!("`{name}.{b}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
                 _ => format!(
                     "`{name}` is a `{}` instance. Name one of its blocks (`{name}.<block>`); \
                      its outputs are {}",

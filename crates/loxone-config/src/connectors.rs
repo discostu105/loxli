@@ -2439,6 +2439,9 @@ const REF_LINK_TYPES: &[(&str, u32, RefValue)] = &[
     ("TreeAsensor", 183, Analog),
     ("TreeActor", 184, Digital),
     ("TreeAactor", 185, Analog),
+    // `Analog="true"` on a ref of an analog constant (77 of 78 refs), none on
+    // that of a digital one (oracle session 130).
+    ("Constant", 17, Analog),
     ("Daylight", 281, Digital),
     ("Memory", 320, Digital),
 ];
@@ -2597,6 +2600,8 @@ pub const BUILTIN_TYPES: &[&str] = &[
     "ModbusAActor",
     // A user-defined operating mode, in the "Betriebsmodi" folder.
     "Mode",
+    // A fixed value, in the "Constants" folder.
+    "Constant",
     // The message targets of the "Messages" folder.
     "Notification",
     "Tracker",
@@ -2901,6 +2906,7 @@ pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
         ("Alarm", "StartDelay") => "WaitAfterRestart",
         ("Alarm", "SuppressOutputs") => "SuppressQ",
         ("Irrigation", "Messages") => "TRK_NE",
+        (crate::constant::BLOCK_TYPE, crate::constant::SETTING) => crate::constant::SLOT,
         _ => crate::rows::slot(block_type, param).unwrap_or(param),
     }
 }
@@ -3242,6 +3248,13 @@ pub fn clock_params(block_type: &str) -> &'static [&'static str] {
         "PulseAt" => &["At"],
         _ => &[],
     }
+}
+
+/// Whether `on`/`off` on this attribute parameter is stored as
+/// `true`/`false`: on a [`bool_params`] entry, and on the value of a constant,
+/// which may be a number as well.
+pub fn takes_on_off(block_type: &str, param: &str) -> bool {
+    bool_params(block_type).contains(&param) || crate::constant::is_value(block_type, param)
 }
 
 /// Attribute parameters stored as the text `true`/`false`: written

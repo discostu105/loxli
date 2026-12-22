@@ -265,3 +265,4 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D146 | [Icon, color, area and group of rooms and categories](decisions/0146-room-look.md) | accepted, extends [D136](decisions/0136-rooms-and-categories.md) and [D145](decisions/0145-icons.md) |
 | D147 | [Climate, alarm and irrigation settings, the password switch and the hint text](decisions/0147-house-settings.md) | accepted, extends [D95](decisions/0095-block-settings.md) and [D143](decisions/0143-app-settings.md), narrows the refusals of [D98](decisions/0098-central-members.md) |
 | D148 | [Message targets from source, and a removal that leaves no reference](decisions/0148-message-targets.md) | accepted, amends [D51](decisions/0051-push-notifications.md) |
+| D149 | [Constants from source, and the lint for values the Miniserver ignores](decisions/0149-constants.md) | accepted, extends [D101](decisions/0101-hardware-declarations.md) |

@@ -362,8 +362,7 @@ pub(super) fn adopt_device(
             // A setting a save leaves out at 0 or unticked reads as such
             // where a fresh mint would fill in something else.
             let attr = crate::connectors::attr_name(&o.block_type, name);
-            let v = el
-                .attr_decoded(attr)
+            let v = crate::rows::read(el, attr)
                 .or_else(|| crate::periphery::missing_value(&o.block_type, attr).map(Into::into));
             // An icon, a color, an area or a group, unless it is what a new
             // room or category has, or source has no word for it.
@@ -393,7 +392,7 @@ pub(super) fn adopt_device(
                     port: (*name).to_string(),
                     kind: BindingKind::Param(if let Some((word, _)) = word {
                         Value::Str((*word).to_string())
-                    } else if crate::connectors::bool_params(&o.block_type).contains(name)
+                    } else if crate::connectors::takes_on_off(&o.block_type, name)
                         && (v == "true" || v == "false")
                     {
                         Value::Bool(v == "true") // `on`/`off`

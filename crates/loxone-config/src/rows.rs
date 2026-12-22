@@ -180,6 +180,9 @@ pub(crate) fn omitted(block_type: &str, slot: &str, value: &str) -> bool {
 /// The value of an element attribute or of a slot of `el`. A cell Loxone
 /// Config filled from the connected object has none: it is not a setting.
 pub(crate) fn read<'a>(el: &'a Element, name: &str) -> Option<Cow<'a, str>> {
+    if name == crate::constant::SLOT {
+        return crate::constant::read(el);
+    }
     let Some((child, n, attr)) = parse(name) else {
         return el.attr_decoded(name);
     };
