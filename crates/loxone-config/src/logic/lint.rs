@@ -801,7 +801,7 @@ pub fn lint_source(module: &Module) -> Result<Vec<LintFinding>> {
                 kind: LintKind::IgnoredConstant,
                 slug: slug.to_string(),
                 detail: format!(
-                    "the Miniserver ignores a constant on `{}`. {instead}",
+                    "the Miniserver ignores a value set on `{}`. {instead}",
                     crate::port_names::name_of(block_type, port)
                 ),
             });

@@ -66,7 +66,11 @@ fn diff_attrs_v(block_type: &str, version: u8) -> impl Iterator<Item = &'static 
     let system = crate::settings::SYSTEM_TYPES.contains(&block_type);
     let settings = if system {
         if version >= 14 {
+            // The multi-factor login joined in v21.
             crate::settings::attrs(block_type)
+                .into_iter()
+                .filter(|a| version >= 21 || *a != "MfaM")
+                .collect()
         } else {
             Vec::new()
         }
@@ -181,14 +185,19 @@ fn since_v19(block_type: &str) -> bool {
 
 /// The icon, the color, the area and the group of rooms and categories
 /// joined in v21, and with them the hint text, the settings of the climate
-/// controller, the alarms and the irrigation, and the app name of nine
-/// types. `VisuPwd:` did as well, see [`fingerprint`].
+/// controller, the alarms and the irrigation, the app name of nine types
+/// and the validation of a virtual command. `VisuPwd:` did as well, see
+/// [`fingerprint`].
 fn since_v21(block_type: &str, param: &str) -> bool {
     match (block_type, param) {
         (_, "Hint") => true,
         ("HeatIRoomController2", p) => p != "Desc",
         ("Alarm" | "SmokeAlarm" | "Irrigation", _) => true,
         ("Tracker" | "Mailer" | "Logger" | "CSysM" | "Constant", _) => true,
+        ("VirtualHttpInCmd", "DefVal") => true,
+        ("VirtualHttpInCmd" | "VirtualUdpInCmd", p) => {
+            matches!(p, "RangeCheck" | "OutOfRange" | "NoMonitoring")
+        }
         (
             "JoinWindowSensor"
             | "StateV"

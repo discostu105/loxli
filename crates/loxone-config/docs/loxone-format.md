@@ -1044,6 +1044,20 @@ Virtual inputs, virtual and Modbus devices are not page blocks. They live in fix
   `VirtualHttpInCmd`'s panel has no receive timeout, and the corpus has none of the three on one
   (186 of them). Corpus: 28 of 247 UDP commands have `ValOT="1"`, one `MaxTime`. Oracle sessions 84
   to 86.
+- The rest of the *Validation* section is the same on `VirtualHttpInCmd` and `VirtualUdpInCmd` (oracle
+  session 131, Loxone Config 17.3.12.11):
+
+  | Pane field | Attribute | Values |
+  |---|---|---|
+  | Monitor validation | `ValMsgs` | ticked (a new command): absent. Unticked: `"true"` |
+  | Value Range Validation | `EnVal` | ticked: `"true"`, else absent |
+  | Minimum Value, Maximum Value | `MinVal`, `MaxVal` | shown while the range is checked, always in the file |
+  | Value when out of range | `ValORe` | *Default Value*: absent. The last value: `"1"` |
+  | Default Value | `DefVal` | absent at 0. A UDP command has one for the range and the timeout |
+
+  A save writes them as `…WF, ValMsgs, ValOT, ValORe, EV, Check, Signed, Analog, EnVal, SourceValLow, …`. It
+  keeps `ValORe` and `DefVal` when the range is not checked. `EV="true"` is *Display Error Output* (in
+  *Settings*): it adds no connector to the file, and Lox Logic does not write it.
 
 Lox Logic creates these objects ([D54](decisions/0054-virtual-inputs.md),
 [D64](decisions/0064-virtual-modbus-devices.md)). Source: corpus (175 `VirtualIn`s); oracle sessions 18, 26
@@ -1235,8 +1249,9 @@ Config 17.3 writes them as follows (oracle session 94):
 - `MfaM` is in every save of Loxone Config 17.3.12.11. 17.3.11.12 does not write it, and the first save
   of such a project adds `MfaM="14"`. Source: oracle session 97.
 
-Lox Logic writes the settings in the table but `12hTF` and `MfaM`
-([D135](decisions/0135-project-and-miniserver-settings.md)).
+Lox Logic writes the settings in the table but `12hTF`
+([D135](decisions/0135-project-and-miniserver-settings.md),
+[D150](decisions/0150-validation-and-login-methods.md)).
 
 ## Settings of physical inputs and outputs
 

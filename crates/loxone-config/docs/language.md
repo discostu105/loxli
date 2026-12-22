@@ -832,8 +832,12 @@ follows `page`.
   HTTP input, `Check` for a command, `ModbusAddress` for a Modbus I/O).
 - A UDP command's receive timeout: `MaxTime: 30s` sets it (0 is off).
   When nothing arrives in that time, the value becomes `DefVal:`, or
-  stays as it was with `ValOT: 1`. HTTP commands have no receive
-  timeout.
+  stays as it was with `ValOT: 1` (0 or 1, nothing else). HTTP commands
+  have no receive timeout.
+- The range check of an HTTP or UDP command: `RangeCheck: on` checks the
+  value against `MinVal:` and `MaxVal:`. A value outside becomes `DefVal:`,
+  or the last value is kept with `OutOfRange: "last value"`.
+  `NoMonitoring: on` unticks *Monitor validation*.
 - Strings are source strings: a backslash is written `\\`, so Loxone's
   `\v` placeholder in a command's check is `"\\v"`.
 - `IName=` (VHI1, VCI3, AMQ12, …) is minted once and kept.
@@ -1224,6 +1228,7 @@ statement leaves the source.
 | `AppFirewall` | `on`/`off` | `FwMode=` |
 | `PasswordReset` | `on`/`off` | `NoPwReset=` |
 | `ExtendedLogin` | `on`/`off`: extended login validity | `ExtVal=` |
+| `MultiFactorMethods` | the second login steps a user may choose: `"none"`, or a list of `email`, `app` (authenticator app) and `passkey` (`"app, passkey"`) | `MfaM=`, a sum |
 | `LoxoneLog` | `on`/`off`: crash and diagnostic reports to Loxone | `CrashL=` |
 
 On the Miniserver: `Installation`, `SwitchBoard`, `SwitchBoardRow` and `SwitchBoardPos`, as on the
@@ -1234,7 +1239,8 @@ extensions. Its name is a `.title` claim.
 - `"auto"` leaves a project that updates automatically as it is: a Loxone Config 17.2 save writes
   that as `AUE="true"` without `AUM=`, and a 17.3 save as `AUM="1"`.
 - The text settings are rewritten, never added: every save by Loxone Config 17 writes them. `Altitude`,
-  `Updates` and the switches are added where a save adds them.
+  `Updates`, `MultiFactorMethods` and the switches are added where a save adds them.
+- `MultiFactorMethods` needs firmware 17.3.12.11. An older one has no multi-factor login.
 - Anything else on the two objects (the program cycle, the display units, the addresses Loxone Config
   connects to, the identity) is not a setting, and naming one is an error that lists the settings.
 - `loxl adopt <cfg> --uuid <uuid> --as haus --module pages --lock …` on either object writes its

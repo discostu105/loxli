@@ -386,8 +386,14 @@ pub(super) fn adopt_device(
                 continue;
             }
             if let Some(v) = v {
-                let word = crate::connectors::choice_values(&o.block_type, name)
-                    .and_then(|c| c.iter().find(|(_, stored)| *stored == v));
+                let choices = crate::connectors::choice_values(&o.block_type, name);
+                let word = choices.and_then(|c| c.iter().find(|(_, stored)| *stored == v));
+                // A code without a word stays as it is in the program file.
+                let odd_timeout = (o.block_type.as_str(), *name) == ("VirtualUdpInCmd", "ValOT")
+                    && !matches!(&*v, "0" | "1");
+                if (choices.is_some() && word.is_none()) || odd_timeout {
+                    continue;
+                }
                 args.push(ArgItem::Binding(Binding {
                     port: (*name).to_string(),
                     kind: BindingKind::Param(if let Some((word, _)) = word {
