@@ -42,6 +42,7 @@ How it was collected:
 | Rooms and categories: create, rename, rating | yes | |
 | Rooms and categories: icon, colour, area, group | yes | An icon of your own still needs Loxone Config |
 | Use in user interface, rating, favourite, icon | yes | `Visu:`, `Rating:`, `UseFav:`, `Icon:` |
+| **A new block shows up in the app** | part | 13 of 58 block types, see [New blocks in the app](#new-blocks-in-the-app) |
 | Hint text, UI password | yes | `Hint:`, `VisuPwd:` |
 | Permissions per object | part | NFC Code Touch access and push recipients only |
 | Statistics | part | `Statistics:` on the types Loxone Config was seen to record. The intervals of a meter and *Delete statistics* are kept as they are |
@@ -137,6 +138,23 @@ block: Intercom, NFC Code Touch and Touch Flex.
 | Wellness | 0 of 3 | Pool, Sauna, Sauna with Evaporator |
 | Window | 2 of 2 | |
 
+## New blocks in the app
+
+The app reads its controls from `LoxAPP3.json`, which Loxone Config writes when it saves to a Miniserver. `config push`
+updates the file, and adds a new block of these types: push button, switch, pulse at a time, day timer, memory flag,
+digital virtual input, lighting controller, blind, central lighting and shading, and the utility meters.
+
+A new block of the other 45 types with an app entry (radio buttons, gate, alarm clock, wallbox, ventilation, room
+controller, …) runs, but the app shows it only after Loxone Config has saved the project once. The push names each
+one. Changes to a block that the app already shows arrive for every type.
+
+What an entry looks like is not documented. The public configs have none, and Loxone Config writes the file only
+while it saves to a Miniserver. Two ways to more samples (#190):
+
+- A stand-in for a Miniserver, on a network without a way out, that Loxone Config under Wine can save to. It gives
+  an entry for every type and setting.
+- `LoxAPP3.json` from other houses.
+
 ## Pairing
 
 The Loxone App pairs devices itself, over the HTTP API that `hw search` already uses. It has done so since firmware
@@ -167,18 +185,19 @@ Open questions, to be answered with a spare device:
 
 Two different goals hide in "never open the Windows app again".
 
-- **Run an existing house.** Six gaps are left, in this order.
+- **Run an existing house.** Seven gaps are left, in this order.
 - **Replace the app for any project.** That adds the other block types, every device kind and all integrations.
   Block types are best added when a project needs one.
 
 | | Gap | Why here | Size |
 |---|---|---|---|
 | 1 | Pair and replace devices (#319, #323) | The only thing that forces the app open when hardware breaks or is added. May make #322, #341 and #359 smaller, because the Miniserver writes the element | Spike, then medium |
-| 2 | A tested way back from a backup to a new Miniserver or SD card. The backup itself exists | The worst moment to need a Windows PC | Medium |
-| 3 | Create, change and delete users, group membership, passwords | Documented API, and the code for users exists | Small |
-| 4 | The rest of the object settings from source: logging, permissions, notifications, hint text, and icons of your own (#253, #335) | Some blocks need them | Medium, in parts |
-| 5 | The last block types a home uses (below) | Until then a new block of these types has to be drawn in the app | Small, one at a time |
-| 6 | Health check, logins, a protocol monitor (#490) | For finding faults. The app shows some of it | Medium |
+| 2 | Show new blocks of every type in the app (#190) | A new gate or alarm clock runs, but nobody can see it | Medium: the stand-in Miniserver, then the types in batches |
+| 3 | A tested way back from a backup to a new Miniserver or SD card. The backup itself exists | The worst moment to need a Windows PC | Medium |
+| 4 | Create, change and delete users, group membership, passwords | Documented API, and the code for users exists | Small |
+| 5 | The rest of the object settings from source: permissions, icons of your own, and the logging fields in an input's own pane (#253, #335) | Some blocks need them | Medium, in parts |
+| 6 | The last block types a home uses (below) | Until then a new block of these types has to be drawn in the app | Small, one at a time |
+| 7 | Health check, logins, a protocol monitor (#490) | For finding faults. The app shows some of it | Medium |
 
 Of the 33 block types a home typically uses, 31 were added on 2026-12-22. Left are Audio Player and Step Converter:
 
