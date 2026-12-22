@@ -1,0 +1,2 @@
+- **`loxli logic`** sets the validation of a virtual HTTP or UDP command: `RangeCheck: on` checks the value against `MinVal:` and `MaxVal:`, `OutOfRange: "last value"` keeps the last one instead of `DefVal:`, `NoMonitoring: on` switches the monitoring off (#355)
+- **`loxli logic`** sets the allowed methods of the multi-factor login: `haus.MultiFactorMethods = "app, passkey"` (#489)

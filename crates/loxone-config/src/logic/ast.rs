@@ -3023,9 +3023,14 @@ impl Module {
             _ => None,
         };
         if let Some(b) = boolean
-            && crate::connectors::bool_params(block_type).contains(&port)
+            && crate::connectors::takes_on_off(block_type, port)
         {
             return Ok(Cow::Borrowed(if b { "true" } else { "false" }));
+        }
+        if crate::constant::is_value(block_type, port) && suffixed.is_none() {
+            return crate::constant::encode(&self.resolve_value(value)?)
+                .map(Cow::Owned)
+                .map_err(|why| Error::Compile(format!("`{slug}.{port}: {value}` {why}")));
         }
         // A choice (`Pulse: "sunset"`) is stored as its code.
         if let Some(choices) = crate::connectors::choice_values(block_type, port) {
@@ -3368,7 +3373,17 @@ impl Module {
                 out.push_str(&format!("{c}{}\n", tail(&c.comment)));
             }
             Item::MembersClaim(c) => {
-                out.push_str(&format!("{c}{}\n", tail(&c.comment)));
+                let line = format!("{c}{}", tail(&c.comment));
+                if depth * TAB_WIDTH + line.chars().count() <= MAX_LINE || c.members.is_empty() {
+                    out.push_str(&line);
+                } else {
+                    out.push_str(&format!("{}.members = (\n", c.slug));
+                    for m in &c.members {
+                        out.push_str(&format!("\t{m},\n"));
+                    }
+                    out.push_str(&format!("){}", tail(&c.comment)));
+                }
+                out.push('\n');
             }
             Item::Rule(r) => {
                 let title = r.title.as_deref().map(|t| format!(" {}", quote(t)));

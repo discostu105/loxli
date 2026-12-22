@@ -68,6 +68,9 @@ pub enum LintKind {
     /// A `<-` or `=` whose sink is a block the module declares: the
     /// binding belongs in the block's argument list.
     RemoteBinding,
+    /// A constant on an input where the Miniserver ignores it: the input
+    /// needs a wire (measured, #493 and #496).
+    IgnoredConstant,
 }
 
 impl LintKind {
@@ -90,11 +93,12 @@ impl LintKind {
             LintKind::ImplicitZero => "implicit-zero",
             LintKind::StaleLifecycle => "stale-lifecycle",
             LintKind::RemoteBinding => "remote-binding",
+            LintKind::IgnoredConstant => "ignored-constant",
         }
     }
 
     /// Every kind.
-    pub const ALL: [LintKind; 17] = [
+    pub const ALL: [LintKind; 18] = [
         LintKind::UnusedExtern,
         LintKind::UnusedLet,
         LintKind::UnusedTemplate,
@@ -112,6 +116,7 @@ impl LintKind {
         LintKind::ImplicitZero,
         LintKind::StaleLifecycle,
         LintKind::RemoteBinding,
+        LintKind::IgnoredConstant,
     ];
 
     /// The kind with this label (`dead-outputs`).
@@ -791,6 +796,16 @@ pub fn lint_source(module: &Module) -> Result<Vec<LintFinding>> {
         }
     }
     for (slug, block_type, port, value) in values {
+        if let Some(instead) = ignored_constant(&flat, slug, block_type, port, value) {
+            findings.push(LintFinding {
+                kind: LintKind::IgnoredConstant,
+                slug: slug.to_string(),
+                detail: format!(
+                    "the Miniserver ignores a value set on `{}`. {instead}",
+                    crate::port_names::name_of(block_type, port)
+                ),
+            });
+        }
         let Some(meta) = port_meta(block_type, port) else {
             continue;
         };
@@ -820,6 +835,37 @@ pub fn lint_source(module: &Module) -> Result<Vec<LintFinding>> {
     }
     findings.extend(lint_default_page(module, &flat));
     Ok(findings)
+}
+
+/// What to write instead of a constant the Miniserver ignores, for the
+/// inputs measured on a Miniserver (docs/loxone-format.md, *Constants on
+/// inputs*). A value the input has anyway (0, off, no text) is no finding.
+fn ignored_constant(
+    flat: &Module,
+    slug: &str,
+    block_type: &str,
+    port: &str,
+    value: &Value,
+) -> Option<&'static str> {
+    let text = match (block_type, crate::port_names::key_or_raw(block_type, port)) {
+        ("Code16", "TI1" | "TI2" | "TI3") | ("Memory", "Input") => true,
+        ("MeterDig", "A") => false,
+        _ => return None,
+    };
+    if text {
+        let value = match value {
+            Value::Ref(name) => &flat.lets().find(|l| l.name == *name)?.value,
+            v => v,
+        };
+        // A number on a flag's input is another matter.
+        let is_text = matches!(value, Value::Str(_) | Value::File { .. })
+            && value.literal().is_some_and(|t| !t.is_empty());
+        return is_text.then_some(
+            "Wire a `VirtualTextIn` with the text as its `Def:`, which sets its first value",
+        );
+    }
+    let v = flat.resolve_value_for(value, block_type, slug, port).ok()?;
+    (!crate::connectors::is_zero(&v)).then_some("Wire a `Constant` with `Value: on`")
 }
 
 /// A `<-`, an expression wire or a port `=` whose sink is a block the

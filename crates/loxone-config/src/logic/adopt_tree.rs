@@ -362,8 +362,7 @@ pub(super) fn adopt_device(
             // A setting a save leaves out at 0 or unticked reads as such
             // where a fresh mint would fill in something else.
             let attr = crate::connectors::attr_name(&o.block_type, name);
-            let v = el
-                .attr_decoded(attr)
+            let v = crate::rows::read(el, attr)
                 .or_else(|| crate::periphery::missing_value(&o.block_type, attr).map(Into::into));
             // An icon, a color, an area or a group, unless it is what a new
             // room or category has, or source has no word for it.
@@ -387,13 +386,19 @@ pub(super) fn adopt_device(
                 continue;
             }
             if let Some(v) = v {
-                let word = crate::connectors::choice_values(&o.block_type, name)
-                    .and_then(|c| c.iter().find(|(_, stored)| *stored == v));
+                let choices = crate::connectors::choice_values(&o.block_type, name);
+                let word = choices.and_then(|c| c.iter().find(|(_, stored)| *stored == v));
+                // A code without a word stays as it is in the program file.
+                let odd_timeout = (o.block_type.as_str(), *name) == ("VirtualUdpInCmd", "ValOT")
+                    && !matches!(&*v, "0" | "1");
+                if (choices.is_some() && word.is_none()) || odd_timeout {
+                    continue;
+                }
                 args.push(ArgItem::Binding(Binding {
                     port: (*name).to_string(),
                     kind: BindingKind::Param(if let Some((word, _)) = word {
                         Value::Str((*word).to_string())
-                    } else if crate::connectors::bool_params(&o.block_type).contains(name)
+                    } else if crate::connectors::takes_on_off(&o.block_type, name)
                         && (v == "true" || v == "false")
                     {
                         Value::Bool(v == "true") // `on`/`off`

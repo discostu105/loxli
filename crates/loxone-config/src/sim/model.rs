@@ -317,6 +317,8 @@ pub enum Support {
 const SOURCES: &[&str] = &[
     "AnalogInput",
     "DigitalIn",
+    // It reads its own value, not 0.
+    "Constant",
     "EIBextsensor",
     "EIBsensor",
     "EIBtextsensor",

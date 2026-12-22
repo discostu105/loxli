@@ -249,6 +249,17 @@ fn system_writes(
             };
             vec![(sys.attr, Some(minutes.to_string()))]
         }
+        SystemKind::MultiFactor => {
+            let methods = module.resolve_value(&s.value)?;
+            let sum = crate::settings::encode_multi_factor(&methods).map_err(|word| {
+                Error::Compile(format!(
+                    "{}: `{word}` is not a method. Write `\"none\"` or a list of `email`, `app` \
+                     and `passkey`: `\"email, passkey\"`",
+                    at()
+                ))
+            })?;
+            vec![(sys.attr, Some(sum.to_string()))]
+        }
         SystemKind::Updates => {
             let word = module.resolve_value(&s.value)?;
             let modes = crate::settings::UPDATE_MODES;

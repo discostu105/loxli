@@ -174,7 +174,7 @@ mood-value = "on" | "off" | integer "%"
            | integer ;                             (* the stored value verbatim *)
 moods-claim = ref "." "moods" "=" slug [ comment ] ;
                                     (* LightController2, extern or managed *)
-members-claim = ref "." "members" "=" "(" [ ref { "," ref } ] ")" [ comment ] ;
+members-claim = ref "." "members" "=" "(" [ ref { "," ref } [ "," ] ] ")" [ comment ] ;
                                     (* a central block, such as CentralLight *)
 rule       = "rule" slug [ comment ]               (* Automatic Designer rule *)
              { comment | rule-line }
@@ -832,8 +832,12 @@ follows `page`.
   HTTP input, `Check` for a command, `ModbusAddress` for a Modbus I/O).
 - A UDP command's receive timeout: `MaxTime: 30s` sets it (0 is off).
   When nothing arrives in that time, the value becomes `DefVal:`, or
-  stays as it was with `ValOT: 1`. HTTP commands have no receive
-  timeout.
+  stays as it was with `ValOT: 1` (0 or 1, nothing else). HTTP commands
+  have no receive timeout.
+- The range check of an HTTP or UDP command: `RangeCheck: on` checks the
+  value against `MinVal:` and `MaxVal:`. A value outside becomes `DefVal:`,
+  or the last value is kept with `OutOfRange: "last value"`.
+  `NoMonitoring: on` unticks *Monitor validation*.
 - Strings are source strings: a backslash is written `\\`, so Loxone's
   `\v` placeholder in a command's check is `"\\v"`.
 - `IName=` (VHI1, VCI3, AMQ12, …) is minted once and kept.
@@ -1005,6 +1009,23 @@ wins; that mode keeps its title there. Another spelling is an error that states 
 `party 18:00-24:00` instead of `"Party" 18:00-24:00`. `loxl check` catches what the source shows,
 `loxl compile` the rest (a mode an extern matches by UUID, a built-in mode by title). `loxl fmt` on a
 module directory rewrites the spellings the source shows; `decompile` and `adopt` write them.
+
+### Constants — minted into the "Constants" folder
+
+```text
+immer = Constant("Immer ein", Value: on)
+grenze = Constant("Grenzwert", Value: 21.5)
+
+zaehler = MeterDig("Pumpe", Active: immer)
+```
+
+A `Constant` is an object that always gives the same value. Use it for an input that ignores a value and needs a
+wire ([Lint](#lint) lists the known ones). For any other input a value (`In2: 21.5`) or a `let` is enough.
+
+- `Value:` is required: a number, or `on`/`off` for a digital constant. A `let` works as well.
+- A number has up to 3 decimals, because Loxone Config rounds to that.
+- It has one output, so its name alone is the wire. It has no room, no category and no `page`.
+- `adopt --uuid <constant> --as <slug>` takes over one made in Loxone Config.
 
 ### Calendar entries — the *Betriebszeiten* that switch a mode on
 
@@ -1207,6 +1228,7 @@ statement leaves the source.
 | `AppFirewall` | `on`/`off` | `FwMode=` |
 | `PasswordReset` | `on`/`off` | `NoPwReset=` |
 | `ExtendedLogin` | `on`/`off`: extended login validity | `ExtVal=` |
+| `MultiFactorMethods` | the second login steps a user may choose: `"none"`, or a list of `email`, `app` (authenticator app) and `passkey` (`"app, passkey"`) | `MfaM=`, a sum |
 | `LoxoneLog` | `on`/`off`: crash and diagnostic reports to Loxone | `CrashL=` |
 
 On the Miniserver: `Installation`, `SwitchBoard`, `SwitchBoardRow` and `SwitchBoardPos`, as on the
@@ -1217,7 +1239,8 @@ extensions. Its name is a `.title` claim.
 - `"auto"` leaves a project that updates automatically as it is: a Loxone Config 17.2 save writes
   that as `AUE="true"` without `AUM=`, and a 17.3 save as `AUM="1"`.
 - The text settings are rewritten, never added: every save by Loxone Config 17 writes them. `Altitude`,
-  `Updates` and the switches are added where a save adds them.
+  `Updates`, `MultiFactorMethods` and the switches are added where a save adds them.
+- `MultiFactorMethods` needs firmware 17.3.12.11. An older one has no multi-factor login.
 - Anything else on the two objects (the program cycle, the display units, the addresses Loxone Config
   connects to, the identity) is not a setting, and naming one is an error that lists the settings.
 - `loxl adopt <cfg> --uuid <uuid> --as haus --module pages --lock …` on either object writes its
@@ -2313,6 +2336,9 @@ managed block or an extern:
 - The list is written in the order given, which is the order the app lists them in. Loxone Config
   keeps it as written.
 - `()` empties the list.
+- A long list may span lines, one member per line and a comma after the last. `loxl fmt` breaks a claim over
+  100 columns that way.
+- A block of a template instance is `<instance>.<block>` (`licht_wohnen.lc`).
 - One claim per central block. The claim is allowed in a template body, with object parameters as
   members.
 - Removing the claim leaves the members as last written.
@@ -2441,6 +2467,10 @@ fixed.
 like the argument it stands for; write it in the block's argument list, where a reader looks for
 what feeds the block. The statement form is for a binding written in another file than the
 declaration.
+
+`ignored-constant` reports a value on an input where the Miniserver ignores it. The compile accepts it, and so does
+Loxone Config, but the block never sees it. Known are the text inputs of a program (`TextIn1` to `TextIn3`), a text on
+the input of a `Memory`, and `Active` of a `MeterDig`. Wire a `VirtualTextIn` with a `Def:`, or a `Constant`.
 
 `stale-lifecycle` reports a `removed` or `moved` statement the lockfile has nothing left for: a
 `removed` of a slug that is no managed block, no pinned rule and no pending removal, or a `moved`

@@ -136,6 +136,8 @@ pub enum SystemKind {
     MinuteOfDay,
     /// The automatic updates: `AUE=` and `AUM=` together.
     Updates,
+    /// The allowed methods of the multi-factor login, one number.
+    MultiFactor,
 }
 
 /// One claimable project or Miniserver setting.
@@ -203,6 +205,11 @@ const PROJECT: &[SystemSetting] = &[
     switch("AppFirewall", "FwMode", None, Some("0")),
     switch("PasswordReset", "NoPwReset", None, Some("true")),
     switch("ExtendedLogin", "ExtVal", Some("true"), None),
+    SystemSetting {
+        name: "MultiFactorMethods",
+        attr: "MfaM",
+        kind: SystemKind::MultiFactor,
+    },
     // Crash and diagnostic reports to Loxone ("LOXONE Log").
     switch("LoxoneLog", "CrashL", Some("true"), None),
 ];
@@ -221,6 +228,43 @@ pub const UPDATE_MODES: &[(&str, Option<&str>, &str)] = &[
     ("confirm", Some("true"), "2"),
     ("never", None, "0"),
 ];
+
+/// The methods of the multi-factor login and their bits in `MfaM=`
+/// (Loxone Config 17.3.12.11).
+pub const MULTI_FACTOR_METHODS: &[(&str, u32)] = &[("email", 2), ("app", 4), ("passkey", 8)];
+
+/// `MfaM=` for a list of methods (`"email, passkey"`, or `"none"`), the
+/// first word that is none of them otherwise.
+pub fn encode_multi_factor(methods: &str) -> Result<u32, &str> {
+    if methods.trim() == "none" {
+        return Ok(0);
+    }
+    let mut sum = 0;
+    for word in methods.split(',').map(str::trim) {
+        let known = MULTI_FACTOR_METHODS.iter().find(|(w, _)| *w == word);
+        sum |= known.ok_or(word)?.1;
+    }
+    Ok(sum)
+}
+
+/// The methods a `MfaM=` allows, `None` for a number with another bit.
+pub fn decode_multi_factor(stored: &str) -> Option<String> {
+    let n: u32 = stored.parse().ok()?;
+    let known: u32 = MULTI_FACTOR_METHODS.iter().map(|(_, bit)| bit).sum();
+    if n & !known != 0 {
+        return None;
+    }
+    let words: Vec<&str> = MULTI_FACTOR_METHODS
+        .iter()
+        .filter(|(_, bit)| n & bit != 0)
+        .map(|(w, _)| *w)
+        .collect();
+    Some(if words.is_empty() {
+        "none".to_string()
+    } else {
+        words.join(", ")
+    })
+}
 
 /// The settings of a project or Miniserver.
 pub fn system_settings(block_type: &str) -> &'static [SystemSetting] {

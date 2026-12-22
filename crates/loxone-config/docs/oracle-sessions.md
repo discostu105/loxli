@@ -1242,6 +1242,35 @@ climate controller, the alarms and the irrigation* and *The app entry* in [loxon
 - The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
   unknown.
 
+## Validation of virtual commands, and the login methods (session 131, D150) — passed
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The facts are in *Virtual and Modbus
+devices* and *Project and Miniserver settings* in [loxone-format.md](loxone-format.md).
+
+1. **By hand:** each box of the *Validation* section, and *Display Error Output*, ticked one at a time on a
+   `VirtualHttpInCmd` and a `VirtualUdpInCmd`, with a save after each.
+2. **From source:** five HTTP and three UDP commands that differ in range check, out-of-range value, default value,
+   receive timeout and monitoring, and `MultiFactorMethods = "email, passkey"`. The save changed none of their
+   attributes and kept their order.
+3. **Changed in source** on the saved file (range check and monitoring added to two commands, the methods set to
+   `"none"`) and saved again: the same values, the attributes in the save's order. Adopted from that save, the source
+   rebuilds it byte for byte.
+
+- **Open — the Miniserver.** No run has shown what it does with a value out of range, or where it reports one.
+
+## Constants (session 130, D149) — passed, one finding
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The facts are in *Constants* in
+[loxone-format.md](loxone-format.md).
+
+1. **One constant made by hand**, its value and *Use as digital input* changed one at a time, then drawn on a page.
+2. **From source:** seven constants (on, off, 21.5, 0, -0.123, 0.012, 1234567890), wired to block inputs and drawn as two
+   `InputRef`s. All came back with the values written. The save added the refs' feed wires and changed `Cl=` and `WF=`.
+3. **Two kinds changed in source**, from on to 3 and from 21.5 to on, and saved again. The refs had the right `Analog=`.
+4. **Fourteen numbers** from 0.0005 to 9007199254740993.
+
+- **Finding — three decimals.** -0.123456 came back as -0.123 and 0.000012 as 0. The compile refuses a fourth decimal.
+
 ## Message targets, and what a deletion takes along (session 129, D148) — passed, two findings
 
 Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The facts are in *Message targets* in

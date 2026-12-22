@@ -30,7 +30,7 @@ How it was collected:
 | Project Validation | part | `lint` finds dead blocks, unused inputs and broken references. Weak passwords and unused devices are missing |
 | Operating modes, operating times, schedules | yes | `Mode`, calendar entries, `schedule` |
 | Automatic rules, scenes | yes | `rule`, `scene` |
-| Constants, memory flags, system variables | part | Existing ones are referenced |
+| Constants, memory flags, system variables | part | Constants and flags from source; system variables are referenced |
 | Auto Configuration (blocks per room from the paired devices) | no | An assistant with the template library does this job |
 | Start a project from nothing | no | Every compile needs a base file |
 
@@ -48,7 +48,7 @@ How it was collected:
 | Logging, mail, call, track per object | part | `OutputRefLM` sends to a mailer, log file, tracker, caller or system message. The fields in an input's own pane stay as they are |
 | Push notifications, trackers, mailers, loggers, system messages | yes | A caller, and a mailer with a server of its own, have to exist |
 | Custom icons | no | |
-| Project settings (location, time, currency, updates) | yes | Except the login methods (#489) |
+| Project settings (location, time, currency, updates) | yes | With the login methods |
 
 ## Hardware
 
@@ -63,7 +63,7 @@ How it was collected:
 | Device status ° | yes | `hw status`, `health` |
 | Lighting groups | no | The app creates them over HTTP |
 | 1-Wire, DALI, DMX, KNX, EnOcean, M-Bus, RS232, RS485, IR, Internorm | part | Existing inputs and outputs can be wired. No search, addressing or setup |
-| Modbus, virtual inputs and outputs, UDP, HTTP | yes | A few checks on commands are missing (#355) |
+| Modbus, virtual inputs and outputs, UDP, HTTP | yes | With the range check and the receive timeout |
 | MQTT | no | #206 |
 | Network Periphery plugins (about 25) | part | MCP Server and Matter can be created, any other taken over |
 | Audioserver setup, Intercom setup | no | Control works |

@@ -1044,6 +1044,20 @@ Virtual inputs, virtual and Modbus devices are not page blocks. They live in fix
   `VirtualHttpInCmd`'s panel has no receive timeout, and the corpus has none of the three on one
   (186 of them). Corpus: 28 of 247 UDP commands have `ValOT="1"`, one `MaxTime`. Oracle sessions 84
   to 86.
+- The rest of the *Validation* section is the same on `VirtualHttpInCmd` and `VirtualUdpInCmd` (oracle
+  session 131, Loxone Config 17.3.12.11):
+
+  | Pane field | Attribute | Values |
+  |---|---|---|
+  | Monitor validation | `ValMsgs` | ticked (a new command): absent. Unticked: `"true"` |
+  | Value Range Validation | `EnVal` | ticked: `"true"`, else absent |
+  | Minimum Value, Maximum Value | `MinVal`, `MaxVal` | shown while the range is checked, always in the file |
+  | Value when out of range | `ValORe` | *Default Value*: absent. The last value: `"1"` |
+  | Default Value | `DefVal` | absent at 0. A UDP command has one for the range and the timeout |
+
+  A save writes them as `…WF, ValMsgs, ValOT, ValORe, EV, Check, Signed, Analog, EnVal, SourceValLow, …`. It
+  keeps `ValORe` and `DefVal` when the range is not checked. `EV="true"` is *Display Error Output* (in
+  *Settings*): it adds no connector to the file, and Lox Logic does not write it.
 
 Lox Logic creates these objects ([D54](decisions/0054-virtual-inputs.md),
 [D64](decisions/0064-virtual-modbus-devices.md)). Source: corpus (175 `VirtualIn`s); oracle sessions 18, 26
@@ -1235,8 +1249,9 @@ Config 17.3 writes them as follows (oracle session 94):
 - `MfaM` is in every save of Loxone Config 17.3.12.11. 17.3.11.12 does not write it, and the first save
   of such a project adds `MfaM="14"`. Source: oracle session 97.
 
-Lox Logic writes the settings in the table but `12hTF` and `MfaM`
-([D135](decisions/0135-project-and-miniserver-settings.md)).
+Lox Logic writes the settings in the table but `12hTF`
+([D135](decisions/0135-project-and-miniserver-settings.md),
+[D150](decisions/0150-validation-and-login-methods.md)).
 
 ## Settings of physical inputs and outputs
 
@@ -1430,6 +1445,45 @@ the version's ProgramData gives `maxCountPerMiniserver`. What a save writes (ora
   attributes above and an online status. A plugin with `<SET>` but no online status gets one.
 - **Exosphere.** A 17.3 save moves an `Exo` plugin into a `LoxCaption CaptionType="36"` (*Exosphere*).
 - A plugin the save already finds complete is kept as it is, `V=` raised with the version.
+
+## Constants
+
+A `Constant` lives in the *Constants* folder (`ConstantCaption`). Source: oracle session 130 and the 117 constants of
+the corpus.
+
+```xml
+<C Type="Constant" V="179" U="…" Title="Grenze" Cl="0,0,0" Nio="1" WF="16384" Analog="true" AnalogConstant="21.5">
+	<Co K="AQ" U="…"/>
+</C>
+```
+
+- `Analog="true"` marks a number, in `AnalogConstant=`. A 0 has no `AnalogConstant=`.
+- Without `Analog=` the constant is digital (*Use as digital input* in the pane). `Constant="true"` is on, no attribute
+  is off.
+- Changing the kind leaves the other kind's attribute behind. The save keeps it, and it has no effect.
+- A save rounds `AnalogConstant=` to 3 decimals (`0.0005` becomes `0.001`). 1234567.125 and -1000000000.5 came back as
+  written.
+- There is no `<IoData>`, so no room or category.
+- A page draws it as an `InputRef` with `LinkRefType="17"`, and `Analog="true"` for an analog one. A wire straight from
+  the constant to a block is kept as well.
+
+### Constants on inputs
+
+A value on an input is the `Def=` of its `<Co>`. The Miniserver ignores it on some inputs. Measured on firmware
+17.3.12.11 on 2026-12-19, with a program that reports what it reads (#493), and a meter (#496):
+
+| Source of the value | What the block reads |
+|---|---|
+| Text in `Def=` on a program's text input (`TI1`) | an empty text |
+| Text in `Def=` on a text `Memory`, wired to `TI1` | an empty text |
+| `VirtualTextIn` wired to `TI1`, set over the API | the text, also after a restart of the program |
+| `VirtualTextIn` with `Def=`, wired to `TI1` | the text, from the first read on |
+| The same after a push that changes that `Def=` | still the old text: `Def=` sets the first value only |
+| Number in `Def=` on a program's analog input (`I7`) | the number, from the first read on, and after a push the new one |
+| `Def="1"` on `A` of a `MeterDig` | off: the meter does not run. With `A` wired to a block that is on, it does |
+
+No config of the corpus has a `Def=` on a digital input of a logic block. Loxone Config users wire a `Constant` there.
+Other digital inputs have not been measured.
 
 ## Time functions: per-project singletons
 

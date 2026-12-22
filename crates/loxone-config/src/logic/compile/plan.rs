@@ -465,6 +465,24 @@ pub(super) fn collect_params(module: &Module) -> Result<Params> {
     })
 }
 
+/// Whether the constant `slug` is a digital one: by the value the module
+/// gives it, else by the object in the config.
+fn constant_is_digital(doc: &LoxoneDoc, module: &Module, slug: &str, uuid: &str) -> bool {
+    use crate::constant::{BLOCK_TYPE, SETTING};
+    let stated = module
+        .blocks()
+        .find(|b| b.slug == slug)
+        .and_then(|b| b.params().find(|(k, _)| *k == SETTING))
+        .and_then(|(_, v)| module.resolve_value_for(v, BLOCK_TYPE, slug, SETTING).ok())
+        .map(|v| v.into_owned());
+    stated
+        .or_else(|| {
+            let el = find_c(&doc.xml.root, uuid)?;
+            crate::constant::read(el).map(|v| v.into_owned())
+        })
+        .is_some_and(|v| v == "true" || v == "false")
+}
+
 /// `mirrors:` on minted refs: resolves the mirrored object and
 /// precomputes the identity attributes its element carries (`Ref=`,
 /// `LinkRefType=`, `Analog=`). The target is any managed block of this
@@ -542,7 +560,10 @@ pub(super) fn resolve_mirrors(
                     block.slug
                 ))
             })?;
-            (Some(code), value)
+            // A digital constant's ref carries no value flag.
+            let digital = target_type == crate::constant::BLOCK_TYPE
+                && constant_is_digital(doc, module, target, &uuid);
+            (Some(code), if digital { RefValue::Digital } else { value })
         };
         mirror_of.insert(
             block.slug.clone(),

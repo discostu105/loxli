@@ -2439,6 +2439,9 @@ const REF_LINK_TYPES: &[(&str, u32, RefValue)] = &[
     ("TreeAsensor", 183, Analog),
     ("TreeActor", 184, Digital),
     ("TreeAactor", 185, Analog),
+    // `Analog="true"` on a ref of an analog constant (77 of 78 refs), none on
+    // that of a digital one (oracle session 130).
+    ("Constant", 17, Analog),
     ("Daylight", 281, Digital),
     ("Memory", 320, Digital),
 ];
@@ -2597,6 +2600,8 @@ pub const BUILTIN_TYPES: &[&str] = &[
     "ModbusAActor",
     // A user-defined operating mode, in the "Betriebsmodi" folder.
     "Mode",
+    // A fixed value, in the "Constants" folder.
+    "Constant",
     // The message targets of the "Messages" folder.
     "Notification",
     "Tracker",
@@ -2898,9 +2903,13 @@ pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
         ("Mailer", "Subject") => "SmtpSubject",
         ("Mailer", "SystemMessages") => "Msg",
         ("Mailer", "MonitorService") => "EnableSys",
+        ("VirtualHttpInCmd" | "VirtualUdpInCmd", "RangeCheck") => "EnVal",
+        ("VirtualHttpInCmd" | "VirtualUdpInCmd", "OutOfRange") => "ValORe",
+        ("VirtualHttpInCmd" | "VirtualUdpInCmd", "NoMonitoring") => "ValMsgs",
         ("Alarm", "StartDelay") => "WaitAfterRestart",
         ("Alarm", "SuppressOutputs") => "SuppressQ",
         ("Irrigation", "Messages") => "TRK_NE",
+        (crate::constant::BLOCK_TYPE, crate::constant::SETTING) => crate::constant::SLOT,
         _ => crate::rows::slot(block_type, param).unwrap_or(param),
     }
 }
@@ -2957,6 +2966,11 @@ pub fn choice_values(
             ("important", "3"),
             ("critical", "4"),
         ]),
+        // What the value of a virtual command becomes outside `MinVal:` to
+        // `MaxVal:` (oracle session 131).
+        ("VirtualHttpInCmd" | "VirtualUdpInCmd", "OutOfRange") => {
+            Some(&[("default value", "0"), ("last value", "1")])
+        }
         // *Sensor position* of the two contacts on a window, one field with
         // three combinations in Loxone Config (oracle session 104).
         ("JoinWindowSensor", "OpenSensor") => {
@@ -3244,6 +3258,13 @@ pub fn clock_params(block_type: &str) -> &'static [&'static str] {
     }
 }
 
+/// Whether `on`/`off` on this attribute parameter is stored as
+/// `true`/`false`: on a [`bool_params`] entry, and on the value of a constant,
+/// which may be a number as well.
+pub fn takes_on_off(block_type: &str, param: &str) -> bool {
+    bool_params(block_type).contains(&param) || crate::constant::is_value(block_type, param)
+}
+
 /// Attribute parameters stored as the text `true`/`false`: written
 /// `on`/`off` in source, they take nothing else. Real configs (150)
 /// hold no other value on any of them. Off is written two ways, see
@@ -3252,7 +3273,9 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
     match block_type {
         "VirtualIn" | "VirtualOutCmd" => &["Analog"],
         "AutoJalousie" => &["Sun"],
-        "VirtualHttpInCmd" | "VirtualUdpInCmd" => &["Signed", "Analog"],
+        "VirtualHttpInCmd" | "VirtualUdpInCmd" => {
+            &["Signed", "Analog", "RangeCheck", "NoMonitoring"]
+        }
         "VirtualOut" => &["CloseAfterSend"],
         "Place" | "Category" => &["UseFav"],
         "AlarmClock" => &["AckRequired"],
@@ -3331,6 +3354,7 @@ const OMITTED_WHEN_ZERO: &[&str] = &[
     "MinTime",
     "MaxTime",
     "ValOT",
+    "ValORe",
     "ResetTime",
     "AverageTime",
     "Repeat",
@@ -3492,6 +3516,13 @@ pub fn save_rewrite_error(
     (value, source): (&str, &str),
     digital: bool,
 ) -> Option<String> {
+    // A save keeps any whole number, but the pane has two choices.
+    if (block_type, attr) == ("VirtualUdpInCmd", "ValOT") && !matches!(value.trim(), "0" | "1") {
+        return Some(format!(
+            "block `{slug}`: `{attr}: {source}` is not a choice. Write 0 (after the timeout the \
+             value is `DefVal:`) or 1 (it stays as it was)"
+        ));
+    }
     let (written, rule) = save_rewrite(block_type, attr, value, digital)?;
     Some(format!(
         "block `{slug}`: `{attr}: {source}`: {rule}, so a Loxone Config save turns it into \
