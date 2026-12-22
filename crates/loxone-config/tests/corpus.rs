@@ -17,8 +17,8 @@ use loxone_config::Lockfile;
 use loxone_config::LoxoneDoc;
 use loxone_config::connectors::{BUILTIN_TYPES, PortDir, builtin, merge, observe};
 use loxone_config::logic::{
-    AccessDecl, CompileOptions, DecompileOptions, Item, Module, MoodsClaim, adopt, adopt_pages,
-    compile, decompile,
+    AccessDecl, CompileOptions, DecompileOptions, ExternDecl, Item, Module, MoodsClaim, adopt,
+    adopt_pages, compile, decompile,
 };
 use loxone_config::uuid::parse_serial;
 use std::collections::BTreeMap;
@@ -143,6 +143,23 @@ fn corpus_adoptions_rebuild_as_semantic_noops() {
     }
 }
 
+/// `e` without the wires onto its ports. They can start at a block that a
+/// module of a few externs does not carry. `compile` keeps the wires it
+/// finds in the config.
+fn unwired(e: &ExternDecl) -> ExternDecl {
+    ExternDecl {
+        args: Vec::new(),
+        ..e.clone()
+    }
+}
+
+/// `doc` with the `ACT="1"` of older configs as `ACT="3"`. A right that is
+/// granted anew gets the value Loxone Config writes today (D51).
+fn current_recipients(doc: &LoxoneDoc) -> LoxoneDoc {
+    let text = String::from_utf8(doc.to_bytes()).unwrap();
+    LoxoneDoc::parse(text.replace(" ACT=\"1\"", " ACT=\"3\"").as_bytes()).unwrap()
+}
+
 /// Access sets and claims are byte fixpoints: what decompile lifts from
 /// a config compiles back to exactly its bytes. Revoking every declared
 /// right and granting them again restores the same rights.
@@ -181,7 +198,7 @@ fn corpus_access_declarations_are_byte_fixpoints() {
         let externs: Vec<Item> = view
             .externs()
             .filter(|e| view.access_claims().any(|c| c.slug == e.slug))
-            .map(|e| Item::Extern(e.clone()))
+            .map(|e| Item::Extern(unwired(e)))
             .collect();
         let module = |body: bool| Module {
             items: externs
@@ -211,7 +228,8 @@ fn corpus_access_declarations_are_byte_fixpoints() {
         assert!(d.logic_is_empty() && !d.access.is_empty(), "{name}");
         let granted = compiled(&revoked, true);
         assert!(
-            loxone_config::diff::diff(&base, &granted).is_empty(),
+            loxone_config::diff::diff(&current_recipients(&base), &current_recipients(&granted))
+                .is_empty(),
             "{name}: revoke and grant again is not a no-op"
         );
         configs += 1;
@@ -305,7 +323,7 @@ fn corpus_mood_sets_are_byte_fixpoints() {
             items: view
                 .externs()
                 .filter(|e| lifted.iter().any(|c| c.slug == e.slug))
-                .map(|e| Item::Extern(e.clone()))
+                .map(|e| Item::Extern(unwired(e)))
                 .chain(view.mood_sets().map(|s| {
                     let mut s = s.clone();
                     if reverse {
