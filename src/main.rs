@@ -55,6 +55,7 @@ use commands::config_cmd::{AliasCmd, CacheCmd, ConfigCmd, SceneCmd, SetupCmd, To
 use commands::control::{InputCmd, LightCmd, MusicCmd};
 use commands::ctx::CtxCmd;
 use commands::energy::EnergyCmd;
+use commands::firewall::FirewallCmd;
 use commands::inspect::AutopilotCmd;
 use commands::system::{FilesCmd, UpdateCmd};
 use loxone_client::{client, ftp};
@@ -110,6 +111,7 @@ System:
   health                       Device health dashboard
   hw                           Hardware: paired devices, device search, against the program
   discover, extensions         Find Miniservers, list extensions
+  firewall                     Application firewall: status, lift a block
   update, reboot               Firmware updates, reboot
   files                        Browse Miniserver filesystem
   user, access                 Users and NFC Code Touch access (admin)
@@ -590,6 +592,14 @@ pub(crate) enum Cmd {
         #[command(subcommand)]
         action: commands::system::HwCmd,
     },
+    /// Application firewall: status, counters and blocked clients
+    ///
+    /// The Miniserver slows down and blocks clients that behave like an attack, e.g. after many
+    /// failed logins. Needs firmware 17.3.12.11 or newer. Showing the status changes nothing.
+    Firewall {
+        #[command(subcommand)]
+        action: Option<FirewallCmd>,
+    },
     /// Check for firmware updates
     Update {
         #[command(subcommand)]
@@ -1002,6 +1012,7 @@ fn run(cli: Cli) -> Result<()> {
             problems,
         } => commands::system::cmd_health(&ctx, device_type, problems),
         Cmd::Hw { action } => commands::system::cmd_hw(&ctx, action),
+        Cmd::Firewall { action } => commands::firewall::cmd_firewall(&ctx, action),
         Cmd::Update { action } => commands::system::cmd_update(&ctx, action),
         Cmd::Reboot { yes } => commands::system::cmd_reboot(&ctx, yes),
         #[cfg(feature = "tui")]

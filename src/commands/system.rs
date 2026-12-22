@@ -1223,7 +1223,7 @@ fn element_attr<'a>(xml: &'a str, element: &str, attr: &str) -> Option<&'a str> 
 }
 
 /// `--dry-run` for a system command: what would be requested.
-fn print_system_dry_run(ctx: &RunContext, what: &str, path: &str) {
+pub(super) fn print_system_dry_run(ctx: &RunContext, what: &str, path: &str) {
     if ctx.json {
         println!(
             "{}",

@@ -86,6 +86,18 @@ Automatic rules (autopilot) are made in the Loxone app. There is no API to run o
   the program's block with only attributes added or changed, and a compile carries each of them
   (`loxone_config::logic::carries_attr`). Anything else stays a custom change.
 
+## Application firewall
+
+`loxone_client::firewall`. No Loxone document describes it. The paths come from Loxone Config 17.3.12.11.
+
+- `GET /jdev/sys/firewallstatus` answers with plain JSON, without the `LL` envelope. Seen on firmware 17.3.12.11.
+- `mode` was `enforce` there. Loxone Config also knows `detect`, and the answer counts `wouldMeasures`, so there
+  seems to be a mode that only counts.
+- A client has a `ref` (`ref:0:` and 32 hex digits), its address as `key`, and a `measure`: `allow`, `delay`,
+  `tooMany` or `block`. `idle` counts seconds. The `…Remaining` fields are read as seconds too, which is not checked.
+- `GET /jdev/sys/firewall/unblock/<ref>`, `unblock/all` and `endlockdown` change something. They are not tested on a
+  Miniserver yet, so loxli reads the status again after each.
+
 ## Mixed sync/async runtime
 
 CLI commands use `reqwest::blocking`. `main()` runs on tokio because the WebSocket sessions (token auth, `stream`,
@@ -151,6 +163,8 @@ GET /jdev/sys/ints, comints, contextswitchesi                      → additiona
 GET /jdev/cfg/ip, mac, mask, gateway, dns1, dns2, dhcp, ntp       → network config
 GET /jdev/bus/packetssent, packetsreceived, ..., parityerrors      → CAN bus stats
 GET /jdev/lan/txp, txe, txc, txu, rxp, rxo, eof, exh, nob        → LAN stats
+GET /jdev/sys/firewallstatus        → application firewall: status
+GET /jdev/sys/firewall/unblock/{ref|all}, endlockdown → lift a block, end a lockdown (untested)
 GET /jdev/sys/date, /jdev/sys/time                                 → system clock
 GET /jdev/sps/LoxAPPversion3        → structure file version check
 GET /binstatisticdata/{uuid}/{period} → binary statistics (u32 ts + f64[] values)

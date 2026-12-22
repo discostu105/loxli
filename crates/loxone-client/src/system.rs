@@ -314,7 +314,7 @@ impl LoxClient {
         Self::value_of(path, &self.get_text(path)?)
     }
 
-    fn value_of(path: &str, text: &str) -> Result<String> {
+    pub(crate) fn value_of(path: &str, text: &str) -> Result<String> {
         if let Some(code) = ll_code(text)
             && code != 200
         {
@@ -326,7 +326,7 @@ impl LoxClient {
     /// [`Self::value`] of a request that changes something. Sent once, like
     /// [`LoxClient::send_cmd`]: after a lost answer the Miniserver may be
     /// rebooting already.
-    fn command_value(&self, path: &str) -> Result<String> {
+    pub(crate) fn command_value(&self, path: &str) -> Result<String> {
         Self::value_of(path, &self.get_text_with(Retry::Command, path)?)
     }
 

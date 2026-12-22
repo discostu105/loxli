@@ -149,9 +149,8 @@ fn command_items(app: &App, q: &str) -> Vec<(&'static str, PalItem)> {
     let verb = toks[0].as_str();
     if !VERBS.contains(&verb) {
         let where_ = match verb {
-            "status" | "log" | "health" | "extensions" | "update" | "reboot" | "time" => {
-                "the System screen (5)"
-            }
+            "status" | "log" | "health" | "firewall" | "extensions" | "update" | "reboot"
+            | "time" => "the System screen (5)",
             "energy" => "the Energy screen (4)",
             "stream" | "watch" => "the Events screen (3)",
             "ctx" => "the context switcher (C) or Sites (6)",
