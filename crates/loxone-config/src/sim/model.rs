@@ -24,6 +24,11 @@ impl Input {
     pub fn on(self) -> bool {
         self.v != 0.0
     }
+
+    /// An open input that carries a value in the program (`Def=`).
+    pub fn is_fixed(self) -> bool {
+        !self.connected && self.v != 0.0
+    }
 }
 
 /// What a model gets for one program cycle.
@@ -1191,6 +1196,11 @@ impl Model {
                     let (v1, v2) = (io.i(1).v, io.i(2).v);
                     (lo, hi) = (v1.min(v2), v1.max(v2));
                     for i in [io.i(3), io.i(4)] {
+                        if i.is_fixed() {
+                            return Err("whether a fixed value at V3 or V4 counts as used is \
+                                        undocumented"
+                                .into());
+                        }
                         if i.connected {
                             (lo, hi) = (lo.min(i.v), hi.max(i.v));
                         }
@@ -1239,6 +1249,9 @@ impl Model {
                     *v = 0.0;
                 } else if rising {
                     let (dir, step, max) = (io.i(2).v, io.i(3).v, io.i(4).v);
+                    if step < 0.0 {
+                        return Err(format!("a step size of {step} is undocumented"));
+                    }
                     let next = match dir {
                         0.0 => *v + step,
                         1.0 => *v - step,
@@ -1379,6 +1392,9 @@ impl Radio {
             return Err(format!("Max {max} is undocumented (1 to {})", self.outputs));
         }
         let max = max as usize;
+        if io.i(2).is_fixed() {
+            return Err("how a fixed value at Sel acts is undocumented".into());
+        }
         if io.i(2).connected {
             if next || prev || !pressed.is_empty() || io.i(4).on() {
                 return Err("how Sel acts next to the other inputs is undocumented".into());
@@ -1396,6 +1412,9 @@ impl Radio {
 
     fn select(&mut self, sel: f64, max: usize, off: bool) -> Result<(), String> {
         if off {
+            if sel != self.selected {
+                return Err("a change of Sel while Off is on is undocumented".into());
+            }
             self.active = 0;
         } else if sel != self.selected {
             if sel < 0.0 || sel > max as f64 || sel.fract() != 0.0 {

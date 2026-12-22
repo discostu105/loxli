@@ -2583,3 +2583,45 @@ fn saving_delay_keeps_the_output_until_the_reset() {
         "the delay ran out or the pulse is refused"
     );
 }
+
+/// A value written in the program at an input the page only describes as
+/// wired: refused, never read as an open input.
+#[test]
+fn a_fixed_value_is_never_taken_for_an_open_input() {
+    for (ty, ports, inputs, out) in [
+        (
+            "Radio",
+            vec!["InputTrigger 1<1", "InputSel=2", "Max=3", "Q1", "AQ"],
+            vec![0.0],
+            "AQ",
+        ),
+        (
+            "Minmax",
+            vec![
+                "Reset", "Input1<1", "Input2<2", "Input3=7", "AQmin", "AQmax",
+            ],
+            vec![1.0, 2.0],
+            "AQmax",
+        ),
+        (
+            "DewPoint",
+            vec!["Temp<1", "Humid<2", "Baro=700", "Off", "DewP"],
+            vec![20.0, 50.0],
+            "DewP",
+        ),
+    ] {
+        let err = feed(&mut block_sim(ty, &ports), &inputs, out).unwrap_err();
+        assert!(err.contains("undocumented"), "{ty}: {err}");
+    }
+}
+
+#[test]
+fn a_remainder_that_binary_decimals_miss_is_refused() {
+    let mut sim = block_sim("Mod", &["Input1<1", "Input2<2", "AQ", "AQ2"]);
+    let v = feed(&mut sim, &[13.3, 5.2], "AQ2").unwrap();
+    assert!((v - 2.9).abs() < 1e-9, "{v}");
+    for a in [0.3, 6.0] {
+        let err = feed(&mut sim, &[a, 0.1], "AQ2").unwrap_err();
+        assert!(err.contains("rounded"), "{err}");
+    }
+}

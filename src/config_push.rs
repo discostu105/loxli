@@ -573,6 +573,13 @@ pub(crate) fn push_saying(
              for is untested."
         ));
     }
+    for r in loxone_config::logic::unassigned_refs(&LoxoneDoc::parse(&compile_base)?, &compiled_doc)
+    {
+        say(&format!(
+            "Warning: {r} is wired, but the object it stands for is removed. It stays on its page \
+             as \"Not Assigned\"."
+        ));
+    }
     let mut compiled = compiled_doc.to_bytes();
     lock.save(&scratch_lock)?;
     let (pending, kept_custom, seen) =

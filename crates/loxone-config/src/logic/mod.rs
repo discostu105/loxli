@@ -80,6 +80,7 @@ pub use decompile::{
 };
 pub use defaults::taken as defaults_taken;
 pub use desugar::DesugarInfo;
+pub use gone::unassigned_refs;
 pub(crate) use lint::is_allow_comment;
 pub use lint::{
     ImplicitZero, LintFinding, LintKind, finish_lint, fix_implicit_zeros, fix_unit_suffixes,

@@ -572,6 +572,11 @@ Deleting a block in Loxone Config removes the rights on it (`<PRM REF=…>`, wit
 `rec=` of a central block and its UUID in the `Objects=` of an alarm. An emptied `rec=` is not written. A file that still
 has a right on a missing object opens without a message and keeps it (session 100). Evidence: oracle session 129.
 
+An `InputRef` or `OutputRef` to the block stays: its `Ref=` becomes `RefL=` with the same UUID. The wires from the
+removed block go, the ref's own wires stay. In the corpus a ref can have both attributes, always with the same UUID, and
+only `RefL=` exactly when the object is gone (125 refs). No `Ref=` names a missing object. Evidence: oracle session 133,
+the corpus.
+
 ## Users changed in the app
 
 A user made in the app is a set of custom changes in `/sys/custom`:

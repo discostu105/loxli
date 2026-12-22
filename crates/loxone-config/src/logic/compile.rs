@@ -1965,8 +1965,13 @@ fn write_binding(doc: &mut LoxoneDoc, uuid: &str, room: Option<&str>, category: 
 }
 
 /// Undo one claim: the object back to its original, and each follower that
-/// still shows the written value.
+/// still shows the written value. A room or category that was deleted since
+/// is no place to go back to: the object stays where the claim put it.
 fn restore_claim(doc: &mut LoxoneDoc, uuid: &str, attr: Attr, c: &AttrClaim) {
+    if attr != Attr::Title && !c.original.is_empty() && find_c(&doc.xml.root, &c.original).is_none()
+    {
+        return;
+    }
     write_claimed(doc, uuid, attr, &c.original);
     for f in &c.followers {
         if read_claimed(doc, f, attr).as_deref() == Some(c.written.as_str()) {

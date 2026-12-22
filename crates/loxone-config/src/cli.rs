@@ -1118,6 +1118,12 @@ fn cmd_compile(args: &[&str]) -> Result<ExitCode, AnyError> {
              searched for is untested."
         );
     }
+    for r in loxone_config::logic::unassigned_refs(&base_doc, &compiled) {
+        eprintln!(
+            "warning: {r} is wired, but the object it stands for is removed. It stays on its page \
+             as \"Not Assigned\"."
+        );
+    }
     // Placement keeps to the sheet where it can (D50); say what it put
     // past it. An object that keeps its place in the base was put there in
     // Loxone Config, so it is not the compile's to report.

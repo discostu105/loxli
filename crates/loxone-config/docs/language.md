@@ -1340,6 +1340,9 @@ object from bases older than the deployment of that output.
 - Declaring a slug and `removed`-ing it in the same module is an error.
 - What names the block goes with it, as when it is deleted in Loxone Config: the rights users and groups
   have on it, and its place in a central block's and an alarm's member list.
+- The wires from the block go. An `InputRef` or `OutputRef` drawn in Loxone Config for the block stays on its page
+  as *Not Assigned*, also as in Loxone Config. The compile warns when it has a wire: what it feeds has no source any
+  more.
 
 The same statement deletes a named rule (`rule <slug> "Name"`) in
 place of its declaration: the rule the lock pins is deleted with its

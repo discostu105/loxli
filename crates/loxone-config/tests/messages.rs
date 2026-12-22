@@ -474,6 +474,40 @@ fn a_removed_block_leaves_no_reference() {
     }
 }
 
+/// A ref to a removed block stays on its page with `RefL=` for `Ref=` and
+/// keeps its own wires, as after a deletion in Loxone Config (oracle
+/// session 133).
+#[test]
+fn a_ref_to_a_removed_block_becomes_unassigned() {
+    use loxone_config::logic::unassigned_refs;
+    let src = "hell = Memory(\"Hell\")\nr = InputRef(mirrors: hell)\nn = Not(\"N\", In: r.AQ)\n\
+               d = Not(\"D\", In: hell.AQ)\nfrei = InputRef(mirrors: hell)\n";
+    let mut lock = Lockfile::new();
+    let xml = try_compile(&fixture(), src, &mut lock).unwrap();
+    let hell = uuid(&xml, "Memory", "Hell");
+    // The refs as if drawn in Loxone Config: the source has only the block.
+    let mut own = Lockfile::new();
+    own.objects = lock.objects.clone();
+    own.objects.retain(|slug, _| slug == "hell");
+    let out = try_compile(&xml, "removed hell\n", &mut own).unwrap();
+    assert!(!out.contains(&format!(" Ref=\"{hell}\"")));
+    assert_eq!(out.matches(&format!(" RefL=\"{hell}\"")).count(), 2);
+    // `Not` N keeps its wire to the ref, D has none left.
+    let wire_of = |title: &str| {
+        let at = out.find(&format!("Title=\"{title}\"")).unwrap();
+        out[at..at + out[at..].find("</C>").unwrap()].contains("<In ")
+    };
+    assert!(wire_of("N") && !wire_of("D"));
+    // Only the wired one is worth a warning, and only once.
+    let doc = |s: &str| loxone_config::LoxoneDoc::parse(s.as_bytes()).unwrap();
+    let found = unassigned_refs(&doc(&xml), &doc(&out));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].starts_with("InputRef \"Hell\""), "{found:?}");
+    let again = try_compile(&out, "removed hell\n", &mut own).unwrap();
+    assert_eq!(again, out);
+    assert!(unassigned_refs(&doc(&out), &doc(&again)).is_empty());
+}
+
 /// An input, an output or a block has its message in `<IoData>`.
 #[test]
 fn a_changed_message_of_an_input_is_a_change() {

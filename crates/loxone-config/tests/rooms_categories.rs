@@ -370,6 +370,47 @@ fn a_removed_room_takes_its_group_and_node_along() {
     assert!(err.contains("still name it"), "{err}");
 }
 
+/// A claim taken back after the room the object came from was deleted: there
+/// is no room to go back to, so the object stays where the claim put it.
+#[test]
+fn a_claim_never_goes_back_to_a_deleted_room() {
+    let rooms = "alt = Place(\"Alt\")\nneu = Place(\"Neu\")\n";
+    let mut lock = Lockfile::default();
+    let step = |doc: &LoxoneDoc, src: &str, lock: &mut Lockfile| {
+        let o = CompileOptions {
+            allow_removals: true,
+            ..opts()
+        };
+        let out = compile(doc, &Module::parse(src).unwrap(), lock, &o).unwrap();
+        LoxoneDoc::parse(&out.xml.to_bytes()).unwrap()
+    };
+    let doc = step(&base(), rooms, &mut lock);
+    let id = |title: &str| {
+        doc.objects()
+            .into_iter()
+            .find(|o| o.block_type == "Place" && o.title.as_deref() == Some(title))
+            .unwrap()
+            .uuid
+    };
+    let (alt, neu) = (id("Alt"), id("Neu"));
+    // The switch, moved to the room in Loxone Config, then claimed.
+    let moved = text(&doc).replace(&format!("Pr=\"{ROOM}\""), &format!("Pr=\"{alt}\""));
+    let doc = LoxoneDoc::parse(moved.as_bytes()).unwrap();
+    let s = "extern s = VirtualIn(title: \"Schalter\")\n";
+    let doc = step(&doc, &format!("{rooms}{s}s.room = neu\n"), &mut lock);
+    let doc = step(
+        &doc,
+        &format!("neu = Place(\"Neu\")\n{s}s.room = neu\n"),
+        &mut lock,
+    );
+    assert!(!text(&doc).contains(&alt));
+    for _ in 0..2 {
+        let doc = step(&doc, "neu = Place(\"Neu\")\n", &mut lock);
+        assert!(!text(&doc).contains(&alt));
+        assert!(text(&doc).contains(&format!("Pr=\"{neu}\"")));
+    }
+}
+
 /// The app's catalogue lists rooms and categories under `rooms` and
 /// `cats`: a compile that adds, renames or removes one carries it over
 /// in the shape Loxone Config 17.3 writes.

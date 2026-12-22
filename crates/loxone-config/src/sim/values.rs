@@ -211,6 +211,10 @@ impl ValueBlock {
                 if a < 0.0 || b <= 0.0 {
                     return Err(format!("{a} mod {b} is undocumented"));
                 }
+                // 0.3 mod 0.1 is 0, but 0.09999999999999998 in binary.
+                if b - a % b < EPS {
+                    return Err(format!("how {a} mod {b} is rounded is undocumented"));
+                }
                 io.set("AQ2", a % b);
                 if a.fract() == 0.0 && b.fract() == 0.0 {
                     io.set("AQ", a % b);
@@ -239,7 +243,7 @@ impl ValueBlock {
             // constants, for −65 to 60 °C and 1 to 100 %.
             ValueBlock::DewPoint => {
                 let (t, h) = (io.i(0).v, io.i(1).v);
-                if io.i(2).connected {
+                if io.i(2).connected || io.i(2).is_fixed() {
                     return Err("how the air pressure counts is undocumented".into());
                 }
                 if !(-65.0..=60.0).contains(&t) || !(1.0..=100.0).contains(&h) {

@@ -1282,6 +1282,18 @@ Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 10
 
 - **Finding — three decimals.** -0.123456 came back as -0.123 and 0.000012 as 0. The compile refuses a fourth decimal.
 
+## A deleted block that is drawn on its page (session 133) — passed
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. A `Memory` from source with two
+`InputRef` (one feeds a `Not`), one `OutputRef` fed by a `VirtualIn` and a direct wire to a second `Not`. The `Memory` was
+deleted in the editor and the file saved.
+
+- The `Memory` and the wires from it are gone, also the direct one.
+- All three refs stay. `Ref=` became `RefL=` with the same UUID and in the same place. The wire from the `InputRef` to the
+  `Not` and the wire into the `OutputRef` stay.
+- `removed` in the source gives the same: the semantic diff to the saved file is empty. Loxone Config opens and saves
+  that file too: it changes `WF=` and the order of the objects on the page, nothing else.
+
 ## Message targets, and what a deletion takes along (session 129, D148) — passed, two findings
 
 Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The facts are in *Message targets* in
