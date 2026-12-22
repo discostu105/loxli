@@ -1,7 +1,6 @@
 //! The app settings from source: whether the app shows an object
-//! (`Visu:`), its stars (`Rating:`), the favourite (`UseFav:`) and the icon
-//! (`Icon:`). Each
-//! is carried from the base until the source binds it, written where a
+//! (`Visu:`), its stars (`Rating:`), the favourite (`UseFav:`), the
+//! visualization password (`VisuPwd:`) and the icon (`Icon:`). Each is carried from the base until the source binds it, written where a
 //! save writes it, lifted by decompile and adopt, and seen by the diff.
 
 use loxone_config::logic::{
@@ -254,6 +253,30 @@ fn refusals_name_what_a_setting_takes() {
     // An input Loxone Config never gave an entry.
     let e = err("extern w = VirtualIn(iname: \"VI1\")\nw.Rating = 1\n");
     assert!(e.contains("Save the project once in Loxone Config"), "{e}");
+}
+
+/// The password is asked for where Loxone Config has the field (oracle
+/// session 128), and written where a save writes it.
+#[test]
+fn the_password_goes_where_loxone_config_has_the_field() {
+    let out = fresh(
+        "p = PushButton(\"P\", VisuPwd: on, Rating: 4)\n\
+         q = PushButton(\"Q\", VisuPwd: off)\n\
+         v = VirtualIn(\"V\", VisuPwd: on)\n",
+    );
+    assert_eq!(
+        io(&out, "P").unwrap(),
+        r#"<IoData Visu="true" VisuPwd="true" Rating="4"/>"#
+    );
+    assert_eq!(io(&out, "Q").unwrap(), r#"<IoData Visu="true"/>"#);
+    assert!(io(&out, "V").unwrap().contains(r#"VisuPwd="true""#));
+    let text = adopt(&out).unwrap().0.to_text();
+    assert_eq!(text.matches("VisuPwd: on").count(), 1, "{text}");
+    assert!(!text.contains("VisuPwd: off"), "{text}");
+    for ty in ["SmokeAlarm", "State", "StateV", "WindowsMonitor", "Ping"] {
+        let e = err(&format!("b = {ty}(\"B\", VisuPwd: on)\n"));
+        assert!(e.contains("unknown port `VisuPwd`"), "{ty}: {e}");
+    }
 }
 
 const ALL: &str = "\

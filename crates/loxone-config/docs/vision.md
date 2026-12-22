@@ -66,7 +66,8 @@ it has come.
 - Pairing hardware. Air learn mode and the Tree search stay in Loxone Config (#323). Once a device is
   paired, its element, its I/Os and their settings are facts a source file can hold (#317, #320).
   Of the visualization, source sets whether the app shows an object, its stars, the favourite
-  ([D143](decisions/0143-app-settings.md)) and its icon ([D145](decisions/0145-icons.md)), and what it
+  ([D143](decisions/0143-app-settings.md)), its icon ([D145](decisions/0145-icons.md)), its hint text and
+  whether the app asks for the password ([D147](decisions/0147-house-settings.md)), and what it
   records ([D144](decisions/0144-statistics.md)). Display texts stay in Loxone Config. Rooms and
   categories moved to source with
   [D136](decisions/0136-rooms-and-categories.md) and [D146](decisions/0146-room-look.md) (#324).

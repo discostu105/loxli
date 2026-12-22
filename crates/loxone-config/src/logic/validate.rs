@@ -398,6 +398,16 @@ fn check_block(module: &Module, block: &super::ast::BlockDecl) -> Result<()> {
                         block.slug
                     )));
                 }
+                Some(Value::Str(t))
+                    if key == "Hint" && t.chars().count() > crate::connectors::HINT_MAX =>
+                {
+                    return Err(Error::Compile(format!(
+                        "block `{}`: `Hint:` has {} characters. Loxone Config takes up to {}",
+                        block.slug,
+                        t.chars().count(),
+                        crate::connectors::HINT_MAX
+                    )));
+                }
                 Some(Value::Str(_) | Value::Number(_)) | None => {}
                 Some(_) => {
                     return Err(Error::Compile(format!(

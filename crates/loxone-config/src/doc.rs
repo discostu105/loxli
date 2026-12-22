@@ -67,6 +67,7 @@ pub const GUI_OWNED_ATTRS: &[&str] = &[
     "Tp",           // Memory type: digital, analog or text (`Type:` claims it)
     "Sun",          // AutoJalousie: use the sunshine variable (`Sun:` claims it)
     "SpStates",     // visualization-state UUID lists (PushButton, AutoJalousie)
+    "NTXT",         // the hint text the app shows (`Hint:` claims it)
     "NDOC",         // block documentation text (PushButton)
     "StatsType",    // statistics settings (PushButton, Memory)
     "StatsAutoDel", // statistics settings (PushButton, Memory)

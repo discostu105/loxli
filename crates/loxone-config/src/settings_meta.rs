@@ -67,6 +67,10 @@ pub fn documented(block_type: &str, setting: &str) -> Option<PortMeta> {
             "Power" | "SwitchOnPower" => m(Some("kW"), Some("0"), None),
             _ => return None,
         },
+        // Oracle session 128: "Delay after start [s]".
+        ("Alarm", "StartDelay") => m(Some("s"), Some("0"), Some("3600")),
+        ("Alarm" | "SmokeAlarm", "Messages") => m(None, Some("1"), Some("100")),
+        ("Irrigation", "Messages") => m(None, Some("0"), Some("50")),
         _ => return None,
     })
 }

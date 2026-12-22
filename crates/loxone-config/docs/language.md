@@ -562,6 +562,7 @@ except a value a save writes when nothing is set.
 | Parameter | Blocks | Takes | Loxone Config field |
 |-----------|--------|-------|---------------------|
 | `Desc:` | most blocks with an app entry | text | Anzeigename: the name the app shows |
+| `Hint:` | most blocks with an app entry, Modbus sensors and actuators | text, up to 500 characters | Hint Text: the app shows it in the object's menu |
 | `Type:` | `Memory` | `"digital"`, `"analog"` or `"text"` | Typ |
 | `Pulse:` | `PulseAt` | see above | Impuls |
 | `Sun:` | `AutoJalousie` | `on` or `off` | Sonnenschein verwenden |
@@ -579,6 +580,13 @@ except a value a save writes when nothing is set.
 | `OpenSensor:`, `TiltSensor:` | `JoinWindowSensor` | `"handle side bottom"`, `"handle side top"`, `"hinge side top"` | Sensor position |
 | `Extract:`, `MaxAirflow:` | `Ventilation`, `Leaf` (`Extract:` only) | `on` or `off`, m³/h | Extract / Supply permitted, Maximum Air Exchange |
 | `MaxPower:` | `PVProductionForecast` | kWp | Max PV power |
+| `AllSources:` | `HeatIRoomController2` | `on` or `off` | Use all configured sources at the same time |
+| `SingleComfort:` | `HeatIRoomController2` | `on` or `off` | Use single comfort temperature |
+| `Surplus:` | `HeatIRoomController2` | `"none"`, `"heating"`, `"cooling"`, `"both"` | Allow surplus heating / cooling |
+| `PwmOutputs:` | `HeatIRoomController2` | `on` or `off` | Enable PWM Outputs |
+| `NoMonitoring:` | `HeatIRoomController2` | `on` or `off` | Monitor Temperature, unticked |
+| `Messages:` | `Alarm`, `SmokeAlarm`, `Irrigation` | 1 to 100, `Irrigation` 1 to 50 | Number of messages the block keeps |
+| `StartDelay:`, `SuppressOutputs:` | `Alarm` | 0 to 3600 s, `on` or `off` | Delay after start; Suppressed outputs: alarm outputs without a wire stay off, except the silent alarm |
 | `SilentFan:`, `DefaultFan:` | `AcControl` | `"auto"`, `"silent"`, `"ultra low"` to `"very high"` | Silent Mode Fan Speed, Default Fan Speed |
 | `DefaultAirflow:` | `AcControl` | `"auto"`, `"position 1"` to `"position 5"`, `"swing"`, `"no swing"` | Default Airflow |
 | `Mode:` | `LoadShed` | `"overload"`, `"peak"`, `"peak and overload"` | Working mode |
@@ -629,10 +637,10 @@ ueberschuss = EnergyManager2("Überschuss", GridPower: netz.Pf, ProductionPower:
   compile refuses it: `PulseTime:` and `PulsePause:` on a `Door` take a wire only with `Connection: "controller"`,
   the display and sound parameters of an `AlarmClock` only when it has a Touch Nightlight. A value is fine.
 - Some attributes stay with Loxone Config and are refused by name: the
-  member lists of alarms (`Objects=`, `Entries=`, `CentralOut=`), a
+  member lists of alarms (`Objects=`, `CentralOut=`), a
   meter's energy flow monitor (`Rec=`), a virtual input's hidden `MinChange=`, `MinTime=`,
-  `ValOT=` and `Idx=`, the settings of a room controller, an irrigation
-  and a `TpfController` that no document or real config explains, and a
+  `ValOT=` and `Idx=`, the heating and cooling sources of a room controller
+  and the settings of a `TpfController` that no document or real config explains, and a
   program's `Task="1"`, which every save writes. A central block's
   members (`rec=`) are a claim: [`.members`](#members--the-blocks-a-central-block-drives).
 - `loxl types <Type>` lists the settings a type takes and their values.
@@ -646,10 +654,12 @@ What the app does with a block is set like a block setting:
 | `Visu:` | `on` or `off` | Use in User Interface: the app shows the object |
 | `Rating:` | `0` to `10` stars | Rating: more stars put it further up in the app |
 | `UseFav:` | `on` or `off` | Default favourite |
+| `VisuPwd:` | `on` or `off` | User interface password: the app asks for the user's visualization password before it operates the object |
 | `Icon:` | the name of an icon, or `"none"` | Icon |
 
 ```text
-licht = LightController2("Licht", Rating: 5, UseFav: on, Icon: "lightbulb-3")
+licht = LightController2("Licht", Rating: 5, UseFav: on)
+garage = PushButton("Garage", Icon: "garage", VisuPwd: on, Hint: "Schließt nach 5 Minuten")
 hilfe = PushButton("Hilfsschalter", Visu: off)
 urlaub = Memory("Urlaub", Visu: on, In: schalter.Q)
 ```
@@ -662,6 +672,8 @@ urlaub = Memory("Urlaub", Visu: on, In: schalter.Q)
   `AcControl` 5). Decompile and adopt state only what differs from that.
 - `Rating: 0` and `UseFav: off` remove the stars and the favourite. `Visu: off` hides the object and
   keeps both.
+- `VisuPwd:` is only the switch. The password belongs to the user and is never in the source. Blocks that only show
+  something (`State`, `StateV`, `WindowsMonitor`, `Ping`, `AlarmChain`, `JoinWindowSensor`) and the `SmokeAlarm` do not have it.
 - On an extern they are claims like its other settings: `temp.Rating = 5`, `temp.Visu = off`. The value
   from before comes back when the statement leaves the source. An object Loxone Config never gave app
   settings refuses them: save the project there once.

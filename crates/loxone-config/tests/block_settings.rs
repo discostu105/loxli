@@ -264,11 +264,11 @@ fn the_diff_sees_the_settings() {
 fn settings_only_loxone_config_knows_are_refused_by_name() {
     for (src, want) in [
         ("s = SmokeAlarm(Objects: \"x\")\n", "hidden refs"),
-        ("s = Alarm(Entries: 40)\n", "no field"),
+        ("s = Alarm(CentralOut: 2)\n", "no field"),
         ("c = CentralShade(rec: \"x\")\n", "member list"),
         ("e = EFM(StatsType: 8)\n", "statistics"),
-        ("h = HeatIRoomController2(ExT: 3)\n", "not documented"),
-        ("i = Irrigation(TRK_NE: 50)\n", "not documented"),
+        ("h = HeatIRoomController2(SourceCap: 3)\n", "not documented"),
+        ("i = Irrigation(TRK_MAX: 50)\n", "no field"),
         ("t = TpfController(PRE: 16)\n", "not documented"),
         ("v = VirtualIn(MinTime: 1)\n", "no field"),
         ("p = Code16(Task: 1)\n", "every save"),
@@ -784,5 +784,146 @@ fn no_setting_has_the_name_of_a_port() {
                 "{t}.{p}"
             );
         }
+    }
+}
+
+/// The settings of the climate controller, the alarms and the irrigation,
+/// each with the attribute a save writes (oracle session 128).
+const CLIMATE: &str = "\
+k = HeatIRoomController2(\"K\", AllSources: on, PwmOutputs: on, SingleComfort: on, NoMonitoring: on, Surplus: \"heating\")
+a = Alarm(\"A\", Messages: 100, StartDelay: 10, SuppressOutputs: on)
+s = SmokeAlarm(\"S\", Messages: 20)
+i = Irrigation(\"I\", Messages: 50)
+";
+
+/// The attributes `names` of the object titled `title`.
+fn values(doc: &LoxoneDoc, title: &str, names: &[&str]) -> Vec<Option<String>> {
+    let objects = doc.objects();
+    let o = objects
+        .iter()
+        .find(|o| o.title.as_deref() == Some(title))
+        .unwrap();
+    let el = doc.element_at(&o.path).unwrap();
+    names
+        .iter()
+        .map(|n| el.attr_decoded(n).map(|v| v.into_owned()))
+        .collect()
+}
+
+#[test]
+fn climate_alarm_and_irrigation_settings_are_written_as_a_save_writes_them() {
+    let out = build(&base(), CLIMATE, &mut Lockfile::new());
+    let some =
+        |v: &[&str]| -> Vec<Option<String>> { v.iter().map(|v| Some(v.to_string())).collect() };
+    let climate = ["AllS", "AQDig", "ComfHC", "DMtc", "ExT"];
+    assert_eq!(
+        values(&out, "K", &climate),
+        some(&["true", "true", "true", "true", "1"])
+    );
+    let alarm = ["Entries", "WaitAfterRestart", "SuppressQ"];
+    assert_eq!(values(&out, "A", &alarm), some(&["100", "10", "true"]));
+    assert_eq!(values(&out, "S", &["Entries"]), some(&["20"]));
+    assert_eq!(values(&out, "I", &["TRK_NE"]), some(&["50"]));
+
+    // An unticked box and a delay of 0 have no attribute.
+    let off = "k = HeatIRoomController2(\"K\", AllSources: off, SingleComfort: off, Surplus: \"none\")\n\
+               a = Alarm(\"A\", StartDelay: 0, SuppressOutputs: off)\n";
+    let out = build(&base(), off, &mut Lockfile::new());
+    assert_eq!(
+        values(&out, "K", &climate),
+        [None, None, None, None, Some("0".to_string())]
+    );
+    assert_eq!(values(&out, "A", &alarm), [None, None, None]);
+
+    // The smoke alarm has neither of the two.
+    assert!(err("s = SmokeAlarm(StartDelay: 10)\n").contains("unknown port `StartDelay`"));
+}
+
+#[test]
+fn the_hint_text_is_written_lifted_and_kept_short() {
+    let src = "p = PushButton(\"P\", Hint: \"Nur bei <Regen> & \\\"Wind\\\"\")\n\
+               w = StateV(\"W\", Desc: \"Wetter\", Hint: \"Vom Dach\")\n";
+    let out = build(&base(), src, &mut Lockfile::new());
+    assert_eq!(
+        values(&out, "P", &["NTXT"]),
+        [Some("Nur bei <Regen> & \"Wind\"".to_string())]
+    );
+    assert_eq!(
+        values(&out, "W", &["Desc", "NTXT"]),
+        [Some("Wetter".to_string()), Some("Vom Dach".to_string())]
+    );
+    let (module, mut lock, _) = loxone_config::logic::adopt(&out).unwrap();
+    let text = module.to_text();
+    assert!(text.contains("Hint: \"Vom Dach\""), "{text}");
+    let again = build(&out, &text, &mut lock);
+    assert_eq!(out.to_bytes(), again.to_bytes());
+
+    let long = |n: usize| format!("p = PushButton(\"P\", Hint: \"{}\")\n", "ä".repeat(n));
+    build(&base(), &long(500), &mut Lockfile::new());
+    let e = err(&long(501));
+    assert!(
+        e.contains("501 characters") && e.contains("up to 500"),
+        "{e}"
+    );
+    // A gate has no app entry.
+    assert!(err("g = And(Hint: \"x\")\n").contains("unknown port `Hint`"));
+}
+
+#[test]
+fn decompile_states_the_house_settings_only_where_they_differ() {
+    let out = build(&base(), CLIMATE, &mut Lockfile::new());
+    let (module, mut lock, _) = loxone_config::logic::adopt(&out).unwrap();
+    let text = module.to_text();
+    for want in [
+        "AllSources: on",
+        "Surplus: \"heating\"",
+        "Messages: 100",
+        "StartDelay: 10",
+        "SuppressOutputs: on",
+        "Messages: 50",
+    ] {
+        assert!(text.contains(want), "{want}: {text}");
+    }
+    let again = build(&out, &text, &mut lock);
+    assert_eq!(out.to_bytes(), again.to_bytes());
+
+    // What a save gives a new block is not stated.
+    let plain =
+        "k = HeatIRoomController2(\"K\", Surplus: \"both\")\na = Alarm(\"A\", Messages: 40)\n";
+    let out = build(&base(), plain, &mut Lockfile::new());
+    let text = loxone_config::logic::adopt(&out).unwrap().0.to_text();
+    assert!(
+        !text.contains("Surplus") && !text.contains("Messages"),
+        "{text}"
+    );
+}
+
+#[test]
+fn an_older_fingerprint_is_blind_to_the_house_settings() {
+    use loxone_config::diff::{diff, semantic_fingerprint, semantic_fingerprint_v20};
+    let mut lock = Lockfile::new();
+    let a = build(&base(), CLIMATE, &mut lock);
+    for (from, to, key) in [
+        ("Surplus: \"heating\"", "Surplus: \"cooling\"", "Surplus"),
+        ("StartDelay: 10", "StartDelay: 20", "StartDelay"),
+        ("\"S\", Messages: 20", "\"S\", Messages: 21", "Messages"),
+        ("Messages: 50", "Messages: 50, Hint: \"x\"", "Hint"),
+        ("Messages: 50", "Messages: 50, VisuPwd: on", "VisuPwd"),
+        ("Messages: 50", "Messages: 50, Desc: \"x\"", "Desc"),
+    ] {
+        let src = CLIMATE.replacen(from, to, 1);
+        assert_ne!(src, CLIMATE);
+        let b = build(&a, &src, &mut lock.clone());
+        let d = diff(&a, &b);
+        assert!(
+            d.param_changes.iter().any(|c| c.port_key == key),
+            "{key}: {d:?}"
+        );
+        assert_ne!(semantic_fingerprint(&a), semantic_fingerprint(&b), "{key}");
+        assert_eq!(
+            semantic_fingerprint_v20(&a),
+            semantic_fingerprint_v20(&b),
+            "{key}"
+        );
     }
 }

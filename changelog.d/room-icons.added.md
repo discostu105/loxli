@@ -1,1 +1,3 @@
 - **`loxli logic`** sets the icon, the accent color, the area and the group of rooms and categories: `Icon: "sofa-1"`, `Color: "yellow"`, `Area: 16.25`, `Group: "lighting"`. `loxli config push` updates the app
+- **`loxli logic`** sets the options of the climate controller (`Surplus:`, `AllSources:`, `SingleComfort:`, `PwmOutputs:`, `NoMonitoring:`), the burglar alarm (`StartDelay:`, `SuppressOutputs:`, `Messages:`), the smoke alarm and the irrigation (`Messages:`)
+- **`loxli logic`** sets whether the app asks for the visualization password, and the hint text of an object: `VisuPwd: on`, `Hint: "Closes after 5 minutes"`. Nine more block types take a name for the app (`Desc:`)

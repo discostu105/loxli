@@ -14,7 +14,7 @@ use crate::xml::{Attr, Element, Node};
 /// The setting's name in source.
 pub const SETTING: &str = "Statistics";
 
-const TYPE: &str = "StatsType";
+pub(crate) const TYPE: &str = "StatsType";
 const AUTO_DELETE: &str = "StatsAutoDel";
 const DIFFERENCE: &str = "StatsAcc";
 

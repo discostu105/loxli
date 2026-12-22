@@ -1223,6 +1223,25 @@ Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 10
   `Sqm`. A save writes `PType`, `Sqm`, `BkColor`, `RGR`.
 - A new room's sort node names the location pin in `ico=`, whatever icon the room has.
 
+## Climate, alarms, irrigation, password, hint text (session 128, D147) — passed, two findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The facts are in *Settings of the
+climate controller, the alarms and the irrigation* and *The app entry* in [loxone-format.md](loxone-format.md).
+
+1. **The panes** of `HeatIRoomController2`, `Alarm`, `SmokeAlarm` and `Irrigation`, one field changed at a time and
+   saved. The limits are those the fields accept.
+2. **The panes of 58 block types** with an app entry, read for the fields *Display Name*, *Hint Text* and *User
+   interface password*.
+3. **Every one of the 58 types from source** with `Desc:`, and with `Hint:` and `VisuPwd:` where the pane has the
+   field, plus a `VirtualIn`, a hint of 500 umlauts and one with a line break. All came back as written. The settings of
+   run 1 did as well, compiled and saved the same way.
+
+- **Finding — a smoke alarm is not a burglar alarm.** A save drops `WaitAfterRestart=` and `SuppressQ=` from a
+  `SmokeAlarm`, and its pane has neither field.
+- **Finding — 0 messages are 40.** A save turns `Entries="0"` into `Entries="40"`.
+- The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
+  unknown.
+
 ## The home batch: gate, windows, presence, climate, pulse meters (sessions 103 and 104) — passed, two findings
 
 Ran 2026-12-22 with Loxone Config 17.3.12.11 as sessions 101 and 102, on the same base.

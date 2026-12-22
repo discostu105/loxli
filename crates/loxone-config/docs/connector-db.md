@@ -298,7 +298,7 @@ to V174). Oracle session 38 minted all thirteen in that order and saved them in 
 | `PulseBy` | Text, Time(P), Pulse | 15 instances (V172, V174). `Text` sink, `Pulse` source, `Time` Def-only |
 | `AMemory` | Input, Trigger, Reset, Remanence, AQ | 38 instances. `Input`/`Trigger` sink ×38, `Reset` sink ×7, `AQ` source; `Remanence` inert-flag |
 
-Content Loxone Config owns on these types, carried verbatim: `Tx=`, `NTXT=` and `linkC=` on `StateV`
+Content Loxone Config owns on these types, carried verbatim: `Tx=` and `linkC=` on `StateV`
 (`Analog=` and the display children are carried for every type), and `WTA=` on `PulseBy`, which holds
 a search pattern (corpus values such as `*10001*`). The block takes up to four patterns, and where the
 others are stored is unknown, so the search patterns stay with Loxone Config.

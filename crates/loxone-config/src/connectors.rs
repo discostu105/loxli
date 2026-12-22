@@ -2598,7 +2598,7 @@ pub fn added_default(block_type: &str, key: &str) -> Option<&'static str> {
 /// carried verbatim from the base until the source binds it, written from
 /// source while it does. Decompile lifts every one but program text.
 ///
-/// The app settings (`Rating`, `UseFav`, `Visu`) come last. They are
+/// The app settings (`Rating`, `UseFav`, `Visu`, `VisuPwd`) come last. They are
 /// attributes of the `<IoData>` child, on every type with an app entry.
 pub fn attr_params(block_type: &str) -> Vec<&'static str> {
     let own: &[&str] = match block_type {
@@ -2632,6 +2632,16 @@ pub fn attr_params(block_type: &str) -> Vec<&'static str> {
         "Ping" => &["Address", "StartDelay"],
         "AlarmChain" => &["AlarmText", "EmergencyText"],
         "Heatmixer2" => &["Controller"],
+        "HeatIRoomController2" => &[
+            "AllSources",
+            "PwmOutputs",
+            "SingleComfort",
+            "NoMonitoring",
+            "Surplus",
+        ],
+        "Alarm" => &["Messages", "StartDelay", "SuppressOutputs"],
+        "SmokeAlarm" => &["Messages"],
+        "Irrigation" => &["Messages"],
         t => crate::periphery::periphery(t).map_or(&[], |p| p.settings),
     };
     let mut v = own.to_vec();
@@ -2639,14 +2649,37 @@ pub fn attr_params(block_type: &str) -> Vec<&'static str> {
     if DESC_TYPES.contains(&block_type) {
         v.push("Desc");
     }
+    if has_hint(block_type) {
+        v.push("Hint");
+    }
     if crate::app_entry::has_entry(block_type) {
-        v.extend(crate::app_entry::SETTINGS);
+        v.extend(
+            crate::app_entry::SETTINGS
+                .iter()
+                .filter(|s| crate::app_entry::applies(block_type, s)),
+        );
     }
     if crate::statistics::has(block_type) {
         v.push(crate::statistics::SETTING);
     }
     v
 }
+
+/// Whether the object has a *Hint Text* the source may claim (`Hint:` →
+/// `NTXT=`): the app shows it in the object's menu. The panes of Loxone
+/// Config 17.3 have the field on every block of the app, except those it
+/// never shows (oracle session 128); on a Modbus sensor and actuator real
+/// configs carry it.
+fn has_hint(block_type: &str) -> bool {
+    match block_type {
+        "JoinWindowSensor" | "AlarmChain" => false,
+        "ModbusASensor" | "ModbusAActor" => true,
+        t => crate::app_entry::has_default(t),
+    }
+}
+
+/// The longest hint text Loxone Config takes, in characters.
+pub const HINT_MAX: usize = 500;
 
 /// The types whose `Desc=` the source may claim (`Desc:`): the name the
 /// app shows instead of the title ("Anzeigename" in Loxone Config). The app
@@ -2711,6 +2744,16 @@ const DESC_TYPES: &[&str] = &[
     "VirtualHttpInCmd",
     "VirtualUdpInCmd",
     "VirtualOutCmd",
+    // The panes show the field on these as well (oracle session 128).
+    "JoinWindowSensor",
+    "StateV",
+    "HourCounter",
+    "PVProductionForecast",
+    "Alarm",
+    "SmokeAlarm",
+    "Irrigation",
+    "EFM",
+    "AcControl",
 ];
 
 /// The names of a radio button block's outputs (`Name1:`) and of its
@@ -2735,10 +2778,11 @@ const RADIO2_ATTRS: &[&str] = &[
 /// Every text parameter of the two blocks.
 const RADIO_TEXTS: &[&str] = &[
     "Name1", "Name2", "Name3", "Name4", "Name5", "Name6", "Name7", "Name8", "OffName", "Desc",
+    "Hint",
 ];
 const RADIO2_TEXTS: &[&str] = &[
     "Name1", "Name2", "Name3", "Name4", "Name5", "Name6", "Name7", "Name8", "Name9", "Name10",
-    "Name11", "Name12", "Name13", "Name14", "Name15", "Name16", "OffName", "Desc",
+    "Name11", "Name12", "Name13", "Name14", "Name15", "Name16", "OffName", "Desc", "Hint",
 ];
 
 /// The texts of a TextGenerator, each named after its output (`Text1:` is
@@ -2761,6 +2805,7 @@ fn renamed<'a>(names: &[&str], attrs: &[&'static str], param: &'a str) -> &'a st
 /// of the block's rows is stored in a slot, `Load[3].nm` ([`crate::rows`]).
 pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
     match (block_type, param) {
+        (_, "Hint") => "NTXT",
         ("PulseAt", "At") => "Sec",
         ("PulseAt", "Pulse") => "Typ",
         ("Memory", "Type") => "Tp",
@@ -2801,6 +2846,15 @@ pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
         ("AlarmChain", "AlarmText") => "AT",
         ("AlarmChain", "EmergencyText") => "EST",
         ("Heatmixer2", "Controller") => "Cool",
+        ("HeatIRoomController2", "AllSources") => "AllS",
+        ("HeatIRoomController2", "PwmOutputs") => "AQDig",
+        ("HeatIRoomController2", "SingleComfort") => "ComfHC",
+        ("HeatIRoomController2", "NoMonitoring") => "DMtc",
+        ("HeatIRoomController2", "Surplus") => "ExT",
+        ("Alarm" | "SmokeAlarm", "Messages") => "Entries",
+        ("Alarm", "StartDelay") => "WaitAfterRestart",
+        ("Alarm", "SuppressOutputs") => "SuppressQ",
+        ("Irrigation", "Messages") => "TRK_NE",
         _ => crate::rows::slot(block_type, param).unwrap_or(param),
     }
 }
@@ -2841,6 +2895,14 @@ pub fn choice_values(
         // *Connection Type* of a gate: the outputs switch a motor, or press
         // the buttons of the gate's own controller.
         ("Door", "Connection") => Some(&[("direct", "0"), ("controller", "1")]),
+        // *Allow surplus heating* and *Allow surplus cooling*, two boxes in
+        // one number (oracle session 128).
+        ("HeatIRoomController2", "Surplus") => Some(&[
+            ("none", "0"),
+            ("heating", "1"),
+            ("cooling", "2"),
+            ("both", "3"),
+        ]),
         // *Sensor position* of the two contacts on a window, one field with
         // three combinations in Loxone Config (oracle session 104).
         ("JoinWindowSensor", "OpenSensor") => {
@@ -2966,24 +3028,24 @@ pub fn choice_list(choices: &[(&str, &str)]) -> String {
 /// Attribute parameters that take text: a string, or a number written as one.
 pub fn text_params(block_type: &str) -> &'static [&'static str] {
     match block_type {
-        "DayTimer" => &["On", "Off", "Desc"],
+        "DayTimer" => &["On", "Off", "Desc", "Hint"],
         "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterPUni" | "MeterPBi" => {
-            &["PwrN", "Un1", "Un2", "Desc"]
+            &["PwrN", "Un1", "Un2", "Desc", "Hint"]
         }
-        "MeterAbsSt" | "MeterPSt" => &["PwrN", "Un1", "Un2", "UnSt", "Desc"],
-        "EFM" => &["Un1", "Un2", "UnSt"],
+        "MeterAbsSt" | "MeterPSt" => &["PwrN", "Un1", "Un2", "UnSt", "Desc", "Hint"],
+        "EFM" => &["Un1", "Un2", "UnSt", "Desc", "Hint"],
         "Radio" => RADIO_TEXTS,
         "Radio2" | "StepSel" => RADIO2_TEXTS,
         "TextGenerator" => TEXT_NAMES,
         "MailGen" => &["Recipient", "Subject", "Message"],
         "CallGen" => &["Phone", "Message"],
-        "SpotOpt" => &["Market", "Formula", "Unit", "Desc"],
-        "Wallbox" => &["PwrN", "Un1", "Un2", "Desc"],
-        "Ping" => &["Address", "Desc"],
-        "AlarmChain" => &["AlarmText", "EmergencyText", "Desc"],
+        "SpotOpt" => &["Market", "Formula", "Unit", "Desc", "Hint"],
+        "Wallbox" => &["PwrN", "Un1", "Un2", "Desc", "Hint"],
+        "Ping" => &["Address", "Desc", "Hint"],
+        "AlarmChain" => &["AlarmText", "EmergencyText", "Desc", "Hint"],
         "StatusMonitor" => STATUS_TEXTS,
         "LoadShed" | "EnergyManager2" => LOAD_TEXTS,
-        t if DESC_TYPES.contains(&t) => &["Desc"],
+        t if DESC_TYPES.contains(&t) => &["Desc", "Hint"],
         _ => &[],
     }
 }
@@ -2992,12 +3054,12 @@ pub fn text_params(block_type: &str) -> &'static [&'static str] {
 const STATUS_TEXTS: &[&str] = &[
     "State1", "State2", "State3", "State4", "State5", "State6", "State7", "State8", "State9",
     "State10", "State11", "Color1", "Color2", "Color3", "Color4", "Color5", "Color6", "Color7",
-    "Color8", "Color9", "Color10", "Color11", "Desc",
+    "Color8", "Color9", "Color10", "Color11", "Desc", "Hint",
 ];
 /// The names of the loads of a load manager or an energy manager.
 const LOAD_TEXTS: &[&str] = &[
     "Load1", "Load2", "Load3", "Load4", "Load5", "Load6", "Load7", "Load8", "Load9", "Load10",
-    "Load11", "Load12", "Desc",
+    "Load11", "Load12", "Desc", "Hint",
 ];
 /// Which of the loads are analog.
 const LOAD_BOOLS: &[&str] = &[
@@ -3039,7 +3101,7 @@ pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
             "the alarm's members come with hidden refs wired into the block, \
              which Loxone Config creates; Lox Logic does not write them"
         }
-        ("Alarm" | "SmokeAlarm", "Entries" | "CentralOut") => {
+        ("Alarm" | "SmokeAlarm", "CentralOut") => {
             "Loxone Config shows no field for it and its meaning is not documented"
         }
         ("EFM", "StatsType" | "Statistics") => {
@@ -3054,13 +3116,14 @@ pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
         }
         (
             "HeatIRoomController2",
-            "SourceCap" | "ExT" | "custRU" | "custRI" | "srcName" | "PrioH" | "PrioC" | "Cap"
-            | "DefFan" | "DefFanNP",
+            "SourceCap" | "custRU" | "custRI" | "srcName" | "PrioH" | "PrioC" | "Cap" | "DefFan"
+            | "DefFanNP",
         ) => "its meaning is not documented, and real configs show too few values to tell",
         ("HeatIRoomController2", "UUIDTimer" | "Objects" | "linkC") => {
             "it names objects Loxone Config keeps for the block"
         }
-        ("Irrigation", "TRK_NE" | "TRK_MAX") | ("TpfController", "PRE") => {
+        ("Irrigation", "TRK_MAX") => "Loxone Config shows no field for it",
+        ("TpfController", "PRE") => {
             "its meaning is not documented, and real configs show too few values to tell"
         }
         ("VirtualIn", "MinChange" | "MinTime" | "ValOT" | "Idx") => {
@@ -3093,6 +3156,9 @@ pub fn attr_save_default(block_type: &str, attr: &str) -> Option<&'static str> {
         ("VirtualIn", "Analog") => Some("false"),
         ("LoadShed", "opMode") => Some("0"),
         ("SpotOpt", "Fm") => Some("I1"),
+        ("HeatIRoomController2", "ExT") => Some("3"),
+        ("Alarm" | "SmokeAlarm", "Entries") => Some("40"),
+        ("Irrigation", "TRK_NE") => Some("0"),
         _ => crate::rows::save_default(block_type, attr),
     }
 }
@@ -3120,6 +3186,8 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
         "Place" | "Category" => &["UseFav"],
         "AlarmClock" => &["AckRequired"],
         "Ventilation" | "Leaf" => &["Extract"],
+        "HeatIRoomController2" => &["AllSources", "PwmOutputs", "SingleComfort", "NoMonitoring"],
+        "Alarm" => &["SuppressOutputs"],
         "LoadShed" | "EnergyManager2" => LOAD_BOOLS,
         _ => &[],
     }
@@ -3255,7 +3323,7 @@ pub fn omitted_value(block_type: &str, attr: &str, value: &str) -> bool {
                 | ("LoadShed", "pmLd")
                 | ("Heatmixer2", "Cool")
                 | ("Wallbox", "P1" | "P2")
-                | ("Ping", "WaitAfterRestart")
+                | ("Ping" | "Alarm", "WaitAfterRestart")
         ) && is_zero(value))
         || crate::rows::omitted(block_type, attr, value)
 }
@@ -3453,7 +3521,11 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
         // what a declared wire or parameter means.
         "HeatIRoomController2" => &[
             "UUIDTimer",
+            "AllS",
+            "AQDig",
+            "ComfHC",
             "SourceCap",
+            "DMtc",
             "ExT",
             "custRU",
             "custRI",
@@ -3467,12 +3539,17 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
             "DefFanNP",
         ],
         "Irrigation" => &["TRK_NE", "TRK_MAX"],
-        "Alarm" => &["Entries", "CentralOut", "WaitAfterRestart", "Objects"],
+        "Alarm" => &[
+            "Entries",
+            "CentralOut",
+            "WaitAfterRestart",
+            "SuppressQ",
+            "Objects",
+        ],
         "SmokeAlarm" => &["Entries", "CentralOut", "Objects", "ST"],
         "EFM" => &["UnSt", "Un1", "Un2"],
-        // The virtual status dialog: text output, the documentation text,
-        // the blocks it is linked to.
-        "StateV" => &["Tx", "NTXT", "linkC"],
+        // The virtual status dialog: text output, the blocks it is linked to.
+        "StateV" => &["Tx", "linkC"],
         // A search pattern of the pulse-by dialog (corpus values such as
         // `*10001*`); where its other three patterns go is unknown.
         "PulseBy" => &["WTA"],
