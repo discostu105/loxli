@@ -2371,3 +2371,215 @@ fn lights_disp_ends_motion_after_moet_and_presence_at_once() {
     sim.tick(0.1);
     assert_eq!(sim.read("p4-AQ1"), 0.0);
 }
+
+/// A simulator over `ty` as block 9, its input `k` wired to the virtual
+/// input `k` (1 to 4) by `ports` like `In<1`.
+fn block_sim(ty: &str, ports: &[&str]) -> Simulator {
+    let ports: Vec<String> = ports
+        .iter()
+        .map(|p| match p.split_once('<') {
+            Some((key, n)) => format!("{key}<p{n}-AQ"),
+            None => (*p).to_string(),
+        })
+        .collect();
+    let ports: Vec<&str> = ports.iter().map(String::as_str).collect();
+    let d = doc(&(vin(1) + &vin(2) + &vin(3) + &vin(4) + &obj(9, ty, &ports)));
+    Simulator::new(&d)
+}
+
+/// Sets the virtual inputs 1…, runs one cycle and reads `out`.
+fn feed(sim: &mut Simulator, inputs: &[f64], out: &str) -> Result<f64, String> {
+    for (k, v) in inputs.iter().enumerate() {
+        sim.set(&format!("p{}-AQ", k + 1), *v);
+    }
+    sim.tick(1.0);
+    let port = format!("p9-{out}");
+    sim.check(&port).map(|_| sim.read(&port))
+}
+
+#[test]
+fn limiter_and_multiplexer() {
+    let mut sim = block_sim("AMinmax", &["Input<1", "Min=2", "Max=8", "AQ"]);
+    assert_eq!(feed(&mut sim, &[1.0], "AQ"), Ok(2.0));
+    assert_eq!(feed(&mut sim, &[5.5], "AQ"), Ok(5.5));
+    assert_eq!(feed(&mut sim, &[9.0], "AQ"), Ok(8.0));
+
+    let ports = [
+        "Select<1",
+        "Input1=0",
+        "Input2<2",
+        "Input3",
+        "Input4<3",
+        "InputDisable<4",
+        "AQ",
+    ];
+    let mut sim = block_sim("AnalogMultiplexer", &ports);
+    assert_eq!(feed(&mut sim, &[2.0, 21.0, 23.0, 0.0], "AQ"), Ok(21.0));
+    assert_eq!(feed(&mut sim, &[4.0], "AQ"), Ok(23.0));
+    assert_eq!(feed(&mut sim, &[4.0, 21.0, 23.0, 1.0], "AQ"), Ok(0.0));
+    assert_eq!(feed(&mut sim, &[0.0, 21.0, 23.0, 0.0], "AQ"), Ok(0.0));
+    assert!(feed(&mut sim, &[5.0], "AQ").is_err());
+}
+
+#[test]
+fn comparator_has_a_hysteresis_and_refuses_a_negative_difference() {
+    let mut sim = block_sim(
+        "AnalogComparator",
+        &["Input1<1", "Input2<2", "On=5", "Off=1", "Q"],
+    );
+    for (v1, q) in [(24.0, 0.0), (26.0, 1.0), (22.0, 1.0), (20.5, 0.0)] {
+        assert_eq!(feed(&mut sim, &[v1, 20.0], "Q"), Ok(q), "V1 {v1}");
+    }
+    let err = feed(&mut sim, &[10.0, 20.0], "Q").unwrap_err();
+    assert!(err.contains("negative difference"), "{err}");
+}
+
+#[test]
+fn threshold_with_a_difference_is_a_window_or_a_hysteresis() {
+    let ports = |d: &'static str| ["Input<1", "Remanence", "On=5", d, "Q", "Qon", "Qoff"];
+    let mut sim = block_sim("AnalogDiffTrigger", &ports("Delta=2"));
+    for (v, q) in [(4.0, 0.0), (6.0, 1.0), (8.0, 0.0)] {
+        assert_eq!(feed(&mut sim, &[v], "Q"), Ok(q), "window at {v}");
+    }
+    assert_eq!(sim.read("p9-Qoff"), 1.0);
+    assert_eq!(feed(&mut sim, &[8.0], "Qoff"), Ok(0.0), "one cycle long");
+    assert!(feed(&mut sim, &[7.0], "Q").is_err());
+
+    let mut sim = block_sim("AnalogDiffTrigger", &ports("Delta=-2"));
+    for (v, q) in [(4.0, 0.0), (6.0, 1.0), (4.0, 1.0), (2.9, 0.0)] {
+        assert_eq!(feed(&mut sim, &[v], "Q"), Ok(q), "hysteresis at {v}");
+    }
+}
+
+#[test]
+fn value_monitor_reports_a_value_outside_the_range() {
+    let mut sim = block_sim(
+        "AnalogWatchdog",
+        &[
+            "Input<1",
+            "InputDisable<2",
+            "Remanence",
+            "Threshold=7",
+            "Threshold2=3",
+            "Q",
+        ],
+    );
+    assert_eq!(feed(&mut sim, &[5.0, 0.0], "Q"), Ok(0.0));
+    assert_eq!(feed(&mut sim, &[2.0, 0.0], "Q"), Ok(1.0));
+    assert_eq!(feed(&mut sim, &[8.0, 0.0], "Q"), Ok(1.0));
+    assert_eq!(feed(&mut sim, &[8.0, 1.0], "Q"), Ok(0.0));
+}
+
+#[test]
+fn modulo_gives_the_remainder() {
+    let mut sim = block_sim("Mod", &["Input1<1", "Input2<2", "AQ", "AQ2"]);
+    assert_eq!(feed(&mut sim, &[13.0, 5.0], "AQ"), Ok(3.0));
+    let dec = feed(&mut sim, &[13.3, 5.2], "AQ2").unwrap();
+    assert!((dec - 2.9).abs() < 1e-9, "{dec}");
+    assert!(sim.check("p9-AQ").is_err(), "Int of decimals");
+    assert!(feed(&mut sim, &[13.0, 0.0], "AQ2").is_err());
+}
+
+/// The example of both pages: 130 is bit 1 and bit 7.
+#[test]
+fn binary_decoder_and_encoder() {
+    let mut sim = block_sim("BinDecoder", &["Input<1", "Q1", "Q2", "Q8", "Q32"]);
+    assert_eq!(feed(&mut sim, &[130.0], "Q2"), Ok(1.0));
+    assert_eq!((sim.read("p9-Q1"), sim.read("p9-Q8")), (0.0, 1.0));
+    assert_eq!(feed(&mut sim, &[2_147_483_648.0], "Q32"), Ok(1.0));
+    assert!(feed(&mut sim, &[-1.0], "Q1").is_err());
+
+    let mut sim = block_sim("BinEncoder", &["Input1<1", "Input2<2", "Input8<3", "Value"]);
+    assert_eq!(feed(&mut sim, &[0.0, 1.0, 1.0], "Value"), Ok(130.0));
+}
+
+#[test]
+fn dew_point_follows_the_documented_formula() {
+    let mut sim = block_sim("DewPoint", &["Temp<1", "Humid<2", "Baro", "Off", "DewP"]);
+    let mut dew = |t: f64, h: f64| feed(&mut sim, &[t, h], "DewP");
+    let v = dew(20.0, 50.0).unwrap();
+    assert!((v - 9.26).abs() < 0.01, "{v}");
+    let v = dew(-5.0, 80.0).unwrap();
+    assert!((v + 7.63).abs() < 0.05, "{v}");
+    let v = dew(25.0, 100.0).unwrap();
+    assert!((v - 25.0).abs() < 1e-9, "{v}");
+    assert!(dew(61.0, 50.0).is_err());
+}
+
+#[test]
+fn flip_flops_let_the_reset_win() {
+    let mut sim = block_sim("FlipFlop", &["InputS<1", "InputR<2", "Remanence", "Q"]);
+    for (s, r, q) in [
+        (1.0, 0.0, 1.0),
+        (0.0, 0.0, 1.0),
+        (1.0, 1.0, 0.0),
+        (1.0, 0.0, 0.0),
+    ] {
+        assert_eq!(feed(&mut sim, &[s, r], "Q"), Ok(q), "S {s}, R {r}");
+    }
+    let mut sim = block_sim(
+        "RSFlipFlop",
+        &["InputS<1", "InputTrigger<3", "InputR<2", "Remanence", "Q"],
+    );
+    for (tg, r, q) in [
+        (1.0, 0.0, 1.0),
+        (0.0, 0.0, 1.0),
+        (1.0, 0.0, 0.0),
+        (0.0, 1.0, 0.0),
+    ] {
+        assert_eq!(feed(&mut sim, &[0.0, r, tg], "Q"), Ok(q), "Tg {tg}, R {r}");
+    }
+}
+
+#[test]
+fn on_off_switch_and_its_lock() {
+    let mut sim = block_sim(
+        "PushButton2",
+        &[
+            "InputTriggerOn<1",
+            "InputTriggerOff<2",
+            "Reset<3",
+            "InputDisable<4",
+            "Remanence",
+            "Q",
+            "OutputAPI",
+        ],
+    );
+    for (i, q) in [
+        ([1.0, 0.0, 0.0, 0.0], 1.0),
+        ([0.0, 1.0, 0.0, 0.0], 0.0),
+        ([0.0, 0.0, 0.0, 1.0], 0.0),
+        ([1.0, 0.0, 0.0, 1.0], 0.0),
+        ([0.0, 0.0, 0.0, 0.0], 0.0),
+        ([1.0, 0.0, 0.0, 0.0], 1.0),
+        ([1.0, 0.0, 1.0, 0.0], 0.0),
+    ] {
+        assert_eq!(feed(&mut sim, &i, "Q"), Ok(q), "{i:?}");
+    }
+}
+
+#[test]
+fn saving_delay_keeps_the_output_until_the_reset() {
+    let mut sim = block_sim(
+        "RetOnDelay",
+        &["InputTrigger<1", "Reset<2", "Remanence", "Time=2", "Q"],
+    );
+    let steps = [
+        (1.0, 0.0, 0.0),
+        (0.0, 0.0, 0.0),
+        (0.0, 0.0, 1.0),
+        (0.0, 0.0, 1.0),
+        (0.0, 1.0, 0.0),
+        (0.0, 0.0, 0.0),
+    ];
+    for (tr, r, q) in steps {
+        assert_eq!(feed(&mut sim, &[tr, r], "Q"), Ok(q), "Tr {tr}, Off {r}");
+    }
+    feed(&mut sim, &[1.0, 0.0], "Q").unwrap();
+    feed(&mut sim, &[0.0, 0.0], "Q").unwrap();
+    let err = feed(&mut sim, &[1.0, 0.0], "Q");
+    assert!(
+        err == Ok(1.0) || err.is_err(),
+        "the delay ran out or the pulse is refused"
+    );
+}

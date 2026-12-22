@@ -2530,7 +2530,11 @@ fn cmd_drift(args: &[&str]) -> Result<ExitCode, AnyError> {
     // current one.
     use loxone_config::diff as d;
     type Form = fn(&LoxoneDoc) -> String;
-    let older: [(Form, &str); 16] = [
+    let older: [(Form, &str); 17] = [
+        (
+            d::semantic_fingerprint_v17,
+            "settings of the control and value blocks",
+        ),
         (
             d::semantic_fingerprint_v16,
             "settings of the newer block types",

@@ -12,6 +12,7 @@
 pub mod clock;
 pub mod formula;
 pub mod model;
+mod values;
 
 use crate::doc::{LoxoneDoc, PortView, ports};
 use clock::Clock;

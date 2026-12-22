@@ -1186,6 +1186,24 @@ connector wired, and with its settings, 23 blocks in the last run.
 - No wire was dropped: the inputs a mode hides keep theirs, as do the price inputs of a `SpotOpt` on the spot market.
 - Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made from it.
 
+## The control and value batch: limits, controllers, bits, switches, texts (session 106) — passed, three findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline. The base was `examples/library/lighting`, saved once by 17.3.
+The 27 types were first opened as bare blocks for their shapes, then minted from source three times each: every input,
+parameter and output wired, all defaults, and every parameter set to another value. With four more blocks for the
+texts that made 85.
+
+- Every block came back with identical connectors, values and wires, and the semantic diff names no wire. The save adds
+  `IoData` and `COHist` to the six types the app shows, `Display` to the two value switches, `PSD` and two `SpStates=` to
+  `MultiFuncSW`, `Fix="false"` to `Ramp` and the empty texts to `TextGenerator`.
+- **Finding — an empty text is no setting.** `loxl adopt` wrote `Text: ""`, which compile refuses. It now leaves it out.
+- **Finding — `InputEnable` can mean off.** The *Display connections* list calls it *Off / Lock* on `PWM` and `Ramp`.
+- **Finding — the texts are shifted by one.** The tooltip of the second editor says *Text Editor - Txt1*, and it edits
+  `Text2=`.
+- The text editor lists what a text can hold: `<v1>` to `<v8>`, `<v1.2>` with two decimals, `<date.DD>`, `<time.HH>`,
+  `<time.unix>`, `<user.name>` and other fields of the user at `Uid`, `<sysvar.outdoortemperature>` and others.
+- Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made from it.
+
 ## Central block members, alarm members, energy units (sessions 47 to 50, #278, #253) — passed, findings
 
 Ran 2026-11-01 with Loxone Config 17.2 under `oracle.sh`, offline, on a private prefix and display. Each probe was

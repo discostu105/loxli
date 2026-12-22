@@ -654,6 +654,48 @@ fn messages_and_prices_come_from_source() {
     }
 }
 
+const VALUES: &str = "t = TextGenerator(\"T\", Text: \"Now <v1.1>\", Text1: \"one\", Text4: \"four\", TriggerDelay: 2s)\n\
+                      s = StepSel(\"S\", Name1: \"Low\", Name16: \"Top\", OffName: \"Off\", Desc: \"Fan\")\n";
+
+/// The texts of a text generator count from its first output, `Txt`, the
+/// attributes from 1: `Text1:` is what `Txt1` puts out, stored as `Text2=`.
+#[test]
+fn text_generator_and_step_selector_take_their_texts() {
+    use loxone_config::diff;
+    let mut lock = Lockfile::new();
+    let out = build(&base(), VALUES, &mut lock);
+    for (title, name, value) in [
+        ("T", "Text", Some("Now <v1.1>")),
+        ("T", "Text2", Some("one")),
+        ("T", "Text3", None),
+        ("T", "Text5", Some("four")),
+        ("S", "T1", Some("Low")),
+        ("S", "T16", Some("Top")),
+        ("S", "T17", Some("Off")),
+        ("S", "Desc", Some("Fan")),
+    ] {
+        let o = out.objects();
+        let o = o.iter().find(|o| o.title.as_deref() == Some(title));
+        let el = out.element_at(&o.unwrap().path).unwrap();
+        assert_eq!(el.attr_decoded(name).as_deref(), value, "{title}.{name}");
+    }
+    // A save writes the empty texts too. They are no settings.
+    let saved = with_attr(&out, "T", "Text3", Some(""));
+    let text = lifted(&saved);
+    assert!(text.contains("Text4: \"four\""), "{text}");
+    assert!(!text.contains("Text2:"), "{text}");
+    // A changed text is drift, which the older fingerprint is blind to.
+    let changed = with_attr(&out, "T", "Text2", Some("two"));
+    assert_ne!(
+        diff::semantic_fingerprint(&out),
+        diff::semantic_fingerprint(&changed)
+    );
+    assert_eq!(
+        diff::semantic_fingerprint_v17(&out),
+        diff::semantic_fingerprint_v17(&changed)
+    );
+}
+
 /// A setting named like a port of its block could not be told from it.
 #[test]
 fn no_setting_has_the_name_of_a_port() {

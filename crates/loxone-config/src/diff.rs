@@ -44,6 +44,7 @@ fn diff_attrs_v(block_type: &str, version: u8) -> impl Iterator<Item = &'static 
             .filter(|p| version >= 12 || !since_v12(block_type, p))
             .filter(|p| version >= 13 || !since_v13(block_type, p))
             .filter(|_| version >= 17 || !since_v17(block_type))
+            .filter(|_| version >= 18 || !since_v18(block_type))
             .collect()
     };
     // A central block's members (`rec=`) joined in v13.
@@ -125,7 +126,21 @@ fn since_v17(block_type: &str) -> bool {
     )
 }
 
-const FINGERPRINT_VERSION: u8 = 17;
+/// The block types whose attribute parameters joined the comparison in v18:
+/// the control and value batch.
+fn since_v18(block_type: &str) -> bool {
+    matches!(
+        block_type,
+        "PushButton2"
+            | "PushButtonSel"
+            | "PushButton2Sel"
+            | "StepSel"
+            | "MultiFuncSW"
+            | "TextGenerator"
+    )
+}
+
+const FINGERPRINT_VERSION: u8 = 18;
 
 /// One compared attribute of an object: its own, or `Unit` on its
 /// `<Display>` for a physical input or output.
@@ -696,11 +711,20 @@ pub fn semantic_fingerprint(doc: &LoxoneDoc) -> String {
     fingerprint(doc, FINGERPRINT_VERSION)
 }
 
-/// Fingerprint version 16: the current version without the settings of the
-/// block types that Lox Logic writes since then (`Name1:` on a radio button
-/// block, `Connection:` on a gate).
+/// Fingerprint version 17: the current version without the settings of the
+/// control and value blocks (`Text:` on a text generator, `Name1:` on a
+/// step selector).
 /// `loxl drift` accepts every older version, so an upgrade alone does not
 /// read as drift. The next compile records the current version.
+#[doc(hidden)] // older forms, for drift checks against old locks
+pub fn semantic_fingerprint_v17(doc: &LoxoneDoc) -> String {
+    fingerprint(doc, 17)
+}
+
+/// Fingerprint version 16: version 17 without the settings of the
+/// block types that Lox Logic writes since then (`Name1:` on a radio button
+/// block, `Connection:` on a gate).
+/// Accepted by `loxl drift` like [`semantic_fingerprint_v17`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v16(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 16)

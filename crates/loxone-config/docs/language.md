@@ -516,7 +516,7 @@ pulse on a date stays with Loxone Config.
 licht_an = PulseAt("Licht an", Pulse: "sunset", Time: 1s)
 ```
 
-`Name1:` to `Name8:` on `Radio` (`Name16:` on `Radio2`) name the outputs, as the app shows them, and
+`Name1:` to `Name8:` on `Radio` (`Name16:` on `Radio2` and `StepSel`) name the outputs, as the app shows them, and
 `OffName:` names the *All off* button. They write `T1=` … on the `<C>` element:
 
 ```text
@@ -584,6 +584,7 @@ except a value a save writes when nothing is set.
 | `Formula:`, `Unit:` | `SpotOpt` | text | the formula on the price (`I1`), the unit |
 | `Recipient:`, `Subject:`, `Message:` | `MailGen` | text | the mail; `<v1>` is the value of `In1` |
 | `Phone:`, `Message:`, `Language:` | `CallGen` | text, `"german"`, `"english"`, … | the call |
+| `Text:`, `Text1:` to `Text4:` | `TextGenerator` | text | the text at `Txt`, `Txt1` to `Txt4`; `<v1>` is the value of `In1`, `<v1.2>` with two decimals, `<time.HH>` the hour |
 
 ```text
 merker = Memory("Anrufer", Desc: "Letzter Anrufer", Type: "text", In: tel.TQ1)

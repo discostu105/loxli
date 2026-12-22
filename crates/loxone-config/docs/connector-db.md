@@ -413,6 +413,51 @@ The other settings, from the pane of each type:
 Settings that stay with Loxone Config: the mail server of a `MailGen` (`Mlr=`), the icons of an energy manager's loads,
 the objects a `StatusMonitor` sums up (`Objects=`), and the time a `SpotOpt` fetches the prices at (`Sec=`).
 
+### The control and value batch: limits, controllers, bits, switches, texts
+
+Twenty-seven small types from the *Function Blocks* menu. The corpus holds eleven of them. A bare block saved in Loxone
+Config 17.3 gave each shape. Then oracle session 106 wired every input, parameter and output of every type, and the
+save kept all wires: Loxone Config drops a wire into an output, so this proves each direction.
+
+| Type | Ports (element order) | In the corpus |
+|---|---|---|
+| `AMinmax` | Input, Min(P), Max(P), AQ | 2: `Input`, `Min`, `Max` sink, `AQ` source |
+| `AnalogMultiplexer` | Select(P), Input1–4, InputDisable, AQ | 7: `Select` ×7, `Input1`, `Input2` ×5, `AQ` ×7 |
+| `AnalogComparator` | Input1, Input2, On(P), Off(P), Q | 2: both inputs, `Q` |
+| `AnalogDiffTrigger` | Input, Remanence, On(P), Delta(P), Q, Qon, Qoff | – |
+| `AnalogWatchdog` | Input, InputDisable, Remanence, Threshold(P), Threshold2(P), Q | – |
+| `PWM` | Input, InputEnable, PT(P), Q | – |
+| `Validator` | inval, enable, mintime(P), minval(P), maxval(P), delay(P), outval, error | – |
+| `PushButton2` | InputTriggerOn, InputTriggerOff, Reset, InputDisable, Remanence, Q, OutputAPI | 1: both triggers, `Q` |
+| `PushButtonSel` | InputTrigger, InputPos, Reset, InputDisable, Min(P), Max(P), Step(P), Remanence, Repeat(P), Def(P), AQ, OutputAPI | – |
+| `PushButton2Sel` | InputTrigger 1, InputTrigger 2, then as `PushButtonSel` | – |
+| `StepSel` | InputTrigger 1–16, InputTriggerP, InputTriggerM, InputSel, Reset, InputDisable, Remanence, Max(P), Mode(P), Q1–16, AQ, OutputAPI | 3: `InputSel` ×2, `InputTrigger 2`, `Reset`, `AQ` ×2 |
+| `MultiFuncSW` | InputTrigger, On, Reset, InputDisable, TimeHigh(P), TimeWarn(P), Remanence, TimeTrigger(P), WarnTime(P), Q, OutputAPI | 2: `InputTrigger`, `TimeHigh`, `Q` ×2 |
+| `PI` | Input, InputAuto, InputReset, Target(P), P(P), I(P), Remanence, SampleTime(P), Trigger(P), MV(P), Min(P), Max(P), AQ | – |
+| `PID` | as `PI`, with D(P) after `I` | – |
+| `Ramp` | InputEnable, InputSelect, InputStop, Remanence, StartValue(P), Rate(P), Level1(P), Level2(P), AQ | – |
+| `DewPoint` | Temp, Humid, Baro, Off(P), DewP | – |
+| `BinDecoder` | Input, Q1–32 | 1: `Input`, `Q1`, `Q2` |
+| `BinEncoder` | Input1–32, Value | – |
+| `Shift` | Trigger, InputData, InputDir, Bit(P), Q | – |
+| `Sequencer` | InputTrigger, InputPos, Reset, InputDisable, Remanence, Max(P), Def(P), Q1–8, AQ | 8: `InputTrigger`, `Reset` ×8, `InputPos` ×3, every output |
+| `FlipFlop` | InputS, InputR, Remanence, Q | – |
+| `RSFlipFlop` | InputS, InputTrigger, InputR, Remanence, Q | – |
+| `Mod` | Input1(P), Input2(P), AQ, AQ2 | – |
+| `RandomGen` | InputEnable, Remanence, TimeOn(P), TimeOff(P), Q | – |
+| `Rand` | Input, InputEnable, Minimum(P), Maximum(P), Factor(P), AQ | – |
+| `RetOnDelay` | InputTrigger, Reset, Remanence, Time(P), Q | – |
+| `TextGenerator` | Trigger, I1–8, UserID, Td(P), Tu(P), TQ, TQ1–4, OutputAPI | 3: `Trigger` ×3, `I1` ×2, `TQ` ×3 |
+
+- A key can say the opposite of what the port does. *Display connections* on the block names each one:
+  `InputEnable` is *Off / Lock* on `PWM` and `Ramp`, *Enable* on `RandomGen`, and *Disable periphery control* on `Rand`.
+- `TextGenerator` keeps its texts in `Text=`, `Text2=` to `Text5=`. They belong to the outputs `Txt`, `Txt1` to `Txt4`.
+  Lox Logic names them after the output: `Text:`, `Text1:` to `Text4:`.
+- `StepSel` names its outputs like a `Radio2`: `T1=` to `T16=`, and `T17=` for *all off*.
+- A save writes `Fix="false"` on a `Ramp`. No pane shows it, so it is carried.
+- Not included: `2Point` and `3Point`, because a type name in Lox Logic cannot start with a digit, and
+  `SequenceController`, whose sequences are tables of their own.
+
 ### VirtualIn
 
 `Q`, `Qm` — both Output. 175 corpus instances from Config 3.x to 17;

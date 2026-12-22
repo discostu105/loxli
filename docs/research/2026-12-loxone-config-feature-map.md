@@ -19,7 +19,7 @@ How it was collected:
 
 | Loxone Config | loxli | |
 |---|---|---|
-| Place, wire, set and delete blocks | part | 89 of about 180 block types are covered, see [Blocks](#blocks). Any other block passes through unchanged and can be wired to |
+| Place, wire, set and delete blocks | part | 115 of about 180 block types are covered, see [Blocks](#blocks). Any other block passes through unchanged and can be wired to |
 | Pages, alignment, zoom | yes | Placement is automatic. `loxli logic render` draws a page |
 | Block templates, block presets | yes | `template`, `defaults` |
 | Edit by Type (bulk edit) | yes | `(a, b).X = value`, `defaults` |
@@ -116,22 +116,22 @@ block: Intercom, NFC Code Touch and Touch Flex.
 |---|---|---|
 | Access | 3 of 6 | Access Controller, Door Controller, Garage/Gate Central |
 | Alarm Clock | 1 of 1 | |
-| Analog | 5 of 13 | MinMax Limiter, Multiplexer 4, Step Converter, Value Monitor, Comparator, Differential Threshold Switch, PWM, Value Validator |
-| Buttons | 7 of 14 | Comfort Switch, EIB push-button, IR Controller, Selection Switch (+) and (+/-), Step Selector, Switch (On/Off) |
+| Analog | 12 of 13 | Step Converter |
+| Buttons | 12 of 14 | EIB push-button, IR Controller |
 | Central | 2 of 10 | AC, Audio, Burglar Alarm, Fan Coil, Heating and Cooling, HVAC, Presence, Window |
-| Climate | 4 of 17 | 2 and 3 Position Controller, Dewpoint, Fan Coil Unit, Fan Coil Fresh Air, Flow Temperature, Intelligent Room Controller V1, Internorm Fan, Leaf Ventilation, Mixing Valve, Room Controller, Thermal Solar, Toilet Ventilation |
+| Climate | 5 of 17 | 2 and 3 Position Controller, Fan Coil Unit, Fan Coil Fresh Air, Flow Temperature, Intelligent Room Controller V1, Internorm Fan, Leaf Ventilation, Mixing Valve, Room Controller, Thermal Solar, Toilet Ventilation |
 | Comparisons | 7 of 7 | |
-| Controllers | 2 of 6 | PI, PID, Ramp, Touch Pure Display |
+| Controllers | 5 of 6 | Touch Pure Display |
 | Counters and meters | 10 of 11 | Wind Gauge |
 | Energy | 5 of 9 | Energy Monitor, Power Supply & Backup, Wallbox, Wallbox Manager |
-| General | 5 of 16 | App, Command Recognition, Event and Session Database Connector, Miniserver Shortcut, Note, Scene, Sequence Controller, System Schematic, Text Generator, Webpage |
+| General | 6 of 16 | App, Command Recognition, Event and Session Database Connector, Miniserver Shortcut, Note, Scene, Sequence Controller, System Schematic, Webpage |
 | Lighting | 1 of 5 | Constant Brightness, EIB Dimmer, Hotel Lighting, RGB |
-| Logic | 6 of 11 | Binary Decoder, Binary Encoder, RS Flipflop, Sequencer, Shift Register |
-| Math | 11 of 13 | Modulo, Random Number |
+| Logic | 11 of 11 | |
+| Math | 13 of 13 | |
 | Monitoring | 7 of 15 | AAL Smart Alarm, Alarm Chain, Emergency Alarm, Mail and Parcel Box, Ping, Tablet, Touch & Grill, Wall Display |
 | Multimedia | 0 of 4 | Audio Player, Fixed Group, Media Controller, Music Server Zone |
 | Shading | 1 of 4 | Automatic Shading integrated, EIB Shading, Roof Window |
-| Times | 11 of 13 | Random Controller, Saving Switch-On Delay |
+| Times | 13 of 13 | |
 | Wellness | 0 of 3 | Pool, Sauna, Sauna with Evaporator |
 | Window | 1 of 2 | Window |
 

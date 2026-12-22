@@ -224,6 +224,45 @@ pub fn summary(ty: &str) -> Option<&'static str> {
         "CallGen" => {
             "Call generator: calls a phone number on a rising edge of Trigger and speaks a message (Caller Service)."
         }
+        "AMinmax" => "Limits a value to the range from Min to Max.",
+        "AnalogMultiplexer" => "Multiplexer: passes on one of four values, picked by Select.",
+        "AnalogComparator" => {
+            "Comparator: on when two values differ by more than OnValue, off again below OffValue."
+        }
+        "AnalogDiffTrigger" => {
+            "Threshold switch whose second threshold is a difference: positive makes a window, negative a hysteresis."
+        }
+        "AnalogWatchdog" => "Watches a value: on when it leaves the range between two thresholds.",
+        "PWM" => "Pulse width modulation: turns a value from 0 to 10 into on and off times.",
+        "Validator" => {
+            "Passes on a value only while it is valid: within Min and Max, and not stuck."
+        }
+        "PushButton2" => "Switch with one input for on and one for off.",
+        "PushButtonSel" => {
+            "Value switch with one button: each pulse raises the value by a step, then it starts again at Min."
+        }
+        "PushButton2Sel" => "Value switch with two buttons: raises and lowers a value by a step.",
+        "StepSel" => "Step selector: picks one of up to 16 steps by button, value or app.",
+        "MultiFuncSW" => {
+            "Comfort switch: a short click switches on for a set time, a long click permanently."
+        }
+        "PI" => "PI controller: moves its output until the measured value reaches the setpoint.",
+        "PID" => "PID controller: moves its output until the measured value reaches the setpoint.",
+        "Ramp" => "Ramp: moves a value in small steps to one of two targets.",
+        "DewPoint" => "Dew point from temperature and relative humidity.",
+        "BinDecoder" => "Splits a number into its 32 bits.",
+        "BinEncoder" => "Combines 32 bits into a number.",
+        "Shift" => "Shift register: each pulse stores Data and shifts the stored bits.",
+        "Sequencer" => "Sequencer: each pulse switches to the next of up to eight outputs.",
+        "FlipFlop" => "Flip-flop: Set switches on, Reset switches off and wins.",
+        "RSFlipFlop" => "Flip-flop with toggle: Set switches on, Reset off, and Reset wins.",
+        "Mod" => "Modulo: the remainder of In1 divided by In2, as an integer and with decimals.",
+        "RandomGen" => "Random switch: switches its output on and off after random times.",
+        "Rand" => "Random number: each pulse gives a new number between Min and Max.",
+        "RetOnDelay" => "Switch-on delay that keeps its output on until a reset.",
+        "TextGenerator" => {
+            "Builds up to five texts from values, for example for a display or a notification."
+        }
         "VirtualIn" => {
             "Virtual input: a switch, button or value in the app or set over the API; \
              Q is its value."
@@ -397,6 +436,32 @@ pub fn kb_page(ty: &str) -> Option<&'static str> {
         "SpotOpt" => "spot-price-optimizer",
         "MailGen" => "mail-generator",
         "CallGen" => "call-generator",
+        "AMinmax" => "analogue-min-max-limiter",
+        "AnalogMultiplexer" => "analogue-multiplexer-4-way",
+        "AnalogComparator" => "comparator",
+        "AnalogDiffTrigger" => "differential-threshold-switch",
+        "AnalogWatchdog" => "analogue-watchdog",
+        "PWM" => "pulse-width-modulation",
+        "Validator" => "value-validator",
+        "PushButton2" => "selection-switch-onoff",
+        "PushButtonSel" => "selection-switch-plus",
+        "PushButton2Sel" => "selection-switch-plus-minus",
+        "MultiFuncSW" => "multifunction-switch",
+        "PI" => "pi-controller",
+        "PID" => "pid-controller",
+        "Ramp" => "ramp-controller",
+        "DewPoint" => "dewpoint-calculator",
+        "BinDecoder" => "binary-decoder",
+        "BinEncoder" => "binary-encoder",
+        "Shift" => "shift-register",
+        "Sequencer" => "sequencer",
+        "FlipFlop" => "flipflop",
+        "RSFlipFlop" => "flipflop-rs",
+        "Mod" => "modulo",
+        "RandomGen" => "random-controller",
+        "Rand" => "random-number-generator",
+        "RetOnDelay" => "saving-switch-on-delay",
+        "TextGenerator" => "text-generator",
         "Code16" => "custom-script-programming",
         "AutoJalousie" => "automatic-blinds",
         "CentralShade" => "shading-overview",

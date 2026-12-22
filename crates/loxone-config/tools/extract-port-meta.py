@@ -41,6 +41,10 @@ REPO = Path(__file__).resolve().parent.parent
 # a mismatched suffix.
 DIRS = {"Input": "I", "Output": "O", "Parameter": "P"}
 
+# Labels numbered from 0 on keys numbered from 1: *Display connections* in
+# Loxone Config 17.3 shows `Q1` of the decoder as Bit 0.
+LABELS_FROM_ZERO = {"BinDecoder", "BinEncoder"}
+
 # Defaults the scraped file has wrong. The current page of the block says
 # otherwise, and so does a block saved by Loxone Config 17.3.
 CORRECTED_DEFAULTS = {
@@ -141,6 +145,8 @@ def main():
                         f"{btype}.{key}: default documented {default}{unit or ''}, "
                         f"corpus {cd['value']} — {verdict}"
                     )
+                if index is not None and btype in LABELS_FROM_ZERO:
+                    index = str(int(index) - 1)
                 row = (
                     btype,
                     key,

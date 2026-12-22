@@ -7,6 +7,7 @@
 
 use super::clock::Clock;
 use super::formula::{self, Expr};
+use super::values::ValueBlock;
 use crate::xml::Element;
 use std::collections::HashMap;
 
@@ -45,16 +46,16 @@ pub struct Io<'a> {
 }
 
 impl Io<'_> {
-    fn i(&self, k: usize) -> Input {
+    pub(super) fn i(&self, k: usize) -> Input {
         self.ins[k]
     }
-    fn set(&mut self, key: &'static str, v: f64) {
+    pub(super) fn set(&mut self, key: &'static str, v: f64) {
         self.out.push((key, v));
     }
-    fn set_bool(&mut self, key: &'static str, b: bool) {
+    pub(super) fn set_bool(&mut self, key: &'static str, b: bool) {
         self.set(key, if b { 1.0 } else { 0.0 });
     }
-    fn refuse(&mut self, key: &'static str, why: String) {
+    pub(super) fn refuse(&mut self, key: &'static str, why: String) {
         self.refused.push((key, why));
     }
 }
@@ -72,7 +73,7 @@ pub enum FanIn {
 
 /// Sim seconds compare with a little slack: `n` ticks of a decimal `dt`
 /// do not add up exactly.
-const EPS: f64 = 1e-9;
+pub(super) const EPS: f64 = 1e-9;
 
 /// Remembers the previous value of a digital input for edge detection.
 #[derive(Debug, Clone, Copy, Default)]
@@ -80,7 +81,7 @@ pub struct Edge(bool);
 
 impl Edge {
     /// `(rising, falling)` for the new value.
-    fn update(&mut self, now: bool) -> (bool, bool) {
+    pub(super) fn update(&mut self, now: bool) -> (bool, bool) {
         let was = std::mem::replace(&mut self.0, now);
         (now && !was, !now && was)
     }
@@ -286,6 +287,8 @@ pub enum Model {
     /// `Radio`/`Radio2` are Loxone's *Radio Buttons* with 8 and 16
     /// outputs (kb/radio-buttons, kb/radio-buttons-16x).
     Radio(Box<Radio>),
+    /// The control and value batch, see [`super::values`].
+    Value(ValueBlock),
     /// An operating mode (`Mode`, built-in number from its fixed UUID).
     /// Monday (4) … Sunday (10) follow the simulated clock; every other
     /// mode is off unless a test sets it.
@@ -512,9 +515,10 @@ impl Model {
                 },
                 Err(e) => return Support::Unsupported(e),
             },
-            other => {
-                return Support::Unsupported(format!("no model for `{other}` blocks"));
-            }
+            other => match ValueBlock::new(other) {
+                Some(block) => Model::Value(block),
+                None => return Support::Unsupported(format!("no model for `{other}` blocks")),
+            },
         };
         M(model)
     }
@@ -558,6 +562,7 @@ impl Model {
             Model::Scaler => &["Input", "Src1", "Dst1", "Src2", "Dst2"],
             Model::Stepper { .. } => &["Trigger", "Reset", "Dir", "Step", "Max"],
             Model::Radio(r) => r.reads(),
+            Model::Value(b) => b.reads(),
             Model::Mode { .. } => &[],
             Model::DayTimer { .. } => &["InputTrigger", "Reset", "Manual", "PulseTime"],
         }
@@ -593,6 +598,7 @@ impl Model {
             Model::Average | Model::Scaler | Model::Stepper { .. } => &["AQ"],
             Model::Minmax | Model::TimeMinmax { .. } => &["AQmin", "AQmax"],
             Model::Radio(r) => r.writes(),
+            Model::Value(b) => b.writes(),
             Model::Counter { .. } => &["Q", "AQ"],
             Model::Switch { .. } | Model::PushSwitch { .. } => &["Q", "Qon", "Qoff"],
             Model::FixedMeter(_) | Model::Meter(_) => {
@@ -1247,6 +1253,7 @@ impl Model {
                 io.set("AQ", n);
             }
             Model::Radio(r) => r.step(io)?,
+            Model::Value(b) => b.step(io)?,
             // is 1; R sets V to the start value Sv (kb/up-down-counter).
             Model::UpDownCounter { v, c } => {
                 let (rising, _) = c.update(io.i(0).on());

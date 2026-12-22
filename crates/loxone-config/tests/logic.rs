@@ -5440,9 +5440,10 @@ removed a.m.j.n
 }
 
 /// Blocks outside the connector table store a port under a key that differs
-/// from its source name: an AnalogScaler's `In` is `Input`, an RSFlipFlop's
+/// from its source name: a Heatmixer's `In` is `Input`, a flip-flop's
 /// `Set`/`Reset` are `InputS`/`InputR`. Adopt names them, compile must find
-/// them again, and the round trip changes nothing.
+/// them again, and the round trip changes nothing. `OtherFlipFlop` is made up:
+/// the table has every flip-flop of Loxone Config.
 #[test]
 fn adopted_extern_port_names_compile_back_to_their_keys() {
     let base = LoxoneDoc::parse(
@@ -5464,7 +5465,7 @@ fn adopted_extern_port_names_compile_back_to_their_keys() {
          \t\t\t\t</Co>\r\n\
          \t\t\t\t<Co K=\"AQ\" U=\"00000040-0000-0002-01ff000000000001\" Nc=\"0\"/>\r\n\
          \t\t\t</C>\r\n\
-         \t\t\t<C Type=\"RSFlipFlop\" V=\"175\" U=\"00000041-0000-0000-ffff000000000001\" Title=\"Merker\" \
+         \t\t\t<C Type=\"OtherFlipFlop\" V=\"175\" U=\"00000041-0000-0000-ffff000000000001\" Title=\"Merker\" \
          Px=\"100\" Py=\"400\" Px2=\"154\" Py2=\"436\">\r\n\
          \t\t\t\t<Co K=\"InputS\" U=\"00000041-0000-0001-01ff000000000001\" Nc=\"1\">\r\n\
          \t\t\t\t\t<In Input=\"00000020-0000-0003-01ff000000000001\"/>\r\n\
