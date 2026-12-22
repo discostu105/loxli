@@ -1,7 +1,7 @@
 # Loxone Config feature map (research, December 2026)
 
 What Loxone Config 17.3.12.11 can do, and what loxli 0.110.0 covers. Collected on 2026-12-21 to find out what
-loxli needs before nobody has to open the Windows app. The block counts include the 31 types added on 2026-12-22.
+loxli needs before nobody has to open the Windows app. The block counts include the types added on 2026-12-22.
 
 How it was collected:
 
@@ -19,7 +19,7 @@ How it was collected:
 
 | Loxone Config | loxli | |
 |---|---|---|
-| Place, wire, set and delete blocks | part | 115 of about 180 block types are covered, see [Blocks](#blocks). Any other block passes through unchanged and can be wired to |
+| Place, wire, set and delete blocks | part | 132 of about 180 block types are covered, see [Blocks](#blocks). Any other block passes through unchanged and can be wired to |
 | Pages, alignment, zoom | yes | Placement is automatic. `loxli logic render` draws a page |
 | Block templates, block presets | yes | `template`, `defaults` |
 | Edit by Type (bulk edit) | yes | `(a, b).X = value`, `defaults` |
@@ -114,26 +114,26 @@ block: Intercom, NFC Code Touch and Touch Flex.
 
 | Menu | Covered | Missing |
 |---|---|---|
-| Access | 3 of 6 | Access Controller, Door Controller, Garage/Gate Central |
+| Access | 4 of 6 | Access Controller, Door Controller |
 | Alarm Clock | 1 of 1 | |
 | Analog | 12 of 13 | Step Converter |
 | Buttons | 12 of 14 | EIB push-button, IR Controller |
-| Central | 2 of 10 | AC, Audio, Burglar Alarm, Fan Coil, Heating and Cooling, HVAC, Presence, Window |
-| Climate | 5 of 17 | 2 and 3 Position Controller, Fan Coil Unit, Fan Coil Fresh Air, Flow Temperature, Intelligent Room Controller V1, Internorm Fan, Leaf Ventilation, Mixing Valve, Room Controller, Thermal Solar, Toilet Ventilation |
+| Central | 6 of 10 | Audio, Fan Coil, Heating and Cooling, HVAC |
+| Climate | 9 of 17 | 2 and 3 Position Controller, Fan Coil Unit, Fan Coil Fresh Air, Intelligent Room Controller V1, Internorm Fan, Room Controller, Thermal Solar |
 | Comparisons | 7 of 7 | |
 | Controllers | 5 of 6 | Touch Pure Display |
-| Counters and meters | 10 of 11 | Wind Gauge |
-| Energy | 5 of 9 | Energy Monitor, Power Supply & Backup, Wallbox, Wallbox Manager |
+| Counters and meters | 11 of 11 | |
+| Energy | 7 of 9 | Energy Monitor, Power Supply & Backup |
 | General | 6 of 16 | App, Command Recognition, Event and Session Database Connector, Miniserver Shortcut, Note, Scene, Sequence Controller, System Schematic, Webpage |
 | Lighting | 1 of 5 | Constant Brightness, EIB Dimmer, Hotel Lighting, RGB |
 | Logic | 11 of 11 | |
 | Math | 13 of 13 | |
-| Monitoring | 7 of 15 | AAL Smart Alarm, Alarm Chain, Emergency Alarm, Mail and Parcel Box, Ping, Tablet, Touch & Grill, Wall Display |
+| Monitoring | 10 of 15 | AAL Smart Alarm, Emergency Alarm, Tablet, Touch & Grill, Wall Display |
 | Multimedia | 0 of 4 | Audio Player, Fixed Group, Media Controller, Music Server Zone |
 | Shading | 1 of 4 | Automatic Shading integrated, EIB Shading, Roof Window |
 | Times | 13 of 13 | |
 | Wellness | 0 of 3 | Pool, Sauna, Sauna with Evaporator |
-| Window | 1 of 2 | Window |
+| Window | 2 of 2 | |
 
 ## Pairing
 
@@ -178,13 +178,11 @@ Two different goals hide in "never open the Windows app again".
 | 5 | The last block types a home uses (below) | Until then a new block of these types has to be drawn in the app | Small, one at a time |
 | 6 | Message Center, firewall, health check, a protocol monitor (#387, #490) | For finding faults. The app shows some of it | Medium |
 
-Of the 33 block types a home typically uses, 28 were added on 2026-12-22. Left are Window, Audio Player, Mixing Valve,
-Wallbox and Step Converter:
+Of the 33 block types a home typically uses, 31 were added on 2026-12-22. Left are Audio Player and Step Converter:
 
 - **Audio Player:** 29 blocks in the test corpus, but its connectors change their order between block versions 172 and
   174, and the block belongs to an Audioserver zone (`PID=`, `SPC=`, `SpCfg=`). It needs a design first.
-- **Wallbox:** two blocks in one corpus file. **Window, Mixing Valve, Step Converter:** none. Their connectors need a
-  file with wires on them, or a look at the running simulation.
+- **Step Converter:** none in the corpus. Its connectors need a save with every one of them wired.
 
 ## What to leave out
 

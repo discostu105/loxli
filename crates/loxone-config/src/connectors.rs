@@ -2011,6 +2011,330 @@ const TEXT_GENERATOR: &[PortSpec] = &[
     p("OutputAPI", Api),
 ];
 
+// The house batch (oracle session 107).
+const ROOF_WINDOW: &[PortSpec] = &[
+    p("Toggle", Input),
+    p("FullOpen", Input),
+    p("FullClose", Input),
+    p("MoveToPos", Input),
+    p("Open", Input),
+    p("Close", Input),
+    p("So", Input),
+    p("Protection", Input),
+    p("Reset", Input),
+    p("IsOpen", Input),
+    p("IsClosed", Input),
+    p("CurrentPos", Input),
+    p("DurationOpen", Param),
+    p("DurationClose", Param),
+    p("SoPos", Param),
+    p("MinMove", Param),
+    p("Block", Param),
+    p("OpenOut", Output),
+    p("CloseOut", Output),
+    p("Position", Output),
+    p("TargetPos", Output),
+    p("Direction", Output),
+    p("ProtectionOut", Output),
+    p("OutputAPI", Api),
+];
+const WALLBOX: &[PortSpec] = &[
+    p("allow", Input),
+    p("prio", Input),
+    p("connected", Input),
+    p("power", Input),
+    p("energy", Input),
+    p("active", Input),
+    p("ocppAuth", Input),
+    p("sessStop", Input),
+    p("rebootDev", Input),
+    p("setmode1", Input),
+    p("setmode2", Input),
+    p("setmode3", Input),
+    p("setmode4", Input),
+    p("setmode5", Input),
+    p("valmode1", Input),
+    p("valmode2", Input),
+    p("valmode3", Input),
+    p("valmode4", Input),
+    p("valmode5", Input),
+    p("pricemode1", Input),
+    p("pricemode2", Input),
+    p("pricemode3", Input),
+    p("pricemode4", Input),
+    p("pricemode5", Input),
+    p("pricemode6", Input),
+    p("user", Input),
+    p("loadshed", Input),
+    p("off", Input),
+    p("resetM", Input),
+    p("hardwareId", Input),
+    p("stateOfCharge", Input),
+    p("energyDemand", Input),
+    p("modeUnplug", Param),
+    p("priceHour", Param),
+    p("offset", Param),
+    p("outAllow", Output),
+    p("outConnected", Output),
+    p("outActive", Output),
+    p("outPower", Output),
+    p("outMode", Output),
+    p("outLimit", Output),
+    p("outLoadshed", Output),
+    p("outMeterReading", Output),
+    p("outConsCurr", Output),
+    p("outConsLast", Output),
+    p("outConsDay", Output),
+    p("outConsLastDay", Output),
+    p("outConsWeek", Output),
+    p("outConsLastWeek", Output),
+    p("outConsMonth", Output),
+    p("outConsLastMonth", Output),
+    p("outConsYear", Output),
+    p("outConsLastYear", Output),
+    p("outLog", Output),
+    p("outSesE", Output),
+    p("outSesS", Output),
+    p("outPrice", Output),
+    p("outUserId", Output),
+    p("outStateOfCharge", Output),
+    p("outEnergyDemand", Output),
+    p("outVehicleId", Output),
+    p("OutputAPI", Api),
+];
+const WBEM: &[PortSpec] = &[
+    p("Pmax", Input),
+    p("Peco", Input),
+    p("Off", Input),
+    p("PrEco", Param),
+    p("PrPrio", Param),
+    p("PrHour", Param),
+    p("Cp", Output),
+    p("Ap", Output),
+    p("OutputAPI", Api),
+];
+const TOILET_FAN: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("Move", Input),
+    p("Reset", Input),
+    p("Disable", Input),
+    p("AiringDelay", Param),
+    p("MaxAiringDuration", Param),
+    p("Remanence", Input),
+    p("OutputActive", Output),
+    p("OutputFan", Output),
+    p("OutputAPI", Api),
+];
+const MAIL_BOX: &[PortSpec] = &[
+    p("IDisNot", Input),
+    p("ITrp", Input),
+    p("ITrm", Input),
+    p("ICp", Input),
+    p("ICm", Input),
+    p("Qp", Output),
+    p("Qm", Output),
+    p("Qpon", Output),
+    p("Qpoff", Output),
+    p("Qmon", Output),
+    p("Qmoff", Output),
+    p("TQ", Output),
+    p("OutputAPI", Api),
+];
+const PING: &[PortSpec] = &[
+    p("InputDisable", Input),
+    p("PingTime", Param),
+    p("TimeoutTime", Param),
+    p("Timeouts", Param),
+    p("Online", Output),
+];
+const ALARM_CHAIN: &[PortSpec] = &[
+    p("Alarm", Input),
+    p("Urgent", Input),
+    p("InEmgService", Input),
+    p("Text1", Input),
+    p("Text2", Input),
+    p("Text3", Input),
+    p("Confirm", Input),
+    p("Reset", Input),
+    p("Time", Param),
+    p("MaxRuns", Param),
+    p("Level1", Output),
+    p("Level2", Output),
+    p("Level3", Output),
+    p("Level4", Output),
+    p("Level5", Output),
+    p("Level6", Output),
+    p("Level7", Output),
+    p("Level8", Output),
+    p("Level9", Output),
+    p("Level10", Output),
+    p("OutEmgService", Output),
+    p("ActiveLevel", Output),
+    p("LastStart", Output),
+    p("LastStop", Output),
+    p("ConfirmCause", Output),
+    p("ConfirmTime", Output),
+];
+const EDGE_WIPING_RELAY: &[PortSpec] = &[
+    p("InputTrigger", Input),
+    p("Reset", Input),
+    p("TimeHigh", Param),
+    p("TimeLow", Param),
+    p("Cycles", Param),
+    p("Remanence", Input),
+    p("Q", Output),
+];
+const LEAF: &[PortSpec] = &[
+    p("IN_H_I", Input),
+    p("IN_H_O", Input),
+    p("IN_A_I", Input),
+    p("IN_T_I", Input),
+    p("IN_T_O", Input),
+    p("IN_W_C", Input),
+    p("IN_P", Input),
+    p("IN_S", Input),
+    p("IN_SL", Input),
+    p("IN_T", Input),
+    p("IN_E", Input),
+    p("IN_HE_D", Input),
+    p("IN_FC_A", Input),
+    p("RtD", Input),
+    p("IN_H_MAX", Param),
+    p("IN_H_MIN", Param),
+    p("IN_A_MAX", Param),
+    p("IN_P_H", Param),
+    p("IN_S_H", Param),
+    p("IN_V_MAX", Param),
+    p("IN_V_MIN", Param),
+    p("IN_V_P_MAX", Param),
+    p("IN_V_P_MIN", Param),
+    p("IN_T_T", Param),
+    p("OUT_V", Output),
+    p("OUT_HE", Output),
+    p("OUT_R", Output),
+    p("OUT_FC", Output),
+    p("OUT_E", Output),
+    p("OutputAPI", Api),
+];
+const WIND: &[PortSpec] = &[
+    p("In", Input),
+    p("Time", Param),
+    p("Factor", Param),
+    p("Warn", Param),
+    p("AQ", Output),
+    p("AQg", Output),
+    p("AQm", Output),
+    p("Q", Output),
+];
+const HEATMIXER: &[PortSpec] = &[
+    p("Input", Input),
+    p("Temp", Input),
+    p("Stop", Input),
+    p("InputDisable", Input),
+    p("Time", Param),
+    p("Mode", Param),
+    p("Inv", Param),
+    p("Kp", Param),
+    p("Ki", Param),
+    p("Sample", Param),
+    p("StopMode", Param),
+    p("Min", Param),
+    p("Max", Param),
+    p("TimeMove", Param),
+    p("AQ", Output),
+    p("Q1", Output),
+    p("Q2", Output),
+    p("Qe", Output),
+    p("OutputAPI", Api),
+];
+const HEATMIXER2: &[PortSpec] = &[
+    p("Outer", Input),
+    p("Boost", Input),
+    p("Stop", Input),
+    p("InBuffer", Input),
+    p("PrevInc", Param),
+    p("Min", Param),
+    p("Max", Param),
+    p("BufferInc", Param),
+    p("Transconductance", Param),
+    p("Translate", Param),
+    p("Treshold", Param),
+    p("Gain", Param),
+    p("TimeActive", Param),
+    p("AQt", Output),
+    p("TxQr", Output),
+    p("AQf", Output),
+    p("AQb", Output),
+    p("Qp", Output),
+    p("AQr", Output),
+    p("AQl", Output),
+    p("AQi", Output),
+    p("Qe", Output),
+    p("OutputAPI", Api),
+];
+const CENTRAL_ALARM: &[PortSpec] = &[
+    p("ActiveOO", Input),
+    p("ActiveOOP", Input),
+    p("Active", Input),
+    p("ActiveP", Input),
+    p("ActiveDelay", Input),
+    p("ActiveDelayP", Input),
+    p("Inactive", Input),
+    p("Confirm", Input),
+    p("InputDisable", Input),
+    p("OutActiveAlarm", Output),
+    p("OutputAPI", Api),
+];
+const CENTRAL_GATE: &[PortSpec] = &[
+    p("Trigger", Input),
+    p("Open", Input),
+    p("Close", Input),
+    p("T5", Input),
+    p("InputStop", Input),
+    p("InputPo", Input),
+    p("InputDisable", Input),
+    p("OutOpenGate", Output),
+    p("OutCloseGate", Output),
+    p("OutputAPI", Api),
+];
+const CENTRAL_PRESENCE: &[PortSpec] = &[
+    p("InputReset", Input),
+    p("ParamTAbsence", Param),
+    p("OutputActive", Output),
+    p("OutputPOn", Output),
+    p("OutputPOff", Output),
+    p("OutputOnTime", Output),
+    p("OutputPAbsent", Output),
+    p("OutputAPI", Api),
+];
+const CENTRAL_ROOFWINDOW: &[PortSpec] = &[
+    p("Toggle", Input),
+    p("FullOpen", Input),
+    p("FullClose", Input),
+    p("MoveToPos", Input),
+    p("Open", Input),
+    p("Close", Input),
+    p("So", Input),
+    p("Protection", Input),
+    p("Reset", Input),
+    p("OutOpenWindow", Output),
+    p("OutCloseWindow", Output),
+    p("OutputAPI", Api),
+];
+const HVAC_AC: &[PortSpec] = &[
+    p("Temp", Input),
+    p("Stop", Input),
+    p("CoolAvailable", Input),
+    p("HeatAvailable", Input),
+    p("Mode", Param),
+    p("TOm", Param),
+    p("TempLimitC", Param),
+    p("TempLimitH", Param),
+    p("OutHeat1", Output),
+    p("OutCool1", Output),
+    p("OutputAPI", Api),
+];
+
 const INPUT_REF: &[PortSpec] = &[
     p("AI", Input),
     p("I", Input),
@@ -2196,6 +2520,23 @@ pub const BUILTIN_TYPES: &[&str] = &[
     "TextGenerator",
     "MailGen",
     "CallGen",
+    "RoofWindow",
+    "Wallbox",
+    "WBEM",
+    "ToiletFan",
+    "MailBox",
+    "Ping",
+    "AlarmChain",
+    "EdgeWipingRelay",
+    "Leaf",
+    "Wind",
+    "Heatmixer",
+    "Heatmixer2",
+    "CentralAlarm",
+    "CentralGate",
+    "CentralPresence",
+    "CentralRoofwindow",
+    "HvacAC",
     "VirtualIn",
     "HeatIRoomController2",
     "Irrigation",
@@ -2283,6 +2624,11 @@ pub fn attr_params(block_type: &str) -> Vec<&'static str> {
         "MailGen" => &["Recipient", "Subject", "Message"],
         "CallGen" => &["Language", "Phone", "Message"],
         "SpotOpt" => &["Prices", "Market", "MarketInterval", "Formula", "Unit"],
+        "Wallbox" => &["PwrN", "Un1", "Un2", "MinPower", "MaxPower"],
+        "Leaf" => &["Extract"],
+        "Ping" => &["Address", "StartDelay"],
+        "AlarmChain" => &["AlarmText", "EmergencyText"],
+        "Heatmixer2" => &["Controller"],
         t => crate::periphery::periphery(t).map_or(&[], |p| p.settings),
     };
     let mut v = own.to_vec();
@@ -2336,6 +2682,20 @@ const DESC_TYPES: &[&str] = &[
     "PushButton2Sel",
     "StepSel",
     "MultiFuncSW",
+    "RoofWindow",
+    "Wallbox",
+    "WBEM",
+    "MailBox",
+    "Ping",
+    "AlarmChain",
+    "Leaf",
+    "Heatmixer",
+    "Heatmixer2",
+    "CentralAlarm",
+    "CentralGate",
+    "CentralPresence",
+    "CentralRoofwindow",
+    "HvacAC",
     "ModbusDev",
     "ModbusASensor",
     "ModbusAActor",
@@ -2421,6 +2781,14 @@ pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
         ("SpotOpt", "MarketInterval") => "Int",
         ("SpotOpt", "Formula") => "Fm",
         ("SpotOpt", "Unit") => "Un",
+        ("Wallbox", "MinPower") => "P1",
+        ("Wallbox", "MaxPower") => "P2",
+        ("Leaf", "Extract") => "Exh",
+        ("Ping", "Address") => "Addr",
+        ("Ping", "StartDelay") => "WaitAfterRestart",
+        ("AlarmChain", "AlarmText") => "AT",
+        ("AlarmChain", "EmergencyText") => "EST",
+        ("Heatmixer2", "Controller") => "Cool",
         _ => crate::rows::slot(block_type, param).unwrap_or(param),
     }
 }
@@ -2517,6 +2885,10 @@ pub fn choice_values(
             Some(&[("relative", "0"), ("absolute", "1"), ("spot market", "2")])
         }
         ("SpotOpt", "MarketInterval") => Some(&[("60 min", "0"), ("15 min", "2")]),
+        // The *Controller type* list (oracle session 107).
+        ("Heatmixer2", "Controller") => {
+            Some(&[("cooling", "0"), ("heating", "1"), ("inherit", "2")])
+        }
         ("EnergyManager2", p) if p.starts_with("Until") => Some(RUN_UNTIL),
         _ => None,
     }
@@ -2593,6 +2965,9 @@ pub fn text_params(block_type: &str) -> &'static [&'static str] {
         "MailGen" => &["Recipient", "Subject", "Message"],
         "CallGen" => &["Phone", "Message"],
         "SpotOpt" => &["Market", "Formula", "Unit", "Desc"],
+        "Wallbox" => &["PwrN", "Un1", "Un2", "Desc"],
+        "Ping" => &["Address", "Desc"],
+        "AlarmChain" => &["AlarmText", "EmergencyText", "Desc"],
         "StatusMonitor" => STATUS_TEXTS,
         "LoadShed" | "EnergyManager2" => LOAD_TEXTS,
         t if DESC_TYPES.contains(&t) => &["Desc"],
@@ -2624,11 +2999,16 @@ pub fn empty_ok(block_type: &str, param: &str) -> bool {
 }
 
 /// The member type a central block takes: LightController2 under a
-/// CentralLight, AutoJalousie under a CentralShade.
+/// CentralLight, AutoJalousie under a CentralShade, and so on. An `HvacAC` has
+/// none: its AC blocks name it, not the other way round.
 pub fn central_member_type(central_type: &str) -> Option<&'static str> {
     match central_type {
         "CentralLight" => Some("LightController2"),
         "CentralShade" => Some("AutoJalousie"),
+        "CentralAlarm" => Some("Alarm"),
+        "CentralGate" => Some("Door"),
+        "CentralPresence" => Some("PresenceDetector"),
+        "CentralRoofwindow" => Some("RoofWindow"),
         _ => None,
     }
 }
@@ -2637,7 +3017,7 @@ pub fn central_member_type(central_type: &str) -> Option<&'static str> {
 /// the reason. Binding one is refused by name.
 pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
     Some(match (block_type, attr) {
-        ("CentralLight" | "CentralShade", "rec") => {
+        (t, "rec") if central_member_type(t).is_some() => {
             "it is the member list; write it as `<slug>.members = (<slug>, …)`"
         }
         // Oracle session 48: the hidden refs of the members are wired into
@@ -2687,7 +3067,8 @@ pub fn attr_save_default(block_type: &str, attr: &str) -> Option<&'static str> {
         ("DayTimer", "On" | "Off") => Some(""),
         ("TextGenerator", _) => TEXT_ATTRS.contains(&attr).then_some(""),
         ("Door", "CtrlType") => Some("0"),
-        ("Ventilation", "Exh") => Some("false"),
+        ("Ventilation" | "Leaf", "Exh") => Some("false"),
+        ("AlarmChain", "AT" | "EST") | ("Ping", "Addr") => Some(""),
         ("Ventilation", "ACR") => Some("40"),
         ("VirtualIn", "Analog") => Some("false"),
         ("LoadShed", "opMode") => Some("0"),
@@ -2718,7 +3099,7 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
         "VirtualOut" => &["CloseAfterSend"],
         "Place" | "Category" => &["UseFav"],
         "AlarmClock" => &["AckRequired"],
-        "Ventilation" => &["Extract"],
+        "Ventilation" | "Leaf" => &["Extract"],
         "LoadShed" | "EnergyManager2" => LOAD_BOOLS,
         _ => &[],
     }
@@ -2730,11 +3111,11 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
 /// [`bool_params`] entry except a VirtualIn's `Analog=`: a save writes
 /// `Analog="false"` on a digital one, and adds it where it is missing
 /// (corpus and Loxone Config 17.2, see loxone-format.md). A ventilation
-/// block's `Exh=` is written either way (oracle session 104).
+/// block's `Exh=` is written either way (oracle sessions 104 and 107).
 pub fn omitted_when_off(block_type: &str, attr: &str) -> bool {
     block_type != "VirtualIn"
         && attr_param(block_type, attr).is_some_and(|p| bool_params(block_type).contains(&p))
-        && (block_type, attr) != ("Ventilation", "Exh")
+        && !matches!((block_type, attr), ("Ventilation" | "Leaf", "Exh"))
 }
 
 /// The numeric settings a save writes only when they are not 0: an
@@ -2810,7 +3191,12 @@ pub fn omitted_value(block_type: &str, attr: &str, value: &str) -> bool {
         || (block_type == "JoinWindowSensor" && attr == "PosW" && value == "0")
         || (matches!(
             (block_type, attr),
-            ("CallGen", "Lng") | ("SpotOpt", "Mod" | "Int") | ("LoadShed", "pmLd")
+            ("CallGen", "Lng")
+                | ("SpotOpt", "Mod" | "Int")
+                | ("LoadShed", "pmLd")
+                | ("Heatmixer2", "Cool")
+                | ("Wallbox", "P1" | "P2")
+                | ("Ping", "WaitAfterRestart")
         ) && is_zero(value))
         || crate::rows::omitted(block_type, attr, value)
 }
@@ -3070,6 +3456,28 @@ pub fn carried_attrs(block_type: &str) -> &'static [&'static str] {
             "StatsType",
             "linkC",
         ],
+        // *Window Type* is the element's second `Type=` ([`crate::xml::Attr`]).
+        // Loxone Config 17.3 writes it and forgets it when it opens the file
+        // again (oracle session 107), so the source does not offer it.
+        "RoofWindow" => &["Type#2", "linkC"],
+        // Its manager (`Rec=`, `WBEM=`), the metering options and the number
+        // of messages.
+        "Wallbox" => &[
+            "PwrN", "Un1", "Un2", "Rec", "WBEM", "P1", "P2", "Acum", "NoIvp", "TRK_NE", "TRK_MAX",
+            "linkC",
+        ],
+        "WBEM" | "CentralAlarm" | "CentralPresence" | "CentralRoofwindow" | "Heatmixer" => {
+            &["linkC"]
+        }
+        "CentralGate" => &["T5Side", "linkC"],
+        "HvacAC" => &["cCap", "linkC"],
+        // The Leaf the block drives (`Dev=`) and the direction of its air.
+        "Leaf" => &["cCap", "Exh", "Dir", "Dev", "linkC"],
+        "MailBox" => &["TE", "SpecialStateDeviceState", "linkC"],
+        "Ping" => &["Addr", "WaitAfterRestart"],
+        "AlarmChain" => &["AT", "EST"],
+        // The heating controller an "inherit" follows.
+        "Heatmixer2" => &["Cool", "HVAC"],
         "TpfController" => &["PRE"],
         "NfcCodeTouch" => &["Ref", "SpCdUuid", "OStr", "HSize", "AP", "NAUTT"],
         // `bpv` is set in the app's Intercom settings (live custom change,
@@ -3119,6 +3527,12 @@ pub fn carried_children(block_type: &str) -> &'static [&'static str] {
         // The statistics groups the meter records into (Statistics V2).
         "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
         | "MeterPSt" | "SpotOpt" => &["statGrp"],
+        // The charging modes, set in the *Configuration* dialog.
+        "Wallbox" => &["Modes", "statGrp"],
+        // The wallboxes and the fuses they share.
+        "WBEM" => &["root"],
+        // What the fan offers a room controller as a source.
+        "Leaf" => &["OSet"],
         _ => &[],
     }
 }
@@ -3435,6 +3849,23 @@ fn builtin_raw(block_type: &str) -> Option<&'static [PortSpec]> {
         "TextGenerator" => Some(TEXT_GENERATOR),
         "MailGen" => Some(MAIL_GEN),
         "CallGen" => Some(CALL_GEN),
+        "RoofWindow" => Some(ROOF_WINDOW),
+        "Wallbox" => Some(WALLBOX),
+        "WBEM" => Some(WBEM),
+        "ToiletFan" => Some(TOILET_FAN),
+        "MailBox" => Some(MAIL_BOX),
+        "Ping" => Some(PING),
+        "AlarmChain" => Some(ALARM_CHAIN),
+        "EdgeWipingRelay" => Some(EDGE_WIPING_RELAY),
+        "Leaf" => Some(LEAF),
+        "Wind" => Some(WIND),
+        "Heatmixer" => Some(HEATMIXER),
+        "Heatmixer2" => Some(HEATMIXER2),
+        "CentralAlarm" => Some(CENTRAL_ALARM),
+        "CentralGate" => Some(CENTRAL_GATE),
+        "CentralPresence" => Some(CENTRAL_PRESENCE),
+        "CentralRoofwindow" => Some(CENTRAL_ROOFWINDOW),
+        "HvacAC" => Some(HVAC_AC),
         "HeatIRoomController2" => Some(HEAT_I_ROOM_CONTROLLER2),
         "Irrigation" => Some(IRRIGATION),
         "Alarm" => Some(ALARM),

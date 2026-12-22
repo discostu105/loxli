@@ -5440,10 +5440,10 @@ removed a.m.j.n
 }
 
 /// Blocks outside the connector table store a port under a key that differs
-/// from its source name: a Heatmixer's `In` is `Input`, a flip-flop's
+/// from its source name: a mixer's `In` is `Input`, a flip-flop's
 /// `Set`/`Reset` are `InputS`/`InputR`. Adopt names them, compile must find
-/// them again, and the round trip changes nothing. `OtherFlipFlop` is made up:
-/// the table has every flip-flop of Loxone Config.
+/// them again, and the round trip changes nothing. Both types are made up:
+/// the table has every mixer and flip-flop of Loxone Config.
 #[test]
 fn adopted_extern_port_names_compile_back_to_their_keys() {
     let base = LoxoneDoc::parse(
@@ -5458,7 +5458,7 @@ fn adopted_extern_port_names_compile_back_to_their_keys() {
          \t\t\t</C>\r\n\
          \t\t</C>\r\n\
          \t\t<C Type=\"Page\" U=\"00000005-0000-0000-ffff000000000001\" Title=\"Heizung\">\r\n\
-         \t\t\t<C Type=\"Heatmixer\" V=\"175\" U=\"00000040-0000-0000-ffff000000000001\" Title=\"Ventil\" \
+         \t\t\t<C Type=\"OtherMixer\" V=\"175\" U=\"00000040-0000-0000-ffff000000000001\" Title=\"Ventil\" \
          Px=\"100\" Py=\"300\" Px2=\"154\" Py2=\"336\">\r\n\
          \t\t\t\t<Co K=\"Input\" U=\"00000040-0000-0001-01ff000000000001\" Nc=\"1\">\r\n\
          \t\t\t\t\t<In Input=\"00000020-0000-0003-01ff000000000001\"/>\r\n\
@@ -5497,7 +5497,7 @@ fn adopted_extern_port_names_compile_back_to_their_keys() {
     assert!(lock.objects.contains_key("beide"), "{text}");
     // The externs are bound by the names a source uses.
     assert!(
-        text.contains("Heatmixer(title: \"Ventil\", In: beide"),
+        text.contains("OtherMixer(title: \"Ventil\", In: beide"),
         "{text}"
     );
     assert!(text.contains("Set: beide"), "{text}");

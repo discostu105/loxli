@@ -115,8 +115,12 @@ def main():
             report.append(f"{btype}: not documented")
             continue
         seen = set()
-        for c in entry.get("connectors", []):
-            matches = expand(c["name"], keys)
+        connectors = entry.get("connectors", [])
+        # A key documented on its own (Wallbox's `pricemode6`) is not one of
+        # its `%d` family.
+        named = {c["name"] for c in connectors}
+        for c in connectors:
+            matches = [m for m in expand(c["name"], keys) if m[1] is None or m[0] not in named]
             if not matches:
                 report.append(f"{btype}.{c['name']}: documented, not on the builtin table")
                 continue

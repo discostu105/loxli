@@ -263,6 +263,35 @@ pub fn summary(ty: &str) -> Option<&'static str> {
         "TextGenerator" => {
             "Builds up to five texts from values, for example for a display or a notification."
         }
+        "RoofWindow" => {
+            "Window: opens and closes a motorized window or skylight, with weather protection and position."
+        }
+        "Wallbox" => {
+            "Wallbox: allows charging, limits the power by charging mode and counts the energy per session."
+        }
+        "WBEM" => "Wallbox manager: shares the available power among several wallboxes.",
+        "ToiletFan" => {
+            "Toilet fan: starts after a delay when the room is used and runs on afterwards."
+        }
+        "MailBox" => "Mail and parcel box: shows whether mail or a package is waiting.",
+        "Ping" => "Ping: on while a device in the network answers.",
+        "AlarmChain" => "Alarm chain: alerts one person after the other until somebody confirms.",
+        "EdgeWipingRelay" => {
+            "Pulse train: a rising edge gives a set number of pulses, even when the trigger ends."
+        }
+        "Leaf" => "Leaf ventilation: drives a Loxone Leaf by humidity, CO2 and presence.",
+        "Wind" => "Wind gauge: wind speed from the pulses of an anemometer, with an alarm.",
+        "Heatmixer" => "Mixing valve: moves a valve until the flow has its target temperature.",
+        "Heatmixer2" => {
+            "Flow temperature: calculates it from the outdoor temperature and the demand of the rooms."
+        }
+        "CentralAlarm" => "Central burglar alarm: arms and disarms several burglar alarms at once.",
+        "CentralGate" => "Central garage and gate: opens and closes several gates at once.",
+        "CentralPresence" => "Central presence: on while anybody is in one of the rooms.",
+        "CentralRoofwindow" => "Central window: opens and closes several window blocks at once.",
+        "HvacAC" => {
+            "Central AC: switches the outdoor unit of several AC blocks between heating and cooling."
+        }
         "VirtualIn" => {
             "Virtual input: a switch, button or value in the app or set over the API; \
              Q is its value."
@@ -462,6 +491,18 @@ pub fn kb_page(ty: &str) -> Option<&'static str> {
         "Rand" => "random-number-generator",
         "RetOnDelay" => "saving-switch-on-delay",
         "TextGenerator" => "text-generator",
+        "Wallbox" => "wallbox-block",
+        "WBEM" => "wallbox-manager",
+        "ToiletFan" => "toilet-ventilation-controller",
+        "MailBox" => "mail-and-parcel-box",
+        "Ping" => "ping-function-block",
+        "AlarmChain" => "alarm-chain",
+        "EdgeWipingRelay" => "edge-triggered-wiping-relay",
+        "Leaf" => "leaf-ventilation",
+        "Wind" => "wind-gauge",
+        "Heatmixer" => "mixing-valve-controller",
+        "CentralRoofwindow" => "window-central",
+        "HvacAC" => "ac-central-controller",
         "Code16" => "custom-script-programming",
         "AutoJalousie" => "automatic-blinds",
         "CentralShade" => "shading-overview",

@@ -175,7 +175,7 @@ mood-value = "on" | "off" | integer "%"
 moods-claim = ref "." "moods" "=" slug [ comment ] ;
                                     (* LightController2, extern or managed *)
 members-claim = ref "." "members" "=" "(" [ ref { "," ref } ] ")" [ comment ] ;
-                                    (* CentralLight or CentralShade *)
+                                    (* a central block, such as CentralLight *)
 rule       = "rule" slug [ comment ]               (* Automatic Designer rule *)
              { comment | rule-line }
              "end" [ comment ] ;
@@ -570,10 +570,14 @@ except a value a save writes when nothing is set.
 | `Un1:`, `Un2:` | meters | text | Einheit of the two values |
 | `UnSt:`, `MaxLvl:` | `MeterAbsSt`, `MeterPSt` | text, a number | storage unit, Max. Speicherstand |
 | `Un1:`, `Un2:`, `UnSt:` | `EFM` | text | power, energy and storage units, such as `<v.3>kW` |
+| `PwrN:`, `Un1:`, `Un2:`, `MinPower:`, `MaxPower:` | `Wallbox` | text, kW | name and unit of the power, unit of the energy, minimum and maximum charging power |
+| `Address:`, `StartDelay:` | `Ping` | text, seconds | the address, and the wait after a restart |
+| `AlarmText:`, `EmergencyText:` | `AlarmChain` | text | the alarm text and the text for the emergency service |
+| `Controller:` | `Heatmixer2` | `"cooling"`, `"heating"`, `"inherit"` | Controller type |
 | `Connection:` | `Door` | `"direct"` or `"controller"` | Connection Type: the outputs switch the motor, or press the buttons of the gate's controller |
 | `AckRequired:` | `AlarmClock` | `on` or `off` | Acknowledgement required |
 | `OpenSensor:`, `TiltSensor:` | `JoinWindowSensor` | `"handle side bottom"`, `"handle side top"`, `"hinge side top"` | Sensor position |
-| `Extract:`, `MaxAirflow:` | `Ventilation` | `on` or `off`, m³/h | Extract / Supply permitted, Maximum Air Exchange |
+| `Extract:`, `MaxAirflow:` | `Ventilation`, `Leaf` (`Extract:` only) | `on` or `off`, m³/h | Extract / Supply permitted, Maximum Air Exchange |
 | `MaxPower:` | `PVProductionForecast` | kWp | Max PV power |
 | `SilentFan:`, `DefaultFan:` | `AcControl` | `"auto"`, `"silent"`, `"ultra low"` to `"very high"` | Silent Mode Fan Speed, Default Fan Speed |
 | `DefaultAirflow:` | `AcControl` | `"auto"`, `"position 1"` to `"position 5"`, `"swing"`, `"no swing"` | Default Airflow |
@@ -2190,12 +2194,20 @@ alle_lichter = CentralLight("Alle Lichter")
 alle_lichter.members = (licht_wohnen, licht_kueche)
 ```
 
-A claim `<central>.members = (a, b, …)` makes those blocks the members of one `CentralLight`
-or `CentralShade`, a managed block or an extern:
+A claim `<central>.members = (a, b, …)` makes those blocks the members of one central block, a
+managed block or an extern:
 
-- The members of a `CentralLight` are `LightController2` blocks, those of a `CentralShade`
-  `AutoJalousie` blocks, each an extern or a managed block. Another type, a block listed twice and
-  the central block itself are errors.
+| Central block | Members |
+|---|---|
+| `CentralLight` | `LightController2` |
+| `CentralShade` | `AutoJalousie` |
+| `CentralRoofwindow` | `RoofWindow` |
+| `CentralGate` | `Door` |
+| `CentralAlarm` | `Alarm` |
+| `CentralPresence` | `PresenceDetector` |
+
+- Each member is an extern or a managed block. Another type, a block listed twice and the central
+  block itself are errors.
 - The list is written in the order given, which is the order the app lists them in. Loxone Config
   keeps it as written.
 - `()` empties the list.

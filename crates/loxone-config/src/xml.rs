@@ -58,6 +58,9 @@ pub enum Node {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attr {
+    /// The name as written. Loxone Config also writes one attribute twice
+    /// (`<C Type="RoofWindow" … Type="4">`): the second one is named
+    /// `Type#2` here, a third `Type#3`, and is written without the suffix.
     pub name: String,
     /// Raw value exactly as it appears between the quotes — entities are NOT
     /// decoded, newlines are preserved.
@@ -178,7 +181,11 @@ fn write_element(out: &mut String, e: &Element, depth: usize, nl: &str) {
     out.push('<');
     out.push_str(&e.name);
     for a in &e.attrs {
-        let _ = write!(out, " {}=\"{}\"", a.name, a.value);
+        let name = match a.name.split_once('#') {
+            Some((name, _)) if e.attr(name).is_some() => name,
+            _ => &a.name,
+        };
+        let _ = write!(out, " {name}=\"{}\"", a.value);
     }
     if e.children.is_empty() {
         if e.self_closing {
@@ -346,10 +353,13 @@ impl<'a> Parser<'a> {
                         .ok_or_else(|| self.err(format!("unterminated value for `{attr_name}`")))?;
                     let value = self.rest()[..end].to_string();
                     self.advance(end + 1);
-                    el.attrs.push(Attr {
-                        name: attr_name,
-                        value,
-                    });
+                    let mut name = attr_name.clone();
+                    let mut nth = 1;
+                    while el.attr(&name).is_some() {
+                        nth += 1;
+                        name = format!("{attr_name}#{nth}");
+                    }
+                    el.attrs.push(Attr { name, value });
                 }
                 None => return Err(self.err("unexpected end of file inside tag")),
             }
@@ -491,6 +501,18 @@ mod tests {
         assert!(err.contains("trailing content"), "{err}");
         let odd = format!("<A/>x{}", "ä".repeat(30));
         assert!(XmlDocument::parse(odd.as_bytes()).is_err());
+    }
+
+    // Loxone Config 17.3 writes the type of a window block this way.
+    #[test]
+    fn a_repeated_attribute_keeps_both_values() {
+        let text = "<C Type=\"RoofWindow\" U=\"aa\" Type=\"4\"/>\r\n";
+        let mut doc = XmlDocument::parse(text.as_bytes()).unwrap();
+        assert_eq!(doc.root.attr("Type"), Some("RoofWindow"));
+        assert_eq!(doc.root.attr("Type#2"), Some("4"));
+        assert_eq!(doc.to_bytes(), text.as_bytes());
+        doc.root.set_attr("Type#2", "5");
+        assert_eq!(doc.to_bytes(), text.replace("\"4\"", "\"5\"").into_bytes());
     }
 
     #[test]

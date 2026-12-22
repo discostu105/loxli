@@ -1204,6 +1204,25 @@ texts that made 85.
   `<time.unix>`, `<user.name>` and other fields of the user at `Uid`, `<sysvar.outdoortemperature>` and others.
 - Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made from it.
 
+## The house batch: windows, charging, ventilation, heating, alarms, central blocks (session 107) — passed, three findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The 17 types were first opened as
+bare blocks for their shapes and their panes, then minted from source three times each: every input, parameter and
+output wired, all defaults, and every parameter set to another value. Thirteen more blocks carried the settings
+and the members of the central blocks.
+
+- Every block came back with identical connectors, values and wires, and the semantic diff names no wire. The save adds
+  `IoData` to 13 types, some with `Display` or `COHist`, `SpStates=` to ten, `Modes` and two `statGrp` to `Wallbox`,
+  `root` to `WBEM`, and the empty texts to `Ping` and `AlarmChain`.
+- **Finding — a window type does not survive.** Loxone Config writes it as a second `Type=` on the element. After opening
+  and saving its own file, all six window types were gone. Lox Logic therefore offers no setting for it, and keeps the
+  attribute.
+- **Finding — swapped names.** *Display connections* calls the key `TempLimitC` of an `HvacAC` *Temperature Limit
+  Heating*, and `TempLimitH` the limit for cooling.
+- **Finding — hidden inputs.** `ocppAuth`, `sessStop` and `rebootDev` of a `Wallbox` are in no list, and their wires stay.
+- The members of all four new central blocks came back in the order given.
+- Compiled again onto the save, the file came back byte-identical, and so did the module `loxl adopt` made from it.
+
 ## Central block members, alarm members, energy units (sessions 47 to 50, #278, #253) — passed, findings
 
 Ran 2026-11-01 with Loxone Config 17.2 under `oracle.sh`, offline, on a private prefix and display. Each probe was

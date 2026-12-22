@@ -158,7 +158,7 @@ fn wrong_members_are_refused() {
     );
     refused(
         "l1.members = (l2)",
-        "members belong to a `CentralLight` or a `CentralShade`",
+        "members belong to a central block (`CentralLight`, `CentralShade`, …), but `l1` is a `LightController2`",
     );
     refused("zentral.members = (l1, nix)", "undeclared slug `nix`");
     refused("zentral.members = (l1, l1)", "`l1` is listed twice");

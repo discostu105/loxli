@@ -458,6 +458,56 @@ save kept all wires: Loxone Config drops a wire into an output, so this proves e
 - Not included: `2Point` and `3Point`, because a type name in Lox Logic cannot start with a digit, and
   `SequenceController`, whose sequences are tables of their own.
 
+### The house batch: windows, charging, ventilation, heating, alarms, central blocks
+
+Seventeen types. The corpus holds eight of them, most with few wires. A bare block saved in Loxone Config 17.3 gave
+each shape. Then oracle session 107 wired every input, parameter and output of every type, and the save kept all
+wires, which proves each direction.
+
+| Type | In the app | Ports | In the corpus |
+|---|---|---|---|
+| `RoofWindow` | Window | 24: 12 inputs, 5 parameters, 6 outputs, OutputAPI | – |
+| `Wallbox` | Wallbox | 62: 32 inputs, 3 parameters, 26 outputs, OutputAPI | 2: `allow`, `prio`, `user` sink, 6 outputs source |
+| `WBEM` | Wallbox Manager | 9 | 1: `Pmax`, `Peco` sink, `Cp` source |
+| `ToiletFan` | Toilet Ventilation Controller | 10 | 2: `Trigger`, `Move` sink, both outputs source |
+| `MailBox` | Mail and Parcel Box | 13 | – |
+| `Ping` | Ping | 5 | 5: `Online` source |
+| `AlarmChain` | Alarm Chain | 26 | 2: `Alarm`, `Text1`, `Confirm` sink, `Level1–4`, `OutEmgService` source |
+| `EdgeWipingRelay` | Edge-Triggered Wiping Relay | 7 | – |
+| `Leaf` | Leaf Ventilation | 30 | – |
+| `Wind` | Wind Gauge | 8 | – |
+| `Heatmixer` | Mixing Valve Controller | 19 | 3: `Input`, `Temp`, `Time`, `Sample` sink, `AQ`, `Q1`, `Q2` source |
+| `Heatmixer2` | Flow Temperature Calculator | 23 | 1, not wired |
+| `CentralAlarm` | Burglar Alarm Central | 11 | – |
+| `CentralGate` | Garage / Gate Central | 10 | – |
+| `CentralPresence` | Presence Central | 8 | – |
+| `CentralRoofwindow` | Window Central | 12 | – |
+| `HvacAC` | AC Central Controller | 11 | 1, not wired |
+
+`loxl types <Type>` lists the ports of each in element order.
+
+Settings, from the pane of each type:
+
+| Type | Attribute | In the app |
+|---|---|---|
+| `Wallbox` | `P1=`, `P2=` | *Minimum* and *Maximum charging power* in kW |
+| `Wallbox` | `PwrN=`, `Un1=`, `Un2=` | name and unit of the power, unit of the energy |
+| `Leaf` | `Exh=` | *Extract / Supply permitted*, written either way |
+| `Ping` | `Addr=`, `WaitAfterRestart=` | address, start delay in seconds |
+| `AlarmChain` | `AT=`, `EST=` | the alarm text and the text for the emergency service |
+| `Heatmixer2` | `Cool=` | *Controller type*: absent for cooling, 1 heating, 2 inherited from the heating controller in `HVAC=` |
+
+- `HvacAC` swaps its limits: the key `TempLimitC` is *Temperature Limit Heating* and `TempLimitH` the one for cooling.
+- `Wallbox` has three inputs that no list in Loxone Config shows: `ocppAuth`, `sessStop` and `rebootDev`. The save
+  keeps their wires. They have no description.
+- Members (`rec=`) in Lox Logic: `Alarm` for a `CentralAlarm`, `Door` for a `CentralGate`, `PresenceDetector` for a
+  `CentralPresence`, `RoofWindow` for a `CentralRoofwindow`. An `HvacAC` has no list: each `AcControl` names it.
+- These need Loxone Config to be complete: a device for `Leaf` and `MailBox`, the fuses of a `WBEM` (`<root>`), the
+  charging modes of a `Wallbox` (`<Modes>`), and the heating controller of a `Heatmixer2` (`HVAC=`). Lox Logic keeps
+  them.
+- The window type of a `RoofWindow` is no setting, because Loxone Config 17.3 loses it
+  ([loxone-format.md](loxone-format.md)).
+
 ### VirtualIn
 
 `Q`, `Qm` — both Output. 175 corpus instances from Config 3.x to 17;

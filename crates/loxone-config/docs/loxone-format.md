@@ -52,7 +52,7 @@ under Wine ([oracle-wine.md](oracle-wine.md); the log of each run is [oracle-ses
 
 ## Not actually XML
 
-Two deviations break conforming parsers:
+Three deviations break conforming parsers:
 
 1. **Attribute names may start with digits**: `12hTF="true"`.
 2. **Attribute values may contain raw, unescaped newlines** — the `Code=`
@@ -62,6 +62,13 @@ Two deviations break conforming parsers:
    parser normalizes these to spaces on re-serialization, corrupting the
    program, and a standard writer's `&#xA;` is no way out either (see
    below).
+3. **An element can carry one attribute twice.** Loxone Config 17.3 writes the
+   *Window Type* of a window block as a second `Type=`:
+   `<C Type="RoofWindow" … Type="4">` (0 or absent opens at the top, 1 at the
+   bottom, 2 left, 3 right, 4 slides left, 5 right, 6 to the middle). It
+   forgets the value when it opens the file again, so its next save drops it
+   (oracle session 107). In the corpus, one `LoxAIRDevice` has `DType=` twice.
+   Lox Logic reads the second one as `Type#2` and writes both back.
 
 Entities used: `&amp; &lt; &gt; &quot; &apos;`, and nothing else.
 

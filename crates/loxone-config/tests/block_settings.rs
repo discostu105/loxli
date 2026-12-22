@@ -696,6 +696,80 @@ fn text_generator_and_step_selector_take_their_texts() {
     );
 }
 
+const HOUSE: &str = "w = Wallbox(\"W\", PwrN: \"Power\", Un1: \"<v.2>kW\", MinPower: 4.2, MaxPower: 22, Desc: \"Car\")\n\
+                     p = Ping(\"P\", Address: \"192.0.2.1\", StartDelay: 30)\n\
+                     c = AlarmChain(\"C\", AlarmText: \"Fire: <vt1>\", EmergencyText: \"Help\")\n\
+                     h = Heatmixer2(\"H\", Controller: \"heating\")\n\
+                     l = Leaf(\"L\", Extract: on)\n\
+                     r = RoofWindow(\"R\")\n\
+                     g = CentralRoofwindow(\"G\")\n\
+                     g.members = (r)\n";
+
+/// The settings of the house blocks, each on the attribute that Loxone
+/// Config 17.3 keeps it on (oracle session 107), and the members of the
+/// newer central blocks.
+#[test]
+fn house_blocks_take_their_settings_and_members() {
+    use loxone_config::diff;
+    let mut lock = Lockfile::new();
+    let out = build(&base(), HOUSE, &mut lock);
+    for (title, name, value) in [
+        ("W", "PwrN", Some("Power")),
+        ("W", "Un1", Some("<v.2>kW")),
+        ("W", "P1", Some("4.2")),
+        ("W", "P2", Some("22")),
+        ("P", "Addr", Some("192.0.2.1")),
+        ("P", "WaitAfterRestart", Some("30")),
+        ("C", "AT", Some("Fire: <vt1>")),
+        ("C", "EST", Some("Help")),
+        ("H", "Cool", Some("1")),
+        ("L", "Exh", Some("true")),
+    ] {
+        let o = out.objects();
+        let o = o.iter().find(|o| o.title.as_deref() == Some(title));
+        let el = out.element_at(&o.unwrap().path).unwrap();
+        assert_eq!(el.attr_decoded(name).as_deref(), value, "{title}.{name}");
+    }
+    let window = out
+        .objects()
+        .into_iter()
+        .find(|o| o.title.as_deref() == Some("R"))
+        .unwrap();
+    assert_eq!(attr(&out, "G", "rec"), Some(window.uuid));
+    // A changed text or member list is drift, which the older fingerprint is
+    // blind to.
+    for changed in [
+        with_attr(&out, "C", "AT", Some("Water")),
+        with_attr(&out, "G", "rec", None),
+    ] {
+        assert_ne!(
+            diff::semantic_fingerprint(&out),
+            diff::semantic_fingerprint(&changed)
+        );
+        assert_eq!(
+            diff::semantic_fingerprint_v18(&out),
+            diff::semantic_fingerprint_v18(&changed)
+        );
+    }
+}
+
+/// Loxone Config writes the window type as a second `Type=` on the element.
+/// A compile onto such a base keeps it, and the block keeps its own type.
+#[test]
+fn a_window_keeps_its_window_type() {
+    let mut lock = Lockfile::new();
+    let out = build(&base(), HOUSE, &mut lock);
+    let typed = with_attr(&out, "R", "Type#2", Some("4"));
+    let bytes = String::from_utf8(typed.to_bytes()).unwrap();
+    assert!(bytes.contains(" Type=\"4\""), "{bytes}");
+    assert!(!bytes.contains("Type#2"));
+    let typed = LoxoneDoc::parse(bytes.as_bytes()).unwrap();
+    let wider = HOUSE.replace("(\"R\")", "(\"R\", OpenTime: 50s)");
+    let again = build(&typed, &wider, &mut lock);
+    assert_eq!(attr(&again, "R", "Type").as_deref(), Some("RoofWindow"));
+    assert_eq!(attr(&again, "R", "Type#2").as_deref(), Some("4"));
+}
+
 /// A setting named like a port of its block could not be told from it.
 #[test]
 fn no_setting_has_the_name_of_a_port() {
