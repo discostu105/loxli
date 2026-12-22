@@ -39,7 +39,6 @@ pub(crate) enum UserCmd {
     /// Create a user, with groups and a validity if you like
     ///
     /// The new user has no password: set one with `loxli user password set`.
-    /// No Miniserver has confirmed this command yet.
     #[command(verbatim_doc_comment)]
     Add {
         /// Name of the user, as they log in
@@ -64,7 +63,6 @@ pub(crate) enum UserCmd {
     ///
     /// --from and --until change one end of the validity and keep the other.
     /// With --clear-validity they start from none.
-    /// No Miniserver has confirmed this command yet.
     #[command(verbatim_doc_comment)]
     #[command(group = clap::ArgGroup::new("edit").required(true).multiple(true))]
     Edit {
@@ -94,7 +92,9 @@ pub(crate) enum UserCmd {
     },
     /// Delete a user, with their NFC tags, access codes and access rights
     ///
-    /// No Miniserver has confirmed this command yet.
+    /// Try it with a user you can do without first: on firmware 17.3.12.11 it restarted a
+    /// Miniserver once, and the user was still there. `loxli user edit <name> --disable` locks a
+    /// user out as well.
     #[command(alias = "remove")]
     Rm {
         /// Full user name or UUID
@@ -125,12 +125,8 @@ pub(crate) enum UserCmd {
 #[derive(Subcommand)]
 pub(crate) enum UserGroupCmd {
     /// Put a user in a group
-    ///
-    /// No Miniserver has confirmed this command yet.
     Add(GroupMember),
     /// Take a user out of a group
-    ///
-    /// No Miniserver has confirmed this command yet.
     #[command(alias = "remove")]
     Rm(GroupMember),
 }
@@ -154,7 +150,6 @@ pub(crate) enum UserPasswordCmd {
     /// first line of stdin when stdin is not a terminal. It is never read from
     /// the command line, where it would end up in the shell history. Only a
     /// hash of it goes to the Miniserver.
-    /// No Miniserver has confirmed this command yet.
     #[command(verbatim_doc_comment)]
     Set {
         /// User name (exact, or a unique part of it) or UUID

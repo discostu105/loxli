@@ -772,8 +772,9 @@ and not the members of the listed groups.
 
 ### Creating, changing and deleting users
 
-> **Not tested yet:** these commands follow Loxone's document *User Management 17.0*. Nobody has run them on a
-> real Miniserver. Try them with a user you can do without.
+> **Careful with `user rm`:** on firmware 17.3.12.11 it restarted a Miniserver once, for about a minute, and the user
+> was still there. The cause is not known. `user edit <name> --disable` locks a user out as well. The other commands
+> work on that firmware, except `visu-password set`, which nobody has tried.
 
 ```bash
 loxli user add cleo                                          # new user, no password yet
