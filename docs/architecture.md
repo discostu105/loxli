@@ -206,6 +206,13 @@ GET /binstatisticdata/{uuid}/{period} → binary statistics (u32 ts + f64[] valu
 GET /dev/sps/getStatistic/{uuid}/raw/{fromUtc}/{toUtc}/all/{group}[/{output}] → Statistics V2 (u32 unix ts + f64[])
 GET /data/weatheru.bin              → binary weather data (108-byte entries)
 GET /dev/fsget/{path}, /dev/fslist/{path} → filesystem access: read a file, list a directory
+GET /jdev/sps/getuserlist2, getuser/{uuid}, getgrouplist → users and groups
+GET /jdev/sps/addusernfc, removeusernfc, updateuseraccesscode → a user's NFC tags and access code
+GET /jdev/sps/addoredituser/{json}  → create a user, or change the fields given
+GET /jdev/sps/deleteuser/{uuid}     → delete a user (one of ten restarted the Miniserver)
+GET /jdev/sps/assignusertogroup, removeuserfromgroup/{user}/{group} → group membership
+GET /jdev/sps/updateuserpwdh, updateuservisupwdh/{uuid}/{hash} → passwords, hashed with the salt from
+                                      /jdev/sys/getkey2/{name} or getvisusalt/{name} (the visualization password is untested)
 GET /jdev/sys/reboot                → reboot Miniserver
 GET /jdev/sps/restart, /jdev/sps/state → restart the program (loads sps_new.zip), PLC state (5 = running)
 GET /jdev/sys/updatetolatestrelease → firmware update

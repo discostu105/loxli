@@ -104,6 +104,11 @@ Error codes:
 | `confirmation_required` | Command needs `--yes` (reboot, firmware update; user and access changes without a terminal) |
 | `declined_by_user` | The confirmation was answered with no |
 | `user_not_found` | No user matches the name |
+| `ambiguous_user` | Multiple users match: use the full name or the UUID |
+| `group_not_found` | No user group matches the name |
+| `ambiguous_group` | Multiple user groups match: use the full name or the UUID |
+| `would_lock_out` | Refused: the change would lock out loxli's own user or the last administrator |
+| `change_not_verified` | The Miniserver accepted a user change, but reading it back shows something else |
 | `tag_not_found` | The user has no NFC tag with that name or ID |
 | `code_in_use` | Another user has this access code already |
 | `learn_timeout` | No NFC tag was held to the Code Touch in time |

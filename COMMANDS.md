@@ -831,6 +831,48 @@ when held to the reader. `-o json` returns the verdict, reason, rights, warnings
 `access perms` lists direct assignments only, UI and access rights alike (the Miniserver does not say which),
 and not the members of the listed groups.
 
+### Creating, changing and deleting users
+
+> **Careful with `user rm`:** one of ten deletions we tested on firmware 17.3.12.11 restarted the Miniserver for about a
+> minute, and the user was back. The cause is not known. Check with `loxli user ls` a minute later. The other commands
+> work on that firmware, except `visu-password set`, which nobody has tried.
+
+```bash
+loxli user add cleo                                          # new user, no password yet
+loxli user add cleo --group Family --until 2026-12-31        # … in a group (repeatable), valid through that day
+loxli user add cleo --disabled                               # … disabled
+loxli user password set cleo                                 # login password: hidden prompt, asked twice
+printf '%s\n' "$PW" | loxli user password set cleo --yes     # … or the first line of stdin (never an argument)
+loxli user visu-password set cleo                            # visualization password, for secured controls
+loxli user edit cleo --name cleopatra                        # rename
+loxli user edit cleo --disable                               # and back with --enable
+loxli user edit cleo --from "2026-12-24 18:00"               # one end of the validity; the other stays
+loxli user edit cleo --clear-validity                        # no time limits
+loxli user group add cleo Family                             # groups, by name or UUID (see `user groups`)
+loxli user group rm cleo Family
+loxli user rm cleo                                           # needs the full name or the UUID
+```
+
+Confirmation, `--yes`, `--dry-run` and the single request without retries work as for
+[tags and codes](#nfc-tags-and-access-codes). Afterwards loxli reads the user again and compares: a result that
+differs, or another field that changed too, fails with `change_not_verified`. A password cannot be read back, so log
+in with it once.
+
+- **Times** are local. A day alone starts at 00:00:00 with `--from` and ends at 23:59:59 with `--until`. When a
+  validity ends, the Miniserver disables the user. If it was set to delete the user instead, `user edit` keeps that
+  and says so.
+- **Administrators:** if a group makes the user an administrator (full access, or the right "Loxone Config"), the
+  question says so and the JSON has `grants_admin`.
+- **Locking out:** loxli refuses with `would_lock_out` to delete, disable, limit or rename the user it connects as, to
+  change that user's login password, or to take away their last group with these rights. The same goes for deleting,
+  disabling or limiting the last administrator who is enabled without a time limit.
+- **Deleting** also deletes the user's NFC tags, access codes and access rights. The question lists them.
+- **Passwords:** the Miniserver gets a hash made with the user's salt. Neither the password nor the hash appears in
+  output, errors or the `-v`/`-vv` log.
+
+`loxli config push` keeps new and changed users. It cannot carry over a new user without a password or a deleted
+user, so `--force` refuses then. Set the password, or save the program once in Loxone Config.
+
 ### NFC tags and access codes
 
 ```bash
