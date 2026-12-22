@@ -1868,7 +1868,7 @@ impl RightKind {
     pub fn block_type(self) -> &'static str {
         match self {
             RightKind::Access => ACCESS_BLOCK_TYPE,
-            RightKind::Recipients => crate::connectors::MESSAGE_REF_TARGET,
+            RightKind::Recipients => crate::connectors::NOTIFICATION,
         }
     }
 

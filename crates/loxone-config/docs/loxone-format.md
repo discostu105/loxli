@@ -527,6 +527,49 @@ Evidence: the house config, the 133 corpus configs (113 with at least one
 `Notification`), and oracle session 15 (Config 17.2.8: a notification
 created in *Messages*, placed on a page, a recipient ticked, saved).
 
+### Message targets
+
+The *Messages* folder (`LoggerOutCaption`) holds every object a message can go to. A new one is appended. This is what a
+save of Loxone Config 17.3 writes for a fresh one:
+
+```xml
+<C Type="Notification" … WF="16384" Entries="10"><IoData Cr="<category>"/></C>
+<C Type="Tracker" … WF="16384" Entries="10" Rem="false"><IoData Visu="true" Cr="…" Pr="…"/></C>
+<C Type="Logger" … WF="16384" Address="/log/user.log" MailSubjText=""/>
+<C Type="Mailer" … WF="16384" Cloud="true" Msg="false" EnableSys="true" SmtpReceiver="" SmtpSubject=""/>
+<C Type="CSysM" … WF="16384" sev="1"><IoData Cr="…" Pr="…"/></C>
+<C Type="Caller" … WF="16384" Phone="" EnableSys="true">…ten CallerVirtualIn…</C>
+```
+
+| Attribute | Field in Loxone Config | Values |
+|---|---|---|
+| `Tracker` `Entries` | *Number of messages* | 1 to 100 |
+| `Tracker` `Rem` | *Remanence* | `true` / `false`, always written |
+| `Logger` `Address` | *Address* | a path under `/log/`; 19 of 117 loggers in the corpus have an empty one |
+| `Mailer` `SmtpReceiver`, `SmtpSubject` | *Recipient*, *Subject* | text, empty allowed |
+| `Mailer` `Msg` | *Use for System Status Messages* | `true` / `false`, always written |
+| `Mailer`, `Caller` `EnableSys` | *Monitor Service* | `true` / `false`, always written |
+| `CSysM` `sev` | *Severity* | 1 Info, 2 Warning, 3 Important, 4 Critical |
+
+- `Cloud="true"` is the LOXONE Cloud Mailer. A mailer with a server of its own has `Cloud="false"` and
+  `SmtpServer=`, `SmtpUser=`, `SmtpPwd=` and `SmtpSender=`.
+- `Std="true"` marks the standard logger, `Sys="true"` the system notification, `ES=` the callers for the fire brigade,
+  the police and the ambulance. Every project has them, and four callers for emergency contacts.
+- `Entries="10"` on a notification has no field.
+- **On a page** each is an `OutputRefLM` like the one above. The `<LoggerMailer>` names the target with
+  `RefNotification`, `RefTracker`, `RefLogger`, `RefMailer`, `RefCaller` or `RefSysM`. Only a notification has `NL="1"`.
+  A system message shows one text field, for `On=`.
+- Placing a target on a page sets `WF="16400"` and `Cl="238,238,238"` on it and gives it the page's room and category.
+- **Deleting a target** leaves its page object without `Ref=` and `<LoggerMailer>` (*Not Assigned*). The rights on it go.
+
+Evidence: oracle session 129.
+
+### What deleting an object takes along
+
+Deleting a block in Loxone Config removes the rights on it (`<PRM REF=…>`, with `NUM=` counted anew), its UUID in the
+`rec=` of a central block and its UUID in the `Objects=` of an alarm. An emptied `rec=` is not written. A file that still
+has a right on a missing object opens without a message and keeps it (session 100). Evidence: oracle session 129.
+
 ## Users changed in the app
 
 A user made in the app is a set of custom changes in `/sys/custom`:

@@ -253,20 +253,28 @@ fn rewrite(el: &mut Element, principal: &str, plans: &[Plan]) -> Result<()> {
             (None, None) => {}
         }
     }
-    if !changed {
-        return Ok(());
+    if changed {
+        close_list(el);
     }
-    let ph = el
+    Ok(())
+}
+
+/// A user's or group's `<PH>` list after an edit: `NUM=` counts it, and an
+/// empty one goes, because Loxone Config writes none
+/// (docs/loxone-format.md).
+pub(super) fn close_list(el: &mut Element) {
+    let Some(ph) = el
         .children
         .iter()
-        .position(is_ph)
-        .expect("a change has a list");
+        .position(|n| matches!(n, Node::Element(e) if e.name == "PH"))
+    else {
+        return;
+    };
     let count = element(&mut el.children[ph])
         .child_elements()
         .filter(|e| e.name == "PRM")
         .count();
     if count == 0 {
-        // Config writes no empty list (docs/loxone-format.md).
         el.children.remove(ph);
         if el.child_elements().next().is_none() {
             el.children.clear();
@@ -275,7 +283,6 @@ fn rewrite(el: &mut Element, principal: &str, plans: &[Plan]) -> Result<()> {
     } else {
         element(&mut el.children[ph]).set_attr("NUM", &count.to_string());
     }
-    Ok(())
 }
 
 fn element(n: &mut Node) -> &mut Element {

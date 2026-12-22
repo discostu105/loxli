@@ -101,6 +101,8 @@ const CMD_IN_SETTINGS: &[&str] = &[
 ];
 
 /// IoData and Display as the save writes them on a fresh I/O.
+/// The folder the message targets live in.
+const MESSAGES: &str = "LoggerOutCaption";
 const IODATA: MintChild = ("IoData", &[], true);
 
 // A calendar entry (#211): `I` and `Q` like a mode's (`-00ff`/`-01ff`
@@ -206,6 +208,76 @@ pub const PERIPHERY: &[PeripheryType] = &[
         required: &[],
         mint_attrs: &[("Nio", Some("2")), ("WF", Some("147456"))],
         mint_children: &[IODATA, ("Display", &[("StateOnly", "true")], false)],
+    },
+    // The message targets of the "Messages" folder, what an `OutputRefLM`
+    // mirrors. Each is what a save writes for the fresh object (oracle
+    // session 129). A caller is not here: it brings ten key inputs.
+    PeripheryType {
+        block_type: "Notification",
+        home: Home::Folder(MESSAGES),
+        ports: &[],
+        iname: None,
+        settings: &[],
+        required: &[],
+        mint_attrs: &[("WF", Some("16384")), ("Entries", Some("10"))],
+        mint_children: &[IODATA],
+    },
+    PeripheryType {
+        block_type: "Tracker",
+        home: Home::Folder(MESSAGES),
+        ports: &[],
+        iname: None,
+        settings: &["Messages", "Remanence"],
+        required: &[],
+        mint_attrs: &[
+            ("WF", Some("16384")),
+            ("Entries", Some("10")),
+            ("Rem", Some("false")),
+        ],
+        mint_children: &[("IoData", &[("Visu", "true")], false)],
+    },
+    // A LOXONE Cloud Mailer. One with a mail server of its own holds a
+    // password and is created in Loxone Config.
+    PeripheryType {
+        block_type: "Mailer",
+        home: Home::Folder(MESSAGES),
+        ports: &[],
+        iname: None,
+        settings: &["Recipient", "Subject", "SystemMessages", "MonitorService"],
+        required: &["Recipient"],
+        mint_attrs: &[
+            ("WF", Some("16384")),
+            ("Cloud", Some("true")),
+            ("Msg", Some("false")),
+            ("EnableSys", Some("true")),
+            ("SmtpReceiver", None),
+            ("SmtpSubject", Some("")),
+        ],
+        mint_children: &[],
+    },
+    PeripheryType {
+        block_type: "Logger",
+        home: Home::Folder(MESSAGES),
+        ports: &[],
+        iname: None,
+        settings: &["Address"],
+        required: &[],
+        mint_attrs: &[
+            ("WF", Some("16384")),
+            ("Address", Some("/log/user.log")),
+            ("MailSubjText", Some("")),
+        ],
+        mint_children: &[],
+    },
+    PeripheryType {
+        block_type: "CSysM",
+        home: Home::Folder(MESSAGES),
+        ports: &[],
+        iname: None,
+        settings: &["Severity"],
+        required: &[],
+        mint_attrs: &[("WF", Some("16384")), ("sev", Some("1"))],
+        mint_children: &[IODATA],
     },
     PeripheryType {
         block_type: "VirtualHttpIn",

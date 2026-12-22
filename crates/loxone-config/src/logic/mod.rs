@@ -40,6 +40,7 @@ mod compile;
 mod decompile;
 mod defaults;
 mod desugar;
+mod gone;
 mod hardware;
 mod lint;
 mod lower;

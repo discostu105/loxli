@@ -1242,6 +1242,24 @@ climate controller, the alarms and the irrigation* and *The app entry* in [loxon
 - The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
   unknown.
 
+## Message targets, and what a deletion takes along (session 129, D148) — passed, two findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. The facts are in *Message targets* in
+[loxone-format.md](loxone-format.md).
+
+1. **One of each target made by hand** in the *Messages* folder (push notification, tracker, logger, LOXONE Cloud
+   Mailer, mailer, caller, system message), its fields changed one at a time, then drawn on a page and saved.
+2. **The same from source:** two each of `Notification`, `Tracker`, `Mailer`, `Logger` and `CSysM`, one as it is and one
+   with every setting, and an `OutputRefLM` to each of the six types. All came back with the values
+   written. The save changed only `WF=`. Compiled again onto the save, the file came back byte-identical.
+3. **Three deletions in the editor.** A lighting controller with a right on it, in a `CentralLight`; one in a
+   `CentralLight` and an `Alarm` (a public config); a notification with a recipient and a page object.
+
+- **Finding — a deletion takes the references along.** The user's `<PRM>`, the UUID in `rec=` and the one in `Objects=`
+  went with the block. Session 48 saw a UUID stay in `Objects=`: that was a hidden ref, not a block.
+- **Finding — the page object stays.** The `OutputRefLM` of the deleted notification lost `Ref=` and its
+  `<LoggerMailer>` and shows *Not Assigned*.
+
 ## The home batch: gate, windows, presence, climate, pulse meters (sessions 103 and 104) — passed, two findings
 
 Ran 2026-12-22 with Loxone Config 17.3.12.11 as sessions 101 and 102, on the same base.

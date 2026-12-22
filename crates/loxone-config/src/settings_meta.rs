@@ -70,6 +70,8 @@ pub fn documented(block_type: &str, setting: &str) -> Option<PortMeta> {
         // Oracle session 128: "Delay after start [s]".
         ("Alarm", "StartDelay") => m(Some("s"), Some("0"), Some("3600")),
         ("Alarm" | "SmokeAlarm", "Messages") => m(None, Some("1"), Some("100")),
+        // Oracle session 129: 1, 10 and 100 are taken, 0 and 150 are not.
+        ("Tracker", "Messages") => m(None, Some("1"), Some("100")),
         ("Irrigation", "Messages") => m(None, Some("0"), Some("50")),
         _ => return None,
     })

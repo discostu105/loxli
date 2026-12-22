@@ -188,10 +188,10 @@ fn element_attrs(
     }
     if res.is_none()
         && let Some(p) = pt
-        && let Some(missing) = p
-            .required
-            .iter()
-            .find(|a| !managed_attrs.contains_key(&(block.slug.clone(), (**a).to_string())))
+        && let Some(missing) = p.required.iter().find(|a| {
+            let name = attr_name(&block.block_type, a).to_string();
+            !managed_attrs.contains_key(&(block.slug.clone(), name))
+        })
     {
         return Err(Error::Compile(format!(
             "block `{}`: a new {} needs `{missing}:` ({})",
@@ -496,13 +496,14 @@ fn push_children(
     let res = residue.get(&plan.uuid);
     let message_ref = block.block_type == "OutputRefLM";
     // The message of a message ref follows its connectors, as
-    // Loxone Config writes it: the notification, the texts it sends on
-    // and off (an empty one is left out), the least time between two
-    // messages, and `NL="1"`, which every notification carries.
+    // Loxone Config writes it: the target, the texts it sends on and off
+    // (an empty one is left out), the least time between two messages, and
+    // `NL="1"`, which every notification carries and no other target does.
     if message_ref && let Some(m) = mirror_of.get(&block.slug) {
         let msg = |k: &str| managed_msgs.get(&(block.slug.clone(), k.to_string()));
         let mut lm = Element::new("LoggerMailer");
-        lm.set_attr("RefNotification", &m.ref_uuid);
+        let target = message_target_attr(&m.target_type).expect("resolve_mirrors checked it");
+        lm.set_attr(target, &m.ref_uuid);
         for k in ["On", "Off"] {
             if let Some(text) = msg(k).filter(|t| !t.is_empty()) {
                 lm.set_attr(k, text);
@@ -512,7 +513,9 @@ fn push_children(
             "MinimumTime",
             msg("MinimumTime").map_or(DEFAULT_MINIMUM_TIME_MS, String::as_str),
         );
-        lm.set_attr("NL", "1");
+        if m.target_type == NOTIFICATION {
+            lm.set_attr("NL", "1");
+        }
         el.push_child(lm);
     }
     if let Some(r) = res {

@@ -526,11 +526,12 @@ pub(super) fn resolve_mirrors(
             )));
         };
         let (code, value) = if block.block_type == "OutputRefLM" {
-            if target_type != MESSAGE_REF_TARGET {
+            if message_target_attr(&target_type).is_none() {
                 return Err(Error::Compile(format!(
                     "block `{}` mirrors `{target}` of type `{target_type}`, but an \
-                     OutputRefLM mirrors only a `{MESSAGE_REF_TARGET}`",
-                    block.slug
+                     OutputRefLM mirrors only a {}",
+                    block.slug,
+                    message_target_list()
                 )));
             }
             (None, RefValue::Digital)

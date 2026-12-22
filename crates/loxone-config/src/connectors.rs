@@ -2343,11 +2343,42 @@ const INPUT_REF: &[PortSpec] = &[
 ];
 const OUTPUT_REF: &[PortSpec] = &[p("AI", Input), p("AQ", Output)];
 
-/// The XML type a minted message ref (`OutputRefLM`) may mirror: a
-/// push notification of the *Messages* tree. Loxone Config draws the
-/// notification on a page as an `OutputRefLM` with the `OutputRef` shape
-/// plus a `<LoggerMailer>` child carrying the message (Config 17.2); it has no `LinkRefType=` and no value flag.
-pub const MESSAGE_REF_TARGET: &str = "Notification";
+/// A push notification of the *Messages* tree, the one message target with
+/// recipients in the config.
+pub const NOTIFICATION: &str = "Notification";
+
+/// The objects of the *Messages* tree a message ref (`OutputRefLM`) may
+/// mirror, and the attribute of its `<LoggerMailer>` that names each.
+/// Loxone Config draws one on a page as an `OutputRefLM` with the
+/// `OutputRef` shape plus a `<LoggerMailer>` child carrying the message; it
+/// has no `LinkRefType=` and no value flag (oracle sessions 15 and 129).
+pub const MESSAGE_TARGETS: &[(&str, &str)] = &[
+    (NOTIFICATION, "RefNotification"),
+    ("Mailer", "RefMailer"),
+    ("Caller", "RefCaller"),
+    ("CSysM", "RefSysM"),
+    ("Tracker", "RefTracker"),
+    ("Logger", "RefLogger"),
+];
+
+/// The `<LoggerMailer>` attribute that names a message target of this type,
+/// `None` when a message ref cannot mirror the type.
+pub fn message_target_attr(block_type: &str) -> Option<&'static str> {
+    MESSAGE_TARGETS
+        .iter()
+        .find(|(t, _)| *t == block_type)
+        .map(|(_, attr)| *attr)
+}
+
+/// The message targets for error messages: `Notification`, `Mailer` or ….
+pub fn message_target_list() -> String {
+    let types: Vec<String> = MESSAGE_TARGETS
+        .iter()
+        .map(|(t, _)| format!("`{t}`"))
+        .collect();
+    let (last, rest) = types.split_last().expect("not empty");
+    format!("{} or {last}", rest.join(", "))
+}
 
 /// What a ref says about its mirrored object's value: nothing for a
 /// digital one, `Analog="true"` or `Text="true"`.
@@ -2566,6 +2597,12 @@ pub const BUILTIN_TYPES: &[&str] = &[
     "ModbusAActor",
     // A user-defined operating mode, in the "Betriebsmodi" folder.
     "Mode",
+    // The message targets of the "Messages" folder.
+    "Notification",
+    "Tracker",
+    "Mailer",
+    "Logger",
+    "CSysM",
 ];
 
 /// Block versions (`V=` on `<C>`) the builtin table is verified for,
@@ -2673,7 +2710,7 @@ pub fn attr_params(block_type: &str) -> Vec<&'static str> {
 fn has_hint(block_type: &str) -> bool {
     match block_type {
         "JoinWindowSensor" | "AlarmChain" => false,
-        "ModbusASensor" | "ModbusAActor" => true,
+        "ModbusASensor" | "ModbusAActor" | "Tracker" => true,
         t => crate::app_entry::has_default(t),
     }
 }
@@ -2754,6 +2791,9 @@ const DESC_TYPES: &[&str] = &[
     "Irrigation",
     "EFM",
     "AcControl",
+    // Message targets (oracle session 129).
+    "Notification",
+    "Tracker",
 ];
 
 /// The names of a radio button block's outputs (`Name1:`) and of its
@@ -2851,7 +2891,13 @@ pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
         ("HeatIRoomController2", "SingleComfort") => "ComfHC",
         ("HeatIRoomController2", "NoMonitoring") => "DMtc",
         ("HeatIRoomController2", "Surplus") => "ExT",
-        ("Alarm" | "SmokeAlarm", "Messages") => "Entries",
+        ("Alarm" | "SmokeAlarm" | "Tracker", "Messages") => "Entries",
+        ("Tracker", "Remanence") => "Rem",
+        ("CSysM", "Severity") => "sev",
+        ("Mailer", "Recipient") => "SmtpReceiver",
+        ("Mailer", "Subject") => "SmtpSubject",
+        ("Mailer", "SystemMessages") => "Msg",
+        ("Mailer", "MonitorService") => "EnableSys",
         ("Alarm", "StartDelay") => "WaitAfterRestart",
         ("Alarm", "SuppressOutputs") => "SuppressQ",
         ("Irrigation", "Messages") => "TRK_NE",
@@ -2902,6 +2948,14 @@ pub fn choice_values(
             ("heating", "1"),
             ("cooling", "2"),
             ("both", "3"),
+        ]),
+        // The *Severity* of a message in the Miniserver's message center
+        // (oracle session 129).
+        ("CSysM", "Severity") => Some(&[
+            ("info", "1"),
+            ("warning", "2"),
+            ("important", "3"),
+            ("critical", "4"),
         ]),
         // *Sensor position* of the two contacts on a window, one field with
         // three combinations in Loxone Config (oracle session 104).
@@ -3042,6 +3096,8 @@ pub fn text_params(block_type: &str) -> &'static [&'static str] {
         "SpotOpt" => &["Market", "Formula", "Unit", "Desc", "Hint"],
         "Wallbox" => &["PwrN", "Un1", "Un2", "Desc", "Hint"],
         "Ping" => &["Address", "Desc", "Hint"],
+        "Logger" => &["Address"],
+        "Mailer" => &["Recipient", "Subject"],
         "AlarmChain" => &["AlarmText", "EmergencyText", "Desc", "Hint"],
         "StatusMonitor" => STATUS_TEXTS,
         "LoadShed" | "EnergyManager2" => LOAD_TEXTS,
@@ -3068,9 +3124,14 @@ const LOAD_BOOLS: &[&str] = &[
 ];
 
 /// Text attribute parameters that may be empty. A save writes `On=""` and
-/// `Off=""` on a day timer; an empty name or unit is not seen.
+/// `Off=""` on a day timer and an empty recipient and subject on a mailer,
+/// and real configs have loggers without an address; an empty name or unit
+/// is not seen.
 pub fn empty_ok(block_type: &str, param: &str) -> bool {
-    matches!((block_type, param), ("DayTimer", "On" | "Off"))
+    matches!(
+        (block_type, param),
+        ("DayTimer", "On" | "Off") | ("Mailer", "Recipient" | "Subject") | ("Logger", "Address")
+    )
 }
 
 /// The member type a central block takes: LightController2 under a
@@ -3134,6 +3195,10 @@ pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
             | "MeterPSt",
             "Rec",
         ) => "it names the energy flow monitor the meter belongs to, set in Loxone Config",
+        ("Mailer", "Cloud" | "SmtpServer" | "SmtpUser" | "SmtpPwd" | "SmtpSender") => {
+            "a mail server and its password are set in Loxone Config; a mailer created from \
+             source is a LOXONE Cloud Mailer, which needs none"
+        }
         ("Code16" | "Code8", "Task") => "every save writes `Task=\"1\"`; there is nothing to set",
         _ => return None,
     })
@@ -3159,6 +3224,12 @@ pub fn attr_save_default(block_type: &str, attr: &str) -> Option<&'static str> {
         ("HeatIRoomController2", "ExT") => Some("3"),
         ("Alarm" | "SmokeAlarm", "Entries") => Some("40"),
         ("Irrigation", "TRK_NE") => Some("0"),
+        ("Tracker", "Entries") => Some("10"),
+        ("Tracker", "Rem") | ("Mailer", "Msg") => Some("false"),
+        ("Mailer", "EnableSys") => Some("true"),
+        ("Mailer", "SmtpSubject") => Some(""),
+        ("Logger", "Address") => Some("/log/user.log"),
+        ("CSysM", "sev") => Some("1"),
         _ => crate::rows::save_default(block_type, attr),
     }
 }
@@ -3188,6 +3259,8 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
         "Ventilation" | "Leaf" => &["Extract"],
         "HeatIRoomController2" => &["AllSources", "PwmOutputs", "SingleComfort", "NoMonitoring"],
         "Alarm" => &["SuppressOutputs"],
+        "Tracker" => &["Remanence"],
+        "Mailer" => &["SystemMessages", "MonitorService"],
         "LoadShed" | "EnergyManager2" => LOAD_BOOLS,
         _ => &[],
     }
@@ -3231,9 +3304,10 @@ pub fn is_rating(param: &str) -> bool {
 /// [`bool_params`] entry except a VirtualIn's `Analog=`: a save writes
 /// `Analog="false"` on a digital one, and adds it where it is missing
 /// (corpus and Loxone Config 17.2, see loxone-format.md). A ventilation
-/// block's `Exh=` is written either way (oracle sessions 104 and 107).
+/// block's `Exh=` is written either way (oracle sessions 104 and 107), and
+/// so are the boxes of a tracker and a mailer (session 129).
 pub fn omitted_when_off(block_type: &str, attr: &str) -> bool {
-    block_type != "VirtualIn"
+    !matches!(block_type, "VirtualIn" | "Tracker" | "Mailer")
         && attr_param(block_type, attr).is_some_and(|p| bool_params(block_type).contains(&p))
         && !matches!((block_type, attr), ("Ventilation" | "Leaf", "Exh"))
 }

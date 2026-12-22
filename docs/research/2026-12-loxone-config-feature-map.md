@@ -45,8 +45,8 @@ How it was collected:
 | Hint text, UI password | yes | `Hint:`, `VisuPwd:` |
 | Permissions per object | part | NFC Code Touch access and push recipients only |
 | Statistics | part | `Statistics:` on the types Loxone Config was seen to record. The intervals of a meter and *Delete statistics* are kept as they are |
-| Logging, mail, call, track per object | no | |
-| Push notifications | part | Text and recipients. The notification itself has to exist |
+| Logging, mail, call, track per object | part | `OutputRefLM` sends to a mailer, log file, tracker, caller or system message. The fields in an input's own pane stay as they are |
+| Push notifications, trackers, mailers, loggers, system messages | yes | A caller, and a mailer with a server of its own, have to exist |
 | Custom icons | no | |
 | Project settings (location, time, currency, updates) | yes | Except the login methods (#489) |
 

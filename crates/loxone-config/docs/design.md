@@ -183,7 +183,7 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D48 | [A minted ref of a text value carries `Text="true"`](decisions/0048-text-ref-flag.md) | accepted |
 | D49 | [Access rights on NFC Code Touch blocks from source](decisions/0049-nfc-access-rights.md) | accepted, amended by [D83](decisions/0083-access-recipients-sets.md) |
 | D50 | [Placement keeps to the paper sheet](decisions/0050-placement-paper-sheet.md) | accepted |
-| D51 | [Push notifications from source](decisions/0051-push-notifications.md) | accepted, amended by [D83](decisions/0083-access-recipients-sets.md) |
+| D51 | [Push notifications from source](decisions/0051-push-notifications.md) | accepted, amended by [D83](decisions/0083-access-recipients-sets.md) and [D148](decisions/0148-message-targets.md) |
 | D52 | [Documented port facts: units, labels, ranges](decisions/0052-port-facts.md) | accepted, amends [D27](decisions/0027-unit-suffixed-values.md) |
 | D53 | [DayTimer schedules from source](decisions/0053-daytimer-schedules.md) | accepted, amended by [D69](decisions/0069-operating-modes.md) |
 | D54 | [Minting virtual inputs](decisions/0054-virtual-inputs.md) | accepted, amended by [D64](decisions/0064-virtual-modbus-devices.md) and [D80](decisions/0080-v2-one-spelling.md) |
@@ -264,3 +264,4 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D145 | [Icons from source](decisions/0145-icons.md) | accepted, extends [D143](decisions/0143-app-settings.md) |
 | D146 | [Icon, color, area and group of rooms and categories](decisions/0146-room-look.md) | accepted, extends [D136](decisions/0136-rooms-and-categories.md) and [D145](decisions/0145-icons.md) |
 | D147 | [Climate, alarm and irrigation settings, the password switch and the hint text](decisions/0147-house-settings.md) | accepted, extends [D95](decisions/0095-block-settings.md) and [D143](decisions/0143-app-settings.md), narrows the refusals of [D98](decisions/0098-central-members.md) |
+| D148 | [Message targets from source, and a removal that leaves no reference](decisions/0148-message-targets.md) | accepted, amends [D51](decisions/0051-push-notifications.md) |
