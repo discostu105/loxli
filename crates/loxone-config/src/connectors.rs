@@ -2764,6 +2764,9 @@ pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
         ("PulseAt", "At") => "Sec",
         ("PulseAt", "Pulse") => "Typ",
         ("Memory", "Type") => "Tp",
+        ("Place" | "Category", "Color") => "BkColor",
+        ("Place", "Area") => "Sqm",
+        ("Category", "Group") => "CatGroup",
         ("Door", "Connection") => "CtrlType",
         ("AlarmClock", "AckRequired") => "NeedsAck",
         ("Ventilation", "Extract") => "Exh",
@@ -2819,6 +2822,7 @@ pub fn choice_values(
     match (block_type, param) {
         // The memory flag's type (oracle session 43).
         ("Memory", "Type") => Some(&[("digital", "0"), ("analog", "1"), ("text", "2")]),
+        ("Category", "Group") => Some(crate::logic::taxonomy::GROUPS),
         // When a PulseAt fires (oracle sessions 43 and 44).
         ("PulseAt", "Pulse") => Some(&[
             ("time", "0"),
@@ -3080,6 +3084,9 @@ pub fn attr_save_default(block_type: &str, attr: &str) -> Option<&'static str> {
         ("DayTimer", "On" | "Off") => Some(""),
         ("TextGenerator", _) => TEXT_ATTRS.contains(&attr).then_some(""),
         ("Door", "CtrlType") => Some("0"),
+        // What Loxone Config gives a new room and a new category.
+        ("Place", "Icon") => Some(crate::logic::taxonomy::ROOM_ICON),
+        ("Category", "Icon") => Some(crate::logic::taxonomy::CATEGORY_ICON),
         ("Ventilation" | "Leaf", "Exh") => Some("false"),
         ("AlarmChain", "AT" | "EST") | ("Ping", "Addr") => Some(""),
         ("Ventilation", "ACR") => Some("40"),
@@ -3133,7 +3140,15 @@ pub fn statistics_values(block_type: &str, param: &str) -> Option<&'static str> 
 /// Whether the parameter is the icon the app shows, by its name
 /// ([`crate::icons`]).
 pub fn is_icon(block_type: &str, param: &str) -> bool {
-    param == crate::app_entry::ICON && crate::app_entry::applies(block_type, param)
+    param == crate::app_entry::ICON
+        && (crate::app_entry::applies(block_type, param)
+            || crate::logic::taxonomy::TYPES.contains(&block_type))
+}
+
+/// What a room's or category's setting takes that is neither an icon nor one
+/// of a list: its color, its area.
+pub fn taxonomy_values(block_type: &str, param: &str) -> Option<&'static str> {
+    crate::logic::taxonomy::takes(block_type, param).filter(|_| !is_icon(block_type, param))
 }
 
 /// Whether the parameter is a rating, 0 to 10 stars: an app setting, or a
@@ -3158,8 +3173,11 @@ pub fn omitted_when_off(block_type: &str, attr: &str) -> bool {
 /// The numeric settings a save writes only when they are not 0: an
 /// absent attribute is 0, and a save drops an explicit `"0"`.
 const OMITTED_WHEN_ZERO: &[&str] = &[
-    // A room's or category's stars (oracle session 95).
+    // A room's or category's stars (oracle session 95), a room's area and a
+    // category's group (session 127).
     "Rating",
+    "Sqm",
+    "CatGroup",
     "SourceValLow",
     "DestValLow",
     "SourceValHigh",
@@ -3203,7 +3221,9 @@ const OMITTED_WHEN_ZERO: &[&str] = &[
 pub fn omitted_when_zero(block_type: &str, attr: &str) -> bool {
     let settable = block_type == "VirtualIn"
         || crate::settings::SETTING_TYPES.contains(&block_type)
-        || crate::periphery::periphery(block_type).is_some_and(|p| p.settings.contains(&attr));
+        || crate::periphery::periphery(block_type).is_some_and(|p| {
+            attr_param(block_type, attr).is_some_and(|name| p.settings.contains(&name))
+        });
     settable && OMITTED_WHEN_ZERO.contains(&attr)
 }
 
@@ -3226,6 +3246,8 @@ pub fn omitted_value(block_type: &str, attr: &str, value: &str) -> bool {
     (value == "false" && omitted_when_off(block_type, attr))
         || (is_zero(value) && omitted_when_zero(block_type, attr))
         || (block_type == "JoinWindowSensor" && attr == "PosW" && value == "0")
+        // The green every room and category has.
+        || (attr == "BkColor" && value == "141,255,112")
         || (matches!(
             (block_type, attr),
             ("CallGen", "Lng")

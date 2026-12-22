@@ -294,6 +294,7 @@ fn check_block(module: &Module, block: &super::ast::BlockDecl) -> Result<()> {
         // template parameter is checked where it is bound.
         if crate::app_entry::applies(&block.block_type, key)
             || crate::statistics::applies(&block.block_type, key)
+            || super::taxonomy::takes(&block.block_type, key).is_some()
         {
             if !matches!(v, Value::Ref(name) if !module.lets().any(|l| l.name == *name)) {
                 module.resolve_value_for(v, &block.block_type, &block.slug, key)?;

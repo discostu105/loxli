@@ -361,9 +361,25 @@ pub(super) fn adopt_device(
             }
             // A setting a save leaves out at 0 or unticked reads as such
             // where a fresh mint would fill in something else.
+            let attr = crate::connectors::attr_name(&o.block_type, name);
             let v = el
-                .attr_decoded(name)
-                .or_else(|| crate::periphery::missing_value(&o.block_type, name).map(Into::into));
+                .attr_decoded(attr)
+                .or_else(|| crate::periphery::missing_value(&o.block_type, attr).map(Into::into));
+            // An icon, a color, an area or a group, unless it is what a new
+            // room or category has, or source has no word for it.
+            if super::taxonomy::decodes(&o.block_type, name) {
+                if let Some(v) = v
+                    && crate::connectors::attr_save_default(&o.block_type, attr) != Some(&*v)
+                    && let Some(value) = super::taxonomy::decode(name, &v)
+                {
+                    args.push(ArgItem::Binding(Binding {
+                        port: (*name).to_string(),
+                        kind: BindingKind::Param(value),
+                        comment: None,
+                    }));
+                }
+                continue;
+            }
             if let Some(v) = v {
                 args.push(ArgItem::Binding(Binding {
                     port: (*name).to_string(),

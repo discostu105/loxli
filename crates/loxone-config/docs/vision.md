@@ -69,8 +69,7 @@ it has come.
   ([D143](decisions/0143-app-settings.md)) and its icon ([D145](decisions/0145-icons.md)), and what it
   records ([D144](decisions/0144-statistics.md)). Display texts stay in Loxone Config. Rooms and
   categories moved to source with
-  [D136](decisions/0136-rooms-and-categories.md) (#324): they are created there, their icons and colours
-  are still set in Loxone Config.
+  [D136](decisions/0136-rooms-and-categories.md) and [D146](decisions/0146-room-look.md) (#324).
 - Transport. Talking to the Miniserver (FTP, HTTP, credentials) belongs to `loxli`. The library stays
   pure: bytes in, bytes out.
 - Simulating what Loxone does not document. `loxl test` simulates the blocks whose behavior Loxone

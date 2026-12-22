@@ -1,0 +1,1 @@
+- **`loxli logic`** sets the icon, the accent color, the area and the group of rooms and categories: `Icon: "sofa-1"`, `Color: "yellow"`, `Area: 16.25`, `Group: "lighting"`. `loxli config push` updates the app

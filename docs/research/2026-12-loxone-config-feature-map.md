@@ -40,7 +40,7 @@ How it was collected:
 |---|---|---|
 | Name, room, category, display name | yes | |
 | Rooms and categories: create, rename, rating | yes | |
-| Rooms and categories: icon, colour, group | no | #324. The icon of a block can be set from source |
+| Rooms and categories: icon, colour, area, group | yes | An icon of your own still needs Loxone Config |
 | Use in user interface, rating, favourite, icon | yes | `Visu:`, `Rating:`, `UseFav:`, `Icon:` |
 | Hint text, UI password | part | Kept as they are (#253, #335) |
 | Permissions per object | part | NFC Code Touch access and push recipients only |
@@ -176,7 +176,7 @@ Two different goals hide in "never open the Windows app again".
 | 1 | Pair and replace devices (#319, #323) | The only thing that forces the app open when hardware breaks or is added. May make #322, #341 and #359 smaller, because the Miniserver writes the element | Spike, then medium |
 | 2 | A tested way back from a backup to a new Miniserver or SD card. The backup itself exists | The worst moment to need a Windows PC | Medium |
 | 3 | Create, change and delete users, group membership, passwords | Documented API, and the code for users exists | Small |
-| 4 | The rest of the object settings from source: logging, permissions, notifications, hint text, and the icons and colours of rooms (#253, #324, #335) | Some blocks need them | Medium, in parts |
+| 4 | The rest of the object settings from source: logging, permissions, notifications, hint text, and icons of your own (#253, #335) | Some blocks need them | Medium, in parts |
 | 5 | The last block types a home uses (below) | Until then a new block of these types has to be drawn in the app | Small, one at a time |
 | 6 | Health check, logins, a protocol monitor (#490) | For finding faults. The app shows some of it | Medium |
 

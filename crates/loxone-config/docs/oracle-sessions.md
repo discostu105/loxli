@@ -1208,6 +1208,21 @@ an icon, and with all of them off.
 - The semantic diff of the save names none of the app settings. Compiled again onto the save, the file came back
   byte-identical, and so did the module `loxl adopt` made from it.
 
+## Rooms and categories: icon, color, area, group (session 127, D146) — passed, one finding
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106.
+
+1. **60 rooms and categories written by hand**, each with one value of one attribute, opened and saved. The facts are in
+   *Creating a room or category* in [loxone-format.md](loxone-format.md).
+2. **The panes.** The seven colors beside green set by hand on seven rooms, an area of 18, and the list *Category Group*
+   read entry by entry on categories with known numbers.
+3. **11 rooms and 25 categories from source**, with every color word, three colors of our own, every group and icons,
+   compiled, opened and saved. All came back as written. Compiled again onto the save, the file was byte-identical.
+
+- **Finding — the area comes before the color.** The order in [loxone-format.md](loxone-format.md) had `BkColor` before
+  `Sqm`. A save writes `PType`, `Sqm`, `BkColor`, `RGR`.
+- A new room's sort node names the location pin in `ico=`, whatever icon the room has.
+
 ## The home batch: gate, windows, presence, climate, pulse meters (sessions 103 and 104) — passed, two findings
 
 Ran 2026-12-22 with Loxone Config 17.3.12.11 as sessions 101 and 102, on the same base.

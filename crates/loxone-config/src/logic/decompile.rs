@@ -1787,7 +1787,12 @@ impl Scan<'_> {
                 if attr_save_default(&o.block_type, name) == Some(&*v) {
                     continue;
                 }
-                let value = if clock {
+                let value = if super::taxonomy::takes(&o.block_type, param).is_some() {
+                    match super::taxonomy::decode(param, &v) {
+                        Some(value) => value,
+                        None => continue,
+                    }
+                } else if clock {
                     match v.parse().ok().and_then(clock_text) {
                         Some(t) if el.attr("Typ").is_none_or(|t| t == "0") => Value::Clock(t),
                         _ => continue,

@@ -262,3 +262,4 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D143 | [App settings from source: shown, stars, favourite](decisions/0143-app-settings.md) | accepted, narrows a non-goal of [vision.md](vision.md), extends [D95](decisions/0095-block-settings.md) and [D136](decisions/0136-rooms-and-categories.md) |
 | D144 | [Statistics from source](decisions/0144-statistics.md) | accepted, extends [D101](decisions/0101-hardware-declarations.md) and [D139](decisions/0139-miniserver-and-extension-io.md) |
 | D145 | [Icons from source](decisions/0145-icons.md) | accepted, extends [D143](decisions/0143-app-settings.md) |
+| D146 | [Icon, color, area and group of rooms and categories](decisions/0146-room-look.md) | accepted, extends [D136](decisions/0136-rooms-and-categories.md) and [D145](decisions/0145-icons.md) |
