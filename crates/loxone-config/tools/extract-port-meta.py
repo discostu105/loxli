@@ -89,7 +89,8 @@ def label_for(short, index):
         if index is None:
             return None
         s = s.replace("%d", index)
-    return s or None
+    # What is left of a printf pattern (`%02d:00 to %e:00`) is no label.
+    return s if s and "%" not in s else None
 
 
 def main():
@@ -116,6 +117,10 @@ def main():
                 report.append(f"{btype}.{c['name']}: documented, not on the builtin table")
                 continue
             for key, index in matches:
+                # A connector documented once per mode of the block (SpotOpt's
+                # `U0`): the first entry counts.
+                if key in seen:
+                    continue
                 seen.add(key)
                 ddir = DIRS.get(c.get("type"))
                 if (ddir == "O") != (dirs[key] == "Output") and dirs[key] != "Api":
