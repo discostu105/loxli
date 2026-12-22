@@ -160,7 +160,7 @@ pub fn unblock_path(reference: &str) -> Result<String> {
     let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_');
     // "all" would lift every block
     if reference.is_empty() || reference == "all" || !reference.chars().all(plain) {
-        bail!("'{reference}' is not a client reference of the firewall");
+        bail!("{reference:?} is not a client reference of the firewall");
     }
     Ok(format!("/jdev/sys/firewall/unblock/{reference}"))
 }
@@ -246,5 +246,8 @@ mod tests {
         for bad in ["", "all", "a/b", "../reboot", "a?b", "a b", "a%2fb"] {
             assert!(unblock_path(bad).is_err(), "{bad}");
         }
+        // the reference comes from the Miniserver and may end up on a terminal
+        let e = unblock_path("ref:\u{1b}[2J").unwrap_err().to_string();
+        assert!(!e.contains('\u{1b}'), "{e:?}");
     }
 }

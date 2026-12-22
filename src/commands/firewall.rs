@@ -78,7 +78,7 @@ fn find<'a>(status: &'a FirewallStatus, name: &str) -> Result<&'a Client> {
         _ => {
             let refs: Vec<String> = hits
                 .iter()
-                .map(|c| format!("{} ({})", c.reference, c.channel))
+                .map(|c| format!("{} ({})", clean(&c.reference), clean(&c.channel)))
                 .collect();
             bail!(
                 "'{name}' is the address of {} clients. Name one by its ref: {}",
