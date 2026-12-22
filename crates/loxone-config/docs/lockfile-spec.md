@@ -66,11 +66,14 @@ edit fields by hand otherwise: a wrong port UUID silently breaks wire identity.
                                     // the desugared source, the compiler
                                     // removes it without a `removed`
                                     // statement. Absent = hand-written.
-      "states": ["…", "…"],         // the special states (`SpStates=`)
-                                    // minted with a new block whose app
-                                    // entry names them; written
-                                    // while the base lacks the block.
-                                    // Absent for most blocks.
+      "states": ["…", "…"],         // the UUIDs minted with a new block
+                                    // whose app entry names them: the
+                                    // special states (`SpStates=`), then
+                                    // a light controller's two sequence
+                                    // lists or a room controller's
+                                    // `UUIDTimer=`. Written while the
+                                    // base lacks the block. Absent for
+                                    // most blocks.
       "companions": ["…", "…"],     // a new room's or category's
                                     // permission group (`RGR=`) and, for
                                     // a room, its sort node in the folder

@@ -90,7 +90,7 @@ pub(super) fn emit_blocks(
         let mut el = element_attrs(cx, lock, params, &mut fresh, block)?;
         check_hidden_ports(block, &el)?;
         push_connectors(cx, params, block, &mut el)?;
-        push_children(cx, lock, params, block, &mut el)?;
+        push_children(cx, lock, params, &fresh, block, &mut el)?;
         insert_block(doc, &page_index, cx, block, el)?;
     }
     Ok(())
@@ -269,7 +269,7 @@ fn element_attrs(
         && let Some(o) = lock.objects.get(&block.slug)
         && !o.states.is_empty()
     {
-        el.set_attr("SpStates", &o.states.join(","));
+        special_states(&mut el, &block.block_type, block_version, &o.states);
     }
     if let Some(m) = mirror_of.get(&block.slug) {
         match m.value {
@@ -346,6 +346,10 @@ fn element_attrs(
             continue;
         }
         if let Some(v) = claimed(name) {
+            el.set_attr(name, v);
+        } else if res.is_none()
+            && let Some(v) = crate::connectors::mint_default(&block.block_type, name)
+        {
             el.set_attr(name, v);
         }
     }
@@ -498,6 +502,7 @@ fn push_children(
     cx: &Rebuild,
     lock: &Lockfile,
     params: &Params,
+    fresh: &Fresh,
     block: &BlockDecl,
     el: &mut Element,
 ) -> Result<()> {
@@ -555,14 +560,6 @@ fn push_children(
             c.self_closing = !open;
             el.push_child(c);
         }
-    } else if let Some((_, children)) = save_defaults(&block.block_type) {
-        for (name, attrs) in children {
-            let mut c = Element::new(*name);
-            for (k, v) in *attrs {
-                c.set_attr(k, v);
-            }
-            el.push_child(c);
-        }
     } else if block.block_type == "VirtualIn" {
         // What a save gives a fresh virtual input (oracle session
         // 18): shown in the app, one decimal — the GUI's from then on.
@@ -582,6 +579,21 @@ fn push_children(
             .map_or(&[][..], |o| o.companions.as_slice());
         for row in rows.mint(ids) {
             el.push_child(row);
+        }
+    }
+    if res.is_none()
+        && let Some(d) = save_defaults(&block.block_type, &fresh.block_version)
+    {
+        if d.shown {
+            let mut io = Element::new("IoData");
+            io.set_attr("Visu", "true");
+            el.push_child(io);
+        }
+        if let Some(n) = d.history {
+            let mut history = Element::new("COHist");
+            history.set_attr("TRK_NE", n);
+            history.set_attr("TRK_MAX", "100");
+            el.push_child(history);
         }
     }
     for param in crate::rows::params(&block.block_type) {
@@ -669,10 +681,30 @@ fn insert_block(
     Ok(())
 }
 
+/// The UUIDs a save gives a fresh block for its app entry, from the lock:
+/// the special states come first there, the further lists after them.
+fn special_states(el: &mut Element, block_type: &str, version: &str, uuids: &[String]) {
+    let mut special = uuids;
+    if let Some(d) = save_defaults(block_type, version)
+        && d.uuids() == uuids.len()
+    {
+        let mut rest;
+        (special, rest) = uuids.split_at(d.special);
+        for (attr, n) in d.lists {
+            let list;
+            (list, rest) = rest.split_at(*n);
+            el.set_attr(attr, &list.join(","));
+        }
+    }
+    el.set_attr("SpStates", &special.join(","));
+}
+
 /// A VirtualIn's input-dialog attributes in the order a Loxone
 /// Config save writes them. Each is the source's binding, else the base's
-/// value, else (on a fresh mint only) what a save fills in: an analog input gets `EnVal="true"`, a digital one the
-/// 0/1 range and its change filter.
+/// value, else (on a fresh mint only) what a save fills in: an analog input
+/// gets `EnVal="true"`, a digital one the 0/1 range and its change filter.
+/// A fresh analog input without a range also gets 0 to 100. A save adds none,
+/// and an absent `MaxVal=` is 0: the input would read 0 whatever it is sent.
 fn virtual_in_attrs(
     el: &mut Element,
     slug: &str,
@@ -708,8 +740,11 @@ fn virtual_in_attrs(
             return Err(Error::Compile(e));
         }
     }
-    let fresh: &[(&str, &str)] = if analog == "true" {
+    let ranged = bound("MinVal").is_some() || bound("MaxVal").is_some();
+    let fresh: &[(&str, &str)] = if analog == "true" && ranged {
         &[("Analog", "true"), ("EnVal", "true")]
+    } else if analog == "true" {
+        &[("Analog", "true"), ("EnVal", "true"), ("MaxVal", "100")]
     } else {
         &[
             ("Analog", "false"),

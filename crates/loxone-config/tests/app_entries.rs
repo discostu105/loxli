@@ -102,3 +102,101 @@ fn a_jalousie_without_a_room_is_named_not_listed() {
     assert_eq!(u.left.len(), 1);
     assert!(u.left[0].what.contains("needs a room and a category"));
 }
+
+const ROOM_BLOCKS: &str = "page \"Pool\"\n\
+                           licht = LightController2(\"Licht\", Circuit1: \"lumitech\", CircuitName1: \"Hue\", Visu: on)\n\
+                           raum = HeatIRoomController2(\"Raum\", Visu: on)\n\
+                           praesenz = PresenceDetector(\"Praesenz\", Visu: on)\n\
+                           taste = PushButton(\"Taste\", Visu: on)\n\
+                           licht.room = \"Pool\"\n\
+                           licht.category = \"Heizung\"\n\
+                           raum.room = \"Pool\"\n\
+                           raum.category = \"Heizung\"\n\
+                           praesenz.room = \"Pool\"\n\
+                           praesenz.category = \"Heizung\"\n\
+                           taste.room = \"Pool\"\n\
+                           taste.category = \"Heizung\"\n";
+
+/// The base as another release saved it.
+fn base_of(version: &str) -> LoxoneDoc {
+    let xml = String::from_utf8(base().to_bytes()).unwrap();
+    let xml = [" V=\"174\"", " V=\"175\"", " V=\"178\"", " V=\"179\""]
+        .iter()
+        .fold(xml, |x, v| x.replace(v, &format!(" V=\"{version}\"")));
+    LoxoneDoc::parse(xml.as_bytes()).unwrap()
+}
+
+/// The UUIDs of a list attribute.
+fn count(el: &loxone_config::xml::Element, attr: &str) -> usize {
+    el.attr(attr).map_or(0, |v| v.split(',').count())
+}
+
+#[test]
+fn a_minted_block_gets_the_uuids_its_app_entry_names() {
+    let base = base_of("179");
+    let module = Module::parse(ROOM_BLOCKS).unwrap();
+    let mut lock = Lockfile::default();
+    let out = compile(&base, &module, &mut lock, &opts()).unwrap();
+    let el = |slug: &str| element(&out, &lock.objects[slug].uuid);
+    let lists = ["SpStates", "uuidSeqencing", "uuidSeqenceIx", "UUIDTimer"];
+    let counts = |slug: &str| lists.map(|a| count(el(slug), a));
+    assert_eq!(counts("licht"), [17, 20, 20, 0]);
+    assert_eq!(counts("raum"), [21, 0, 0, 1]);
+    assert_eq!(counts("praesenz"), [5, 0, 0, 0]);
+    assert_eq!(counts("taste"), [3, 0, 0, 0]);
+    // No UUID twice.
+    let states: Vec<&String> = lock.objects.values().flat_map(|o| &o.states).collect();
+    let unique: std::collections::BTreeSet<_> = states.iter().collect();
+    assert_eq!(
+        (states.len(), unique.len()),
+        (57 + 22 + 5 + 3, states.len())
+    );
+
+    // The same against the old base and against its own output.
+    let mut again = lock.clone();
+    let out2 = compile(&base, &module, &mut again, &opts()).unwrap();
+    assert!(out2.to_bytes() == out.to_bytes());
+    let out3 = compile(&out, &module, &mut again, &opts()).unwrap();
+    assert!(out3.to_bytes() == out.to_bytes());
+
+    // The app lists all four, in the language of its catalogue.
+    let catalogue = |language: &str| {
+        format!(
+            "{{\"lastModified\":\"2026-01-01 00:00:00\",\
+             \"msInfo\":{{\"languageCode\":\"{language}\"}},\"controls\":{{}},\
+             \"rooms\":{{\"{POOL}\":{{\"name\":\"Pool\"}}}},\
+             \"cats\":{{\"{HEIZUNG}\":{{\"name\":\"Heizung\"}}}}}}"
+        )
+    };
+    for (language, comfort) in [("DEU", "Komfortbetrieb"), ("ENU", "Comfort")] {
+        let u = update(&catalogue(language), &base, &out, "2026-01-02 00:00:00").unwrap();
+        assert!(u.left.is_empty(), "{:?}", u.left);
+        let v: serde_json::Value = serde_json::from_str(&u.text).unwrap();
+        let entry = |slug: &str| &v["controls"][format!("U:{}", lock.objects[slug].uuid)];
+        assert_eq!(entry("licht")["type"], "LightControllerV2");
+        assert_eq!(entry("praesenz")["type"], "PresenceDetector");
+        assert_eq!(entry("taste")["type"], "Switch");
+        assert_eq!(
+            entry("raum")["details"]["timerModes"][0]["description"],
+            comfort
+        );
+    }
+    // In a language whose texts are not known, the room controller waits
+    // for a save.
+    let u = update(&catalogue("NLD"), &base, &out, "2026-01-02 00:00:00").unwrap();
+    let left: Vec<&str> = u.left.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(left, ["Raum"]);
+}
+
+#[test]
+fn an_older_release_gets_only_the_states_every_release_has() {
+    let base = base_of("175");
+    let module = Module::parse(ROOM_BLOCKS).unwrap();
+    let mut lock = Lockfile::default();
+    let out = compile(&base, &module, &mut lock, &opts()).unwrap();
+    let states = |slug: &str| count(element(&out, &lock.objects[slug].uuid), "SpStates");
+    assert_eq!(
+        ["licht", "raum", "praesenz", "taste"].map(states),
+        [0, 0, 0, 3]
+    );
+}

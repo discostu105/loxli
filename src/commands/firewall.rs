@@ -17,7 +17,10 @@ pub(crate) enum FirewallCmd {
     /// Lift the block of one client, or of all with --all
     ///
     /// Asks first; --yes skips the question. Then it reads the status again and fails when
-    /// the block is still there. Not tested on a Miniserver yet.
+    /// the block is still there.
+    ///
+    /// Failed logins block the address and the user name separately. `loxli firewall` lists the
+    /// name as `name:<user>`: unblock both.
     Unblock {
         /// Address of the client, or its `ref` from `loxli firewall -o json`
         #[arg(required_unless_present = "all", conflicts_with = "all")]

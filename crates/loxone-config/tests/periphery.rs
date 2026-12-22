@@ -694,6 +694,25 @@ fn a_udp_command_takes_its_receive_timeout() {
 }
 
 #[test]
+fn a_new_analog_input_has_a_range() {
+    // Without `MaxVal=` the range ends at 0 and the input reads 0 (live).
+    let src = "a = VirtualIn(\"A\", Analog: on)\n\
+               b = VirtualIn(\"B\", Analog: on, MaxVal: 5)\n\
+               c = VirtualIn(\"C\", Analog: on, MinVal: -20)\n";
+    let mut lock = Lockfile::default();
+    let out = compile(&base(), &Module::parse(src).unwrap(), &mut lock, &opts()).unwrap();
+    let range = |slug: &str| {
+        let el = element(&out, &lock.objects[slug].uuid);
+        [el.attr("EnVal"), el.attr("MinVal"), el.attr("MaxVal")].map(|v| v.map(str::to_string))
+    };
+    let s = |v: &str| Some(v.to_string());
+    assert_eq!(range("a"), [s("true"), None, s("100")]);
+    assert_eq!(range("b"), [s("true"), None, s("5")]);
+    // A range the source gives stays as it is given.
+    assert_eq!(range("c"), [s("true"), s("-20"), None]);
+}
+
+#[test]
 fn a_command_takes_its_validation() {
     // Oracle session 131 (#355): the range check `EnVal`, what a value out of
     // range becomes (`ValORe="1"` keeps the last one, otherwise `DefVal`) and

@@ -24,7 +24,6 @@ pub(crate) enum MessagesCmd {
     ///
     /// Asks first; --yes skips the question. It never runs another action. Then it
     /// reads the messages again and fails when the message is still open.
-    /// Not tested on a Miniserver yet.
     Confirm {
         /// ID of the message, the start of it, or a part of its name or title
         message: String,

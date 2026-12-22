@@ -1819,7 +1819,7 @@ impl LoxMcp {
 
     #[tool(
         title = "Confirm system message",
-        description = "Confirm an open system message (see list_messages) with the Confirm or OK it offers. Never runs another action of the message, such as stopping the monitoring of a device. Fails when the message is still open afterwards. Not tested on a Miniserver yet. High-risk: the user is asked to confirm.",
+        description = "Confirm an open system message (see list_messages) with the Confirm or OK it offers. Never runs another action of the message, such as stopping the monitoring of a device. Fails when the message is still open afterwards. High-risk: the user is asked to confirm.",
         output_schema = schema_for_output::<MessageChange>(),
         annotations(read_only_hint = false, destructive_hint = true, open_world_hint = false)
     )]

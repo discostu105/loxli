@@ -62,7 +62,8 @@ display, since that would open the file as a tab in the desktop instance.
   `wine LoxoneConfig.exe 'Z:\path\to\copy.Loxone'` — always on a **copy**;
   never open the live project file. Opening never contacts the
   Miniserver; the connect action is a separate explicit button that
-  automation must never touch.
+  automation must never touch, except in the sandbox below, which has no
+  way to a real Miniserver.
 - An auto-backup recovery dialog ("Soll diese wiederhergestellt
   werden?") may appear for a project identity that was open before —
   answer **No** (`Alt+N`) so the file opens as compiled.
@@ -110,6 +111,8 @@ display, since that would open the file as a tab in the desktop instance.
   recovery dialog, so `oracle.sh` watches the dumps folder and stops with that diagnosis. A redacted
   library config (`examples/library/`) or Loxone's factory default
   `programdata/SDcard/prog/Default2.Loxone` works as a base.
+- **The language** of the app is `Language=` in `Documents/Loxone/Loxone Config/Config.settings` (`DEU`, `ENU`).
+  The registry value of the same name has no effect. Change it while Loxone Config is not running.
 - **Driving the GUI** on the headless rig:
   - Close a modal popup (the permissions dialog) with Alt+F4. Unmapping it with xdotool leaves the GUI
     modal, and Ctrl+S then does nothing.
@@ -126,3 +129,19 @@ display, since that would open the file as a tab in the desktop instance.
   starting. The compiler mints no `InputRef` boxes for virtual inputs, so drag them from the periphery tree
   onto the canvas and save once. A `Formula` over digital inputs drives an analog input; a `Formula` (`I1`)
   on an output shows its value as a number.
+
+## A stand-in for the Miniserver
+
+Loxone Config writes `LoxAPP3.json`, the file the app reads, only when it saves to a Miniserver. For session 134 it
+connected to a stand-in: a small program that answers its login, takes the upload and keeps the program ZIP. That
+gives the app entries of any project in about 20 s each, without a Miniserver.
+
+- **Only in a sandbox.** Loxone Config, the stand-in and the display run in their own network namespace
+  (`unshare -rnm`) with loopback and a dummy interface. There is no route out, so the connect button cannot reach
+  a real Miniserver. Check before each click that the namespace has no other interface. Outside such a sandbox the
+  rule above holds.
+- **A prefix of its own**, a copy, with the home directory hidden: a run writes into `Documents`, and the copy
+  must not hold a saved login.
+- The project's address is the stand-in's. Use only the redacted library configs or a probe built on one.
+- A file under a name that was open before raises the recovery dialog: give each run a new name.
+- The stand-in is not in the repository.

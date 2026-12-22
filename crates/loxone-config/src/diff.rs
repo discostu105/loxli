@@ -855,6 +855,57 @@ pub fn semantic_fingerprint(doc: &LoxoneDoc) -> String {
     fingerprint(doc, FINGERPRINT_VERSION)
 }
 
+/// Whether `doc` matches a fingerprint an older Lox Logic recorded, and what
+/// that form does not compare. Each form is blind to what joined the
+/// comparison later. `None` when `doc` differs in every form.
+pub fn matches_older_form(doc: &LoxoneDoc, recorded: &str) -> Option<&'static str> {
+    type Form = fn(&LoxoneDoc) -> String;
+    let older: [(Form, &'static str); 20] = [
+        (
+            semantic_fingerprint_v20,
+            "icons, colors, areas and groups of rooms and categories",
+        ),
+        (semantic_fingerprint_v19, "app settings and statistics"),
+        (
+            semantic_fingerprint_v18,
+            "settings and members of the house blocks",
+        ),
+        (
+            semantic_fingerprint_v17,
+            "settings of the control and value blocks",
+        ),
+        (
+            semantic_fingerprint_v16,
+            "settings of the newer block types",
+        ),
+        (semantic_fingerprint_v15, "room and category app settings"),
+        (semantic_fingerprint_v14, "plugin parameters"),
+        (semantic_fingerprint_v13, "project and Miniserver settings"),
+        (
+            semantic_fingerprint_v12,
+            "central block members and energy flow units",
+        ),
+        (semantic_fingerprint_v11, "app names and block settings"),
+        (
+            semantic_fingerprint_v10,
+            "extension settings and statistics",
+        ),
+        (semantic_fingerprint_v9, "PulseAt fire times"),
+        (semantic_fingerprint_v8, "Air and Tree device settings"),
+        (semantic_fingerprint_v7, "device settings"),
+        (semantic_fingerprint_v6, "light moods"),
+        (semantic_fingerprint_v5, "DayTimer schedules"),
+        (semantic_fingerprint_v4, "notification messages"),
+        (semantic_fingerprint_v3, "Touch Pure Flex tile programs"),
+        (semantic_fingerprint_v2, "program code"),
+        (semantic_fingerprint_v1, "room and category bindings"),
+    ];
+    older
+        .iter()
+        .find(|(form, _)| form(doc) == recorded)
+        .map(|(_, blind_to)| *blind_to)
+}
+
 /// Fingerprint version 20: the current version without the icon, color, area
 /// and group of rooms and categories, the visualization password (`VisuPwd`)
 /// and the settings of the climate controller, the alarms and the irrigation.

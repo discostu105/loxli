@@ -33,7 +33,7 @@ use loxone_config::logic::{
     CompileOptions, DecompileOptions, DecompileScope, Item, LintFinding, LintKind, Module,
     TestPlan, TestResult, adopt, adopt_one, adopt_pages, apply_rekeys, compile, decompile,
     decompile_pages, finish_lint, fix_implicit_zeros, fix_unit_suffixes_text, implicit_zeros,
-    lint_access, lint_circuits, lint_dead_outputs, lint_implicit_zero, lint_source,
+    lint_access, lint_circuits, lint_dead_outputs, lint_implicit_zero, lint_inputs, lint_source,
     lint_stale_lifecycle, lint_tiles, lock_rekeys, lox_specs, plan_tests, read_results,
     rename_slug, run_tests, slugify, trace_tests, valid_slug, validate_ports,
 };
@@ -1124,6 +1124,13 @@ fn cmd_compile(args: &[&str]) -> Result<ExitCode, AnyError> {
              as \"Not Assigned\"."
         );
     }
+    let unpolled = loxone_config::logic::unpolled_inputs(&compiled);
+    for slug in loxone_config::logic::slugs_of(&lock, &unpolled) {
+        eprintln!(
+            "warning: `{slug}` stays 0. The Miniserver reads an HTTP or Modbus input only when it \
+             has an `InputRef` on a page, `Visu: on` or `Statistics:`."
+        );
+    }
     // Placement keeps to the sheet where it can (D50); say what it put
     // past it. An object that keeps its place in the base was put there in
     // Loxone Config, so it is not the compile's to report.
@@ -1756,6 +1763,7 @@ fn cmd_lint(args: &[&str]) -> Result<ExitCode, AnyError> {
             let lock = &base.as_ref().expect("a project has a lockfile").1;
             findings.extend(lint_dead_outputs(&module, lock, &compiled)?);
             findings.extend(lint_circuits(&module, lock, &compiled)?);
+            findings.extend(lint_inputs(lock, &compiled));
             findings.extend(lint_implicit_zero(&module, lock, &compiled)?);
             findings.extend(lint_stale_lifecycle(&module, lock));
             findings.extend(lint_tiles(&module, &compiled));
@@ -2544,59 +2552,10 @@ fn cmd_drift(args: &[&str]) -> Result<ExitCode, AnyError> {
         );
         return Ok(ExitCode::SUCCESS);
     }
-    // A lock written by an older Lox Logic records an older form, blind
-    // to what later joined the comparison. A match in that form is in
-    // sync as far as it can tell, and the next compile records the
-    // current one.
-    use loxone_config::diff as d;
-    type Form = fn(&LoxoneDoc) -> String;
-    let older: [(Form, &str); 20] = [
-        (
-            d::semantic_fingerprint_v20,
-            "icons, colors, areas and groups of rooms and categories",
-        ),
-        (d::semantic_fingerprint_v19, "app settings and statistics"),
-        (
-            d::semantic_fingerprint_v18,
-            "settings and members of the house blocks",
-        ),
-        (
-            d::semantic_fingerprint_v17,
-            "settings of the control and value blocks",
-        ),
-        (
-            d::semantic_fingerprint_v16,
-            "settings of the newer block types",
-        ),
-        (
-            d::semantic_fingerprint_v15,
-            "room and category app settings",
-        ),
-        (d::semantic_fingerprint_v14, "plugin parameters"),
-        (
-            d::semantic_fingerprint_v13,
-            "project and Miniserver settings",
-        ),
-        (
-            d::semantic_fingerprint_v12,
-            "central block members and energy flow units",
-        ),
-        (d::semantic_fingerprint_v11, "app names and block settings"),
-        (
-            d::semantic_fingerprint_v10,
-            "extension settings and statistics",
-        ),
-        (d::semantic_fingerprint_v9, "PulseAt fire times"),
-        (d::semantic_fingerprint_v8, "Air and Tree device settings"),
-        (d::semantic_fingerprint_v7, "device settings"),
-        (d::semantic_fingerprint_v6, "light moods"),
-        (d::semantic_fingerprint_v5, "DayTimer schedules"),
-        (d::semantic_fingerprint_v4, "notification messages"),
-        (d::semantic_fingerprint_v3, "Touch Pure Flex tile programs"),
-        (d::semantic_fingerprint_v2, "program code"),
-        (d::semantic_fingerprint_v1, "room and category bindings"),
-    ];
-    if let Some((_, blind_to)) = older.iter().find(|(form, _)| form(&doc) == *recorded) {
+    // A lock written by an older Lox Logic records an older form. A match in
+    // that form is in sync as far as it can tell, and the next compile
+    // records the current one.
+    if let Some(blind_to) = loxone_config::diff::matches_older_form(&doc, recorded) {
         println!("{}", in_sync_older(config, lock_path, blind_to));
         Ok(ExitCode::SUCCESS)
     } else {

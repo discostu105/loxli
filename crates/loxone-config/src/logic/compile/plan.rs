@@ -165,7 +165,7 @@ fn plan_block(
         }
     }
 
-    let entry = pin_identity(lock, minter, desugar_info, block, &keys)?;
+    let entry = pin_identity(lock, minter, desugar_info, block, &keys, block_version)?;
     // An object of the object tree (a VirtualIn) is appended to its
     // container, which the base has exactly once. It is never pinned,
     // placed, or governed by `page`. An I/O goes into its device,
@@ -277,6 +277,7 @@ fn pin_identity<'a>(
     desugar_info: &DesugarInfo,
     block: &BlockDecl,
     keys: &[String],
+    block_version: &str,
 ) -> Result<&'a mut LockedObject> {
     let entity = entity_for_slug(&block.slug);
     let entry = lock
@@ -335,8 +336,10 @@ fn pin_identity<'a>(
         entry.uuid = minter.mint_object().to_string();
         lock.counters.next_obj += 1;
         // The special states a save would give it, for its entry in the app.
-        if let Some((n, _)) = save_defaults(&block.block_type) {
-            entry.states = (0..n).map(|_| minter.mint_object().to_string()).collect();
+        if let Some(d) = save_defaults(&block.block_type, block_version) {
+            entry.states = (0..d.uuids())
+                .map(|_| minter.mint_object().to_string())
+                .collect();
         }
         // A room's permission group and sort node, a category's group, or
         // the ids of the block's rows.

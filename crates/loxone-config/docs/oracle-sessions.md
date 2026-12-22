@@ -1242,6 +1242,30 @@ climate controller, the alarms and the irrigation* and *The app entry* in [loxon
 - The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
   unknown.
 
+## App entries from a stand-in Miniserver (session 134, D151) — passed, four findings
+
+Ran 2026-12-22 with Loxone Config 17.3.12.11 in a network namespace without a way out, connected to a stand-in for the
+Miniserver ([oracle-wine.md](oracle-wine.md), *A stand-in for the Miniserver*). Question: what does Loxone Config write
+into `LoxAPP3.json` for each block type? The facts are in *The app catalogue* in [loxone-format.md](loxone-format.md).
+
+1. **One thing at a time:** every block type with an entry, then each setting and each wired input on its own.
+2. **At random:** four projects with a random mix of settings and wires per type.
+3. **From source:** nine freshly compiled projects. The generator's entries for the compiled program were compared with
+   the ones Loxone Config wrote when it saved it.
+4. **Two languages:** four projects saved in German and in English.
+
+- Lox Logic's entries are Loxone Config's byte for byte, but for the types it leaves out: `EFM`, `Intercom`,
+  `NfcCodeTouch`, and a light controller without circuits.
+- A save keeps the UUIDs the compile mints for a new block (`SpStates=`, `uuidSeqencing=`, `uuidSeqenceIx=`,
+  `UUIDTimer=`).
+- **Finding — the number of special states changes with the release.** A `SmokeAlarm` has 8 in 16.1 and 9 in 17.3, a
+  `LightController2` 13 and 17. The compile mints them for block version 179 only, except for seven types whose number
+  is the same from version 175 on.
+- **Finding — a dimmer circuit** is a `Dimmer` in the app, whatever its output drives.
+- **Finding — a master colour over circuits without an actuator** has the range 16000 to 0. loxli up to v0.110 wrote 1000
+  to 16000.
+- **Finding — the texts follow the language** of Loxone Config.
+
 ## Every block type without settings (session 132) — passed, one finding
 
 Ran 2026-12-22 with Loxone Config 17.3.12.11, offline, on the base of session 106. One page with a new block of

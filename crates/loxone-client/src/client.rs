@@ -1450,13 +1450,10 @@ mod tests {
 
     #[test]
     fn a_command_that_cannot_connect_is_retried() {
-        // Nothing listens on the port, so no attempt reaches a Miniserver.
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
-        let conn = Connection::new(format!("http://127.0.0.1:{port}"), "test", "test");
+        // Nothing listens on port 1, and the system never hands it out: a port
+        // just freed can go to the mock server of a test that runs at the
+        // same time.
+        let conn = Connection::new("http://127.0.0.1:1", "test", "test");
         let client = LoxClient::new(conn).unwrap();
         let started = std::time::Instant::now();
         let err = client.send_cmd(UUID, "on").unwrap_err();

@@ -111,7 +111,6 @@ fn the_app_name_sits_right_after_the_type() {
     );
     assert_eq!(names(&claimed, "Merker"), names(&gui, "Merker"));
 
-    assert!(err("m = Memory(Desc: \"\")\n").contains("empty"));
     assert!(err("m = Memory(Desc: on)\n").contains("takes text"));
 }
 
@@ -867,6 +866,47 @@ fn the_hint_text_is_written_lifted_and_kept_short() {
     );
     // A gate has no app entry.
     assert!(err("g = And(Hint: \"x\")\n").contains("unknown port `Hint`"));
+}
+
+#[test]
+fn an_empty_hint_or_name_takes_the_text_away() {
+    let with = "w = StateV(\"W\", Desc: \"Wetter\", Hint: \"Vom Dach\")\n";
+    let mut lock = Lockfile::new();
+    let first = build(&base(), with, &mut lock);
+    // Left out, both stay as they are.
+    let kept = build(&first, "w = StateV(\"W\")\n", &mut lock.clone());
+    assert_eq!(
+        values(&kept, "W", &["Desc", "NTXT"]),
+        [Some("Wetter".to_string()), Some("Vom Dach".to_string())]
+    );
+    let gone = build(
+        &first,
+        "w = StateV(\"W\", Desc: \"\", Hint: \"\")\n",
+        &mut lock,
+    );
+    assert_eq!(values(&gone, "W", &["Desc", "NTXT"]), [None, None]);
+    let again = build(
+        &gone,
+        "w = StateV(\"W\", Desc: \"\", Hint: \"\")\n",
+        &mut lock,
+    );
+    assert_eq!(gone.to_bytes(), again.to_bytes());
+}
+
+#[test]
+fn a_new_meter_shows_its_power_in_kw() {
+    let src = "a = MeterDig(\"A\")\nb = MeterDig(\"B\", Un1: \"<v.1>W\")\n";
+    let mut lock = Lockfile::new();
+    let out = build(&base(), src, &mut lock);
+    assert_eq!(values(&out, "A", &["Un1"]), [Some("<v.3>kW".to_string())]);
+    assert_eq!(values(&out, "B", &["Un1"]), [Some("<v.1>W".to_string())]);
+    // A meter that exists keeps what it has, also nothing.
+    let xml = String::from_utf8(out.to_bytes()).unwrap();
+    let bare = xml.replace(" Un1=\"&lt;v.3&gt;kW\"", "");
+    assert_ne!(bare, xml);
+    let bare = LoxoneDoc::parse(bare.as_bytes()).unwrap();
+    let again = build(&bare, src, &mut lock);
+    assert_eq!(values(&again, "A", &["Un1"]), [None]);
 }
 
 #[test]

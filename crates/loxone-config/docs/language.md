@@ -561,14 +561,14 @@ except a value a save writes when nothing is set.
 
 | Parameter | Blocks | Takes | Loxone Config field |
 |-----------|--------|-------|---------------------|
-| `Desc:` | most blocks with an app entry | text | Anzeigename: the name the app shows |
-| `Hint:` | most blocks with an app entry, Modbus sensors and actuators | text, up to 500 characters | Hint Text: the app shows it in the object's menu |
+| `Desc:` | most blocks with an app entry | text, `""` removes it | Anzeigename: the name the app shows |
+| `Hint:` | most blocks with an app entry, Modbus sensors and actuators | text, up to 500 characters, `""` removes it | Hint Text: the app shows it in the object's menu |
 | `Type:` | `Memory` | `"digital"`, `"analog"` or `"text"` | Typ |
 | `Pulse:` | `PulseAt` | see above | Impuls |
 | `Sun:` | `AutoJalousie` | `on` or `off` | Sonnenschein verwenden |
 | `On:`, `Off:` | `DayTimer` | text, may be `""` | Bezeichnung Ein / Aus |
 | `PwrN:` | meters | text | Anzeigename of the power value |
-| `Un1:`, `Un2:` | meters | text | Einheit of the two values |
+| `Un1:`, `Un2:` | meters | text | Einheit of the two values. A new meter gets `Un1: "<v.3>kW"` |
 | `UnSt:`, `MaxLvl:` | `MeterAbsSt`, `MeterPSt` | text, a number | storage unit, Max. Speicherstand |
 | `Un1:`, `Un2:`, `UnSt:` | `EFM` | text | power, energy and storage units, such as `<v.3>kW` |
 | `PwrN:`, `Un1:`, `Un2:`, `MinPower:`, `MaxPower:` | `Wallbox` | text, kW | name and unit of the power, unit of the energy, minimum and maximum charging power |
@@ -677,6 +677,9 @@ urlaub = Memory("Urlaub", Visu: on, In: schalter.Q)
 - On an extern they are claims like its other settings: `temp.Rating = 5`, `temp.Visu = off`. The value
   from before comes back when the statement leaves the source. An object Loxone Config never gave app
   settings refuses them: save the project there once.
+- A new block that is shown and has a room and a category is in the app after `loxli config push`. The push names
+  the ones that are not: an `EFM`, an object with an icon or a display text the push does not know, or a block in a
+  project saved before Loxone Config 17.3. Those appear when the project is saved in Loxone Config once.
 - `loxl icons [<text>]` lists the names `Icon:` takes: the icons Loxone Config installs. Its icon dialog shows
   the pictures without the names. `Icon: "none"` removes the icon. A picture of your own stays with Loxone Config:
   leave the setting out, and it is kept.
@@ -794,8 +797,9 @@ wire directly into blocks on any page.
 - `Analog:` (`on`/`off`, default `off`), `MinVal:`,
   `MaxVal:`, `DefVal:` are attribute parameters. Each is a claim: written
   while bound, the GUI's value otherwise (like `Code:`). Make the range
-  cover what the input will receive: a value outside it is reported to
-  read 0 ([loxone-format.md](loxone-format.md)).
+  cover what the input will receive: a value outside it reads 0
+  ([loxone-format.md](loxone-format.md)). A new analog input without
+  `MinVal:` and `MaxVal:` gets 0 to 100.
 - `.room`, `.category` and the [app settings](#app-settings) work as on a block. The display settings
   (unit, on and off texts) stay with Loxone Config.
 - A base without the folder is a compile error. An existing virtual
@@ -830,6 +834,15 @@ follows `page`.
   (`connectors::periphery` lists them per type). A new one is refused
   without the settings that make it work (`Address` and `Poll` for an
   HTTP input, `Check` for a command, `ModbusAddress` for a Modbus I/O).
+- **An HTTP command or a Modbus sensor needs more than a wire.** The Miniserver reads it only when it has an
+  `InputRef` on a page, `Visu: on` or `Statistics:`. Otherwise it stays 0, and the compile warns. For HTTP, one such
+  command per device is enough:
+
+  ```text
+  leistung_ref = InputRef(mirrors: leistung, AI: leistung.AQ, In: leistung.Q)
+  vorlauf_ref = InputRef(mirrors: vorlauf, AI: vorlauf.Q)
+  warm = GreaterEqual(In1: vorlauf_ref.AQ, In2: 45)
+  ```
 - A UDP command's receive timeout: `MaxTime: 30s` sets it (0 is off).
   When nothing arrives in that time, the value becomes `DefVal:`, or
   stays as it was with `ValOT: 1` (0 or 1, nothing else). HTTP commands
@@ -2457,7 +2470,7 @@ constant, template, signal or `defaults`. Inside a template body it covers that 
 instance. An allow that covers no finding, names no kind or stands above no declaration is reported
 as `unused-allow`. Outside a project the kinds that need the compiled config or the lockfile
 (`dead-outputs`, `tile-broadcast`, `tile-dead-command`, `no-access-right`, `no-actuator`,
-`unnamed-circuit`, `implicit-zero`, `stale-lifecycle`) are not judged.
+`unnamed-circuit`, `implicit-zero`, `stale-lifecycle`, `not-polled`, `empty-range`) are not judged.
 
 `implicit-zero` reports a block that already existed and has a port at 0 only because nothing sets it:
 the compiled config has no `Def=` and no wire there, the source no value, and Loxone Config places the
@@ -2474,6 +2487,12 @@ declaration.
 `ignored-constant` reports a value on an input where the Miniserver ignores it. The compile accepts it, and so does
 Loxone Config, but the block never sees it. Known are the text inputs of a program (`TextIn1` to `TextIn3`), a text on
 the input of a `Memory`, and `Active` of a `MeterDig`. Wire a `VirtualTextIn` with a `Def:`, or a `Constant`.
+
+`not-polled` reports an HTTP command or a Modbus sensor that stays 0: it is wired, but the Miniserver never reads
+it. See [Virtual and Modbus devices](#virtual-and-modbus-devices--the-object-tree) for what makes it read one.
+
+`empty-range` reports an analog `VirtualIn` whose range has the same number at both ends. Every other value is out of
+range, and the input reads 0. Set `MinVal:` and `MaxVal:`.
 
 `stale-lifecycle` reports a `removed` or `moved` statement the lockfile has nothing left for: a
 `removed` of a slug that is no managed block, no pinned rule and no pending removal, or a `moved`
