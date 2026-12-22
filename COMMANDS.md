@@ -725,6 +725,24 @@ loxli log                                # system log (admin only)
 loxli log -n 100                         # custom line count
 ```
 
+### Application firewall: `loxli firewall`
+
+```bash
+loxli firewall                           # on or off, counters, the clients it knows and who is blocked
+loxli firewall unblock 192.168.1.50      # lift the block of one client (asks first; --yes skips the question)
+loxli firewall unblock --all             # lift every block
+loxli firewall end-lockdown              # end a lockdown before its time
+```
+
+The Miniserver slows down a client that behaves like an attack, such as one with many failed logins, and then locks it
+out for a while. This needs firmware 17.3.12.11 or newer.
+
+- `external` counts every address outside the Miniserver's own subnet, other VLANs included.
+- If an address appears in several channels, name the client by its `ref` from `loxli firewall -o json`.
+- `unblock` and `end-lockdown` read the status again and fail when nothing changed. Neither is tested on a Miniserver
+  yet. A block ends by itself.
+- If the computer loxli runs on is blocked itself, run the command from another address.
+
 ---
 
 ## Users & Door Access

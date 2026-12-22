@@ -98,6 +98,7 @@ loxli energy                                 # energy meters
 loxli energy flow                            # PV, consumption, grid import/export, battery
 loxli energy --top 5                         # the meters drawing the most power
 loxli health --problems                      # low batteries, weak signal, offline devices
+loxli firewall                               # who the Miniserver slows down or blocks
 loxli hw status --problems                   # devices missing, offline, replaced or not in the program
 loxli hw search air                          # find Air devices in learn mode (pairs nothing)
 loxli run abend                              # run a scene

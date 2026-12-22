@@ -5,6 +5,7 @@ pub mod config_insight;
 pub mod control;
 pub mod ctx;
 pub mod energy;
+pub mod firewall;
 pub mod hw;
 pub mod inspect;
 pub mod schema;

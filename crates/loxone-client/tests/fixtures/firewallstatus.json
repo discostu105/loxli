@@ -1,0 +1,222 @@
+{
+ "revision": 6,
+ "serial": "504F94000000",
+ "mode": "enforce",
+ "firewallJson": {
+  "version": 2,
+  "source": "firewall.json",
+  "denylist": 1,
+  "allowlist": 0,
+  "remoteConnectLockdown": false,
+  "lastError": ""
+ },
+ "lockdown": {
+  "active": false,
+  "remaining": 0,
+  "level": 0,
+  "notStarted": 0
+ },
+ "channels": [
+  {
+   "channel": "lan",
+   "requests": 126658,
+   "loginFailed": 46,
+   "localOnly": 0,
+   "rights": 0,
+   "notFound": 259,
+   "scannerPath": 0,
+   "badHeader": 0,
+   "badMethod": 0,
+   "rate": 0,
+   "userNames": 0,
+   "userAgents": 0,
+   "scannerAgent": 0,
+   "wsProtocol": 0,
+   "measures": {
+    "delay": 416,
+    "tooMany": 8,
+    "block": 0
+   },
+   "wouldMeasures": {
+    "delay": 0,
+    "tooMany": 0,
+    "block": 0
+   }
+  },
+  {
+   "channel": "external",
+   "requests": 2855,
+   "loginFailed": 109,
+   "localOnly": 0,
+   "rights": 0,
+   "notFound": 0,
+   "scannerPath": 0,
+   "badHeader": 0,
+   "badMethod": 0,
+   "rate": 22,
+   "userNames": 0,
+   "userAgents": 0,
+   "scannerAgent": 0,
+   "wsProtocol": 0,
+   "measures": {
+    "delay": 59,
+    "tooMany": 5,
+    "block": 2
+   },
+   "wouldMeasures": {
+    "delay": 0,
+    "tooMany": 0,
+    "block": 0
+   }
+  },
+  {
+   "channel": "remoteConnect",
+   "requests": 0,
+   "loginFailed": 0,
+   "localOnly": 0,
+   "rights": 0,
+   "notFound": 0,
+   "scannerPath": 0,
+   "badHeader": 0,
+   "badMethod": 0,
+   "rate": 0,
+   "userNames": 0,
+   "userAgents": 0,
+   "scannerAgent": 0,
+   "wsProtocol": 0,
+   "measures": {
+    "delay": 0,
+    "tooMany": 0,
+    "block": 0
+   },
+   "wouldMeasures": {
+    "delay": 0,
+    "tooMany": 0,
+    "block": 0
+   }
+  },
+  {
+   "channel": "internal",
+   "requests": 53081,
+   "loginFailed": 0,
+   "localOnly": 0,
+   "rights": 0,
+   "notFound": 0,
+   "scannerPath": 0,
+   "badHeader": 0,
+   "badMethod": 0,
+   "rate": 0,
+   "userNames": 0,
+   "userAgents": 0,
+   "scannerAgent": 0,
+   "wsProtocol": 0,
+   "measures": {
+    "delay": 0,
+    "tooMany": 0,
+    "block": 0
+   },
+   "wouldMeasures": {
+    "delay": 0,
+    "tooMany": 0,
+    "block": 0
+   }
+  }
+ ],
+ "clients": [
+  {
+   "id": 0,
+   "key": "internal:port80",
+   "ref": "ref:0:11111111111111111111111111111111",
+   "channel": "internal",
+   "score": 0,
+   "delayFrom": 0,
+   "tooManyFrom": 1200,
+   "blockFrom": 0,
+   "measure": "allow",
+   "blockRemaining": 0,
+   "blockLevel": 0,
+   "loginBlockRemaining": 0,
+   "loginBlockLevel": 0,
+   "loginFailures": 0,
+   "maxLoginFailures": 10,
+   "idle": 16,
+   "signals": {}
+  },
+  {
+   "id": 1,
+   "key": "192.0.2.35",
+   "ref": "ref:0:22222222222222222222222222222222",
+   "channel": "lan",
+   "score": 0,
+   "delayFrom": 0,
+   "tooManyFrom": 1200,
+   "blockFrom": 0,
+   "measure": "allow",
+   "blockRemaining": 0,
+   "blockLevel": 0,
+   "loginBlockRemaining": 0,
+   "loginBlockLevel": 0,
+   "loginFailures": 0,
+   "maxLoginFailures": 10,
+   "idle": 0,
+   "signals": {
+    "notFound": 144
+   }
+  },
+  {
+   "id": 2,
+   "key": "192.0.2.45",
+   "ref": "ref:0:33333333333333333333333333333333",
+   "channel": "lan",
+   "score": 310,
+   "delayFrom": 0,
+   "tooManyFrom": 1200,
+   "blockFrom": 0,
+   "measure": "allow",
+   "blockRemaining": 0,
+   "blockLevel": 0,
+   "loginBlockRemaining": 55,
+   "loginBlockLevel": 1,
+   "loginFailures": 10,
+   "maxLoginFailures": 10,
+   "idle": 4,
+   "signals": {
+    "loginFailed": 10,
+    "notFound": 9
+   }
+  },
+  {
+   "id": 3,
+   "key": "198.51.100.7",
+   "ref": "ref:0:44444444444444444444444444444444",
+   "channel": "external",
+   "score": 1450,
+   "delayFrom": 0,
+   "tooManyFrom": 1200,
+   "blockFrom": 0,
+   "measure": "block",
+   "blockRemaining": 870,
+   "blockLevel": 1,
+   "loginBlockRemaining": 0,
+   "loginBlockLevel": 0,
+   "loginFailures": 3,
+   "maxLoginFailures": 10,
+   "idle": 2,
+   "signals": {
+    "scannerPath": 12,
+    "loginFailed": 3
+   }
+  }
+ ],
+ "tables": {
+  "clients": 4,
+  "restricted": 2,
+  "clientsMax": 1024,
+  "overflowUses": 0,
+  "listMax": 64,
+  "mutexTimeouts": 0,
+  "droppedNotices": 0,
+  "totpLocks": 0,
+  "totpLocksMax": 256
+ }
+}

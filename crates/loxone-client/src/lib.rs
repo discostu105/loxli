@@ -3,6 +3,7 @@
 pub mod client;
 pub mod connection;
 mod error;
+pub mod firewall;
 pub mod ftp;
 pub mod private_file;
 pub mod sdtest;
