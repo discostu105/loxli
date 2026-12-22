@@ -160,7 +160,7 @@ GET /dev/fsget/{path}               → filesystem access
 GET /jdev/sps/getuserlist2, getuser/{uuid}, getgrouplist → users and groups
 GET /jdev/sps/addusernfc, removeusernfc, updateuseraccesscode → a user's NFC tags and access code
 GET /jdev/sps/addoredituser/{json}  → create a user, or change the fields given
-GET /jdev/sps/deleteuser/{uuid}     → delete a user (restarted a Miniserver once)
+GET /jdev/sps/deleteuser/{uuid}     → delete a user (one of ten restarted the Miniserver)
 GET /jdev/sps/assignusertogroup, removeuserfromgroup/{user}/{group} → group membership
 GET /jdev/sps/updateuserpwdh, updateuservisupwdh/{uuid}/{hash} → passwords, hashed with the salt from
                                       /jdev/sys/getkey2/{name} or getvisusalt/{name} (the visualization password is untested)

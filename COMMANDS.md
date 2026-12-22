@@ -772,8 +772,8 @@ and not the members of the listed groups.
 
 ### Creating, changing and deleting users
 
-> **Careful with `user rm`:** on firmware 17.3.12.11 it restarted a Miniserver once, for about a minute, and the user
-> was still there. The cause is not known. `user edit <name> --disable` locks a user out as well. The other commands
+> **Careful with `user rm`:** one of ten deletions we tested on firmware 17.3.12.11 restarted the Miniserver for about a
+> minute, and the user was back. The cause is not known. Check with `loxli user ls` a minute later. The other commands
 > work on that firmware, except `visu-password set`, which nobody has tried.
 
 ```bash

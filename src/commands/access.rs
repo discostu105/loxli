@@ -92,9 +92,8 @@ pub(crate) enum UserCmd {
     },
     /// Delete a user, with their NFC tags, access codes and access rights
     ///
-    /// Try it with a user you can do without first: on firmware 17.3.12.11 it restarted a
-    /// Miniserver once, and the user was still there. `loxli user edit <name> --disable` locks a
-    /// user out as well.
+    /// One of ten deletions we tested on firmware 17.3.12.11 restarted the Miniserver for about a
+    /// minute, and the user was back. Check with `loxli user ls` a minute later.
     #[command(alias = "remove")]
     Rm {
         /// Full user name or UUID

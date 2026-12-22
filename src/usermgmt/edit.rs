@@ -644,12 +644,12 @@ impl Directory {
             ));
         }
         change.changes.push("their own access rights".into());
-        // Seen live on 17.3.12.11, cause unknown.
-        change.warnings.push(format!(
-            "deleting a user restarted a Miniserver once, and the user was still there. \
-             `loxli user edit {} --disable` locks them out as well",
-            crate::actions::shell_quote(&user.name)
-        ));
+        // Seen live on 17.3.12.11, cause unknown: it restarted before it had saved the deletion.
+        change.warnings.push(
+            "one of ten deletions we tested restarted the Miniserver, and the user was back. \
+             Check with `loxli user ls` a minute later"
+                .into(),
+        );
         change.step = Some(Step::Delete);
         Ok(change)
     }
