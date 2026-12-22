@@ -81,6 +81,7 @@ fn log_body(body: &str) {
 }
 
 use crate::connection::Connection;
+use crate::system::parse_json;
 
 /// The User-Agent of every HTTP request.
 pub const USER_AGENT: &str = concat!("loxone-client/", env!("CARGO_PKG_VERSION"));
@@ -268,13 +269,11 @@ impl LoxClient {
                 }
                 .into());
             }
+            let body = resp.bytes()?;
             if verbose() >= 2 {
-                let text = resp.text()?;
-                log_body(&text);
-                serde_json::from_str::<Value>(&text).map_err(Into::into)
-            } else {
-                resp.json::<Value>().map_err(Into::into)
+                log_body(&String::from_utf8_lossy(&body));
             }
+            parse_json(&body).map_err(Into::into)
         })
     }
 

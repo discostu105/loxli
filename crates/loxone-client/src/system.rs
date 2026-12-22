@@ -10,13 +10,56 @@ use serde::Serialize;
 use crate::client::{LoxClient, Retry};
 use crate::error::{Error, Result};
 
+/// Parse a JSON answer. The Miniserver writes some texts with raw line breaks
+/// into it, such as the compiler error at a program block's `Etxt` output.
+/// JSON allows none inside a string, so they are escaped when the answer does
+/// not parse as it is.
+pub fn parse_json(answer: &[u8]) -> serde_json::Result<serde_json::Value> {
+    serde_json::from_slice(answer).or_else(|e| {
+        let escaped = escape_control_chars(answer);
+        if escaped.len() == answer.len() {
+            return Err(e);
+        }
+        serde_json::from_slice(&escaped)
+    })
+}
+
+/// `json` with every control character inside a string written as `\u00XX`.
+fn escape_control_chars(json: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(json.len() + 64);
+    let (mut in_string, mut escaped) = (false, false);
+    for &b in json {
+        if in_string && b < 0x20 {
+            // a backslash before it would swallow the new escape's own
+            if escaped {
+                out.push(b'\\');
+            }
+            out.extend_from_slice(format!("\\u{b:04x}").as_bytes());
+            escaped = false;
+            continue;
+        }
+        match b {
+            b'"' if !escaped => in_string = !in_string,
+            b'\\' if in_string && !escaped => {
+                escaped = true;
+                out.push(b);
+                continue;
+            }
+            _ => {}
+        }
+        escaped = false;
+        out.push(b);
+    }
+    out
+}
+
 /// The `value` of an `LL` response, from either form the Miniserver sends:
 /// XML (`<LL control="…" value="…" Code="200"/>`, the `/dev/` paths) or JSON
 /// (`{"LL": {"control": "…", "value": …, "Code": "200"}}`, the `/jdev/`
 /// paths). A numeric JSON value comes back as its text. `None` when the
 /// response has no value.
 pub fn ll_value(text: &str) -> Option<String> {
-    if let Ok(v) = serde_json::from_str::<serde_json::Value>(text) {
+    if let Ok(v) = parse_json(text.as_bytes()) {
         return match v.pointer("/LL/value")? {
             serde_json::Value::String(s) => Some(s.clone()),
             other => Some(other.to_string()),
@@ -27,7 +70,7 @@ pub fn ll_value(text: &str) -> Option<String> {
 
 /// The `Code` of an `LL` response (`200` on success), from either form.
 pub fn ll_code(text: &str) -> Option<u16> {
-    if let Ok(v) = serde_json::from_str::<serde_json::Value>(text) {
+    if let Ok(v) = parse_json(text.as_bytes()) {
         return code_of(&v);
     }
     xml_attr(text, "Code")
@@ -488,6 +531,36 @@ mod tests {
         });
         assert!(client(&server).update_firmware().is_err());
         refused.assert_calls(1);
+    }
+
+    #[test]
+    fn a_line_break_inside_a_text_still_parses() {
+        // the form issue #498 shows, with the error of a program block
+        let raw = r#"{"LL": { "control": "dev/sps/io/x/all", "value": "0", "Code": "200",
+ "output1": {"name": "Etxt", "nr": 16, "value": "  n = 1;
+      ^
+Main:56:43 \"x\" invalid
+"}}}"#;
+        assert!(serde_json::from_str::<serde_json::Value>(raw).is_err());
+        let v = parse_json(raw.as_bytes()).unwrap();
+        assert_eq!(
+            v["LL"]["output1"]["value"],
+            "  n = 1;\n      ^\nMain:56:43 \"x\" invalid\n"
+        );
+        assert_eq!(ll_value(raw).as_deref(), Some("0"));
+        assert_eq!(ll_code(raw), Some(200));
+    }
+
+    #[test]
+    fn valid_json_is_left_alone_and_broken_json_stays_an_error() {
+        let ok = r#"{"a": "x\ny\\", "b": [1, "\""]}"#;
+        assert_eq!(escape_control_chars(ok.as_bytes()), ok.as_bytes());
+        assert_eq!(parse_json(ok.as_bytes()).unwrap()["a"], "x\ny\\");
+        // a line break right after a backslash: both belong to the text
+        assert_eq!(parse_json(b"[\"a\\\nb\"]").unwrap()[0], "a\\\nb");
+        for bad in ["", "<LL value=\"a\nb\"/>", "{\"a\": \"b\n", "{\n]"] {
+            assert!(parse_json(bad.as_bytes()).is_err(), "{bad}");
+        }
     }
 
     #[test]
