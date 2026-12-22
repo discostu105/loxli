@@ -90,7 +90,7 @@ How it was collected:
 | Take over changes made in the app | part | Users, moods, rules and block settings. Timers are named and refused |
 | Firmware update | yes | `update install` |
 | Download statistics | yes | `stats`, `history` |
-| **System backup** ° | no | `/dev/sys/createbackup?options=` (untested). git holds the program only |
+| **System backup** ° | part | `backup create`, `verify`, `ls` and `extract` copy the SD card's files over FTP. Only the program has a tested way back (`config restore`) |
 | Replace the Miniserver, format an SD card, reset the password | no | |
 | Network settings (static IP, DNS) | no | Loxone Config allows it for one hour after a power cycle |
 | Gateway and clients | no | #100 |
@@ -100,8 +100,9 @@ How it was collected:
 | Loxone Config | loxli | |
 |---|---|---|
 | System log, health, CPU, bus and LAN counters | yes | `log`, `health`, `status` |
-| Message Center | no | #387. The app reads it with `getEntries/2` |
-| Logins and firewall ° | no | #490. `jdev/sys/firewall/unblock/…`, `jdev/sys/tokenlist/…` (untested) |
+| Message Center | yes | `messages`. Confirming is not tested on a Miniserver yet |
+| Firewall ° | yes | `firewall`. Lifting a block is not tested on a Miniserver yet (#490) |
+| Logins ° | no | `jdev/sys/tokenlist/…` (untested) |
 | LOXONE Health Check, Tree, Air and Link diagnostics ° | no | `dev/sps/diagnosis/start`, `result`, `stop` (untested) |
 | Protocol monitors (19: Modbus, HTTP, UDP, Tree, DALI, …) | no | |
 | UDP Learn | no | |
@@ -173,11 +174,11 @@ Two different goals hide in "never open the Windows app again".
 | | Gap | Why here | Size |
 |---|---|---|---|
 | 1 | Pair and replace devices (#319, #323) | The only thing that forces the app open when hardware breaks or is added. May make #322, #341 and #359 smaller, because the Miniserver writes the element | Spike, then medium |
-| 2 | System backup, and a tested way back to a new Miniserver or SD card | The worst moment to need a Windows PC | Medium |
+| 2 | A tested way back from a backup to a new Miniserver or SD card. The backup itself exists | The worst moment to need a Windows PC | Medium |
 | 3 | Create, change and delete users, group membership, passwords | Documented API, and the code for users exists | Small |
 | 4 | The rest of the object settings from source: logging, permissions, notifications, hint text, and the icons and colours of rooms (#253, #324, #335) | Some blocks need them | Medium, in parts |
 | 5 | The last block types a home uses (below) | Until then a new block of these types has to be drawn in the app | Small, one at a time |
-| 6 | Message Center, firewall, health check, a protocol monitor (#387, #490) | For finding faults. The app shows some of it | Medium |
+| 6 | Health check, logins, a protocol monitor (#490) | For finding faults. The app shows some of it | Medium |
 
 Of the 33 block types a home typically uses, 31 were added on 2026-12-22. Left are Audio Player and Step Converter:
 
