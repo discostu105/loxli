@@ -35,6 +35,7 @@ mod mcp;
 mod messages;
 mod nfc_learn;
 mod otel;
+mod pairing;
 mod project_git;
 mod push_users;
 mod run_context;
@@ -782,6 +783,8 @@ pub(crate) fn categorize_error(e: &anyhow::Error) -> &'static str {
         "tag_not_found"
     } else if lower.contains("no nfc tag was read") {
         "learn_timeout"
+    } else if lower.contains("did not show up within") {
+        "device_not_found"
     } else if lower.contains("already used by another user") {
         "code_in_use"
     } else if lower.starts_with("aborted") {

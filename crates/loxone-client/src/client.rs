@@ -335,6 +335,17 @@ impl LoxClient {
     /// path, what to show instead): it keeps a secret out of the -v/-vv log,
     /// the returned answer (which may echo the path) and errors.
     pub fn get_once(&self, path: &str, mask: Option<(&str, &str)>) -> Result<(u16, String)> {
+        self.get_once_within(path, mask, Duration::from_secs(HTTP_TIMEOUT_SECS))
+    }
+
+    /// [`Self::get_once`] for a change the Miniserver may take longer to
+    /// answer: `timeout` instead of the client's 10 s.
+    pub fn get_once_within(
+        &self,
+        path: &str,
+        mask: Option<(&str, &str)>,
+        timeout: Duration,
+    ) -> Result<(u16, String)> {
         let hide = |s: &str| match mask {
             Some((secret, shown)) => s.replace(secret, shown),
             None => s.to_string(),
@@ -345,7 +356,7 @@ impl LoxClient {
         }
         // reqwest's errors name the URL; a masked path must not reappear there
         let resp = self
-            .apply_auth(self.client.get(&url))
+            .apply_auth(self.client.get(&url).timeout(timeout))
             .send()
             .map_err(|e| e.without_url())?;
         let status = resp.status();

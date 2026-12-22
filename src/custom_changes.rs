@@ -37,6 +37,34 @@ pub(crate) struct CustomChange {
     /// custom change goes with it and nothing is lost
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub removed: bool,
+    /// Objects inside this one that the program file lacks: a device paired
+    /// in the app may be in the file of its Air base
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub new_inside: Vec<NewObject>,
+}
+
+/// An object the program file lacks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct NewObject {
+    pub uuid: String,
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    pub block_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+impl NewObject {
+    /// `"Kitchen timer" (DayTimer)`; the UUID when the title is unknown.
+    pub fn label(&self) -> String {
+        let name = match &self.title {
+            Some(t) => format!("\"{t}\""),
+            None => self.uuid.clone(),
+        };
+        match &self.block_type {
+            Some(ty) => format!("{name} ({ty})"),
+            None => name,
+        }
+    }
 }
 
 impl CustomChange {
@@ -63,7 +91,28 @@ impl CustomChange {
         if !what.is_empty() {
             s.push_str(&format!(" ({})", what.join(", ")));
         }
+        if !self.new_inside.is_empty() {
+            let new: Vec<String> = self.new_inside.iter().map(NewObject::label).collect();
+            s.push_str(&format!(
+                ", with {} that the program file lacks",
+                new.join(", ")
+            ));
+        }
         s
+    }
+}
+
+/// The objects in `el` that `known` lacks, without what is in them.
+fn new_inside(el: &Element, known: &dyn Fn(&str) -> bool, out: &mut Vec<NewObject>) {
+    for c in el.child_elements().filter(|c| c.name == "C") {
+        match c.attr("U") {
+            Some(uuid) if !known(uuid) => out.push(NewObject {
+                uuid: uuid.to_string(),
+                block_type: c.attr("Type").map(str::to_string),
+                title: c.attr_decoded("Title").map(|t| t.into_owned()),
+            }),
+            _ => new_inside(c, known, out),
+        }
     }
 }
 
@@ -94,6 +143,13 @@ pub(crate) fn describe(files: &[(String, Vec<u8>)], live_xml: Option<&[u8]>) -> 
                     page: live.as_ref().and_then(|d| page_of(d, &obj.path)),
                     new: false,
                     removed: false,
+                    new_inside: fragment.as_ref().map_or_else(Vec::new, |f| {
+                        let known =
+                            |uuid: &str| objects.iter().any(|o| o.uuid.eq_ignore_ascii_case(uuid));
+                        let mut out = Vec::new();
+                        new_inside(f, &known, &mut out);
+                        out
+                    }),
                 },
                 None => CustomChange {
                     uuid,
@@ -110,6 +166,7 @@ pub(crate) fn describe(files: &[(String, Vec<u8>)], live_xml: Option<&[u8]>) -> 
                     // to be new.
                     new: live.is_some(),
                     removed: false,
+                    new_inside: Vec::new(),
                 },
             }
         })
@@ -1160,6 +1217,7 @@ mod tests {
                 page: Some("Küche".into()),
                 new: false,
                 removed: false,
+                new_inside: Vec::new(),
             }]
         );
         assert_eq!(

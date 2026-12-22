@@ -1,16 +1,19 @@
-//! `loxli hw ls`, `loxli hw search` and `loxli hw identify`: the Miniserver's
-//! device search (see [`crate::livelearn`]).
+//! `loxli hw ls`, `search`, `identify`, `pair` and `replace`: the Miniserver's
+//! device search (see [`crate::livelearn`] and [`crate::pairing`]).
 
 use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 use loxone_client::client::LoxClient;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 use crate::commands::RunContext;
 use crate::config::Config;
 use crate::livelearn::{self, Base, Clock, Found, LiveHttp, PairedDevice};
+use crate::pairing::{self, Answer, Change, Plan, Settings};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum Tech {
@@ -110,11 +113,12 @@ fn paired_devices(lox: &mut LoxClient, techs: &[&str]) -> Result<Vec<PairedDevic
     Ok(out)
 }
 
-fn bases(lox: &LoxClient, tech: &str) -> Result<Vec<Base>> {
+/// The bases of `tech`; `offered` are the Miniservers and their technologies.
+fn bases(lox: &LoxClient, offered: &[(String, Vec<String>)], tech: &str) -> Result<Vec<Base>> {
     let mut out = Vec::new();
-    for (ms, offered) in livelearn::miniservers(lox)? {
-        if offered.iter().any(|t| t == tech) {
-            let v = livelearn::read_json(lox, &livelearn::listtree_cmd(&ms, tech, false))?;
+    for (ms, techs) in offered {
+        if techs.iter().any(|t| t == tech) {
+            let v = livelearn::read_json(lox, &livelearn::listtree_cmd(ms, tech, false))?;
             out.extend(livelearn::parse_bases(&v, tech));
         }
     }
@@ -200,42 +204,56 @@ fn check_seconds(seconds: u64, max: u64) -> Result<Duration> {
 /// The bases a search target names: every base of a technology, or one by
 /// serial.
 fn search_bases(lox: &LoxClient, target: &str) -> Result<Vec<Base>> {
-    match target.to_ascii_lowercase().as_str() {
-        t @ ("tree" | "air") => {
-            let b = bases(lox, t)?;
-            if b.is_empty() {
-                bail!("the Miniserver has no {t} base to search on");
-            }
-            Ok(b)
+    let offered = livelearn::miniservers(lox)?;
+    // the common ones first: a serial is looked up in this order
+    let mut techs: Vec<&str> = livelearn::TECHS.to_vec();
+    for t in offered.iter().flat_map(|(_, t)| t) {
+        if !techs.contains(&t.as_str()) {
+            techs.push(t);
         }
-        _ => {
-            livelearn::check_serial(target)?;
-            let key = livelearn::normalize_serial(target);
-            let all: Vec<Base> = ["tree", "air", "link"]
+    }
+    if let Some(t) = techs.iter().find(|t| t.eq_ignore_ascii_case(target)) {
+        let b = bases(lox, &offered, t)?;
+        if b.is_empty() {
+            bail!("the Miniserver has no {t} base to search on");
+        }
+        return Ok(b);
+    }
+    livelearn::check_serial(target)?;
+    let key = livelearn::normalize_serial(target);
+    let mut known = Vec::new();
+    for t in &techs {
+        let of_tech = bases(lox, &offered, t)?;
+        if let Some(b) = of_tech.iter().find(|b| {
+            b.serial.eq_ignore_ascii_case(target) || livelearn::normalize_serial(&b.serial) == key
+        }) {
+            return Ok(vec![b.clone()]);
+        }
+        known.extend(
+            of_tech
                 .iter()
-                .map(|t| bases(lox, t))
-                .collect::<Result<Vec<_>>>()?
-                .into_iter()
-                .flatten()
-                .collect();
-            match all.iter().find(|b| {
-                b.serial.eq_ignore_ascii_case(target)
-                    || livelearn::normalize_serial(&b.serial) == key
-            }) {
-                Some(b) => Ok(vec![b.clone()]),
-                None => {
-                    let known: Vec<String> = all
-                        .iter()
-                        .filter(|b| b.tech != "link")
-                        .map(|b| format!("{} ({})", b.serial, b.name))
-                        .collect();
-                    bail!(
-                        "'{target}' is no search base. Search on `tree`, `air` or one of: {}",
-                        known.join(", ")
-                    )
-                }
-            }
-        }
+                .filter(|_| matches!(*t, "tree" | "air"))
+                .map(Base::label),
+        );
+    }
+    bail!(
+        "'{target}' is no search base. Search on a technology ({}) or one of: {}",
+        techs
+            .iter()
+            .filter(|t| offered.iter().any(|(_, o)| o.iter().any(|o| o == *t)))
+            .copied()
+            .collect::<Vec<_>>()
+            .join(", "),
+        known.join(", ")
+    )
+}
+
+/// `81 (place, autoconfig, room)`
+fn capabilities(f: &Found) -> String {
+    match f.capabilities {
+        None => "—".into(),
+        Some(0) => "0".into(),
+        Some(c) => format!("{c} ({})", f.capability_names.join(", ")),
     }
 }
 
@@ -247,7 +265,7 @@ pub fn cmd_search(ctx: &RunContext, target: &str, seconds: u64) -> Result<()> {
     if ctx.dry_run {
         let mut would_send = Vec::new();
         for b in &bases {
-            would_send.push(livelearn::search_cmd(&b.serial));
+            would_send.push(livelearn::search_cmd(&b.target));
             would_send.push(format!(
                 "{} every {} s, {} every {} s, for {} s",
                 livelearn::KEEPALIVE_CMD,
@@ -290,7 +308,7 @@ pub fn cmd_search(ctx: &RunContext, target: &str, seconds: u64) -> Result<()> {
             );
         }
         clock.start = Instant::now();
-        let s = livelearn::search(&mut http, &mut clock, &b.serial, duration, |f: &Found| {
+        let s = livelearn::search(&mut http, &mut clock, b, duration, |f: &Found| {
             if ctx.json {
                 return;
             }
@@ -306,7 +324,7 @@ pub fn cmd_search(ctx: &RunContext, target: &str, seconds: u64) -> Result<()> {
                 f.serial,
                 f.kind,
                 f.base.as_deref().unwrap_or(&b.serial),
-                f.capabilities.map_or("—".into(), |c| c.to_string())
+                capabilities(f)
             );
         })?;
         for w in &s.warnings {
@@ -335,9 +353,11 @@ fn find_device(lox: &mut LoxClient, serial: &str) -> Result<PairedDevice> {
     let devs = paired_devices(lox, &livelearn::TECHS)?;
     devs.into_iter()
         .find(|d| livelearn::normalize_serial(&d.serial) == key)
-        .with_context(|| {
-            format!("no paired device has the serial {serial}. `loxli hw ls` lists them.")
-        })
+        .with_context(|| not_paired(serial))
+}
+
+fn not_paired(serial: &str) -> String {
+    format!("no paired device has the serial {serial}. `loxli hw ls` lists them.")
 }
 
 pub fn cmd_identify(ctx: &RunContext, serial: &str, seconds: u64) -> Result<()> {
@@ -393,6 +413,332 @@ pub fn cmd_identify(ctx: &RunContext, serial: &str, seconds: u64) -> Result<()> 
     Ok(())
 }
 
+#[derive(clap::Args)]
+pub struct PairArgs {
+    /// The device's serial, as printed on it or shown by `loxli hw search`
+    serial: String,
+    /// Where to search: a base's serial, `tree` or `air` (default: every base
+    /// that fits the serial)
+    #[arg(long)]
+    base: Option<String>,
+    /// Name (default: the one the device reports)
+    #[arg(long)]
+    name: Option<String>,
+    /// Room, by name or UUID
+    #[arg(long)]
+    room: Option<String>,
+    /// Where in the room it is mounted
+    #[arg(long)]
+    place: Option<String>,
+    /// Description
+    #[arg(long)]
+    description: Option<String>,
+    /// Switchboard, by name; a new name may create one
+    #[arg(long)]
+    switchboard: Option<String>,
+    /// Row in the switchboard (1 to 100)
+    #[arg(long, requires = "switchboard", value_parser = clap::value_parser!(u8).range(1..=100))]
+    row: Option<u8>,
+    /// Column in the switchboard (1 to 100)
+    #[arg(long, requires = "switchboard", value_parser = clap::value_parser!(u8).range(1..=100))]
+    column: Option<u8>,
+    /// Light group, by name or UUID
+    #[arg(long)]
+    light_group: Option<String>,
+    /// Let the Miniserver create its basic program blocks for the device
+    #[arg(long)]
+    autoconfig: bool,
+    /// How long to search each base (1 to 600)
+    #[arg(long, default_value_t = 60)]
+    seconds: u64,
+    /// Skip the confirmation prompt
+    #[arg(long, short = 'y')]
+    yes: bool,
+}
+
+/// `yes`, or somebody to ask. Checked before anything is searched.
+fn check_confirmable(ctx: &RunContext, yes: bool) -> Result<()> {
+    if yes || ctx.dry_run || crate::commands::access::can_ask(ctx) {
+        return Ok(());
+    }
+    bail!("this change requires --yes: there is no terminal to confirm it on")
+}
+
+/// The technology of a serial: an Air device has a MAC of 16 digits.
+fn tech_of(serial: &str) -> Result<&'static str> {
+    match livelearn::normalize_serial(serial).len() {
+        16 => Ok("air"),
+        8 => Ok("tree"),
+        _ => bail!(
+            "'{serial}' is neither a Tree serial (8 hex digits) nor an Air serial (16). \
+             `loxli hw search` shows the serials."
+        ),
+    }
+}
+
+/// The bases to pair on. The device list, which has the last word, covers
+/// these technologies only.
+fn pair_bases(lox: &LoxClient, target: &str) -> Result<Vec<Base>> {
+    let bases = search_bases(lox, target)?;
+    match bases
+        .iter()
+        .find(|b| !livelearn::TECHS.contains(&b.tech.as_str()))
+    {
+        Some(b) => bail!(
+            "loxli does not pair {} devices. Use a Tree or Air base, or `link`.",
+            b.tech
+        ),
+        None => Ok(bases),
+    }
+}
+
+fn check_not_paired(devs: &[PairedDevice], serial: &str) -> Result<()> {
+    let key = livelearn::normalize_serial(serial);
+    match devs
+        .iter()
+        .find(|d| livelearn::normalize_serial(&d.serial) == key)
+    {
+        Some(d) => bail!(
+            "{} is already paired as \"{}\" ({}).",
+            d.serial,
+            d.name,
+            d.kind
+        ),
+        None => Ok(()),
+    }
+}
+
+/// Asks on the terminal and reports on stderr.
+struct Terminal<'a> {
+    ctx: &'a RunContext,
+    lox: &'a LoxClient,
+    change: &'a Change,
+    seconds: u64,
+    yes: bool,
+    answer: Option<Receiver<bool>>,
+    /// How many warnings are on the terminal already
+    warned: usize,
+}
+
+impl pairing::Front for Terminal<'_> {
+    fn searching(&mut self, base: &Base) {
+        if !self.ctx.quiet {
+            eprintln!(
+                "▶ Searching {} {} for {} s; Ctrl-C ends the search…",
+                base.tech,
+                base.label(),
+                self.seconds
+            );
+        }
+    }
+
+    fn ask(&mut self, found: &Found, warnings: &[String]) -> Answer {
+        if let Some(answer) = &self.answer {
+            return match answer.try_recv() {
+                Ok(true) => Answer::Yes,
+                Err(TryRecvError::Empty) => Answer::Waiting,
+                Ok(false) | Err(TryRecvError::Disconnected) => Answer::No,
+            };
+        }
+        if !self.ctx.quiet {
+            eprintln!(
+                "▶ Found {} ({}) on {}",
+                found.serial,
+                found.kind,
+                found.base.as_deref().unwrap_or("—")
+            );
+        }
+        for w in warnings {
+            eprintln!("warning: {w}");
+        }
+        self.warned = warnings.len();
+        if self.yes {
+            return Answer::Yes;
+        }
+        match self.change {
+            Change::Create(s) => eprint!("Pair it as {}? [y/N] ", s.summary(Some(found))),
+            Change::Replace(old) => eprint!(
+                "Put it in the place of \"{}\" ({}, {})? [y/N] ",
+                old.name, old.kind, old.serial
+            ),
+        }
+        // the search has to be kept alive while nobody answers
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut line = String::new();
+            let read = std::io::stdin().read_line(&mut line);
+            let yes = matches!(line.trim().to_lowercase().as_str(), "y" | "yes");
+            let _ = tx.send(read.is_ok() && yes);
+        });
+        self.answer = Some(rx);
+        Answer::Waiting
+    }
+
+    fn paired(&mut self) -> Result<Vec<PairedDevice>> {
+        livelearn::paired(self.lox, &livelearn::TECHS)
+    }
+}
+
+/// Run a planned change and report it.
+fn pair(
+    ctx: &RunContext,
+    lox: &LoxClient,
+    plan: &Plan,
+    rooms: &BTreeMap<String, String>,
+    yes: bool,
+) -> Result<()> {
+    if ctx.dry_run {
+        let would_send: Vec<String> = plan
+            .bases
+            .iter()
+            .flat_map(|b| pairing::preview(plan.serial, plan.change, b))
+            .collect();
+        if ctx.json {
+            return print_json(
+                &serde_json::json!({ "bases": plan.bases, "would_send": would_send }),
+            );
+        }
+        for c in would_send {
+            println!("[dry-run] would send: {c}");
+        }
+        println!(
+            "[dry-run] it stops at the first base that finds {}",
+            plan.serial
+        );
+        return Ok(());
+    }
+    let mut clock = LiveClock {
+        start: Instant::now(),
+        cancel: on_ctrl_c(),
+    };
+    let mut front = Terminal {
+        ctx,
+        lox,
+        change: plan.change,
+        seconds: plan.duration.as_secs(),
+        yes,
+        answer: None,
+        warned: 0,
+    };
+    let mut done = pairing::run(&mut LiveHttp(lox), &mut clock, plan, &mut front)?;
+    let room = done.device.room.as_ref();
+    done.device.room_name = room.and_then(|r| rooms.get(r)).cloned();
+    for w in done.warnings.iter().skip(front.warned) {
+        eprintln!("warning: {w}");
+    }
+    if ctx.json {
+        return print_json(&done);
+    }
+    let d = &done.device;
+    println!(
+        "✓  {} ({}) → {} \"{}\" on {}",
+        d.serial,
+        d.kind,
+        if done.replaced.is_some() {
+            "took the place of"
+        } else {
+            "paired as"
+        },
+        d.name,
+        d.base
+    );
+    println!("   {}", done.next);
+    Ok(())
+}
+
+pub fn cmd_pair(ctx: &RunContext, args: PairArgs) -> Result<()> {
+    let duration = check_seconds(args.seconds, MAX_SEARCH_SECONDS)?;
+    livelearn::check_serial(&args.serial)?;
+    let mut settings = Settings {
+        name: args.name,
+        room: None,
+        place: args.place,
+        description: args.description,
+        switchboard: args.switchboard,
+        row: args.row,
+        column: args.column,
+        light_group: None,
+        autoconfig: args.autoconfig,
+    };
+    settings.check_texts()?;
+    let target = match &args.base {
+        Some(b) => b.as_str(),
+        None => tech_of(&args.serial)?,
+    };
+    check_confirmable(ctx, args.yes)?;
+
+    let mut lox = Config::load()?.client()?;
+    let (rooms, firmware) = match lox.get_structure() {
+        Ok(st) => (livelearn::room_names(st), pairing::firmware(st)),
+        Err(e) if args.room.is_some() => return Err(e).context("Cannot look up the room"),
+        Err(_) => Default::default(),
+    };
+    if let Some(room) = &args.room {
+        let known: Vec<(String, String)> =
+            rooms.iter().map(|(u, n)| (u.clone(), n.clone())).collect();
+        // the structure file leaves out rooms the user has no control in
+        settings.room = Some(match pairing::pick("room", room, &known) {
+            Err(_) if loxone_client::client::is_uuid(room) && !room.contains('/') => {
+                (room.clone(), room.clone())
+            }
+            picked => picked?,
+        });
+    }
+    check_not_paired(&livelearn::paired(&lox, &livelearn::TECHS)?, &args.serial)?;
+    let bases = pair_bases(&lox, target)?;
+    if let Some(group) = &args.light_group {
+        let known = pairing::options(&mut LiveHttp(&lox), "lightgroup")?;
+        settings.light_group = Some(pairing::pick("light group", group, &known)?);
+    }
+    let plan = Plan {
+        serial: &args.serial,
+        change: &Change::Create(settings),
+        bases: &bases,
+        duration,
+        firmware,
+    };
+    pair(ctx, &lox, &plan, &rooms, args.yes)
+}
+
+pub fn cmd_replace(
+    ctx: &RunContext,
+    old: &str,
+    new: &str,
+    base: Option<&str>,
+    seconds: u64,
+    yes: bool,
+) -> Result<()> {
+    let duration = check_seconds(seconds, MAX_SEARCH_SECONDS)?;
+    livelearn::check_serial(old)?;
+    livelearn::check_serial(new)?;
+    check_confirmable(ctx, yes)?;
+
+    let mut lox = Config::load()?.client()?;
+    let rooms = lox
+        .get_structure()
+        .map(livelearn::room_names)
+        .unwrap_or_default();
+    let devs = livelearn::paired(&lox, &livelearn::TECHS)?;
+    let key = livelearn::normalize_serial(old);
+    let old = devs
+        .iter()
+        .find(|d| livelearn::normalize_serial(&d.serial) == key)
+        .cloned()
+        .with_context(|| not_paired(old))?;
+    check_not_paired(&devs, new)?;
+    loxone_client::client::validate_uuid(&old.uuid)
+        .with_context(|| format!("the Miniserver lists {} without a UUID", old.serial))?;
+    let bases = pair_bases(&lox, base.unwrap_or(&old.base))?;
+    let plan = Plan {
+        serial: new,
+        change: &Change::Replace(old),
+        bases: &bases,
+        duration,
+        firmware: None,
+    };
+    pair(ctx, &lox, &plan, &rooms, yes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -417,6 +763,24 @@ mod tests {
         assert!(t.contains("50:4F:94:FF:FE:00:00:01  0C000A01"), "{t}");
         assert!(t.ends_with("\n5 devices\n"), "{t}");
         assert!(!devices_table(&devs, false).starts_with("TECH"));
+    }
+
+    #[test]
+    fn the_serial_tells_tree_from_air() {
+        assert_eq!(tech_of("B0000009").unwrap(), "tree");
+        assert_eq!(tech_of("50:4F:94:FF:FE:00:00:09").unwrap(), "air");
+        assert!(tech_of("504F94000001").is_err());
+    }
+
+    #[test]
+    fn capabilities_show_their_names() {
+        let f = |c: &str| {
+            let r = format!(r#"[{{"serialNr":"B0000009","type":"x"{c}}}]"#);
+            capabilities(&livelearn::parse_results(&r).unwrap()[0])
+        };
+        assert_eq!(f(r#","capabilities":81"#), "81 (place, autoconfig, room)");
+        assert_eq!(f(r#","capabilities":0"#), "0");
+        assert_eq!(f(""), "—");
     }
 
     #[test]

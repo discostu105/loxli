@@ -583,6 +583,7 @@ light moods, timer schedules, automatic rules, users, groups, NFC tags and acces
 contain them, and loading the upload deletes them.
 
 - With custom changes present, `--force` refuses and names them. A staging run only warns.
+- A new device is named too, also when the change belongs to its Air base or Tree extension.
 - If `/sys/custom` cannot be listed, or users cannot be read, `--force` refuses too.
 - Reading users needs an admin connection (`loxli setup set --user <admin>`). The push compares each user's name,
   last edit, groups, NFC tag names and count, and number of access codes.
@@ -696,6 +697,7 @@ groups differently.
 | Key | Meaning |
 |-----|---------|
 | `custom_changes_pending` | Custom changes the upload would delete (error with `--force`) |
+| `new_inside` | On a custom change: objects inside it that the program file lacks, such as a new device |
 | `custom_changes_kept` | Phone notification settings carried into the upload |
 | `removed: true` | On a custom change: its object is deleted by the upload |
 | `user_changes_pending` | Live user changes the upload would delete (error with `--force`) |
@@ -942,7 +944,7 @@ Each device gets one status:
 | `offline` | In the program and on the bus, but offline |
 | `ok` | In the program and online |
 
-### Paired devices and device search: `loxli hw ls`, `search`, `identify`
+### Paired devices and device search: `loxli hw ls`, `search`, `identify`, `pair`, `replace`
 
 ```bash
 loxli hw ls                             # paired Tree, Air and Link devices: serial, base, room, online
@@ -950,6 +952,8 @@ loxli hw ls --tech air -o json          # one technology; JSON adds uuid, place,
 loxli hw search tree                    # search every Tree base for 60 s each, print what turns up
 loxli hw search 0C000A01 --seconds 120  # search one Air base (serial from the BASE column)
 loxli hw identify B0123456              # let a device flash for 10 s (--seconds to change)
+loxli hw pair B0123456 --name "Touch hall" --room Hall   # pair a new device (untested, see below)
+loxli hw replace B0123456 B0654321      # put a new device in the place of a paired one (untested)
 ```
 
 These use the Miniserver's device search, the one the Loxone App offers in expert mode. The user loxli connects
@@ -959,11 +963,40 @@ with needs the rights Device management and Expert mode.
   Air base or `link` a device is paired with. Air bases show up as Tree devices too.
 - `hw search` searches for devices that are not paired yet, and pairs nothing. `tree` or `air` searches each base
   of that technology one after the other. A device in learn mode shows up as soon as the Miniserver reports it.
-  Only one search runs on the Miniserver at a time, so it ends a search running in the Loxone App.
+  Only one search runs on the Miniserver at a time, so it ends a search running in the Loxone App. CAPABILITIES
+  names the options `hw pair` takes for the device. The other technologies the Miniserver offers, such as `link`,
+  can be searched too; this is untested on a Miniserver.
 - `hw identify` finds the device's base with `hw ls` and makes it flash.
 
-Search and identify always end with their stop command: when the time is up, on an error, and on Ctrl-C. A second
+Searches and identify always end with their stop command: when the time is up, on an error, and on Ctrl-C. A second
 Ctrl-C quits at once. `--dry-run` shows the commands without sending them.
+
+#### Pairing and replacing a device
+
+`hw pair` and `hw replace` are untested: they send what the Loxone App sends, but have never run against a
+Miniserver. Both search until the new serial shows up, ask for confirmation (`--yes` skips it), send the pairing
+once, end the search and look the device up in the list of paired devices. If the answer gets lost, that list
+decides whether it worked; the pairing is never sent twice.
+
+| Option of `hw pair` | Capability it needs |
+|:--------------------|:--------------------|
+| `--name`, `--description` | none |
+| `--room` (name or UUID) | `room`; none before firmware 16.2.11.8 |
+| `--place` | `place` |
+| `--switchboard`, with `--row` and `--column` | `switchboard`, `row`, `column` |
+| `--light-group` (name or UUID) | `light-group` |
+| `--autoconfig`: the Miniserver creates basic program blocks | `autoconfig` |
+
+- An option the found device does not offer is refused, and nothing is paired.
+- Without `--base`, `hw pair` searches every Tree base for a serial of 8 digits and every Air base for one of 16.
+  `hw replace` searches the old device's base. `--seconds` (default 60) counts per base.
+- `hw replace` warns when the types of the two devices do not match, and goes on after a yes or with `--yes`.
+- `-o json` needs `--yes` and prints `{device, found, sent, answer, warnings, next}`, plus `replaced` for
+  `hw replace`.
+
+**Before the next `loxli config push`**, load the project from the Miniserver in Loxone Config and save it, then run
+`loxli config merge`. Where the Miniserver keeps the new device is not known. The push refuses, and names the
+device, when it is a custom change or when it changed the program file.
 
 ---
 

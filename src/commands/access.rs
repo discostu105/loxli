@@ -407,7 +407,7 @@ fn set_password(
 }
 
 /// Whether there is someone to ask: a terminal, and prompts not switched off.
-fn can_ask(ctx: &RunContext) -> bool {
+pub(crate) fn can_ask(ctx: &RunContext) -> bool {
     !ctx.json
         && !ctx.non_interactive
         && std::io::stdin().is_terminal()

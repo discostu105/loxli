@@ -2,7 +2,8 @@
 //! Loxone App's device search uses: list paired devices per technology,
 //! search a Tree branch or an Air base for unpaired devices, and make a
 //! device identify itself. A search and an identify always end with their
-//! stop command: on the normal end, on an error and on Ctrl-C.
+//! stop command: on the normal end, on an error and on Ctrl-C. Pairing a
+//! found device is in [`crate::pairing`].
 //!
 //! Needs the user rights Device management and Expert mode.
 
@@ -12,6 +13,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::ops::ControlFlow;
 use std::time::Duration;
 
 /// The technologies `loxli hw ls` lists, as the Miniserver names them.
@@ -19,6 +21,10 @@ pub const TECHS: [&str; 3] = ["tree", "air", "link"];
 
 /// The App sends a keepalive every 10 s; without it the search ends.
 pub const KEEPALIVE: Duration = Duration::from_secs(10);
+
+/// How long the answer to `create` or `replace` may take: an Air device has
+/// to answer over radio first. How long that is on a Miniserver is untested.
+pub const WRITE_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// How often a running search asks for new results.
 pub const POLL: Duration = Duration::from_secs(2);
@@ -31,8 +37,9 @@ pub const KEEPALIVE_CMD: &str = "jdev/sps/livelearn/keepalive";
 pub const RESULTS: &str = "jdev/sps/livelearn/results";
 pub const IDENTIFY_STOP: &str = "jdev/sps/livelearn/identifystop";
 
-pub fn search_cmd(base: &str) -> String {
-    format!("jdev/sps/livelearn/search/{base}/{DEVICE_ID}")
+/// `target` is a [`Base::target`].
+pub fn search_cmd(target: &str) -> String {
+    format!("jdev/sps/livelearn/search/{target}/{DEVICE_ID}")
 }
 
 pub fn identify_cmd(base: &str, serial: &str) -> String {
@@ -58,6 +65,10 @@ pub struct Reply {
 /// second search). The Miniserver in production, a script in tests.
 pub trait Http {
     fn get(&mut self, path: &str) -> Result<Reply>;
+    /// The same, for a command that may take [`WRITE_TIMEOUT`].
+    fn write(&mut self, path: &str) -> Result<Reply> {
+        self.get(path)
+    }
 }
 
 /// Time and cancel: `sleep` returns false when the wait was cancelled
@@ -73,6 +84,10 @@ pub struct LiveHttp<'a>(pub &'a LoxClient);
 impl Http for LiveHttp<'_> {
     fn get(&mut self, path: &str) -> Result<Reply> {
         let (status, body) = self.0.get_once(path, None)?;
+        Ok(parse_reply(status, &body))
+    }
+    fn write(&mut self, path: &str) -> Result<Reply> {
+        let (status, body) = self.0.get_once_within(path, None, WRITE_TIMEOUT)?;
         Ok(parse_reply(status, &body))
     }
 }
@@ -175,7 +190,8 @@ pub struct PairedDevice {
     pub online: Option<bool>,
 }
 
-/// A search base: a Tree branch's extension or an Air base.
+/// A search base: a Tree branch's extension, an Air base, or whatever
+/// another technology hangs its devices on.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Base {
     pub tech: String,
@@ -184,6 +200,34 @@ pub struct Base {
     pub kind: String,
     pub serial: String,
     pub ms_serial: String,
+    /// How `search` addresses it
+    pub target: String,
+}
+
+impl Base {
+    /// `13000001 (Loxone Miniserver - Tree)`
+    pub fn label(&self) -> String {
+        match self.name.as_str() {
+            "" => self.serial.clone(),
+            name => format!("{} ({name})", self.serial),
+        }
+    }
+}
+
+/// How `search` addresses a base. Tree and Air bases go by their serial. The
+/// other technologies follow the Loxone App and are untested: the
+/// Miniserver's serial and the base's, or the UUID of its first branch.
+fn search_target(node: &Value, tech: &str, serial: &str, ms_serial: &str) -> String {
+    let target = match tech {
+        "tree" | "air" => return serial.to_string(),
+        "networkspeaker" | "treeturbo" => node
+            .get("captions")
+            .and_then(|c| text(c.get(0)?, "uuid"))
+            .unwrap_or_else(|| serial.to_string()),
+        _ if ms_serial.is_empty() => serial.to_string(),
+        _ => format!("{ms_serial}|{serial}"),
+    };
+    crate::usermgmt::uri_component(&target.replace(':', "").to_uppercase())
 }
 
 fn text(v: &Value, key: &str) -> Option<String> {
@@ -229,12 +273,15 @@ fn tech_roots<'a>(answer: &'a Value, tech: &'a str) -> impl Iterator<Item = (&'a
 pub fn parse_bases(answer: &Value, tech: &str) -> Vec<Base> {
     tech_roots(answer, tech)
         .filter_map(|(n, ms)| {
+            let serial = text(n, "serialNr")?;
+            let ms_serial = text(n, "msSerial").unwrap_or(ms);
             Some(Base {
                 tech: tech.to_string(),
                 name: text(n, "name").unwrap_or_default(),
                 kind: text(n, "type").unwrap_or_default(),
-                serial: text(n, "serialNr")?,
-                ms_serial: text(n, "msSerial").unwrap_or(ms),
+                target: search_target(n, tech, &serial, &ms_serial),
+                serial,
+                ms_serial,
             })
         })
         .collect()
@@ -312,12 +359,53 @@ pub fn check_serial(s: &str) -> Result<()> {
     Ok(())
 }
 
+/// What a found device can be given when it is paired: the bits of
+/// `capabilities` and their names, as the Loxone App reads them. The names are
+/// the options of `loxli hw pair`.
+pub mod capability {
+    pub const PLACE: u64 = 1;
+    pub const SWITCHBOARD: u64 = 2;
+    pub const ROW: u64 = 4;
+    pub const COLUMN: u64 = 8;
+    pub const AUTOCONFIG: u64 = 16;
+    pub const LIGHT_GROUP: u64 = 32;
+    pub const ROOM: u64 = 64;
+
+    const NAMES: [(u64, &str); 7] = [
+        (PLACE, "place"),
+        (SWITCHBOARD, "switchboard"),
+        (ROW, "row"),
+        (COLUMN, "column"),
+        (AUTOCONFIG, "autoconfig"),
+        (LIGHT_GROUP, "light-group"),
+        (ROOM, "room"),
+    ];
+
+    /// The names of the bits in `mask`; a bit nobody knows as its number.
+    pub fn names(mask: u64) -> Vec<String> {
+        let known = NAMES.iter().filter(|(bit, _)| mask & bit != 0);
+        let rest = mask & !NAMES.iter().fold(0, |all, (bit, _)| all | bit);
+        known
+            .map(|(_, name)| name.to_string())
+            .chain(
+                (0..64)
+                    .map(|i| 1 << i)
+                    .filter(|bit: &u64| rest & bit != 0)
+                    .map(|bit| bit.to_string()),
+            )
+            .collect()
+    }
+}
+
 /// A device a search found, from `livelearn/results`.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Found {
     pub serial: String,
     #[serde(rename = "type")]
     pub kind: String,
+    /// The name it gets when nobody gives it one
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// The extension or base that sees it
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base: Option<String>,
@@ -326,6 +414,9 @@ pub struct Found {
     /// What the device can be given when paired (bit mask)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub capabilities: Option<u64>,
+    /// The same as words, the options `loxli hw pair` takes for it
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub capability_names: Vec<String>,
 }
 
 /// The JSON array of `livelearn/results` (also the value of a Tree `search`).
@@ -340,29 +431,33 @@ pub fn parse_results(value: &str) -> Result<Vec<Found>> {
         .into_iter()
         .flatten()
         .filter_map(|r| {
+            let capabilities = r.get("capabilities").and_then(Value::as_u64);
             Some(Found {
                 serial: text(r, "serialNr")?,
                 kind: text(r, "type").unwrap_or_default(),
+                name: text(r, "name"),
                 base: extension_serial(r),
                 ms_serial: text(r, "msSerial"),
-                capabilities: r.get("capabilities").and_then(Value::as_u64),
+                capabilities,
+                capability_names: capabilities.map(capability::names).unwrap_or_default(),
             })
         })
         .collect())
 }
 
+pub const NEEDS_RIGHTS: &str =
+    "The user loxli connects with needs the rights Device management and Expert mode.";
+
 fn refused(what: &str, code: u16) -> anyhow::Error {
     let hint = match code {
-        401 | 403 => {
-            " The user loxli connects with needs the rights Device management and Expert mode."
-        }
-        _ => "",
+        401 | 403 => format!(" {NEEDS_RIGHTS}"),
+        _ => String::new(),
     };
     anyhow::anyhow!("the Miniserver refused {what} (code {code}).{hint}")
 }
 
 /// One command that must succeed with code 200.
-fn call_ok<H: Http + ?Sized>(http: &mut H, path: &str, what: &str) -> Result<Reply> {
+pub(crate) fn call_ok<H: Http + ?Sized>(http: &mut H, path: &str, what: &str) -> Result<Reply> {
     let r = http.get(path).with_context(|| format!("{what} failed"))?;
     if r.code != 200 {
         return Err(refused(what, r.code));
@@ -397,7 +492,7 @@ pub struct Searched {
 pub fn search<H, C, F>(
     http: &mut H,
     clock: &mut C,
-    base: &str,
+    base: &Base,
     duration: Duration,
     mut on_found: F,
 ) -> Result<Searched>
@@ -406,22 +501,48 @@ where
     C: Clock + ?Sized,
     F: FnMut(&Found),
 {
+    search_until(http, clock, base, duration, |_, _, f| {
+        on_found(f);
+        Ok(ControlFlow::Continue(()))
+    })
+}
+
+/// [`search`] that `on_found` can end early. It gets the connection and the
+/// clock too: the search is still running, which pairing needs. An error of
+/// `on_found` ends the search like any other.
+pub fn search_until<H, C, F>(
+    http: &mut H,
+    clock: &mut C,
+    base: &Base,
+    duration: Duration,
+    mut on_found: F,
+) -> Result<Searched>
+where
+    H: Http + ?Sized,
+    C: Clock + ?Sized,
+    F: FnMut(&mut H, &mut C, &Found) -> Result<ControlFlow<()>>,
+{
     let mut found: Vec<Found> = Vec::new();
     let mut cancelled = false;
-    let mut take = |list: Vec<Found>, found: &mut Vec<Found>| {
-        for f in list {
+    let mut take = |http: &mut H, clock: &mut C, value: &str| -> Result<ControlFlow<()>> {
+        for f in parse_results(value)? {
             let key = normalize_serial(&f.serial);
             if !found.iter().any(|g| normalize_serial(&g.serial) == key) {
-                on_found(&f);
-                found.push(f);
+                found.push(f.clone());
+                if on_found(http, clock, &f)?.is_break() {
+                    return Ok(ControlFlow::Break(()));
+                }
             }
         }
+        Ok(ControlFlow::Continue(()))
     };
     let outcome = (|| -> Result<()> {
         let start = clock.elapsed();
         // a Tree search answers with what it found already
-        let r = call_ok(http, &search_cmd(base), "starting the search")?;
-        take(parse_results(&r.value)?, &mut found);
+        let r = call_ok(http, &search_cmd(&base.target), "starting the search")?;
+        if take(http, clock, &r.value)?.is_break() {
+            return Ok(());
+        }
         let mut next_keepalive = start + KEEPALIVE;
         loop {
             let now = clock.elapsed();
@@ -438,13 +559,15 @@ where
                 next_keepalive += KEEPALIVE;
             }
             let r = call_ok(http, RESULTS, "reading the search results")?;
-            take(parse_results(&r.value)?, &mut found);
+            if take(http, clock, &r.value)?.is_break() {
+                return Ok(());
+            }
         }
     })();
     let stop_warning = end(http, STOP, "end the search");
     match outcome {
         Ok(()) => Ok(Searched {
-            base: base.to_string(),
+            base: base.serial.clone(),
             found,
             cancelled,
             warnings: stop_warning.into_iter().collect(),
@@ -648,6 +771,47 @@ pub(crate) mod tests {
         assert_eq!(normalize_serial("50:4f:94"), "504F94");
     }
 
+    #[test]
+    fn capabilities_are_the_options_of_hw_pair() {
+        assert_eq!(capability::names(17), ["place", "autoconfig"]);
+        assert_eq!(capability::names(127).len(), 7);
+        assert_eq!(capability::names(64 + 128 + 512), ["room", "128", "512"]);
+        assert!(capability::names(0).is_empty());
+        let found = parse_results(r#"[{"serialNr":"B0000009","type":"x","capabilities":80}]"#);
+        assert_eq!(found.unwrap()[0].capability_names, ["autoconfig", "room"]);
+    }
+
+    #[test]
+    fn a_search_addresses_other_technologies_as_the_app_does() {
+        let target = |tech: &str, node: &str| {
+            let answer = format!(
+                r#"[{{"serialNr":"504F94000001","techtags":[{{"name":"{tech}","devices":[{node}]}}]}}]"#
+            );
+            parse_bases(&json(&answer), tech)[0].target.clone()
+        };
+        let node = r#"{"name":"A","serialNr":"0c000a01","captions":[{"uuid":"10000000-0000-0009-ffff000000000001"}]}"#;
+        assert_eq!(target("tree", node), "0c000a01");
+        assert_eq!(target("air", node), "0c000a01");
+        assert_eq!(target("network", node), "504F94000001%7C0C000A01");
+        assert_eq!(
+            target("treeturbo", node),
+            "10000000-0000-0009-FFFF000000000001"
+        );
+        let link = parse_bases(&json(LINK_DEVS), "link");
+        assert_eq!(link[0].target, "504F94000001%7CLINK");
+    }
+
+    pub fn base(tech: &str, serial: &str) -> Base {
+        Base {
+            tech: tech.into(),
+            name: format!("Base {serial}"),
+            kind: "TreeBase".into(),
+            serial: serial.into(),
+            ms_serial: "504F94000001".into(),
+            target: serial.into(),
+        }
+    }
+
     /// The Miniserver's side: answers by command prefix, records what was
     /// sent. `results` hands out its queue one answer per call.
     #[derive(Default)]
@@ -659,6 +823,8 @@ pub(crate) mod tests {
         /// Commands (prefix) that fail like a dropped connection
         pub fail: Vec<String>,
         pub search_value: String,
+        /// What `getoptions` answers
+        pub options: String,
     }
 
     impl Http for FakeHttp {
@@ -676,6 +842,8 @@ pub(crate) mod tests {
                 self.results.pop_front().unwrap_or_else(|| "[]".into())
             } else if path.starts_with("jdev/sps/livelearn/search/") {
                 self.search_value.clone()
+            } else if path.starts_with("jdev/sps/livelearn/getoptions/") {
+                self.options.clone()
             } else {
                 String::new()
             };
@@ -729,7 +897,7 @@ pub(crate) mod tests {
         let s = search(
             &mut http,
             &mut clock,
-            "13000001",
+            &base("tree", "13000001"),
             Duration::from_secs(25),
             |f| seen.push(f.serial.clone()),
         )
@@ -753,7 +921,7 @@ pub(crate) mod tests {
         let s = search(
             &mut http,
             &mut FakeClock::new(None),
-            "13000001",
+            &base("tree", "13000001"),
             Duration::from_secs(3),
             |_| {},
         )
@@ -768,7 +936,7 @@ pub(crate) mod tests {
         let s = search(
             &mut http,
             &mut clock,
-            "0C000A01",
+            &base("air", "0C000A01"),
             Duration::from_secs(60),
             |_| {},
         )
@@ -787,7 +955,7 @@ pub(crate) mod tests {
         let e = search(
             &mut http,
             &mut FakeClock::new(None),
-            "13000001",
+            &base("tree", "13000001"),
             Duration::from_secs(60),
             |_| {},
         )
@@ -805,7 +973,7 @@ pub(crate) mod tests {
         let e = search(
             &mut http,
             &mut FakeClock::new(None),
-            "13000001",
+            &base("tree", "13000001"),
             Duration::from_secs(60),
             |_| {},
         )
@@ -825,7 +993,7 @@ pub(crate) mod tests {
         let s = search(
             &mut http,
             &mut FakeClock::new(None),
-            "13000001",
+            &base("tree", "13000001"),
             Duration::from_secs(1),
             |_| {},
         )
