@@ -174,8 +174,8 @@ mood-value = "on" | "off" | integer "%"
            | integer ;                             (* the stored value verbatim *)
 moods-claim = ref "." "moods" "=" slug [ comment ] ;
                                     (* LightController2, extern or managed *)
-members-claim = ref "." "members" "=" "(" [ ref { "," ref } ] ")" [ comment ] ;
-                                    (* CentralLight or CentralShade *)
+members-claim = ref "." "members" "=" "(" [ ref { "," ref } [ "," ] ] ")" [ comment ] ;
+                                    (* a central block, such as CentralLight *)
 rule       = "rule" slug [ comment ]               (* Automatic Designer rule *)
              { comment | rule-line }
              "end" [ comment ] ;
@@ -516,6 +516,13 @@ pulse on a date stays with Loxone Config.
 licht_an = PulseAt("Licht an", Pulse: "sunset", Time: 1s)
 ```
 
+`Name1:` to `Name8:` on `Radio` (`Name16:` on `Radio2` and `StepSel`) name the outputs, as the app shows them, and
+`OffName:` names the *All off* button. They write `T1=` … on the `<C>` element:
+
+```text
+heizungsmodus = Radio(Name1: "Heizen", Name2: "Kühlen", OffName: "Automatik")
+```
+
 #### Port names
 
 A port is named by its **source name**, not by the key Loxone Config stores it under. The name is
@@ -554,35 +561,158 @@ except a value a save writes when nothing is set.
 
 | Parameter | Blocks | Takes | Loxone Config field |
 |-----------|--------|-------|---------------------|
-| `Desc:` | most blocks with an app entry | text | Anzeigename: the name the app shows |
+| `Desc:` | most blocks with an app entry | text, `""` removes it | Anzeigename: the name the app shows |
+| `Hint:` | most blocks with an app entry, Modbus sensors and actuators | text, up to 500 characters, `""` removes it | Hint Text: the app shows it in the object's menu |
 | `Type:` | `Memory` | `"digital"`, `"analog"` or `"text"` | Typ |
 | `Pulse:` | `PulseAt` | see above | Impuls |
 | `Sun:` | `AutoJalousie` | `on` or `off` | Sonnenschein verwenden |
 | `On:`, `Off:` | `DayTimer` | text, may be `""` | Bezeichnung Ein / Aus |
 | `PwrN:` | meters | text | Anzeigename of the power value |
-| `Un1:`, `Un2:` | meters | text | Einheit of the two values |
-| `UnSt:`, `MaxLvl:` | `MeterAbsSt` | text, a number | storage unit, Max. Speicherstand |
+| `Un1:`, `Un2:` | meters | text | Einheit of the two values. A new meter gets `Un1: "<v.3>kW"` |
+| `UnSt:`, `MaxLvl:` | `MeterAbsSt`, `MeterPSt` | text, a number | storage unit, Max. Speicherstand |
 | `Un1:`, `Un2:`, `UnSt:` | `EFM` | text | power, energy and storage units, such as `<v.3>kW` |
+| `PwrN:`, `Un1:`, `Un2:`, `MinPower:`, `MaxPower:` | `Wallbox` | text, kW | name and unit of the power, unit of the energy, minimum and maximum charging power |
+| `Address:`, `StartDelay:` | `Ping` | text, seconds | the address, and the wait after a restart |
+| `AlarmText:`, `EmergencyText:` | `AlarmChain` | text | the alarm text and the text for the emergency service |
+| `Controller:` | `Heatmixer2` | `"cooling"`, `"heating"`, `"inherit"` | Controller type |
+| `Connection:` | `Door` | `"direct"` or `"controller"` | Connection Type: the outputs switch the motor, or press the buttons of the gate's controller |
+| `AckRequired:` | `AlarmClock` | `on` or `off` | Acknowledgement required |
+| `OpenSensor:`, `TiltSensor:` | `JoinWindowSensor` | `"handle side bottom"`, `"handle side top"`, `"hinge side top"` | Sensor position |
+| `Extract:`, `MaxAirflow:` | `Ventilation`, `Leaf` (`Extract:` only) | `on` or `off`, m³/h | Extract / Supply permitted, Maximum Air Exchange |
+| `MaxPower:` | `PVProductionForecast` | kWp | Max PV power |
+| `AllSources:` | `HeatIRoomController2` | `on` or `off` | Use all configured sources at the same time |
+| `SingleComfort:` | `HeatIRoomController2` | `on` or `off` | Use single comfort temperature |
+| `Surplus:` | `HeatIRoomController2` | `"none"`, `"heating"`, `"cooling"`, `"both"` | Allow surplus heating / cooling |
+| `PwmOutputs:` | `HeatIRoomController2` | `on` or `off` | Enable PWM Outputs |
+| `NoMonitoring:` | `HeatIRoomController2` | `on` or `off` | Monitor Temperature, unticked |
+| `Messages:` | `Alarm`, `SmokeAlarm`, `Irrigation` | 1 to 100, `Irrigation` 1 to 50 | Number of messages the block keeps |
+| `StartDelay:`, `SuppressOutputs:` | `Alarm` | 0 to 3600 s, `on` or `off` | Delay after start; Suppressed outputs: alarm outputs without a wire stay off, except the silent alarm |
+| `SilentFan:`, `DefaultFan:` | `AcControl` | `"auto"`, `"silent"`, `"ultra low"` to `"very high"` | Silent Mode Fan Speed, Default Fan Speed |
+| `DefaultAirflow:` | `AcControl` | `"auto"`, `"position 1"` to `"position 5"`, `"swing"`, `"no swing"` | Default Airflow |
+| `Mode:` | `LoadShed` | `"overload"`, `"peak"`, `"peak and overload"` | Working mode |
+| `Interval:`, `ShedDelay:` | `LoadShed` | a duration, percent | Averaging interval, Load shedding delay |
+| `Prices:` | `SpotOpt` | `"relative"`, `"absolute"`, `"spot market"` | where the prices come from |
+| `Market:`, `MarketInterval:` | `SpotOpt` | text such as `"AT"`, `"60 min"` or `"15 min"` | the market area and the length of a price |
+| `Formula:`, `Unit:` | `SpotOpt` | text | the formula on the price (`I1`), the unit |
+| `Recipient:`, `Subject:`, `Message:` | `MailGen` | text | the mail; `<v1>` is the value of `In1` |
+| `Phone:`, `Message:`, `Language:` | `CallGen` | text, `"german"`, `"english"`, … | the call |
+| `Text:`, `Text1:` to `Text4:` | `TextGenerator` | text | the text at `Txt`, `Txt1` to `Txt4`; `<v1>` is the value of `In1`, `<v1.2>` with two decimals, `<time.HH>` the hour |
 
 ```text
 merker = Memory("Anrufer", Desc: "Letzter Anrufer", Type: "text", In: tel.TQ1)
 zaehler = MeterDig("Strom", PwrN: "Leistung", Un1: "kW", Un2: "kWh", Input: s0.Q)
 ```
 
+##### Tables
+
+Three blocks have a table with one row per terminal. Each cell is a setting with the terminal's number at the end:
+
+| Block | Cells |
+|-------|-------|
+| `EnergyManager2` | `Load1:` name, `Analog1:`, `Power1:` and `SwitchOnPower1:` in kW, `PrepTime1:`, `MinRun1:`, `DailyRun1:`, `Until1:` |
+| `LoadShed` | `Load1:` name, `Analog1:`, `Power1:` and `MinPower1:` in kW, `MaxOff1:`, `MinOn1:` |
+| `StatusMonitor` | `State1:` name, `Value1:`, `Color1:` as `"255,0,0"` |
+
+```text
+ueberschuss = EnergyManager2("Überschuss", GridPower: netz.Pf, ProductionPower: pv.Pf,
+	Load1: "Warmwasser", Power1: 3, DailyRun1: 2h, Until1: "18:00",
+	Load2: "Pool", Power2: 1.1, MinRun2: 10min)
+```
+
+- In a new block the order of the terminals is the priority: 1 is served first. A load manager sheds 1 first, and a
+  status monitor shows the first state that applies. Changing the order of an existing table stays with Loxone
+  Config, and the compile keeps it.
+- `Until1:` is `"sunset"`, `"dusk"`, `"sunrise"`, `"dawn"` or a full hour from `"01:00"` to `"24:00"`.
+- A name or a type (analog or not) that Loxone Config took from the connected object is not a setting. Decompile leaves
+  it out.
+- A load manager's analog loads need a file that Loxone Config 17.3 has saved. In an older file the next save
+  makes them digital.
+
 - `Desc:` is the name the app shows. Without it the app shows the label.
   It is written right after `Type=`, as a save writes it.
 - `Sun: off` leaves the attribute out, as a save does.
 - A text setting refuses `""`, except `On:` and `Off:`, where empty is
   what a save writes. Leave the setting out to keep what Loxone Config has.
+- Loxone Config hides some parameters at certain settings, and a save drops a wire into a hidden one. The
+  compile refuses it: `PulseTime:` and `PulsePause:` on a `Door` take a wire only with `Connection: "controller"`,
+  the display and sound parameters of an `AlarmClock` only when it has a Touch Nightlight. A value is fine.
 - Some attributes stay with Loxone Config and are refused by name: the
-  member lists of alarms (`Objects=`, `Entries=`, `CentralOut=`), a
-  meter's energy flow monitor (`Rec=`), statistics settings
-  (`StatsType=`), a virtual input's hidden `MinChange=`, `MinTime=`,
-  `ValOT=` and `Idx=`, the settings of a room controller, an irrigation
-  and a `TpfController` that no document or real config explains, and a
+  member lists of alarms (`Objects=`, `CentralOut=`), a
+  meter's energy flow monitor (`Rec=`), a virtual input's hidden `MinChange=`, `MinTime=`,
+  `ValOT=` and `Idx=`, the heating and cooling sources of a room controller
+  and the settings of a `TpfController` that no document or real config explains, and a
   program's `Task="1"`, which every save writes. A central block's
   members (`rec=`) are a claim: [`.members`](#members--the-blocks-a-central-block-drives).
 - `loxl types <Type>` lists the settings a type takes and their values.
+
+#### App settings
+
+What the app does with a block is set like a block setting:
+
+| Parameter | Takes | Loxone Config field |
+|-----------|-------|---------------------|
+| `Visu:` | `on` or `off` | Use in User Interface: the app shows the object |
+| `Rating:` | `0` to `10` stars | Rating: more stars put it further up in the app |
+| `UseFav:` | `on` or `off` | Default favourite |
+| `VisuPwd:` | `on` or `off` | User interface password: the app asks for the user's visualization password before it operates the object |
+| `Icon:` | the name of an icon, or `"none"` | Icon |
+
+```text
+licht = LightController2("Licht", Rating: 5, UseFav: on)
+garage = PushButton("Garage", Icon: "garage", VisuPwd: on, Hint: "Schließt nach 5 Minuten")
+hilfe = PushButton("Hilfsschalter", Visu: off)
+urlaub = Memory("Urlaub", Visu: on, In: schalter.Q)
+```
+
+- Every object with an entry in the app takes them: blocks, virtual, Modbus and hardware inputs and
+  outputs, operating modes, the NFC Code Touch and the intercom. Gates, comparators and the other blocks
+  the app never shows refuse them. `loxl types <Type>` lists them.
+- Left out, a setting stays as Loxone Config has it. A new block starts as Loxone Config starts it: most
+  blocks are shown, a `Memory`, a `Ping` and an `AlarmChain` are not, and a few types start with stars (`LightController2` 1,
+  `AcControl` 5). Decompile and adopt state only what differs from that.
+- `Rating: 0` and `UseFav: off` remove the stars and the favourite. `Visu: off` hides the object and
+  keeps both.
+- `VisuPwd:` is only the switch. The password belongs to the user and is never in the source. Blocks that only show
+  something (`State`, `StateV`, `WindowsMonitor`, `Ping`, `AlarmChain`, `JoinWindowSensor`) and the `SmokeAlarm` do not have it.
+- On an extern they are claims like its other settings: `temp.Rating = 5`, `temp.Visu = off`. The value
+  from before comes back when the statement leaves the source. An object Loxone Config never gave app
+  settings refuses them: save the project there once.
+- A new block that is shown and has a room and a category is in the app after `loxli config push`. The push names
+  the ones that are not: an `EFM`, an object with an icon or a display text the push does not know, or a block in a
+  project saved before Loxone Config 17.3. Those appear when the project is saved in Loxone Config once.
+- `loxl icons [<text>]` lists the names `Icon:` takes: the icons Loxone Config installs. Its icon dialog shows
+  the pictures without the names. `Icon: "none"` removes the icon. A picture of your own stays with Loxone Config:
+  leave the setting out, and it is kept.
+
+#### Statistics
+
+`Statistics:` records an object's value, for the curves in the app:
+
+```text
+urlaub = Memory("Urlaub", Statistics: on)
+zisterne = VirtualIn("Zisterne", Analog: on, Statistics: 15min)
+strom = MeterDig("Strom", Statistics: on, Input: s0.Q)
+```
+
+| The object records | `on` | Also |
+|--------------------|------|------|
+| on and off, such as a digital `Memory`, a `PresenceDetector`, an `Actor` | every change | |
+| a number, such as an analog `VirtualIn`, a `HeatIRoomController2`, a `TreeAsensor` | a value every 60 minutes | `5min`, `10min`, `15min`, `30min`, `60min`, `"every change"`, `"every minute"` (a change, at most once a minute) |
+| several values: the meters | power every 30 minutes, reading and storage level every hour | |
+
+- These types take it: `Memory`, `StateV`, `HourCounter`, `PresenceDetector`, `AnalogStepper`,
+  `HeatIRoomController2`, the meters, `VirtualIn`, the commands of virtual inputs and outputs, the Modbus,
+  Tree and Air inputs and outputs, `Actor`, `DigitalIn`, `VoltageIn`, `VoltageOut` and `Lox1wireAsensor`.
+  Loxone Config offers no statistics on a `Switch`, a `PushButton` or a `State`: wire the output to a
+  `Memory` and record that.
+- A digital object takes `on` and `off` only. A `Memory` of type `"text"` and a colour output record nothing
+  and refuse it.
+- `off` stops the recording. Left out, the statistics stay as Loxone Config has them.
+- Values are kept forever unless *Delete statistics* is set. That and *Differential recording* are set in
+  Loxone Config, and so are the intervals of a meter's values. A compile keeps all three.
+- An `EFM` always records. How often is set in Loxone Config.
+- On an extern it is a claim: `temp.Statistics = 5min`. The recording from before comes back when the
+  statement leaves the source.
 
 `Code:` on `Code16` holds the PicoC program. A program is hundreds
 of lines, so its value is a **file**:
@@ -667,10 +797,11 @@ wire directly into blocks on any page.
 - `Analog:` (`on`/`off`, default `off`), `MinVal:`,
   `MaxVal:`, `DefVal:` are attribute parameters. Each is a claim: written
   while bound, the GUI's value otherwise (like `Code:`). Make the range
-  cover what the input will receive: a value outside it is reported to
-  read 0 ([loxone-format.md](loxone-format.md)).
-- The room/category binding (`<IoData>`) and display settings stay
-  with Loxone Config.
+  cover what the input will receive: a value outside it reads 0
+  ([loxone-format.md](loxone-format.md)). A new analog input without
+  `MinVal:` and `MaxVal:` gets 0 to 100.
+- `.room`, `.category` and the [app settings](#app-settings) work as on a block. The display settings
+  (unit, on and off texts) stay with Loxone Config.
 - A base without the folder is a compile error. An existing virtual
   input is an extern (`extern x = VirtualIn(iname: "VI3")`) or, with
   `loxl adopt --uuid <it> --as <slug>`, a managed block: rebuilt
@@ -703,10 +834,23 @@ follows `page`.
   (`connectors::periphery` lists them per type). A new one is refused
   without the settings that make it work (`Address` and `Poll` for an
   HTTP input, `Check` for a command, `ModbusAddress` for a Modbus I/O).
+- **An HTTP command or a Modbus sensor needs more than a wire.** The Miniserver reads it only when it has an
+  `InputRef` on a page, `Visu: on` or `Statistics:`. Otherwise it stays 0, and the compile warns. For HTTP, one such
+  command per device is enough:
+
+  ```text
+  leistung_ref = InputRef(mirrors: leistung, AI: leistung.AQ, In: leistung.Q)
+  vorlauf_ref = InputRef(mirrors: vorlauf, AI: vorlauf.Q)
+  warm = GreaterEqual(In1: vorlauf_ref.AQ, In2: 45)
+  ```
 - A UDP command's receive timeout: `MaxTime: 30s` sets it (0 is off).
   When nothing arrives in that time, the value becomes `DefVal:`, or
-  stays as it was with `ValOT: 1`. HTTP commands have no receive
-  timeout.
+  stays as it was with `ValOT: 1` (0 or 1, nothing else). HTTP commands
+  have no receive timeout.
+- The range check of an HTTP or UDP command: `RangeCheck: on` checks the
+  value against `MinVal:` and `MaxVal:`. A value outside becomes `DefVal:`,
+  or the last value is kept with `OutOfRange: "last value"`.
+  `NoMonitoring: on` unticks *Monitor validation*.
 - Strings are source strings: a backslash is written `\\`, so Loxone's
   `\v` placeholder in a command's check is `"\\v"`.
 - `IName=` (VHI1, VCI3, AMQ12, …) is minted once and kept.
@@ -759,10 +903,7 @@ states. They are written on every compile.
 - **Settings** are those of `=` on a setting (below), with the same
   rules for adding one. The extensions have `Installation`,
   `SwitchBoard`, `SwitchBoardRow` and `SwitchBoardPos`, rewritten only.
-- **`Statistics: on`** records the I/O's value: `StatsType="7"` on a
-  digital input or output, `11` on an analog sensor (TreeAsensor,
-  LoxAIRAsensor). `off` removes it. Left out, the statistics stay as
-  Loxone Config set them.
+- **`Statistics:`** records the I/O's value, as on a block: see [Statistics](#statistics).
 - **Ports** are bound in the argument list (`I: klingel.Q`). An output
   refuses a constant (`I: on`), because the Miniserver ignores it: feed
   it from a block, such as a `Not` without an input, which outputs 1.
@@ -882,6 +1023,23 @@ wins; that mode keeps its title there. Another spelling is an error that states 
 `loxl compile` the rest (a mode an extern matches by UUID, a built-in mode by title). `loxl fmt` on a
 module directory rewrites the spellings the source shows; `decompile` and `adopt` write them.
 
+### Constants — minted into the "Constants" folder
+
+```text
+immer = Constant("Immer ein", Value: on)
+grenze = Constant("Grenzwert", Value: 21.5)
+
+zaehler = MeterDig("Pumpe", Active: immer)
+```
+
+A `Constant` is an object that always gives the same value. Use it for an input that ignores a value and needs a
+wire ([Lint](#lint) lists the known ones). For any other input a value (`In2: 21.5`) or a `let` is enough.
+
+- `Value:` is required: a number, or `on`/`off` for a digital constant. A `let` works as well.
+- A number has up to 3 decimals, because Loxone Config rounds to that.
+- It has one output, so its name alone is the wire. It has no room, no category and no `page`.
+- `adopt --uuid <constant> --as <slug>` takes over one made in Loxone Config.
+
 ### Calendar entries — the *Betriebszeiten* that switch a mode on
 
 ```text
@@ -940,8 +1098,8 @@ are never wired in the corpus; the mode's `Q` is the output to use.
 ### Rooms and categories — minted into "Räume" and "Kategorien"
 
 ```text
-werkstatt = Place("Werkstatt", PType: 6, Rating: 2, UseFav: on)
-garten = Category("Garten")
+werkstatt = Place("Werkstatt", Icon: "sofa-1", Color: "yellow", Area: 16.25, PType: 6)
+garten = Category("Garten", Group: "irrigation", Rating: 2, UseFav: on)
 extern kueche = Place(uuid: "1d75ef25-0123-6252-ffffed57184a04d2")
 
 licht.room = werkstatt             # by slug: a declared or extern room
@@ -956,6 +1114,10 @@ the app catalogue.
 
 | Setting | Values | Default |
 |---|---|---|
+| `Icon` | the name of an icon (`loxl icons` lists them), or `"none"` | `"location-pin"`, a category `"binders"` |
+| `Color` | `"green"`, `"red"`, `"orange"`, `"yellow"`, `"cyan"`, `"pink"`, `"purple"`, `"blue"`, or `"#RRGGBB"` | `"green"` |
+| `Area` (rooms only) | square meters, up to 3 decimals | 0 |
+| `Group` (categories only) | what the category is for, such as `"lighting"` or `"shading"`: `loxl types Category` lists them | `"none"` |
 | `PType` (rooms only) | 1 Bedroom, 2 Common Room, 3 Thoroughfare, 4 Central, 5 Other, 6 Outdoor area | 2 |
 | `Rating` | the default rating in the app, in stars | 0 |
 | `UseFav` | `on` / `off`: shown under favourites | `off` |
@@ -967,8 +1129,8 @@ the app catalogue.
   in the config still names the room or category; give those another one first.
 - **Existing rooms and categories** are externs, or `adopt --uuid <room> --as <slug>` takes one over
   with its UUID. Bulk `adopt` leaves them in the config.
-- The icon, the colour, the category group and the area stay with Loxone Config: they are kept, not
-  claimable.
+- **A setting left out** keeps what the config has. An icon you added to the project yourself has no name, so
+  `adopt` writes no `Icon:` for it and it stays.
 - A page's `room:` must name a room the config already has: pages are made before rooms are minted.
 
 ### `<-` — wire onto a port
@@ -1032,6 +1194,8 @@ leaves the source.
   one the object does not carry is an error.
 - `Desc` is the name the app shows; setting it renames the control in
   the app.
+- `Visu`, `Rating` and `UseFav`, the [app settings](#app-settings), are claimed the same way, also on
+  virtual and Modbus inputs and outputs, operating modes and system values.
 - On any other type a setting name is an error.
 
 An Air or Tree device (`LoxAIRDevice`, `TreeDevice`) has settings of its
@@ -1077,6 +1241,7 @@ statement leaves the source.
 | `AppFirewall` | `on`/`off` | `FwMode=` |
 | `PasswordReset` | `on`/`off` | `NoPwReset=` |
 | `ExtendedLogin` | `on`/`off`: extended login validity | `ExtVal=` |
+| `MultiFactorMethods` | the second login steps a user may choose: `"none"`, or a list of `email`, `app` (authenticator app) and `passkey` (`"app, passkey"`) | `MfaM=`, a sum |
 | `LoxoneLog` | `on`/`off`: crash and diagnostic reports to Loxone | `CrashL=` |
 
 On the Miniserver: `Installation`, `SwitchBoard`, `SwitchBoardRow` and `SwitchBoardPos`, as on the
@@ -1087,7 +1252,8 @@ extensions. Its name is a `.title` claim.
 - `"auto"` leaves a project that updates automatically as it is: a Loxone Config 17.2 save writes
   that as `AUE="true"` without `AUM=`, and a 17.3 save as `AUM="1"`.
 - The text settings are rewritten, never added: every save by Loxone Config 17 writes them. `Altitude`,
-  `Updates` and the switches are added where a save adds them.
+  `Updates`, `MultiFactorMethods` and the switches are added where a save adds them.
+- `MultiFactorMethods` needs firmware 17.3.12.11. An older one has no multi-factor login.
 - Anything else on the two objects (the program cycle, the display units, the addresses Loxone Config
   connects to, the identity) is not a setting, and naming one is an error that lists the settings.
 - `loxl adopt <cfg> --uuid <uuid> --as haus --module pages --lock …` on either object writes its
@@ -1185,6 +1351,11 @@ object from bases older than the deployment of that output.
   removal is done, or the slug is a typo) compiles and does nothing; `loxl lint` reports it as
   `stale-lifecycle`.
 - Declaring a slug and `removed`-ing it in the same module is an error.
+- What names the block goes with it, as when it is deleted in Loxone Config: the rights users and groups
+  have on it, and its place in a central block's and an alarm's member list.
+- The wires from the block go. An `InputRef` or `OutputRef` drawn in Loxone Config for the block stays on its page
+  as *Not Assigned*, also as in Loxone Config. The compile warns when it has a wire: what it feeds has no source any
+  more.
 
 The same statement deletes a named rule (`rule <slug> "Name"`) in
 place of its declaration: the rule the lock pins is deleted with its
@@ -2078,10 +2249,13 @@ mood "Lesen": all on -> AQ1 80%`) plus the order of the names; the
 semantic fingerprint (v7) includes them, so `loxl drift` reports moods
 edited in Loxone Config or the app.
 
-### Push notifications: `OutputRefLM` and `recipients`
+### Messages: `Notification`, `Mailer`, `Logger`, `Tracker`, `CSysM`, `OutputRefLM` and `recipients`
 
 ```text
-extern frost = Notification(title: "Frostwarnung Garten")
+extern feuerwehr = Caller(title: "Feuerwehr")
+
+frost = Notification("Frostwarnung Garten")
+ereignisse = Tracker("Ereignisse", Messages: 50, Remanence: on)
 
 warn = OutputRefLM(
 	mirrors: frost,
@@ -2090,6 +2264,7 @@ warn = OutputRefLM(
 	Off: "Kein Frost mehr",                      # optional
 	MinimumTime: 12h,                            # optional, default 5 s
 )
+notiz = OutputRefLM(mirrors: ereignisse, AI: zu_kalt.Q, On: "Frost", Off: "Frost vorbei")
 
 recipients familie
 	user "alice"
@@ -2099,36 +2274,56 @@ end
 frost.recipients = familie
 ```
 
-A push notification (*Benachrichtigung*, type `Notification`) is
-periphery: Loxone Config creates it under *Messages*, and the module
-names it as an extern. Two things about it come from source:
+A message takes two objects: the target it goes to, and an `OutputRefLM` that sends it.
 
-- **What it says, and when.** An `OutputRefLM` block is the notification drawn on a page: a new mirror
-  (`mirrors:` names the extern `Notification`) with the message parameters Loxone Config keeps in its
-  `<LoggerMailer>` child.
-  - `On:` is sent when `AI` turns on, `Off:` when it turns off. No text means no message.
-  - `MinimumTime:` is the least time between two messages, a duration (`12h`, `30min`, or seconds as a
-    number) that compiles to milliseconds.
-  - The parameters take values, never wires. The block's title follows the notification's, like every
-    ref's.
-- **Who gets it.** A `recipients` set names users and groups. A claim
-  `<notification>.recipients = <set>` makes them the recipients of one extern `Notification`: everyone
-  the set lists gets the message, and nobody else. It works like `access` without schedules.
-  - Compiling grants what the set lists (`ACT=` on the notification) and revokes the users and groups
-    it leaves out.
-  - Several notifications may claim one set. Notifications without a claim keep their recipients.
-  - Members of the *Full access* group get every notification whatever the set says. Loxone
-    Config shows them as inherited recipients.
+**Targets** are objects of the *Messages* folder, like a virtual input: no position, no `page`.
 
-Rules for `recipients` are those of `access` — a claim on an extern of
-the right type (here `Notification`), one claim per extern, each
+| Type | What it is | Settings |
+|---|---|---|
+| `Notification` | a push notification | `Desc` |
+| `Tracker` | a list of the latest messages in the app | `Messages` (1 to 100, default 10), `Remanence` (`on` keeps the list over a restart), `Desc`, `Hint`, and the [app settings](#app-settings) |
+| `Mailer` | a mail through the LOXONE Cloud Mailer | `Recipient` (required), `Subject`, `SystemMessages` and `MonitorService` (`on` / `off`: the boxes *Use for System Status Messages*, off by default, and *Monitor Service*, on by default) |
+| `Logger` | a log file on the Miniserver | `Address` (default `/log/user.log`) |
+| `CSysM` | an entry in the Miniserver's message center | `Severity`: `"info"` (default), `"warning"`, `"important"` or `"critical"` |
+| `Caller` | a phone call | an extern only |
+
+- **Create** one by declaring it. **Remove** it with `removed <slug>`: the rights on it go along. The compile
+  refuses while an object in the config still sends to it.
+- **Existing targets** are externs, or `adopt --uuid <target> --as <slug>` takes one over. Bulk `adopt`
+  leaves them in the config.
+- A **LOXONE Cloud Mailer** has to be registered once in Loxone Config. A mailer with a mail server of its own
+  holds a password, so create it there. `Recipient:` and `Subject:` can be set on it.
+- `loxli config push` cannot add a new `Tracker` to the app's list of controls and says so. The app shows it
+  after a save from Loxone Config.
+
+**An `OutputRefLM`** is the target drawn on a page: a mirror (`mirrors:` names one of the types above, declared
+in the module or an extern) with the message Loxone Config keeps in its `<LoggerMailer>` child.
+
+- `On:` is sent when `AI` turns on, `Off:` when it turns off. No text means no message. `<v>` in a text is the
+  value. A `CSysM` has one text, `On:`.
+- `MinimumTime:` is the least time between two messages, a duration (`12h`, `30min`, or seconds as a
+  number) that compiles to milliseconds.
+- The parameters take values, never wires. The block's title follows the target's, like every ref's.
+
+**Who gets a push notification.** A `recipients` set names users and groups. A claim
+`<notification>.recipients = <set>` makes them the recipients of one `Notification`: everyone
+the set lists gets the message, and nobody else. It works like `access` without schedules.
+
+- Compiling grants what the set lists (`ACT=` on the notification) and revokes the users and groups
+  it leaves out.
+- Several notifications may claim one set. Notifications without a claim keep their recipients.
+- Members of the *Full access* group get every notification whatever the set says. Loxone
+  Config shows them as inherited recipients.
+
+Rules for `recipients` are those of `access` — a claim on an object of
+the right type (here `Notification`), one claim per notification, each
 principal once, titles that name exactly one user or group, no lock
 state, sets declared at the top level, the v1 form `recipients <extern>`
 an error naming the replacement — and a recipient takes no schedule.
-`loxl decompile` and `loxl adopt` lift both: a notification with recipients or an `OutputRefLM` becomes
-an extern, its recipients a set and a claim (notifications with the same recipients share one set,
-named after the first, `<slug>_recipients`), and each `OutputRefLM` whose message names its own
-notification a managed block with `mirrors:` and its message.
+`loxl decompile` and `loxl adopt` lift both: a target an `OutputRefLM` sends to, or a notification with
+recipients, becomes an extern, its recipients a set and a claim (notifications with the same recipients share one
+set, named after the first, `<slug>_recipients`), and each `OutputRefLM` whose message names its own
+target a managed block with `mirrors:` and its message.
 
 ### `.members` — the blocks a central block drives
 
@@ -2140,15 +2335,26 @@ alle_lichter = CentralLight("Alle Lichter")
 alle_lichter.members = (licht_wohnen, licht_kueche)
 ```
 
-A claim `<central>.members = (a, b, …)` makes those blocks the members of one `CentralLight`
-or `CentralShade`, a managed block or an extern:
+A claim `<central>.members = (a, b, …)` makes those blocks the members of one central block, a
+managed block or an extern:
 
-- The members of a `CentralLight` are `LightController2` blocks, those of a `CentralShade`
-  `AutoJalousie` blocks, each an extern or a managed block. Another type, a block listed twice and
-  the central block itself are errors.
+| Central block | Members |
+|---|---|
+| `CentralLight` | `LightController2` |
+| `CentralShade` | `AutoJalousie` |
+| `CentralRoofwindow` | `RoofWindow` |
+| `CentralGate` | `Door` |
+| `CentralAlarm` | `Alarm` |
+| `CentralPresence` | `PresenceDetector` |
+
+- Each member is an extern or a managed block. Another type, a block listed twice and the central
+  block itself are errors.
 - The list is written in the order given, which is the order the app lists them in. Loxone Config
   keeps it as written.
 - `()` empties the list.
+- A long list may span lines, one member per line and a comma after the last. `loxl fmt` breaks a claim over
+  100 columns that way.
+- A block of a template instance is `<instance>.<block>` (`licht_wohnen.lc`).
 - One claim per central block. The claim is allowed in a template body, with object parameters as
   members.
 - Removing the claim leaves the members as last written.
@@ -2264,7 +2470,7 @@ constant, template, signal or `defaults`. Inside a template body it covers that 
 instance. An allow that covers no finding, names no kind or stands above no declaration is reported
 as `unused-allow`. Outside a project the kinds that need the compiled config or the lockfile
 (`dead-outputs`, `tile-broadcast`, `tile-dead-command`, `no-access-right`, `no-actuator`,
-`unnamed-circuit`, `implicit-zero`, `stale-lifecycle`) are not judged.
+`unnamed-circuit`, `implicit-zero`, `stale-lifecycle`, `not-polled`, `empty-range`) are not judged.
 
 `implicit-zero` reports a block that already existed and has a port at 0 only because nothing sets it:
 the compiled config has no `Def=` and no wire there, the source no value, and Loxone Config places the
@@ -2277,6 +2483,16 @@ fixed.
 like the argument it stands for; write it in the block's argument list, where a reader looks for
 what feeds the block. The statement form is for a binding written in another file than the
 declaration.
+
+`ignored-constant` reports a value on an input where the Miniserver ignores it. The compile accepts it, and so does
+Loxone Config, but the block never sees it. Known are the text inputs of a program (`TextIn1` to `TextIn3`), a text on
+the input of a `Memory`, and `Active` of a `MeterDig`. Wire a `VirtualTextIn` with a `Def:`, or a `Constant`.
+
+`not-polled` reports an HTTP command or a Modbus sensor that stays 0: it is wired, but the Miniserver never reads
+it. See [Virtual and Modbus devices](#virtual-and-modbus-devices--the-object-tree) for what makes it read one.
+
+`empty-range` reports an analog `VirtualIn` whose range has the same number at both ends. Every other value is out of
+range, and the input reads 0. Set `MinVal:` and `MaxVal:`.
 
 `stale-lifecycle` reports a `removed` or `moved` statement the lockfile has nothing left for: a
 `removed` of a slug that is no managed block, no pinned rule and no pending removal, or a `moved`

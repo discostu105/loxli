@@ -8,9 +8,9 @@
 
 use super::ast::{Module, Value};
 use crate::connectors::{
-    BUILTIN_TYPES, MESSAGE_REF_TARGET, PortDir, attr_params, bool_params, builtin, choice_values,
-    clock_params, empty_ok, file_params, message_params, save_rewrite_error, text_params,
-    title_save_rewrite, title_underscored,
+    BUILTIN_TYPES, PortDir, attr_params, bool_params, builtin, choice_values, clock_params,
+    empty_ok, file_params, message_params, message_target_attr, message_target_list,
+    save_rewrite_error, text_params, title_save_rewrite, title_underscored,
 };
 use crate::error::{Error, Result};
 use crate::port_meta::port_meta;
@@ -137,6 +137,17 @@ pub fn validate_ports(module: &Module) -> Result<()> {
                 &set.target.slug,
                 &set.target.port,
             ));
+        }
+    }
+
+    // The app settings and statistics of a declared input or output.
+    for o in module.owned() {
+        for (name, v) in &o.settings {
+            if crate::app_entry::applies(&o.block_type, name)
+                || crate::statistics::applies(&o.block_type, name)
+            {
+                errors.check(module.resolve_value_for(v, &o.block_type, &o.slug, name));
+            }
         }
     }
 
@@ -279,6 +290,17 @@ fn check_block(module: &Module, block: &super::ast::BlockDecl) -> Result<()> {
                 block.slug
             )));
         }
+        // An app setting (stars, or on and off) or the statistics. A
+        // template parameter is checked where it is bound.
+        if crate::app_entry::applies(&block.block_type, key)
+            || crate::statistics::applies(&block.block_type, key)
+            || super::taxonomy::takes(&block.block_type, key).is_some()
+        {
+            if !matches!(v, Value::Ref(name) if !module.lets().any(|l| l.name == *name)) {
+                module.resolve_value_for(v, &block.block_type, &block.slug, key)?;
+            }
+            continue;
+        }
         // A time of day (`At: 19:00`) binds a time-of-day parameter,
         // and such a parameter takes nothing else (#248).
         let clock = clock_params(&block.block_type).contains(&key);
@@ -287,6 +309,16 @@ fn check_block(module: &Module, block: &super::ast::BlockDecl) -> Result<()> {
             v => Some(v),
         };
         match resolved {
+            Some(Value::Clock(_))
+                if choice_values(&block.block_type, key)
+                    .is_some_and(|c| c.iter().any(|(w, _)| *w == v.to_string())) =>
+            {
+                return Err(Error::Compile(format!(
+                    "block `{}`: `{key}: {v}` is a choice from a list here. Write it as text: \
+                     `{key}: \"{v}\"`",
+                    block.slug
+                )));
+            }
             Some(Value::Clock(_)) if !clock => {
                 return Err(Error::Compile(format!(
                     "block `{}`: `{key}: {v}`: only the fire time of a timed block \
@@ -366,6 +398,16 @@ fn check_block(module: &Module, block: &super::ast::BlockDecl) -> Result<()> {
                         block.slug
                     )));
                 }
+                Some(Value::Str(t))
+                    if key == "Hint" && t.chars().count() > crate::connectors::HINT_MAX =>
+                {
+                    return Err(Error::Compile(format!(
+                        "block `{}`: `Hint:` has {} characters. Loxone Config takes up to {}",
+                        block.slug,
+                        t.chars().count(),
+                        crate::connectors::HINT_MAX
+                    )));
+                }
                 Some(Value::Str(_) | Value::Number(_)) | None => {}
                 Some(_) => {
                     return Err(Error::Compile(format!(
@@ -374,6 +416,14 @@ fn check_block(module: &Module, block: &super::ast::BlockDecl) -> Result<()> {
                     )));
                 }
             }
+        }
+        // A cell of the block's rows: a color is three numbers, and what is
+        // neither a text, a box nor a choice is a number.
+        if let Some(e) = resolved.and_then(|r| row_cell_error(&block.block_type, key, r)) {
+            return Err(Error::Compile(format!(
+                "block `{}`: `{key}: {v}` {e}",
+                block.slug
+            )));
         }
         // A light controller's circuit name (`CircuitName2: "Hue"`).
         if let Some(n) = crate::connectors::circuit_name_param(&block.block_type, key) {
@@ -540,19 +590,25 @@ fn check_block(module: &Module, block: &super::ast::BlockDecl) -> Result<()> {
                 block.slug, block.block_type
             )));
         }
-        // A message ref shows a notification and nothing else.
+        // A message ref shows an object of the messages folder and nothing
+        // else.
         if block.block_type == "OutputRefLM"
             && let Some(target) = mirrors
         {
             let t = module
                 .externs()
                 .find(|e| &e.slug == target)
-                .map(|e| e.block_type.as_str());
-            if t != Some(MESSAGE_REF_TARGET) {
+                .map(|e| e.block_type.as_str())
+                .or_else(|| {
+                    let b = module.blocks().find(|b| &b.slug == target)?;
+                    Some(b.block_type.as_str())
+                });
+            if t.and_then(message_target_attr).is_none() {
                 return Err(Error::Compile(format!(
-                    "block `{}`: an OutputRefLM mirrors a push notification, so \
-                     `{target}` must be an extern `{MESSAGE_REF_TARGET}(…)`",
-                    block.slug
+                    "block `{}`: `{target}` must be an object of the messages folder ({}), \
+                     declared in this module or an extern",
+                    block.slug,
+                    message_target_list()
                 )));
             }
         }
@@ -669,6 +725,24 @@ fn edit_distance(a: &str, b: &str) -> usize {
         std::mem::swap(&mut prev, &mut cur);
     }
     prev[b.len()]
+}
+
+/// What is wrong with the value of a row setting ([`crate::rows`]), if
+/// anything.
+fn row_cell_error(block_type: &str, key: &str, value: &Value) -> Option<String> {
+    let attr = crate::rows::cell_attr(crate::rows::slot(block_type, key)?)?;
+    if attr == "Cl" {
+        let ok = matches!(value, Value::Str(s)
+            if s.split(',').count() == 3 && s.split(',').all(|n| n.parse::<u8>().is_ok()));
+        return (!ok).then(|| {
+            format!("is not a color. Write red, green and blue from 0 to 255: `{key}: \"255,0,0\"`")
+        });
+    }
+    let number = !text_params(block_type).contains(&key)
+        && !bool_params(block_type).contains(&key)
+        && choice_values(block_type, key).is_none();
+    (number && !matches!(value, Value::Number(_) | Value::Unit { .. }))
+        .then(|| "is not a number".to_string())
 }
 
 #[cfg(test)]

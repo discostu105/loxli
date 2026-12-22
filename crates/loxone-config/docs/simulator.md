@@ -86,6 +86,23 @@ The KB pages are at `https://www.loxone.com/enen/kb/<page>/`.
 | `SRFlipFlop` | SR flip-flop | kb `flipflop-sr`, timing diagram | S sets and dominates, R resets, a rising Tg toggles | remanence |
 | `WipingRelay` | Wiping relay | kb `wiping-relay` | a rising edge at Tr: Q on for TH from the latest edge | remanence |
 | `AMemory` | Analogue memory | kb `analogue-memory` | a rising edge at Set stores V at the output, which holds it; Off sets it to 0 | Set rising while Off is on (refused); remanence |
+| `Average` | Average | kb `average` | the mean of V1 to V4 when all four are wired | an open input (refused) |
+| `Minmax` | MinMax | kb `minmax` | the lowest and highest of V1 and V2, and of V3 and V4 where they are used; Off sets both outputs to 0 | a fixed value at V3 or V4 (refused: whether it counts as used is undocumented) |
+| `TimeMinmax` | MinMax since reset | kb `minmax-since-reset` | the lowest and highest V since the start or the last rising edge at R | V changing while R stays on (refused); remanence |
+| `AnalogScaler` | Scaler | kb `scaler` | the line through (V1, Sv1) and (V2, Sv2) | V outside V1 to V2 (refused) |
+| `AnalogStepper` | Stepper | kb `stepper` | a rising edge at S moves V by Sts, up (Dir 0) or down (Dir 1); Off resets and dominates | a step past M or below 0, a negative Sts (refused); remanence |
+| `Radio`, `Radio2` | Radio buttons | kb `radio-buttons`, `radio-buttons-16x` | I1 … switches that output on up to Max; + and − step through the outputs and all off, which Sk0 skips; Sel switches to its number, 0 to none; Off resets and dominates; DisPc disables the inputs | a fixed value at Sel, Sel together with the other inputs or changed while Off is on, Off while DisPc is on (refused); remanence |
+| `AMinmax` | Limiter | kb `analogue-min-max-limiter` | V kept between Min and Max | Min above Max (refused) |
+| `AnalogMultiplexer` | Multiplexer | kb `analogue-multiplexer-4-way` | S 1 to 4 passes V1 to V4 on, S 0 gives 0; Off gives 0 | another S (refused) |
+| `AnalogComparator` | Comparator | kb `comparator` | the difference V1 − V2 switches Q on above Von and off below Voff | a negative difference, and Voff above Von (refused) |
+| `AnalogDiffTrigger` | Differential threshold switch | kb `differential-threshold-switch` | a positive D: on between T and T + D; a negative one: a hysteresis; On and Off pulse for one cycle | a value on a limit of the window and D 0 (refused); remanence |
+| `AnalogWatchdog` | Value monitor | kb `analogue-watchdog` | Q on while V is above the upper or below the lower threshold; Off holds it off | the lower threshold above the upper (refused); remanence |
+| `Mod` | Modulo | kb `modulo` | the remainder of V1 / V2, whole and with decimals | the whole remainder of decimals, a remainder that rounding decides (0.3 mod 0.1), a negative value and V2 = 0 (refused) |
+| `BinDecoder`, `BinEncoder` | Binary decoder and encoder | kb `binary-decoder`, `binary-encoder` | the 32 bits of a number, both ways | a number that is negative or has decimals (refused) |
+| `DewPoint` | Dew point | kb `dewpoint-calculator` | the documented formula, plus the offset | exactly 0 °C, a temperature outside −65 to 60 °C, a humidity outside 1 to 100 %, an air pressure (refused) |
+| `FlipFlop`, `RSFlipFlop` | RS flip-flops | kb `flipflop`, `flipflop-rs` | S sets, R resets and dominates; a rising Tg toggles | S and Tg in the same cycle (refused); remanence |
+| `PushButton2` | On/off switch | kb `selection-switch-onoff` | On and Off switch on their rising edge; R resets and dominates; DisPc disables both inputs | both edges in one cycle, R while DisPc is on (refused); remanence, the API input |
+| `RetOnDelay` | Saving switch-on delay | kb `saving-switch-on-delay` | a rising edge at Tr starts the delay, which runs on without it; Q stays on until Off | a further edge while the delay runs (refused); remanence |
 | `Counter` | Up counter | kb `counter` | a rising edge at C counts V up by 1; Lr = (V = L), L 0 the largest count; M 1 stops at L; Off resets and dominates | M 0 at the limit (how it loops is undocumented: refused); remanence |
 | `UpDownCounter` | Up-down counter | kb `up-down-counter` | V starts at Sv; a rising edge at C counts up (Dir 0) or down (Dir 1); R sets V to Sv | output O (how it switches at Von and Voff is only in the timing diagram); remanence |
 | `EdgeDetection` | Edge detection | kb `edge-detection`, timing diagram | pulses of Pd at every edge (P), rising (On), falling (Off); a new edge restarts the pulse | — |
@@ -106,8 +123,8 @@ The KB pages are at `https://www.loxone.com/enen/kb/<page>/`.
 Every other type: central lighting, intelligent
 room controllers, alarms, access schedules (`SwitchingTimer`, not program
 logic), pulse generators (the enable input is
-undocumented), constants (where the value is stored is not a documented format
-fact), the moving average (`Avg`: when it takes its readings is undocumented), the runtime counter
+undocumented), the average with an open input, the long click, the multi-click and the dimmer (their timing is
+only in diagrams), the heating curve (its formula is only a picture), the moving average (`Avg`: when it takes its readings is undocumented), the runtime counter
 (`HourCounter`), the virtual status (`StateV`: its output is undocumented), the text pulse (`PulseBy`:
 where its search patterns are stored is unknown) and all integrations. A test can still cover logic downstream of
 them by setting their outputs. A new model needs a KB page or a format

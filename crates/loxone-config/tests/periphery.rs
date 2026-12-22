@@ -694,6 +694,195 @@ fn a_udp_command_takes_its_receive_timeout() {
 }
 
 #[test]
+fn a_new_analog_input_has_a_range() {
+    // Without `MaxVal=` the range ends at 0 and the input reads 0 (live).
+    let src = "a = VirtualIn(\"A\", Analog: on)\n\
+               b = VirtualIn(\"B\", Analog: on, MaxVal: 5)\n\
+               c = VirtualIn(\"C\", Analog: on, MinVal: -20)\n";
+    let mut lock = Lockfile::default();
+    let out = compile(&base(), &Module::parse(src).unwrap(), &mut lock, &opts()).unwrap();
+    let range = |slug: &str| {
+        let el = element(&out, &lock.objects[slug].uuid);
+        [el.attr("EnVal"), el.attr("MinVal"), el.attr("MaxVal")].map(|v| v.map(str::to_string))
+    };
+    let s = |v: &str| Some(v.to_string());
+    assert_eq!(range("a"), [s("true"), None, s("100")]);
+    assert_eq!(range("b"), [s("true"), None, s("5")]);
+    // A range the source gives stays as it is given.
+    assert_eq!(range("c"), [s("true"), s("-20"), None]);
+}
+
+#[test]
+fn a_command_takes_its_validation() {
+    // Oracle session 131 (#355): the range check `EnVal`, what a value out of
+    // range becomes (`ValORe="1"` keeps the last one, otherwise `DefVal`) and
+    // the monitoring, where the attribute says that it is off.
+    let src = "http = VirtualHttpIn(\"Wetter\", Address: \"http://192.0.2.10\", Poll: 60)\n\
+         h1 = VirtualHttpInCmd(\"H1\", device: http, Check: \"a\", RangeCheck: on, MinVal: -30, \
+         MaxVal: 50, OutOfRange: \"default value\", DefVal: 21.5)\n\
+         h2 = VirtualHttpInCmd(\"H2\", device: http, Check: \"b\", RangeCheck: off, \
+         NoMonitoring: off)\n\
+         udp = VirtualUdpIn(\"Kamera\", Port: 45998)\n\
+         u1 = VirtualUdpInCmd(\"U1\", device: udp, Check: \"c\", RangeCheck: on, MinVal: 1, \
+         MaxVal: 9, OutOfRange: \"last value\", MaxTime: 30s, ValOT: 1, NoMonitoring: on)\n";
+    let mut lock = Lockfile::default();
+    let module = Module::parse(src).unwrap();
+    let out = compile(&base(), &module, &mut lock, &opts()).unwrap();
+    let attrs = |slug: &str| -> Vec<String> {
+        element(&out, &lock.objects[slug].uuid)
+            .attrs
+            .iter()
+            .skip_while(|a| a.name != "WF")
+            .skip(1)
+            .map(|a| format!("{}={}", a.name, a.value))
+            .collect()
+    };
+    // In the order the save wrote them.
+    assert_eq!(
+        attrs("h1"),
+        [
+            "Check=a",
+            "Signed=true",
+            "Analog=true",
+            "EnVal=true",
+            "SourceValHigh=100",
+            "DestValHigh=100",
+            "DefVal=21.5",
+            "MinVal=-30",
+            "MaxVal=50"
+        ]
+    );
+    assert_eq!(
+        attrs("h2"),
+        [
+            "Check=b",
+            "Signed=true",
+            "Analog=true",
+            "SourceValHigh=100",
+            "DestValHigh=100",
+            "MinVal=-10000",
+            "MaxVal=10000"
+        ]
+    );
+    assert_eq!(
+        attrs("u1"),
+        [
+            "ValMsgs=true",
+            "ValOT=1",
+            "ValORe=1",
+            "Check=c",
+            "Signed=true",
+            "Analog=true",
+            "EnVal=true",
+            "SourceValHigh=100",
+            "DestValHigh=100",
+            "MinVal=1",
+            "MaxVal=9",
+            "MinChange=0.25",
+            "MinTime=1000",
+            "MaxTime=30000"
+        ]
+    );
+
+    let mut fresh = Lockfile::default();
+    let mut adopted = Module::default();
+    for slug in ["http", "udp"] {
+        let items = adopt_one(&out, &lock.objects[slug].uuid, slug, &adopted, &mut fresh)
+            .unwrap()
+            .items;
+        adopted.items.extend(items);
+    }
+    let text = adopted.to_text();
+    for want in [
+        "RangeCheck: on",
+        "OutOfRange: \"last value\"",
+        "DefVal: 21.5",
+        "NoMonitoring: on",
+    ] {
+        assert!(text.contains(want), "{want}: {text}");
+    }
+    // An unticked box and the default choice are what a new command has.
+    assert!(!text.contains("\"default value\""), "{text}");
+    assert!(!text.contains("RangeCheck: off"), "{text}");
+    let recompiled = compile(&out, &adopted, &mut fresh, &opts()).unwrap();
+    assert_eq!(recompiled.to_bytes(), out.to_bytes());
+
+    // The drift check sees each of them, an older lock does not.
+    let plain = Module::parse(
+        &src.replace("RangeCheck: on, ", "")
+            .replace(", NoMonitoring: on", "")
+            .replace("OutOfRange: \"last value\", ", "")
+            .replace(", DefVal: 21.5", ""),
+    )
+    .unwrap();
+    let before = compile(&base(), &plain, &mut Lockfile::default(), &opts()).unwrap();
+    assert_ne!(
+        loxone_config::diff::semantic_fingerprint(&before),
+        loxone_config::diff::semantic_fingerprint(&out)
+    );
+    let d = loxone_config::diff::diff(&before, &out);
+    assert_eq!(d.param_changes.len(), 5, "{:?}", d.param_changes);
+}
+
+#[test]
+fn a_validation_takes_its_words_only() {
+    for (setting, want) in [
+        ("ValOT: 2", "Write 0"),
+        ("ValOT: 0.5", "Write 0"),
+        ("OutOfRange: 1", "\"last value\""),
+        ("OutOfRange: \"keep\"", "\"last value\""),
+        ("RangeCheck: 1", "on"),
+    ] {
+        let err = compile(
+            &base(),
+            &Module::parse(&format!(
+                "udp = VirtualUdpIn(\"K\", Port: 45998)\n\
+                 u = VirtualUdpInCmd(\"U\", device: udp, Check: \"a\", {setting})\n"
+            ))
+            .unwrap(),
+            &mut Lockfile::default(),
+            &opts(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains(want), "{setting}: {err}");
+    }
+}
+
+#[test]
+fn an_unknown_timeout_choice_stays_in_the_file() {
+    // A save keeps `ValOT="2"`, which the pane does not offer (session 86).
+    let src = "udp = VirtualUdpIn(\"K\", Port: 45998)\n\
+         u = VirtualUdpInCmd(\"U\", device: udp, Check: \"a\", MaxTime: 5s, ValOT: 1)\n";
+    let mut lock = Lockfile::default();
+    let out = compile(&base(), &Module::parse(src).unwrap(), &mut lock, &opts()).unwrap();
+    let text = String::from_utf8(out.to_bytes()).unwrap();
+    let uuid = &lock.objects["u"].uuid;
+    let at = text.find(&format!("U=\"{uuid}\"")).unwrap();
+    let odd = format!(
+        "{}{}",
+        &text[..at],
+        text[at..].replacen("ValOT=\"1\"", "ValOT=\"2\"", 1)
+    );
+    let odd = LoxoneDoc::parse(odd.as_bytes()).unwrap();
+    let mut fresh = Lockfile::default();
+    let items = adopt_one(
+        &odd,
+        &lock.objects["udp"].uuid,
+        "udp",
+        &Module::default(),
+        &mut fresh,
+    )
+    .unwrap()
+    .items;
+    let mut module = Module::default();
+    module.items.extend(items);
+    assert!(!module.to_text().contains("ValOT"), "{}", module.to_text());
+    let again = compile(&odd, &module, &mut fresh, &opts()).unwrap();
+    assert_eq!(again.to_bytes(), odd.to_bytes());
+}
+
+#[test]
 fn modbus_and_udp_timings_take_their_units() {
     // Read off Loxone Config's property panel (#344): a Modbus server's
     // `Timeout` in ms, the sensors' polling cycle in s, their `MaxTime`

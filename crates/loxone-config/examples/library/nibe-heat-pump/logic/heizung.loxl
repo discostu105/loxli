@@ -1,13 +1,7 @@
 page "Heizung"
 
+defaults State(Visu: off)
 defaults Monoflop(Time: 2s)
-
-extern heizungsmodus = Radio(title: "Heizungsmodus")
-
-extern anwesenheitsmodus_heizung = Radio(
-	title: "Anwesenheitsmodus Heizung",
-	Reset: [o17795_2, o17795_4],
-)
 
 extern bad_temperatur_2 = InputRef(mirrors: bad_temperatur)
 extern bad_zieltemperatur_2 = InputRef(mirrors: bad_zieltemperatur)
@@ -16,10 +10,28 @@ extern alle_sind_zu_hause_2 = InputRef(mirrors: alle_sind_zu_hause)
 extern aussentemperatur_gemittelt = VirtualHttpInCmd(iname: "VCI22") # periphery
 extern heizungsstop = Constant(title: "Heizungsstop") # periphery
 
-betriebsmodus_heizung = State(In1: heizungsmodus.AQ, In2: o752)
-o752 = LessEqual(In1: aussentemperatur_gemittelt, In2: heizungsstop.AQ)
+heizungsmodus = Radio(
+	Name1: "Heizen",
+	Name2: "Kühlen",
+	OffName: "Automatik",
+	MaxOutputs: 8,
+)
+
+betriebsmodus_heizung = State(In1: heizungsmodus, In2: o752)
+o752 = LessEqual(In1: aussentemperatur_gemittelt, In2: heizungsstop)
 loxone_2_nibe_temp = State(In1: bad_temperatur_2.Q, In2: bad_zieltemperatur_2.Q)
-loxone_2_nibe_mode = State(In1: anwesenheitsmodus_heizung.AQ)
+loxone_2_nibe_mode = State(In1: anwesenheitsmodus_heizung)
+
+anwesenheitsmodus_heizung = Radio(
+	Name1: "Abwesend",
+	Name2: "Urlaub",
+	OffName: "Normal",
+	In1: o17795,
+	In2: o17795_3,
+	Reset: [o17795_2, o17795_4],
+	MaxOutputs: 8,
+)
+
 heisswasser_boost = PushButton(Reset: autoreset_nach_3h)
 
 autoreset_nach_3h = OnPulseDelay(

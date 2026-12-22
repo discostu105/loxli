@@ -50,8 +50,8 @@
 
 use crate::connectors::central_member_type;
 use crate::connectors::{
-    BUILTIN_TYPES, MESSAGE_REF_TARGET, attr_name, attr_params, attr_save_default, bool_params,
-    carried_children, choice_values, clock_params, container_type, file_params, text_params,
+    BUILTIN_TYPES, NOTIFICATION, attr_name, attr_params, attr_save_default, carried_children,
+    choice_values, clock_params, container_type, file_params, message_target_attr, text_params,
 };
 use crate::doc::{LoxoneDoc, ObjectSummary, ports};
 use crate::error::Result;
@@ -1065,7 +1065,7 @@ impl Scan<'_> {
                 for (fed, serves, tidx) in [("AI", "AQ", 0usize), ("I", "Q", 1)] {
                     if let (Some(f), Some(s), Some(tp)) = (rp(fed), rp(serves), tps.get(tidx))
                         && f.inputs.as_slice() == std::slice::from_ref(&tp.uuid)
-                        && is_ident(&tp.key)
+                        && is_writable(&objects[mi].block_type, &tp.key)
                     {
                         fold(&s.uuid, &tp.key);
                     }
@@ -1084,7 +1084,7 @@ impl Scan<'_> {
                     && let Some(one) = sinks.iter().next()
                     && let Some((so, sk)) = idx.port_owner.get(one)
                     && so == tgt
-                    && is_ident(sk)
+                    && is_writable(&objects[mi].block_type, sk)
                 {
                     fold(&ai.uuid, sk);
                 }
@@ -1203,8 +1203,8 @@ impl Scan<'_> {
             if !(seed[fi] || seed[ti] || page_ref(fi) || page_ref(ti)) {
                 continue;
             }
-            if !is_ident(&fk)
-                || !is_ident(&tk)
+            if !is_writable(&objects[fi].block_type, &fk)
+                || !is_writable(&objects[ti].block_type, &tk)
                 || !is_ident(&objects[fi].block_type)
                 || !is_ident(&objects[ti].block_type)
             {
@@ -1264,9 +1264,10 @@ impl Scan<'_> {
         with_rights
     }
 
-    /// Push notifications, in both scopes: the one each managed message
-    /// ref mirrors, and every one with recipients, which the `recipients`
-    /// claim needs. Lifted as externs; returns those with recipients.
+    /// Message targets, in both scopes: the one each managed message ref
+    /// mirrors, and every push notification with recipients, which the
+    /// `recipients` claim needs. Lifted as externs; returns those with
+    /// recipients.
     fn notifications(
         &self,
         managed: &[usize],
@@ -1281,16 +1282,17 @@ impl Scan<'_> {
             .collect();
         let mut with_recipients = Vec::new();
         for (i, o) in objects.iter().enumerate() {
-            if o.block_type != MESSAGE_REF_TARGET {
+            if message_target_attr(&o.block_type).is_none() {
                 continue;
             }
-            let recipients = model
-                .users
-                .iter()
-                .map(|u| &u.permissions)
-                .chain(model.groups.iter().map(|g| &g.permissions))
-                .flatten()
-                .any(|p| p.target == o.uuid && p.ui.is_some());
+            let recipients = o.block_type == NOTIFICATION
+                && model
+                    .users
+                    .iter()
+                    .map(|u| &u.permissions)
+                    .chain(model.groups.iter().map(|g| &g.permissions))
+                    .flatten()
+                    .any(|p| p.target == o.uuid && p.ui.is_some());
             if recipients {
                 with_recipients.push(i);
             }
@@ -1771,12 +1773,15 @@ impl Scan<'_> {
             for param in attr_params(&o.block_type) {
                 let name = attr_name(&o.block_type, param);
                 let clock = clock_params(&o.block_type).contains(&param);
-                if file_params(&o.block_type).contains(&param) {
+                if file_params(&o.block_type).contains(&param)
+                    || crate::app_entry::applies(&o.block_type, param)
+                    || crate::statistics::applies(&o.block_type, param)
+                {
                     continue;
                 }
                 // A setting a save leaves out at 0 or unticked reads as
                 // such where a fresh mint would fill in something else.
-                let Some(v) = el.attr_decoded(name).or_else(|| {
+                let Some(v) = crate::rows::read(el, name).or_else(|| {
                     crate::periphery::missing_value(&o.block_type, name).map(Into::into)
                 }) else {
                     continue;
@@ -1784,7 +1789,12 @@ impl Scan<'_> {
                 if attr_save_default(&o.block_type, name) == Some(&*v) {
                     continue;
                 }
-                let value = if clock {
+                let value = if super::taxonomy::takes(&o.block_type, param).is_some() {
+                    match super::taxonomy::decode(param, &v) {
+                        Some(value) => value,
+                        None => continue,
+                    }
+                } else if clock {
                     match v.parse().ok().and_then(clock_text) {
                         Some(t) if el.attr("Typ").is_none_or(|t| t == "0") => Value::Clock(t),
                         _ => continue,
@@ -1794,7 +1804,7 @@ impl Scan<'_> {
                         Some((word, _)) => Value::Str((*word).to_string()),
                         None => continue,
                     }
-                } else if bool_params(&o.block_type).contains(&param)
+                } else if crate::connectors::takes_on_off(&o.block_type, param)
                     && (v == "true" || v == "false")
                 {
                     // A text-boolean attribute reads `on`/`off`.
@@ -1811,7 +1821,19 @@ impl Scan<'_> {
                     comment: None,
                 }));
             }
-            // A message ref: the notification it mirrors and the message
+            // Its app settings, where they differ from a new block's, and
+            // the statistics it records.
+            for (name, value) in crate::app_entry::lifted(el)
+                .into_iter()
+                .chain(crate::statistics::lifted(el).map(|v| (crate::statistics::SETTING, v)))
+            {
+                args.push(ArgItem::Binding(Binding {
+                    port: name.to_string(),
+                    kind: BindingKind::Param(value),
+                    comment: None,
+                }));
+            }
+            // A message ref: the target it mirrors and the message
             // its `<LoggerMailer>` holds.
             if let Some(target) = (o.block_type == "OutputRefLM")
                 .then(|| message_of(doc, objects, o))
@@ -1885,7 +1907,7 @@ impl Scan<'_> {
                 }));
             }
             for p in ports(el) {
-                if !is_ident(&p.key) {
+                if !is_writable(&o.block_type, &p.key) {
                     continue; // not representable, stays raw
                 }
                 if p.inv {
@@ -1908,10 +1930,10 @@ impl Scan<'_> {
                     let Some(src_slug) = slug_of.get(src_obj) else {
                         continue;
                     };
-                    if !is_ident(src_key) {
+                    let src_type = self.type_of_uuid(src_obj);
+                    if !is_writable(src_type, src_key) {
                         continue;
                     }
-                    let src_type = self.type_of_uuid(src_obj);
                     wires.push(Binding {
                         port: crate::port_names::name_of(&o.block_type, &p.key).to_string(),
                         kind: source_binding(src_type, src_slug, src_key),
@@ -2209,8 +2231,9 @@ fn recipient_grants(
         .collect())
 }
 
-/// The notification a message ref (`OutputRefLM`) sends, when its
-/// `Ref=` and its message's `RefNotification=` both name one.
+/// The object a message ref (`OutputRefLM`) sends to, when its `Ref=` and
+/// its message's attribute for that type (`RefNotification=`,
+/// `RefMailer=` …) both name it.
 pub(super) fn message_of<'a>(
     doc: &'a LoxoneDoc,
     objects: &[ObjectSummary],
@@ -2219,11 +2242,11 @@ pub(super) fn message_of<'a>(
     let el = doc.element_at(&o.path)?;
     let target = el.attr("Ref")?;
     let lm = el.child_elements().find(|c| c.name == "LoggerMailer")?;
-    (lm.attr("RefNotification") == Some(target)
-        && objects
-            .iter()
-            .any(|x| x.uuid == target && x.block_type == MESSAGE_REF_TARGET))
-    .then_some(target)
+    let by = objects
+        .iter()
+        .find(|x| x.uuid == target)
+        .and_then(|x| message_target_attr(&x.block_type))?;
+    (lm.attr(by) == Some(target)).then_some(target)
 }
 
 /// Move every `<-` statement onto an extern the list declares into that
@@ -2303,8 +2326,14 @@ pub(crate) fn source_binding(block_type: &str, slug: &str, key: &str) -> Binding
     }
 }
 
+/// Whether source can name the port stored under `key`: by its source name,
+/// which a key with a space in it (`InputTrigger 1`) has.
+pub(super) fn is_writable(block_type: &str, key: &str) -> bool {
+    is_ident(crate::port_names::name_of(block_type, key))
+}
+
 /// Whether `s` can be written as a language identifier
-/// (`[A-Za-z][A-Za-z0-9_]*`) — required for lifted types and port keys.
+/// (`[A-Za-z][A-Za-z0-9_]*`) — required for lifted types and port names.
 fn is_ident(s: &str) -> bool {
     match s.as_bytes().first() {
         Some(b) if b.is_ascii_alphabetic() => {

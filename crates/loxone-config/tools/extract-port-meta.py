@@ -41,6 +41,17 @@ REPO = Path(__file__).resolve().parent.parent
 # a mismatched suffix.
 DIRS = {"Input": "I", "Output": "O", "Parameter": "P"}
 
+# Labels numbered from 0 on keys numbered from 1: *Display connections* in
+# Loxone Config 17.3 shows `Q1` of the decoder as Bit 0.
+LABELS_FROM_ZERO = {"BinDecoder", "BinEncoder"}
+
+# Defaults the scraped file has wrong. The current page of the block says
+# otherwise, and so does a block saved by Loxone Config 17.3.
+CORRECTED_DEFAULTS = {
+    # kb `ventilation`, *Ivp*
+    ("Ventilation", "IN_V_P_MAX"): "100",
+}
+
 
 def builtin_ports() -> dict[str, list[tuple[str, str]]]:
     """Type -> [(key, dir)] from src/connectors.rs's const tables."""
@@ -48,12 +59,14 @@ def builtin_ports() -> dict[str, list[tuple[str, str]]]:
     consts: dict[str, list[tuple[str, str]]] = {}
     for m in re.finditer(r"const ([A-Z0-9_]+): &\[PortSpec\] = &\[(.*?)\];", src, re.S):
         consts[m.group(1)] = re.findall(r'p\("([^"]+)", (\w+)\)', m.group(2))
-    start = src.index("pub fn builtin(")
+    start = src.index("fn builtin_raw(")
     body = src[start : src.index("\n}\n", start)]
     out: dict[str, list[tuple[str, str]]] = {}
     for arm in re.finditer(r"((?:\"\w+\"\s*\|?\s*)+)=> Some\((\w+)\)", body):
         for t in re.findall(r'"(\w+)"', arm.group(1)):
             out[t] = consts[arm.group(2)]
+    if not out:
+        sys.exit("no block types found in src/connectors.rs: has builtin_raw() moved?")
     return out
 
 
@@ -80,7 +93,8 @@ def label_for(short, index):
         if index is None:
             return None
         s = s.replace("%d", index)
-    return s or None
+    # What is left of a printf pattern (`%02d:00 to %e:00`) is no label.
+    return s if s and "%" not in s else None
 
 
 def main():
@@ -101,12 +115,20 @@ def main():
             report.append(f"{btype}: not documented")
             continue
         seen = set()
-        for c in entry.get("connectors", []):
-            matches = expand(c["name"], keys)
+        connectors = entry.get("connectors", [])
+        # A key documented on its own (Wallbox's `pricemode6`) is not one of
+        # its `%d` family.
+        named = {c["name"] for c in connectors}
+        for c in connectors:
+            matches = [m for m in expand(c["name"], keys) if m[1] is None or m[0] not in named]
             if not matches:
                 report.append(f"{btype}.{c['name']}: documented, not on the builtin table")
                 continue
             for key, index in matches:
+                # A connector documented once per mode of the block (SpotOpt's
+                # `U0`): the first entry counts.
+                if key in seen:
+                    continue
                 seen.add(key)
                 ddir = DIRS.get(c.get("type"))
                 if (ddir == "O") != (dirs[key] == "Output") and dirs[key] != "Api":
@@ -119,6 +141,7 @@ def main():
                     # is the currency set in the project): no fixed unit.
                     unit = None
                 default = norm_number(c.get("default"))
+                default = CORRECTED_DEFAULTS.get((btype, key), default)
                 cd = corpus.get(btype, {}).get(key)
                 if default is not None and cd and cd.get("accepted"):
                     verdict = "agrees" if float(cd["value"]) == float(default) else "DIFFERS"
@@ -126,6 +149,8 @@ def main():
                         f"{btype}.{key}: default documented {default}{unit or ''}, "
                         f"corpus {cd['value']} — {verdict}"
                     )
+                if index is not None and btype in LABELS_FROM_ZERO:
+                    index = str(int(index) - 1)
                 row = (
                     btype,
                     key,
@@ -199,6 +224,8 @@ def main():
         "/// in `canvas_labels`. The settings of virtual and Modbus devices come",
         "/// from the hand-written table in `settings_meta`.",
         "pub fn port_meta(block_type: &str, port: &str) -> Option<PortMeta> {",
+        "    // The source name or the connector key, either way.",
+        "    let port = crate::port_names::key_of(block_type, port).unwrap_or(port);",
         "    let label = crate::canvas_labels::label(block_type, port);",
         "    match documented(block_type, port)",
         "        .or_else(|| crate::settings_meta::documented(block_type, port))",

@@ -1370,8 +1370,8 @@ impl Module {
                 Some(m) => Some(m),
                 None => {
                     return compile_err(format!(
-                        "`{c}`: members belong to a `CentralLight` or a `CentralShade`, \
-                         but `{}` is a `{ty}`",
+                        "`{c}`: members belong to a central block (`CentralLight`, \
+                         `CentralShade`, …), but `{}` is a `{ty}`",
                         c.slug
                     ));
                 }

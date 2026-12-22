@@ -19,6 +19,9 @@ use std::io::{Cursor, Read, Write};
 
 pub const LOXCC_MAGIC: u32 = 0xaabbccee;
 const LOXCC_HEADER_LEN: usize = 16;
+/// The most a program may unpack to. The largest known one has 1.3 MB. A small
+/// file can unpack to gigabytes, and it may come from someone else.
+const MAX_PROGRAM: usize = 64 << 20;
 /// The entry name of the program file inside a backup ZIP.
 pub const SPS0_ENTRY: &str = "sps0.LoxCC";
 /// The access table next to the program file (see [`crate::permissions`]).
@@ -54,7 +57,8 @@ pub fn is_loxcc(data: &[u8]) -> bool {
 ///   [16..]  compressed data (an LZ4 block)
 ///
 /// The size and checksum fields were checked against Loxone-written
-/// downloads; this reader does not verify them.
+/// downloads; this reader does not verify them. More than 64 MiB of XML is an
+/// error.
 pub fn decompress_loxcc(data: &[u8]) -> Result<Vec<u8>> {
     if data.len() < LOXCC_HEADER_LEN {
         return Err(err(format!("LoxCC data too short ({} bytes)", data.len())));
@@ -70,7 +74,13 @@ pub fn decompress_loxcc(data: &[u8]) -> Result<Vec<u8>> {
     let compressed = &data[LOXCC_HEADER_LEN..];
     // The hint comes from the file; cap the pre-allocation so a corrupt
     // header cannot ask for gigabytes.
-    let mut output = Vec::with_capacity(uncomp_hint.clamp(1024, 64 << 20));
+    let mut output = Vec::with_capacity(uncomp_hint.clamp(1024, MAX_PROGRAM));
+    let has_room = |output: &Vec<u8>, more: usize| {
+        if more > MAX_PROGRAM - output.len() {
+            return Err(too_large());
+        }
+        Ok(())
+    };
     let mut pos = 0;
 
     while pos < compressed.len() {
@@ -93,9 +103,11 @@ pub fn decompress_loxcc(data: &[u8]) -> Result<Vec<u8>> {
         // Copy literals
         if pos + lit_len > compressed.len() {
             // Allow partial final literal block (end of stream)
+            has_room(&output, compressed.len() - pos)?;
             output.extend_from_slice(&compressed[pos..]);
             break;
         }
+        has_room(&output, lit_len)?;
         output.extend_from_slice(&compressed[pos..pos + lit_len]);
         pos += lit_len;
 
@@ -135,6 +147,7 @@ pub fn decompress_loxcc(data: &[u8]) -> Result<Vec<u8>> {
                 output.len()
             )));
         }
+        has_room(&output, match_len)?;
         let start = output.len() - offset;
         for i in 0..match_len {
             let byte = output[start + (i % offset)];
@@ -145,21 +158,36 @@ pub fn decompress_loxcc(data: &[u8]) -> Result<Vec<u8>> {
     Ok(output)
 }
 
+fn too_large() -> Error {
+    err(format!(
+        "The program unpacks to more than {} MB. No Loxone program is that large",
+        MAX_PROGRAM >> 20
+    ))
+}
+
+/// All of `entry`, or an error when it has more than `max` bytes.
+fn read_at_most(entry: impl Read, max: usize) -> Result<Vec<u8>> {
+    let mut data = Vec::new();
+    entry.take(max as u64 + 1).read_to_end(&mut data)?;
+    if data.len() > max {
+        return Err(too_large());
+    }
+    Ok(data)
+}
+
 /// Extract `sps0.LoxCC` from a backup ZIP, then decompress to XML.
 pub fn extract_and_decompress(zip_data: &[u8]) -> Result<Vec<u8>> {
     let mut archive =
         zip::ZipArchive::new(Cursor::new(zip_data)).map_err(zip_err("Invalid ZIP archive"))?;
 
     for i in 0..archive.len() {
-        let mut file = archive
+        let file = archive
             .by_index(i)
             .map_err(zip_err("Invalid ZIP archive"))?;
         let name = file.name().map_err(zip_err("Invalid ZIP archive"))?;
         if name.to_lowercase().contains("sps0.loxcc") {
             drop(name);
-            let mut buf = Vec::new();
-            file.read_to_end(&mut buf)?;
-            return decompress_loxcc(&buf);
+            return decompress_loxcc(&read_at_most(file, MAX_PROGRAM)?);
         }
     }
     Err(err("Backup ZIP does not contain sps0.LoxCC"))
@@ -379,6 +407,20 @@ mod tests {
         minute: 0,
         second: 0,
     };
+
+    #[test]
+    fn a_small_file_cannot_unpack_without_end() {
+        // One literal, then a match that repeats it for more than 64 MiB.
+        let mut bomb = compress_loxcc(b"").unwrap()[..LOXCC_HEADER_LEN].to_vec();
+        bomb.extend([0x1f, b'a', 1, 0]);
+        bomb.extend(vec![255; MAX_PROGRAM / 255 + 1]);
+        bomb.extend([0, 0]);
+        let e = decompress_loxcc(&bomb).unwrap_err().to_string();
+        assert!(e.contains("unpacks to more than 64 MB"), "{e}");
+
+        assert_eq!(read_at_most(&b"12345"[..], 5).unwrap(), b"12345");
+        assert!(read_at_most(&b"123456"[..], 5).is_err());
+    }
 
     #[test]
     fn test_bad_magic() {

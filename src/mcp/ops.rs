@@ -17,6 +17,7 @@ use crate::actions::{self, Action, Risk, RiskTarget};
 use crate::blind::{self, BlindInfo, BlindState};
 use crate::config::Config;
 use crate::inventory::{is_energy_type, is_sensor_type};
+use crate::messages::{self, Inbox, MessageChange, MessageInfo};
 use crate::scene::{Scene, SceneStep};
 use crate::usermgmt;
 use crate::util::json_val_str;
@@ -1085,6 +1086,53 @@ pub fn system_status(lox: &mut LoxClient) -> Result<SystemStatus> {
         firmware: sys.firmware,
         heap: sys.heap_raw,
     })
+}
+
+// ── System messages ───────────────────────────────────────────────────────────
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct MessageList {
+    pub count: usize,
+    /// How many of the Miniserver's messages are open
+    pub open: usize,
+    /// The newest first
+    pub messages: Vec<MessageInfo>,
+}
+
+/// The system messages, without the ones about a room or control the profile
+/// denies.
+fn inbox(lox: &mut Lox) -> Result<Inbox> {
+    let mut inbox = messages::read(lox)?;
+    let rooms = lox
+        .profile
+        .as_ref()
+        .map(|p| p.denied_rooms())
+        .unwrap_or_default();
+    inbox.messages.retain(|m| {
+        let room = m.room.as_deref().unwrap_or("").to_lowercase();
+        !rooms.iter().any(|r| room.contains(r))
+            && m.source_uuid
+                .iter()
+                .chain(&m.affected_uuids)
+                .all(|uuid| lox.check_uuid(uuid).is_ok())
+    });
+    Ok(inbox)
+}
+
+/// The open system messages, or all with `all`. Marks nothing as read.
+pub fn list_messages(lox: &mut Lox, all: bool) -> Result<MessageList> {
+    let mut messages = inbox(lox)?.messages;
+    let open = messages.iter().filter(|m| m.is_open()).count();
+    messages.retain(|m| all || m.is_open());
+    Ok(MessageList {
+        count: messages.len(),
+        open,
+        messages,
+    })
+}
+
+pub fn plan_confirm_message(lox: &mut Lox, message: &str) -> Result<MessageChange> {
+    inbox(lox)?.plan_confirm(message)
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────

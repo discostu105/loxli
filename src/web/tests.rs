@@ -123,8 +123,6 @@ fn extend_with(
         let mut block = xml[at..end].replace("<IoData Visu=\"true\"/>", SHOWN);
         if !block.contains("<IoData") {
             block.push_str(SHOWN);
-            let n = at % 0xffff;
-            block.insert_str(0, &format!("SpStates=\"0f000000-0000-0001-ffff{n:012x},0f000000-0000-0002-ffff{n:012x},0f000000-0000-0003-ffff{n:012x}\" "));
         }
         xml.replace_range(at..end, &block);
     }

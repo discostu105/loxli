@@ -2,20 +2,20 @@
 <rect x="-2400" y="-3600" width="28608" height="22032" fill="#ffffff"/>
 <rect x="0" y="0" width="23808" height="16032" fill="none" stroke="#94a3b8" stroke-width="48" stroke-dasharray="240 120"/>
 <text x="0" y="-2400" font-size="360" fill="#0f172a">Heizung</text>
-<text x="0" y="-2040" font-size="200" fill="#475569">overlaps 0 · backward 6 · long 3 · crossings 10 · length 125568</text>
+<text x="0" y="-2040" font-size="200" fill="#475569">overlaps 2 · backward 6 · long 3 · crossings 11 · length 124608</text>
 <polyline points="19872,12576 20112,12576 20112,7968 1776,7968 1776,3360 2016,3360" fill="none" stroke="#dc2626" stroke-width="20"/>
 <polyline points="20256,10464 20496,10464 20496,5904 5520,5904 5520,1344 5760,1344" fill="none" stroke="#dc2626" stroke-width="20"/>
-<polyline points="7392,10080 7776,10080 7776,11040 8160,11040" fill="none" stroke="#475569" stroke-width="20"/>
+<polyline points="7392,11616 7776,11616 7776,11040 8160,11040" fill="none" stroke="#475569" stroke-width="20"/>
 <polyline points="7296,11232 7728,11232 7728,11232 8160,11232" fill="none" stroke="#475569" stroke-width="20"/>
 <polyline points="4512,11232 5232,11232 5232,11232 5952,11232" fill="none" stroke="#475569" stroke-width="20"/>
 <polyline points="4512,11424 5232,11424 5232,11424 5952,11424" fill="none" stroke="#475569" stroke-width="20"/>
 <polyline points="7872,1344 8352,1344 8352,1344 8832,1344" fill="none" stroke="#475569" stroke-width="20"/>
 <polyline points="7872,1536 8352,1536 8352,1536 8832,1536" fill="none" stroke="#475569" stroke-width="20"/>
-<polyline points="10272,3072 10992,3072 10992,3456 11712,3456" fill="none" stroke="#475569" stroke-width="20"/>
+<polyline points="10272,4608 10992,4608 10992,3456 11712,3456" fill="none" stroke="#475569" stroke-width="20"/>
 <polyline points="6624,2400 7104,2400 7104,3072 7584,3072" fill="none" stroke="#475569" stroke-width="20"/>
 <polyline points="6624,3360 7104,3360 7104,3264 7584,3264" fill="none" stroke="#475569" stroke-width="20"/>
-<polyline points="6624,4128 7104,4128 7104,3456 7584,3456" fill="none" stroke="#475569" stroke-width="20"/>
-<polyline points="6624,5184 7104,5184 7104,3456 7584,3456" fill="none" stroke="#475569" stroke-width="20"/>
+<polyline points="6624,4128 7104,4128 7104,5184 7584,5184" fill="none" stroke="#475569" stroke-width="20"/>
+<polyline points="6624,5184 7104,5184 7104,5184 7584,5184" fill="none" stroke="#475569" stroke-width="20"/>
 <polyline points="11520,7104 11760,7104 11760,6336 8592,6336 8592,5472 8832,5472" fill="none" stroke="#dc2626" stroke-width="20"/>
 <polyline points="11520,5472 11760,5472 11760,6336 8592,6336 8592,7104 8832,7104" fill="none" stroke="#dc2626" stroke-width="20"/>
 <polyline points="11520,5664 11760,5664 11760,6336 8592,6336 8592,7296 8832,7296" fill="none" stroke="#dc2626" stroke-width="20"/>
@@ -102,9 +102,30 @@
 <text x="2112" y="3404" font-size="120" fill="#0f172a">Alle sind zu Hause</text>
 <rect x="5760" y="1248" width="2112" height="192" rx="48" fill="#e2e8f0" stroke="#64748b" stroke-width="24"><title>Bad Temperatur (InputRef)</title></rect>
 <text x="5856" y="1388" font-size="120" fill="#0f172a">Bad Temperatur</text>
-<rect x="4704" y="9504" width="2688" height="1248" rx="48" fill="#f8fafc" stroke="#64748b" stroke-width="24"><title>Heizungsmodus (Radio)</title></rect>
+<rect x="4704" y="9504" width="2688" height="3000" rx="48" fill="#f8fafc" stroke="#64748b" stroke-width="24"><title>Heizungsmodus (Radio)</title></rect>
 <text x="4800" y="9684" font-size="140" fill="#0f172a">Heizungsmodus</text>
-<circle cx="7392" cy="10080" r="36" fill="#64748b"/><text x="7320" y="10114" font-size="100" text-anchor="end" fill="#334155">AQ</text>
+<circle cx="4704" cy="10080" r="36" fill="#64748b"/><text x="4776" y="10114" font-size="100" text-anchor="start" fill="#334155">InputTrigger 1</text>
+<circle cx="4704" cy="10272" r="36" fill="#64748b"/><text x="4776" y="10306" font-size="100" text-anchor="start" fill="#334155">InputTrigger 2</text>
+<circle cx="4704" cy="10464" r="36" fill="#64748b"/><text x="4776" y="10498" font-size="100" text-anchor="start" fill="#334155">InputTrigger 3</text>
+<circle cx="4704" cy="10656" r="36" fill="#64748b"/><text x="4776" y="10690" font-size="100" text-anchor="start" fill="#334155">InputTrigger 4</text>
+<circle cx="4704" cy="10848" r="36" fill="#64748b"/><text x="4776" y="10882" font-size="100" text-anchor="start" fill="#334155">InputTrigger 5</text>
+<circle cx="4704" cy="11040" r="36" fill="#64748b"/><text x="4776" y="11074" font-size="100" text-anchor="start" fill="#334155">InputTrigger 6</text>
+<circle cx="4704" cy="11232" r="36" fill="#64748b"/><text x="4776" y="11266" font-size="100" text-anchor="start" fill="#334155">InputTrigger 7</text>
+<circle cx="4704" cy="11424" r="36" fill="#64748b"/><text x="4776" y="11458" font-size="100" text-anchor="start" fill="#334155">InputTrigger 8</text>
+<circle cx="4704" cy="11616" r="36" fill="#64748b"/><text x="4776" y="11650" font-size="100" text-anchor="start" fill="#334155">InputTriggerP</text>
+<circle cx="4704" cy="11808" r="36" fill="#64748b"/><text x="4776" y="11842" font-size="100" text-anchor="start" fill="#334155">InputTriggerM</text>
+<circle cx="4704" cy="12000" r="36" fill="#64748b"/><text x="4776" y="12034" font-size="100" text-anchor="start" fill="#334155">InputSel</text>
+<circle cx="4704" cy="12192" r="36" fill="#64748b"/><text x="4776" y="12226" font-size="100" text-anchor="start" fill="#334155">Reset</text>
+<circle cx="4704" cy="12384" r="36" fill="#64748b"/><text x="4776" y="12418" font-size="100" text-anchor="start" fill="#334155">InputDisable</text>
+<circle cx="7392" cy="10080" r="36" fill="#64748b"/><text x="7320" y="10114" font-size="100" text-anchor="end" fill="#334155">Q1</text>
+<circle cx="7392" cy="10272" r="36" fill="#64748b"/><text x="7320" y="10306" font-size="100" text-anchor="end" fill="#334155">Q2</text>
+<circle cx="7392" cy="10464" r="36" fill="#64748b"/><text x="7320" y="10498" font-size="100" text-anchor="end" fill="#334155">Q3</text>
+<circle cx="7392" cy="10656" r="36" fill="#64748b"/><text x="7320" y="10690" font-size="100" text-anchor="end" fill="#334155">Q4</text>
+<circle cx="7392" cy="10848" r="36" fill="#64748b"/><text x="7320" y="10882" font-size="100" text-anchor="end" fill="#334155">Q5</text>
+<circle cx="7392" cy="11040" r="36" fill="#64748b"/><text x="7320" y="11074" font-size="100" text-anchor="end" fill="#334155">Q6</text>
+<circle cx="7392" cy="11232" r="36" fill="#64748b"/><text x="7320" y="11266" font-size="100" text-anchor="end" fill="#334155">Q7</text>
+<circle cx="7392" cy="11424" r="36" fill="#64748b"/><text x="7320" y="11458" font-size="100" text-anchor="end" fill="#334155">Q8</text>
+<circle cx="7392" cy="11616" r="36" fill="#64748b"/><text x="7320" y="11650" font-size="100" text-anchor="end" fill="#334155">AQ</text>
 <rect x="8160" y="10464" width="2688" height="1272" rx="48" fill="#f8fafc" stroke="#64748b" stroke-width="24"><title>Betriebsmodus Heizung (State)</title></rect>
 <text x="8256" y="10644" font-size="140" fill="#0f172a">Betriebsmodus Heizung</text>
 <circle cx="8160" cy="11040" r="36" fill="#64748b"/><text x="8232" y="11074" font-size="100" text-anchor="start" fill="#334155">I1</text>
@@ -134,12 +155,30 @@
 <circle cx="11712" cy="4032" r="36" fill="#64748b"/><text x="11784" y="4066" font-size="100" text-anchor="start" fill="#334155">I4</text>
 <circle cx="14400" cy="3456" r="36" fill="#64748b"/><text x="14328" y="3490" font-size="100" text-anchor="end" fill="#334155">TQ</text>
 <circle cx="14400" cy="3648" r="36" fill="#64748b"/><text x="14328" y="3682" font-size="100" text-anchor="end" fill="#334155">AQ</text>
-<rect x="7584" y="2496" width="2688" height="1248" rx="48" fill="#f8fafc" stroke="#64748b" stroke-width="24"><title>Anwesenheitsmodus Heizung (Radio)</title></rect>
+<rect x="7584" y="2496" width="2688" height="3000" rx="48" fill="#f8fafc" stroke="#64748b" stroke-width="24"><title>Anwesenheitsmodus Heizung (Radio)</title></rect>
 <text x="7680" y="2676" font-size="140" fill="#0f172a">Anwesenheitsmodus Heizung</text>
 <circle cx="7584" cy="3072" r="36" fill="#64748b"/><text x="7656" y="3106" font-size="100" text-anchor="start" fill="#334155">InputTrigger 1</text>
 <circle cx="7584" cy="3264" r="36" fill="#64748b"/><text x="7656" y="3298" font-size="100" text-anchor="start" fill="#334155">InputTrigger 2</text>
-<circle cx="7584" cy="3456" r="36" fill="#64748b"/><text x="7656" y="3490" font-size="100" text-anchor="start" fill="#334155">Reset</text>
-<circle cx="10272" cy="3072" r="36" fill="#64748b"/><text x="10200" y="3106" font-size="100" text-anchor="end" fill="#334155">AQ</text>
+<circle cx="7584" cy="3456" r="36" fill="#64748b"/><text x="7656" y="3490" font-size="100" text-anchor="start" fill="#334155">InputTrigger 3</text>
+<circle cx="7584" cy="3648" r="36" fill="#64748b"/><text x="7656" y="3682" font-size="100" text-anchor="start" fill="#334155">InputTrigger 4</text>
+<circle cx="7584" cy="3840" r="36" fill="#64748b"/><text x="7656" y="3874" font-size="100" text-anchor="start" fill="#334155">InputTrigger 5</text>
+<circle cx="7584" cy="4032" r="36" fill="#64748b"/><text x="7656" y="4066" font-size="100" text-anchor="start" fill="#334155">InputTrigger 6</text>
+<circle cx="7584" cy="4224" r="36" fill="#64748b"/><text x="7656" y="4258" font-size="100" text-anchor="start" fill="#334155">InputTrigger 7</text>
+<circle cx="7584" cy="4416" r="36" fill="#64748b"/><text x="7656" y="4450" font-size="100" text-anchor="start" fill="#334155">InputTrigger 8</text>
+<circle cx="7584" cy="4608" r="36" fill="#64748b"/><text x="7656" y="4642" font-size="100" text-anchor="start" fill="#334155">InputTriggerP</text>
+<circle cx="7584" cy="4800" r="36" fill="#64748b"/><text x="7656" y="4834" font-size="100" text-anchor="start" fill="#334155">InputTriggerM</text>
+<circle cx="7584" cy="4992" r="36" fill="#64748b"/><text x="7656" y="5026" font-size="100" text-anchor="start" fill="#334155">InputSel</text>
+<circle cx="7584" cy="5184" r="36" fill="#64748b"/><text x="7656" y="5218" font-size="100" text-anchor="start" fill="#334155">Reset</text>
+<circle cx="7584" cy="5376" r="36" fill="#64748b"/><text x="7656" y="5410" font-size="100" text-anchor="start" fill="#334155">InputDisable</text>
+<circle cx="10272" cy="3072" r="36" fill="#64748b"/><text x="10200" y="3106" font-size="100" text-anchor="end" fill="#334155">Q1</text>
+<circle cx="10272" cy="3264" r="36" fill="#64748b"/><text x="10200" y="3298" font-size="100" text-anchor="end" fill="#334155">Q2</text>
+<circle cx="10272" cy="3456" r="36" fill="#64748b"/><text x="10200" y="3490" font-size="100" text-anchor="end" fill="#334155">Q3</text>
+<circle cx="10272" cy="3648" r="36" fill="#64748b"/><text x="10200" y="3682" font-size="100" text-anchor="end" fill="#334155">Q4</text>
+<circle cx="10272" cy="3840" r="36" fill="#64748b"/><text x="10200" y="3874" font-size="100" text-anchor="end" fill="#334155">Q5</text>
+<circle cx="10272" cy="4032" r="36" fill="#64748b"/><text x="10200" y="4066" font-size="100" text-anchor="end" fill="#334155">Q6</text>
+<circle cx="10272" cy="4224" r="36" fill="#64748b"/><text x="10200" y="4258" font-size="100" text-anchor="end" fill="#334155">Q7</text>
+<circle cx="10272" cy="4416" r="36" fill="#64748b"/><text x="10200" y="4450" font-size="100" text-anchor="end" fill="#334155">Q8</text>
+<circle cx="10272" cy="4608" r="36" fill="#64748b"/><text x="10200" y="4642" font-size="100" text-anchor="end" fill="#334155">AQ</text>
 <rect x="8832" y="4704" width="2688" height="1440" rx="48" fill="#f8fafc" stroke="#64748b" stroke-width="24"><title>Heißwasser-Boost (PushButton)</title></rect>
 <text x="8928" y="4884" font-size="140" fill="#0f172a">Heißwasser-Boost</text>
 <circle cx="8832" cy="5280" r="36" fill="#64748b"/><text x="8904" y="5314" font-size="100" text-anchor="start" fill="#334155">InputTrigger</text>

@@ -51,6 +51,7 @@ loxl observe current.Loxone              # port evidence per block type
 loxl types --search delay                 # which type does what (name or purpose)
 loxl types Monoflop                       # purpose, ports (with what each does), units, labels
 loxl templates                            # the template library (loxl templates <name> prints one)
+loxl icons light                          # icon names for `Icon:` that contain a text
 
 # 1. Edit the module (.loxl). Whole-line # comments are preserved.
 
@@ -274,13 +275,16 @@ no-ops once applied. `--allow-removals` authorizes every pending removal at once
 - **A Tree device can be created:** `melder = TreeDevice("Melder", kind: "PresenceSensorTree", tree:
   tree1)`, for the kinds in `tree_kinds.rs` only. It is added unpaired; pair it in Loxone Config.
   Delete it with `removed melder`. Never delete other hardware.
-- **Push notifications** are created in Loxone Config and named as an extern `Notification(…)`.
-  `OutputRefLM(mirrors: <it>, AI: x.Q, On: "…")` sends one, and a `recipients <set> … end`
+- **Messages** go to a target: `Notification("…")` (push), `Tracker("…")` (list in the app),
+  `Mailer("…", Recipient: "…")`, `Logger("…")` or `CSysM("…", Severity: "warning")` (message center).
+  Declare it, or name an existing one as an extern; a `Caller` is always an extern.
+  `OutputRefLM(mirrors: <it>, AI: x.Q, On: "…")` sends to it. For a push, a `recipients <set> … end`
   (`user "<title>"`) claimed with `<it>.recipients = <set>` says who gets it. `loxl adopt` lifts
   both.
 - **Central blocks.** `zentral.members = (licht_1, licht_2)` lists the `LightController2`s of a
-  `CentralLight` (or the `AutoJalousie`s of a `CentralShade`) in order. An alarm's member list stays
-  with Loxone Config.
+  `CentralLight` in order. The same goes for `CentralShade` (`AutoJalousie`), `CentralRoofwindow`
+  (`RoofWindow`), `CentralGate` (`Door`), `CentralAlarm` (`Alarm`) and `CentralPresence`
+  (`PresenceDetector`). An alarm's own member list stays with Loxone Config.
 - **Schedules and modes.** A DayTimer's week is `schedule <set> … end` (`weekdays 06:00-08:00`,
   `weekend off`, `holiday …`) with `timer.schedule = <set>`. `party = Mode("Party")` creates a mode,
   and `party.Q` is on while it is active. Rules and schedules name a mode one way: a built-in one in a
@@ -357,6 +361,9 @@ it only when it matches what you intended.
 | `changed type` | slug reused for a different block type | new slug, or `remove_object` first |
 | `is an output port and cannot be used as …` | wire direction wrong | swap source and sink |
 | `remote-binding` (from `lint`) | `<-` or port-`=` used on a block you declared | move the wire/parameter into that block's argument list |
+| `ignored-constant` (from `lint`) | a value on an input where the Miniserver ignores it (`Active: on` on a `MeterDig`, a text on `TextIn1` or a `Memory`) | wire a `Constant` (`Value: on`), or a `VirtualTextIn` with the text as its `Def:` |
+| `not-polled` (from `lint`) or `stays 0. The Miniserver reads an HTTP or Modbus input only when` (from `compile`) | a block is wired straight to a `VirtualHttpInCmd`, `ModbusASensor` or `ModbusSensor`; the Miniserver does not ask the device | draw it: `x_ref = InputRef(mirrors: x, AI: x.AQ)` (`AI: x.Q` for a Modbus sensor) and use `x_ref.AQ`, or set `Visu: on` or `Statistics: on` on it |
+| `empty-range` (from `lint`) | an analog `VirtualIn` created before new ones got a range: 0 to 0, so it always reads 0 | set `MinVal:` and `MaxVal:` |
 | `` `page` is the file's header `` / `` a second `page` `` | a `page` line below a statement, or two in one file | move the line to the top; put the blocks of a second page in a file of their own |
 | `targets named signal` | `<-`, port-`=`, `.room` or `.category` on an `x = <expr>` signal | change the expression; its inputs are its operands. Only `.title` is allowed |
 | `an alias is not a block` | `x = a.Q`: a named signal needs an expression | use `a.Q` directly where `x.Q` would go |
@@ -398,9 +405,11 @@ it only when it matches what you intended.
 | `needs a real room for a page` | `page … (room: "Nicht zugeordnet")` | name the room the page belongs to |
 | `page "…" (…) is titled "…" in the base config` | a page Lox Logic created was renamed in Loxone Config | write the new title in the source (without arguments the page belongs to Loxone Config), or rename it back |
 | `page "…" (…) is titled "…" already` | a `was:` rename would give two pages one title | rename the other page too (`was:`), or pick another title |
-| `recipients belong to a push notification` / `mirrors a push notification` | a `.recipients` claim or an `OutputRefLM` on something other than a `Notification` | name an extern `Notification(…)`; create the notification in Loxone Config first |
+| `recipients belong to a push notification` | a `.recipients` claim on something other than a `Notification` | claim it on a `Notification`, declared or an extern |
+| `must be an object of the messages folder` | an `OutputRefLM` whose `mirrors:` names another kind of object | name a `Notification`, `Mailer`, `Caller`, `CSysM`, `Tracker` or `Logger` |
+| `is removed, but it is still used by` | the source removed a message target something in the config still sends to | remove that object as well, or give it another target |
 | `a recipient takes no schedule` | `user "x": "…"` in a `recipients` body | write `user "x"` |
-| `members belong to a` / `the members of a … are` | `.members` on a block that is no central block, or a member of the wrong type | claim `.members` on a `CentralLight` (members `LightController2`) or `CentralShade` (members `AutoJalousie`) |
+| `members belong to a` / `the members of a … are` | `.members` on a block that is no central block, or a member of the wrong type | claim `.members` on a central block, with the member type the message names |
 | `a rule belongs to an Automatic Designer rule` / `not an Automatic Designer rule` | `rule` on a block of another type | declare `rule` only on an `AutopilotRule` extern |
 | `which Lox Logic cannot write` (rule) | the rule has conditions or actions Lox Logic cannot write (text values, the weather type, calls, speech output) | remove the declaration; edit that rule in the app |
 | `` knows no action code (`descID`) `` | a `then` to a block type/command no rule of the config uses yet | create one rule action of that kind in the app once; the compile copies its code |
@@ -427,6 +436,8 @@ run again.
   - tile programs it declared;
   - access rights (`TIM=`) on Code Touches with an `access` claim;
   - recipients (`ACT=`) of notifications with a `recipients` claim;
+  - what names a block it removes: rights on it, and its place in the `rec=` of a central block and the
+    `Objects=` of an alarm;
   - the `APC=`/`STA=` of rules with a `rule` declaration whose content changed;
   - the moods (`<LightscenesC>`) of controllers with a `moods` claim;
   - schedules of DayTimers with a `schedule` claim, and the settings it claimed.

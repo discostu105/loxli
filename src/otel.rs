@@ -396,6 +396,22 @@ fn record_system_metrics(lox: &LoxClient, meter: &opentelemetry::metrics::Meter)
     Ok(())
 }
 
+/// Record how many system messages are open, by severity. Every severity gets
+/// a value, so that one goes back to 0. Records nothing on a Miniserver
+/// without a message center, or when the user may not read the messages.
+fn record_message_metrics(lox: &mut LoxClient, meter: &opentelemetry::metrics::Meter) {
+    let Some(Ok(summary)) = crate::messages::summary(lox) else {
+        return;
+    };
+    let gauge = meter
+        .f64_gauge("loxone.system.messages")
+        .with_unit("{messages}")
+        .build();
+    for (severity, open) in summary.counts() {
+        gauge.record(open as f64, &[KeyValue::new("severity", severity.name())]);
+    }
+}
+
 /// Record a cumulative counter as a gauge. When `delta` is true, records
 /// the difference since the last call instead.
 fn record_cumulative(
@@ -859,7 +875,7 @@ pub fn serve(cfg: &Config, interval: Duration, export: &Export) -> Result<()> {
     let log_provider_sys = log_provider.clone();
     let quiet_sys = quiet;
     std::thread::spawn(move || {
-        let lox = match cfg_sys.client() {
+        let mut lox = match cfg_sys.client() {
             Ok(c) => c,
             Err(e) => {
                 eprintln!("failed to create HTTP client: {e}");
@@ -873,6 +889,7 @@ pub fn serve(cfg: &Config, interval: Duration, export: &Export) -> Result<()> {
         loop {
             // Record system & network diagnostics
             let _ = record_system_metrics(&lox, &meter_sys);
+            record_message_metrics(&mut lox, &meter_sys);
             let _ = record_network_metrics(&lox, &meter_sys, &mut prev, delta);
 
             // Record SD card health metrics
@@ -1149,7 +1166,7 @@ pub fn push(cfg: &Config, export: &Export) -> Result<()> {
         let cfg_sys = cfg.clone();
         let meter_sys = meter.clone();
         std::thread::spawn(move || {
-            let lox_sys = match cfg_sys.client() {
+            let mut lox_sys = match cfg_sys.client() {
                 Ok(c) => c,
                 Err(e) => {
                     eprintln!("failed to create HTTP client: {e}");
@@ -1158,6 +1175,7 @@ pub fn push(cfg: &Config, export: &Export) -> Result<()> {
             };
             let mut prev = PrevValues::new();
             let _ = record_system_metrics(&lox_sys, &meter_sys);
+            record_message_metrics(&mut lox_sys, &meter_sys);
             record_sdtest_metrics(&lox_sys, &meter_sys);
             // For push mode, delta=false since there's no previous value
             let _ = record_network_metrics(&lox_sys, &meter_sys, &mut prev, false);

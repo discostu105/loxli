@@ -70,6 +70,23 @@ on; loxli puts it into a program ZIP with the other files of the newest ZIP, so 
 `push` and `download` read one form. `loxli config ls` marks such a file. The facts are in
 [loxone-format.md](../crates/loxone-config/docs/loxone-format.md), *Program files on the Miniserver*.
 
+## Backups
+
+`loxli backup create` (`src/backup/`) lists the directories and then reads one file after the other, all on one FTP
+session (`loxone_client::ftp::FileSession`).
+
+- An answer the Miniserver gives to one request, such as `550`, concerns that file or directory. A listing that is
+  refused ends the backup, because nobody would know what is missing. A file that is refused twice is recorded.
+- A dropped connection, `421` or `530` ends the backup.
+- The archive is written as `.<name>.<pid>.partial`, read back, and gets its name only then.
+- `manifest.json` in the archive has every file with size and SHA-256, the empty directories, and what is missing and
+  why. Its `format_version` goes up when an older loxli could not read it.
+- A backup may come from someone else. `verify`, `ls` and `extract` limit what it can unpack to, refuse paths that lead
+  out of the directory or have control characters, and print its texts without control characters. `extract` gives a file
+  its name only after its SHA-256 was checked.
+
+What a backup is good for is in the guide [Miniserver Backup](guides/miniserver-backup.md).
+
 ## Automatic rules
 
 Automatic rules (autopilot) are made in the Loxone app. There is no API to run or edit them.
@@ -85,6 +102,36 @@ Automatic rules (autopilot) are made in the Loxone app. There is no API to run o
 - A block setting changed in the app (an Intercom's `bpv=`, say) goes into the download the same way, if the file holds
   the program's block with only attributes added or changed, and a compile carries each of them
   (`loxone_config::logic::carries_attr`). Anything else stays a custom change.
+
+## Application firewall
+
+`loxone_client::firewall`. No Loxone document describes it. The paths come from Loxone Config 17.3.12.11.
+
+- `GET /jdev/sys/firewallstatus` answers with plain JSON, without the `LL` envelope. Seen on firmware 17.3.12.11.
+- `mode` was `enforce` there. Loxone Config also knows `detect`, and the answer counts `wouldMeasures`, so there
+  seems to be a mode that only counts.
+- A client has a `ref` (`ref:0:` and 32 hex digits), its address as `key`, and a `measure`: `allow`, `delay`,
+  `tooMany` or `block`. `idle` counts seconds. The `…Remaining` fields are read as seconds too, which is not checked.
+- `GET /jdev/sys/firewall/unblock/<ref>`, `unblock/all` and `endlockdown` change something. loxli
+  reads the status again after each. `unblock/<ref>` works (live, 17.3.12.11). `unblock/all` and `endlockdown` are not
+  tested.
+- Ten failed logins from one address blocked it for about a minute, with HTTP 403. The user name was blocked too, as a
+  client of its own with the key `name:<user>`. Lifting one block leaves the other.
+
+## System messages
+
+The messages the app shows under *System status* (`loxone_client::messages`, `src/messages.rs`).
+
+- The structure file's `messageCenter` key holds the center: a UUID, a name and the state `changed`
+  (reference `structure-file-1700`, *messageCenter*). The document names no command and no message format.
+- `GET /jdev/sps/io/<center>/getEntries/2` answers all messages, past ones included. Seen on firmware 17.3.12.11.
+  Times are Unix seconds, and titles can come in different languages.
+- A message is open while `setHistoricAt` and `confirmedAt` are both null.
+- `GET /jdev/sps/io/<center>/action/<message>/<action>` runs an action, as the Loxone app does. Confirming a
+  message this way works (live, 17.3.12.11); other actions are not tested. Action 1005 is
+  "Confirm", 1003 "OK", 2009 "Stop monitoring this device".
+- An answer with Code 200 is no proof, so loxli reads the messages again after an action.
+- The app also sends `readEntry/<message>` and `deleteEntry/<message>`. loxli uses neither.
 
 ## Mixed sync/async runtime
 
@@ -151,12 +198,14 @@ GET /jdev/sys/ints, comints, contextswitchesi                      → additiona
 GET /jdev/cfg/ip, mac, mask, gateway, dns1, dns2, dhcp, ntp       → network config
 GET /jdev/bus/packetssent, packetsreceived, ..., parityerrors      → CAN bus stats
 GET /jdev/lan/txp, txe, txc, txu, rxp, rxo, eof, exh, nob        → LAN stats
+GET /jdev/sys/firewallstatus        → application firewall: status
+GET /jdev/sys/firewall/unblock/{ref|all}, endlockdown → lift a block, end a lockdown (the last untested)
 GET /jdev/sys/date, /jdev/sys/time                                 → system clock
 GET /jdev/sps/LoxAPPversion3        → structure file version check
 GET /binstatisticdata/{uuid}/{period} → binary statistics (u32 ts + f64[] values)
 GET /dev/sps/getStatistic/{uuid}/raw/{fromUtc}/{toUtc}/all/{group}[/{output}] → Statistics V2 (u32 unix ts + f64[])
 GET /data/weatheru.bin              → binary weather data (108-byte entries)
-GET /dev/fsget/{path}               → filesystem access
+GET /dev/fsget/{path}, /dev/fslist/{path} → filesystem access: read a file, list a directory
 GET /jdev/sys/reboot                → reboot Miniserver
 GET /jdev/sps/restart, /jdev/sps/state → restart the program (loads sps_new.zip), PLC state (5 = running)
 GET /jdev/sys/updatetolatestrelease → firmware update
@@ -166,6 +215,7 @@ GET /jdev/sps/livelearn/identify/{base}/{serial|0}, identifystop    → let a de
 WSS /ws/rfc6455                     → WebSocket: token auth key exchange, state streaming
 WSS jdev/sys/checktoken, refreshjwt, killtoken → token management (encrypted, after authwithtoken)
 FTP /prog, /sys/custom              → config download and upload, custom changes
+FTP /                               → `loxli backup create`: lists and reads every directory, read-only
 UDP :7070                           → Miniserver discovery (broadcast)
 HTTP :7091/zone/{n}/{cmd}           → Music server API (unofficial)
 ```

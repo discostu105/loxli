@@ -218,7 +218,9 @@ pub struct LockedObject {
     /// (#324): the UUID of its permission group (`RGR=`, a `RightGroup`)
     /// and, for a room, of its node in the "Räume" folder's sort tree
     /// (`<nd>`). Written while the base lacks them, so a recompile against
-    /// a base from before the deployment mints the same objects.
+    /// a base from before the deployment mints the same objects. For a
+    /// block with rows (a status monitor, an energy manager) they are the
+    /// ids of its rows.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub companions: Vec<String>,
     /// The compiler created the block with the values Loxone Config gives

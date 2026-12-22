@@ -4,7 +4,6 @@
 //! values as they are, and the object is Loxone Config's again.
 
 use super::*;
-use crate::hardware::{STATISTICS, stats_value};
 
 pub(super) fn apply_owned(doc: &mut LoxoneDoc, lock: &mut Lockfile, cx: &Rebuild) -> Result<()> {
     let Rebuild {
@@ -106,21 +105,6 @@ fn write_owned(
         return write_plugin_params(doc, cx.module, uuid, o);
     }
     for (name, v) in &o.settings {
-        if name == STATISTICS {
-            let Some(c) = find_c_mut(&mut doc.xml.root, uuid) else {
-                continue;
-            };
-            if *v == Value::Bool(true) {
-                c.set_attr(
-                    "StatsType",
-                    stats_value(&o.block_type).expect("lowering checked"),
-                );
-            } else {
-                c.remove_attr("StatsType");
-                c.remove_attr("StatsAutoDel");
-            }
-            continue;
-        }
         let addable = crate::settings::setting(&o.block_type, name).expect("lowering checked");
         let value = cx
             .module
@@ -128,6 +112,13 @@ fn write_owned(
             .into_owned();
         if read_setting(doc, uuid, name).is_none() && !addable {
             return Err(missing(&format!("`{name}` setting")));
+        }
+        if crate::app_entry::is_setting(name) && !has_app_entry(doc, uuid) {
+            return Err(missing("app settings"));
+        }
+        if name == crate::statistics::SETTING {
+            write_statistics(doc, uuid, &o.slug, &value)?;
+            continue;
         }
         write_setting(doc, uuid, name, Some(&value));
     }

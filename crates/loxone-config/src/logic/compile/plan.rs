@@ -165,7 +165,7 @@ fn plan_block(
         }
     }
 
-    let entry = pin_identity(lock, minter, desugar_info, block, &keys)?;
+    let entry = pin_identity(lock, minter, desugar_info, block, &keys, block_version)?;
     // An object of the object tree (a VirtualIn) is appended to its
     // container, which the base has exactly once. It is never pinned,
     // placed, or governed by `page`. An I/O goes into its device,
@@ -277,6 +277,7 @@ fn pin_identity<'a>(
     desugar_info: &DesugarInfo,
     block: &BlockDecl,
     keys: &[String],
+    block_version: &str,
 ) -> Result<&'a mut LockedObject> {
     let entity = entity_for_slug(&block.slug);
     let entry = lock
@@ -335,11 +336,15 @@ fn pin_identity<'a>(
         entry.uuid = minter.mint_object().to_string();
         lock.counters.next_obj += 1;
         // The special states a save would give it, for its entry in the app.
-        if let Some((n, _)) = save_defaults(&block.block_type) {
-            entry.states = (0..n).map(|_| minter.mint_object().to_string()).collect();
+        if let Some(d) = save_defaults(&block.block_type, block_version) {
+            entry.states = (0..d.uuids())
+                .map(|_| minter.mint_object().to_string())
+                .collect();
         }
-        // A room's permission group and sort node, a category's group.
-        let n = crate::logic::taxonomy::companion_count(&block.block_type);
+        // A room's permission group and sort node, a category's group, or
+        // the ids of the block's rows.
+        let n = crate::logic::taxonomy::companion_count(&block.block_type)
+            + crate::rows::of(&block.block_type).map_or(0, |r| if r.ids { r.count } else { 0 });
         entry.companions = (0..n).map(|_| minter.mint_object().to_string()).collect();
     }
     Ok(entry)
@@ -407,6 +412,14 @@ pub(super) fn collect_params(module: &Module) -> Result<Params> {
             {
                 continue;
             }
+            // Written once the block stands: the app settings onto its
+            // `<IoData>`, with the room and the category, and the statistics
+            // by what it records.
+            if crate::app_entry::applies(&block.block_type, k)
+                || crate::statistics::applies(&block.block_type, k)
+            {
+                continue;
+            }
             if message_params(&block.block_type).contains(&k) {
                 let value = resolve(v)?;
                 let value = if k == "MinimumTime" {
@@ -453,6 +466,24 @@ pub(super) fn collect_params(module: &Module) -> Result<Params> {
         managed_attrs,
         managed_msgs,
     })
+}
+
+/// Whether the constant `slug` is a digital one: by the value the module
+/// gives it, else by the object in the config.
+fn constant_is_digital(doc: &LoxoneDoc, module: &Module, slug: &str, uuid: &str) -> bool {
+    use crate::constant::{BLOCK_TYPE, SETTING};
+    let stated = module
+        .blocks()
+        .find(|b| b.slug == slug)
+        .and_then(|b| b.params().find(|(k, _)| *k == SETTING))
+        .and_then(|(_, v)| module.resolve_value_for(v, BLOCK_TYPE, slug, SETTING).ok())
+        .map(|v| v.into_owned());
+    stated
+        .or_else(|| {
+            let el = find_c(&doc.xml.root, uuid)?;
+            crate::constant::read(el).map(|v| v.into_owned())
+        })
+        .is_some_and(|v| v == "true" || v == "false")
 }
 
 /// `mirrors:` on minted refs: resolves the mirrored object and
@@ -516,11 +547,12 @@ pub(super) fn resolve_mirrors(
             )));
         };
         let (code, value) = if block.block_type == "OutputRefLM" {
-            if target_type != MESSAGE_REF_TARGET {
+            if message_target_attr(&target_type).is_none() {
                 return Err(Error::Compile(format!(
                     "block `{}` mirrors `{target}` of type `{target_type}`, but an \
-                     OutputRefLM mirrors only a `{MESSAGE_REF_TARGET}`",
-                    block.slug
+                     OutputRefLM mirrors only a {}",
+                    block.slug,
+                    message_target_list()
                 )));
             }
             (None, RefValue::Digital)
@@ -531,7 +563,10 @@ pub(super) fn resolve_mirrors(
                     block.slug
                 ))
             })?;
-            (Some(code), value)
+            // A digital constant's ref carries no value flag.
+            let digital = target_type == crate::constant::BLOCK_TYPE
+                && constant_is_digital(doc, module, target, &uuid);
+            (Some(code), if digital { RefValue::Digital } else { value })
         };
         mirror_of.insert(
             block.slug.clone(),

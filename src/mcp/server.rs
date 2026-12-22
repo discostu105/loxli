@@ -28,8 +28,9 @@ use std::time::{Duration, Instant};
 use super::ServerOptions;
 use super::config_tools::{self, CliRun, CompileRun};
 use super::ops::{self, ActionResult, ControlFilter, SceneRun, invalid, tool_error};
-use crate::actions::{self, Action};
+use crate::actions::{self, Action, Risk};
 use crate::config::Config;
+use crate::messages::{self, MessageChange};
 use crate::nfc_learn::{self, LearnIo, LearnedTag};
 use crate::usermgmt::{self, UserChange};
 use loxone_client::client::{Control, LoxClient};
@@ -70,9 +71,9 @@ const INSTRUCTIONS_ACTIONS: &str = "\
 Every action tool accepts dry_run=true to preview the exact commands without sending them.";
 
 const INSTRUCTIONS_RISKY: &str = "
-Doors, gates, the alarm, changes to users (NFC tags, access codes) and controls the \
-user listed for confirmation are high-risk: the user is asked to confirm each one. \
-If the user declines, do not retry.";
+Doors, gates, the alarm, changes to users (NFC tags, access codes), confirming a system \
+message and controls the user listed for confirmation are high-risk: the user is asked to \
+confirm each one. If the user declines, do not retry.";
 
 const ICON_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#6dc04b"/><path d="M14 33 32 17l18 16v15a2 2 0 0 1-2 2H38V38H26v12H16a2 2 0 0 1-2-2z" fill="#fff"/></svg>"##;
 
@@ -300,6 +301,22 @@ pub struct HwQuery {
     /// Only the devices with a problem
     #[serde(default)]
     pub problems: bool,
+}
+
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+pub struct MessagesQuery {
+    /// Also the confirmed messages and the past ones
+    #[serde(default)]
+    pub all: bool,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ConfirmMessageParams {
+    /// The message: its uuid from list_messages, or a unique part of its name or title
+    pub message: String,
+    /// Check the message and return the request without sending it
+    #[serde(default)]
+    pub dry_run: bool,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -660,6 +677,7 @@ const ACTION_TOOLS: &[&str] = &[
     "door",
     "run_scene",
     "send_command",
+    "confirm_message",
     "learn_nfc_tag",
     "assign_nfc_tag",
     "remove_nfc_tag",
@@ -992,7 +1010,7 @@ impl LoxMcp {
 }
 
 impl LoxMcp {
-    /// Confirm a user-management change or a learn session unless
+    /// Confirm a user-management change, a learn session or a system message unless
     /// `--allow-risky`. `None`: go ahead; `Some`: the response to return
     /// (the question, a refusal).
     async fn confirm_change(
@@ -1024,8 +1042,8 @@ impl LoxMcp {
             Ok(Confirmation::Unsupported) => Some(fail(tool_error(
                 "action_not_allowed",
                 format!(
-                    "Refused: changes to users and NFC learning need the user's confirmation, \
-                     and this MCP client cannot ask the user to confirm. The user can run it \
+                    "Refused: this needs the user's confirmation, and this MCP client \
+                     cannot ask the user to confirm. The user can run it \
                      themselves ({}) or restart the server with `loxli mcp serve --allow-risky`.",
                     cli
                 ),
@@ -1244,6 +1262,19 @@ impl LoxMcp {
     )]
     async fn system_status(&self) -> ToolResponse {
         respond(self.blocking(|lox| ops::system_status(lox)).await)
+    }
+
+    #[tool(
+        title = "List system messages",
+        description = "The Miniserver's system messages, as in the Loxone app under System status: device offline, serial number differs, update ready, … Each has a severity (1 info to 4 critical), room, times, description and state. Returns the open ones; all=true adds confirmed and past ones. Read-only: does not mark them as read.",
+        output_schema = schema_for_output::<ops::MessageList>(),
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn list_messages(&self, Parameters(q): Parameters<MessagesQuery>) -> ToolResponse {
+        respond(
+            self.blocking(move |lox| ops::list_messages(lox, q.all))
+                .await,
+        )
     }
 
     #[tool(
@@ -1784,6 +1815,56 @@ impl LoxMcp {
             run.ok = false;
         }
         respond(Ok(run))
+    }
+
+    #[tool(
+        title = "Confirm system message",
+        description = "Confirm an open system message (see list_messages) with the Confirm or OK it offers. Never runs another action of the message, such as stopping the monitoring of a device. Fails when the message is still open afterwards. High-risk: the user is asked to confirm.",
+        output_schema = schema_for_output::<MessageChange>(),
+        annotations(read_only_hint = false, destructive_hint = true, open_world_hint = false)
+    )]
+    async fn confirm_message(
+        &self,
+        Parameters(p): Parameters<ConfirmMessageParams>,
+        ctx: RequestContext<RoleServer>,
+        RequestState(state): RequestState,
+        InputResponses(responses): InputResponses,
+    ) -> ToolResponse {
+        let ConfirmMessageParams { message, dry_run } = p;
+        let mut change = match self
+            .blocking(move |lox| ops::plan_confirm_message(lox, &message))
+            .await
+        {
+            Ok(c) => c,
+            Err(e) => return fail(e),
+        };
+        if dry_run || self.opts.dry_run {
+            change.dry_run = true;
+            return respond(Ok(change));
+        }
+        if change.intent.risk() == Risk::Confirm {
+            if let Some(response) = self
+                .confirm_change(
+                    &ctx,
+                    change.request.clone(),
+                    change.question(),
+                    &change.cli(),
+                    state,
+                    responses,
+                )
+                .await
+            {
+                return response;
+            }
+            change.confirmed_by_user = !self.opts.allow_risky;
+        }
+        respond(
+            self.blocking(move |lox| {
+                messages::send(lox, &mut change)?;
+                Ok(change)
+            })
+            .await,
+        )
     }
 
     #[tool(

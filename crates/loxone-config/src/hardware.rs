@@ -89,22 +89,6 @@ pub fn ios(device_type: &str) -> &'static [&'static str] {
         .map_or(&[], |(_, ios)| ios)
 }
 
-/// The statistics setting: `Statistics: on` writes the `StatsType=` the
-/// type records with, `off` removes it with its `StatsAutoDel=`. A save
-/// keeps either.
-pub const STATISTICS: &str = "Statistics";
-
-/// The `StatsType` a type records with: 7 on a digital input or output, 11
-/// on an analog sensor. Every hardware I/O of these types with statistics
-/// in real configs carries this value, and the app catalogue knows both.
-pub fn stats_value(block_type: &str) -> Option<&'static str> {
-    match block_type {
-        "TreeSensor" | "TreeActor" | "LoxAIRsensor" | "LoxAIRactor" => Some("7"),
-        "TreeAsensor" | "LoxAIRAsensor" => Some("11"),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,7 +102,5 @@ mod tests {
         assert!(is_io("DigitalIn") && !is_device("LoxLIVE"));
         assert!(parents("Formula").is_empty());
         assert!(!is_hardware("VirtualIn"));
-        assert_eq!(stats_value("TreeAsensor"), Some("11"));
-        assert_eq!(stats_value("TreeAactor"), None);
     }
 }

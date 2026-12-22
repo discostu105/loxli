@@ -6,7 +6,7 @@
 
 use loxone_config::logic::{
     CompileOptions, LintFinding, LintKind, Module, compile, finish_lint, lint_dead_outputs,
-    lint_source,
+    lint_inputs, lint_source,
 };
 use loxone_config::uuid::parse_serial;
 use loxone_config::{Lockfile, LoxoneDoc};
@@ -57,6 +57,7 @@ fn lint_with(src: &str, edit: impl Fn(&Lockfile, String) -> String) -> Vec<LintF
     let doc = LoxoneDoc::parse(xml.as_bytes()).unwrap();
     let mut findings = lint_source(&module).unwrap();
     findings.extend(lint_dead_outputs(&module, &lock, &doc).unwrap());
+    findings.extend(lint_inputs(&lock, &doc));
     finish_lint(&module, findings, true).unwrap()
 }
 
@@ -119,6 +120,19 @@ fn a_switch_nothing_reads_is_dead_even_in_the_app() {
         findings[0].detail.contains("in the app"),
         "{}",
         findings[0].detail
+    );
+}
+
+#[test]
+fn a_block_that_only_logs_is_used() {
+    // Loxone Config keeps the message of a block in its `<IoData>`.
+    let src = format!("{QUELLE}und = And(In1: quelle.Q)\n");
+    assert_eq!(of(&lint(&src), LintKind::DeadOutputs), ["und"]);
+    let logs = "<IoData><LoggerMailer RefLogger=\"x\" On=\"on\"/></IoData>";
+    let findings = lint_with(&src, |lock, xml| with_child(lock, &xml, "und", logs));
+    assert!(
+        of(&findings, LintKind::DeadOutputs).is_empty(),
+        "{findings:?}"
     );
 }
 
@@ -208,6 +222,72 @@ warnung = OutputRefLM(mirrors: frost, AI: kalt.Q, On: \"kalt\")
         of(&findings, LintKind::DeadOutputs).is_empty(),
         "{findings:?}"
     );
+}
+
+/// A wire alone does not make the Miniserver ask an HTTP device (live,
+/// 2026-12-22). A ref, an app entry of its own or a statistic does, and one
+/// such command has the whole device read.
+#[test]
+fn an_http_command_with_only_a_wire_is_never_read() {
+    const HTTP: &str = "http = VirtualHttpIn(\"Zähler\", Address: \"http://192.0.2.10\", Poll: 60)\n\
+         a = VirtualHttpInCmd(\"A\", device: http, Check: \"a:\\\\v\")\n\
+         b = VirtualHttpInCmd(\"B\", device: http, Check: \"b:\\\\v\")\n\
+         udp = VirtualUdpIn(\"Kamera\", Port: 45999)\n\
+         u = VirtualUdpInCmd(\"U\", device: udp, Check: \"u:\\\\v\")\n\
+         summe = Or(In1: a.Q, In2: u.Q)\n";
+    let not_polled = |src: &str| of(&lint(src), LintKind::NotPolled);
+    // `b` has no wire at all: `dead-outputs` covers that. UDP needs no poll.
+    assert_eq!(not_polled(HTTP), ["a"]);
+
+    let shown = HTTP.replace("Check: \"a:\\\\v\"", "Check: \"a:\\\\v\", Visu: on");
+    assert_ne!(shown, HTTP);
+    assert!(not_polled(&shown).is_empty());
+    let recorded = HTTP.replace("Check: \"a:\\\\v\"", "Check: \"a:\\\\v\", Statistics: on");
+    assert!(not_polled(&recorded).is_empty());
+    let drawn = format!("{HTTP}a_ref = InputRef(mirrors: a, AI: a.AQ, In: a.Q)\n");
+    assert!(not_polled(&drawn).is_empty());
+    // The other command of the device is enough.
+    let sibling = format!("{HTTP}b_ref = InputRef(mirrors: b, AI: b.AQ, In: b.Q)\n");
+    assert!(not_polled(&sibling).is_empty());
+
+    let allowed = HTTP.replace("a = Virtual", "# lint: allow not-polled later\na = Virtual");
+    let findings = lint(&allowed);
+    assert!(of(&findings, LintKind::NotPolled).is_empty());
+    assert!(of(&findings, LintKind::UnusedAllow).is_empty());
+}
+
+/// The Miniserver asks for each Modbus sensor on its own.
+#[test]
+fn a_modbus_sensor_is_read_only_when_it_is_used_itself() {
+    let base = String::from_utf8(base().to_bytes()).unwrap().replace(
+        "\t\t<C Type=\"Page\"",
+        "\t\t<C Type=\"WeatherCaption\" U=\"00000009-0000-0000-ffff000000000001\" Title=\"Netzwerkperipherie\">\r\n\
+         \t\t</C>\r\n\t\t<C Type=\"Page\"",
+    );
+    let base = LoxoneDoc::parse(base.as_bytes()).unwrap();
+    let src = "server = ModbusServer(\"S\", Address: \"192.0.2.12:502\")\n\
+               dev = ModbusDev(\"D\", device: server)\n\
+               t1 = ModbusASensor(\"T1\", device: dev, ModbusAddress: 1)\n\
+               t2 = ModbusASensor(\"T2\", device: dev, ModbusAddress: 2)\n\
+               t2_ref = InputRef(mirrors: t2, AI: t2.Q)\n\
+               warm = GreaterEqual(In1: t1.Q, In2: t2_ref.AQ)\n";
+    let module = Module::parse(src).unwrap();
+    let mut lock = Lockfile::new();
+    let doc = compile(&base, &module, &mut lock, &opts()).unwrap();
+    let findings = lint_inputs(&lock, &doc);
+    assert_eq!(of(&findings, LintKind::NotPolled), ["t1"], "{findings:?}");
+}
+
+#[test]
+fn an_analog_input_without_a_range_is_flagged() {
+    let src = "a = VirtualIn(\"A\", Analog: on)\nd = VirtualIn(\"D\")\n";
+    assert!(of(&lint(src), LintKind::EmptyRange).is_empty());
+    // One created before new ones got a range.
+    let findings = lint_with(src, |_, xml| {
+        assert!(xml.contains(" MaxVal=\"100\""), "{xml}");
+        xml.replace(" MaxVal=\"100\"", "")
+    });
+    assert_eq!(of(&findings, LintKind::EmptyRange), ["a"], "{findings:?}");
 }
 
 const DEVICES: &str = r#"

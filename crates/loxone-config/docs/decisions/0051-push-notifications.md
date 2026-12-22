@@ -1,6 +1,6 @@
 # D51: Push notifications from source
 
-Status: accepted (2026-10-29), amended by [D83](0083-access-recipients-sets.md)
+Status: accepted (2026-10-29), amended by [D83](0083-access-recipients-sets.md) and [D148](0148-message-targets.md)
 
 ## Context
 
@@ -15,7 +15,7 @@ Logic that should warn someone needed the GUI for all three.
 
 ## Decision
 
-- **The notification stays periphery.** Loxone Config creates it, like a device. The module names it as an
+- **The notification stays periphery** (until [D148](0148-message-targets.md)). Loxone Config creates it, like a device. The module names it as an
   extern `Notification(…)`. No compile writes into the *Messages* tree.
 - **The page object is a minted ref** ([D33](0033-minted-mirrors.md)): `OutputRefLM(mirrors: <notification>,
   AI: …)`. Its `mirrors:` must name a `Notification`. It gets the shape Config gives a fresh one: `Cl="0,0,0"`,

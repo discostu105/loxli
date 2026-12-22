@@ -1,0 +1,6 @@
+- **`loxli config push`** and **`loxli logic drift`** no longer stop at a new `Memory`, `PulseAt`, `Formula` or `Code16` after a save in Loxone Config that only wrote its default settings
+- **`loxli logic diff`** and **`loxli logic drift`** show a changed message (log, mail, tracker) of an input, an output or a block
+- **`loxli logic lint`** no longer calls a block unused that only logs, mails or notifies
+- **`loxli logic`** refuses a file whose elements nest more than 200 deep, instead of crashing
+- **`loxli logic compile`** and **`loxli config push`** leave no reference to a removed block: what Loxone Config drew for it on a page becomes *Not Assigned* and the wires from the block go, as when it is deleted there. A warning names the ones that are still wired
+- **`loxli logic compile`** leaves an object in its room when a claim is taken back whose former room was deleted. The object ended up in a room that does not exist

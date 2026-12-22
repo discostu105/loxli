@@ -22,6 +22,15 @@ pub fn write(path: &Path, data: &[u8]) -> io::Result<()> {
     }
 }
 
+/// Create the file `path`, mode 0600 on Unix, and open it for reading and
+/// writing. A file that exists is an error.
+pub fn create_new(path: &Path) -> io::Result<File> {
+    open_private(
+        OpenOptions::new().read(true).write(true).create_new(true),
+        path,
+    )
+}
+
 /// Create `path` and its missing parents, mode 0700 on Unix. Directories
 /// that exist keep their mode.
 pub fn create_dir_all(path: &Path) -> io::Result<()> {
@@ -56,7 +65,7 @@ fn replace(target: &Path, data: &[u8]) -> io::Result<()> {
         SEQUENCE.fetch_add(1, Ordering::Relaxed)
     ));
     let written = (|| {
-        let mut file = open_private(OpenOptions::new().write(true).create_new(true), &tmp)?;
+        let mut file = create_new(&tmp)?;
         file.write_all(data)?;
         file.sync_all()?;
         fs::rename(&tmp, target)
@@ -167,6 +176,18 @@ mod tests {
         assert_eq!(mode(&nested), 0o700);
         assert_eq!(mode(&shared.join("cache")), 0o700);
         assert_eq!(mode(&shared), 0o755);
+    }
+
+    #[test]
+    fn create_new_is_owner_only_and_replaces_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("backup.zip");
+        create_new(&path).unwrap().write_all(b"one").unwrap();
+        #[cfg(unix)]
+        assert_eq!(mode(&path), 0o600);
+        let err = create_new(&path).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&path).unwrap(), b"one");
     }
 
     #[test]

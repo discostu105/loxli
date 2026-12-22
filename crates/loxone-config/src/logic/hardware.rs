@@ -9,9 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{Error, Result};
-use crate::hardware::{
-    MINISERVER, STATISTICS, is_device, is_hardware, is_io, parents, stats_value,
-};
+use crate::hardware::{MINISERVER, is_device, is_hardware, is_io, parents};
 use crate::logic::ast::{
     Attr, BindingKind, BlockDecl, ExprWireDecl, ExternDecl, Item, MatchSpec, OwnedDecl, PortRef,
     SetDecl, Value, WireDecl,
@@ -21,9 +19,7 @@ use crate::logic::ast::{
 pub(crate) fn is_owned_setting(block_type: &str, key: &str) -> bool {
     // A plugin's parameters depend on its package: checked against it
     // where the package is known.
-    block_type == "Plugin"
-        || crate::settings::setting(block_type, key).is_some()
-        || (key == STATISTICS && stats_value(block_type).is_some())
+    block_type == "Plugin" || crate::settings::setting(block_type, key).is_some()
 }
 
 /// The identity arguments of a hardware declaration.
@@ -420,9 +416,6 @@ fn lower_rest(
         };
         match &bind.kind {
             BindingKind::Param(v) if is_owned_setting(ty, key) => {
-                if key == STATISTICS && !matches!(v, Value::Bool(_)) {
-                    return fail(format!("`{}`: `{STATISTICS}:` is `on` or `off`.", b.slug));
-                }
                 settings.push((key.to_string(), v.clone()));
             }
             BindingKind::Param(v) => items.push(Item::Set(SetDecl {
@@ -538,11 +531,6 @@ k = TreeSensor("K", device: t, iname: "I0")"#)
             err(r#"t = TreeDevice("T", serial: "B0")
 t.title = "X""#)
             .contains("label")
-        );
-        assert!(
-            err(r#"t = TreeDevice("T", serial: "B0")
-k = TreeSensor("K", device: t, iname: "I0", Statistics: 7)"#)
-            .contains("`on` or `off`")
         );
     }
 }

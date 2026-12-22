@@ -7,6 +7,7 @@
 
 use super::clock::Clock;
 use super::formula::{self, Expr};
+use super::values::ValueBlock;
 use crate::xml::Element;
 use std::collections::HashMap;
 
@@ -22,6 +23,11 @@ pub struct Input {
 impl Input {
     pub fn on(self) -> bool {
         self.v != 0.0
+    }
+
+    /// An open input that carries a value in the program (`Def=`).
+    pub fn is_fixed(self) -> bool {
+        !self.connected && self.v != 0.0
     }
 }
 
@@ -45,16 +51,16 @@ pub struct Io<'a> {
 }
 
 impl Io<'_> {
-    fn i(&self, k: usize) -> Input {
+    pub(super) fn i(&self, k: usize) -> Input {
         self.ins[k]
     }
-    fn set(&mut self, key: &'static str, v: f64) {
+    pub(super) fn set(&mut self, key: &'static str, v: f64) {
         self.out.push((key, v));
     }
-    fn set_bool(&mut self, key: &'static str, b: bool) {
+    pub(super) fn set_bool(&mut self, key: &'static str, b: bool) {
         self.set(key, if b { 1.0 } else { 0.0 });
     }
-    fn refuse(&mut self, key: &'static str, why: String) {
+    pub(super) fn refuse(&mut self, key: &'static str, why: String) {
         self.refused.push((key, why));
     }
 }
@@ -72,7 +78,7 @@ pub enum FanIn {
 
 /// Sim seconds compare with a little slack: `n` ticks of a decimal `dt`
 /// do not add up exactly.
-const EPS: f64 = 1e-9;
+pub(super) const EPS: f64 = 1e-9;
 
 /// Remembers the previous value of a digital input for edge detection.
 #[derive(Debug, Clone, Copy, Default)]
@@ -80,7 +86,7 @@ pub struct Edge(bool);
 
 impl Edge {
     /// `(rising, falling)` for the new value.
-    fn update(&mut self, now: bool) -> (bool, bool) {
+    pub(super) fn update(&mut self, now: bool) -> (bool, bool) {
         let was = std::mem::replace(&mut self.0, now);
         (now && !was, !now && was)
     }
@@ -266,6 +272,28 @@ pub enum Model {
         v: Option<f64>,
         c: Edge,
     },
+    /// `Average` (kb/average).
+    Average,
+    /// `Minmax` (kb/minmax).
+    Minmax,
+    /// `TimeMinmax` is Loxone's *MinMax since Reset*
+    /// (kb/minmax-since-reset): the range since the last reset.
+    TimeMinmax {
+        range: Option<(f64, f64)>,
+        r: Edge,
+    },
+    /// `AnalogScaler` is Loxone's *Scaler* (kb/scaler).
+    Scaler,
+    /// `AnalogStepper` is Loxone's *Stepper* (kb/stepper).
+    Stepper {
+        v: f64,
+        s: Edge,
+    },
+    /// `Radio`/`Radio2` are Loxone's *Radio Buttons* with 8 and 16
+    /// outputs (kb/radio-buttons, kb/radio-buttons-16x).
+    Radio(Box<Radio>),
+    /// The control and value batch, see [`super::values`].
+    Value(ValueBlock),
     /// An operating mode (`Mode`, built-in number from its fixed UUID).
     /// Monday (4) … Sunday (10) follow the simulated clock; every other
     /// mode is off unless a test sets it.
@@ -294,6 +322,8 @@ pub enum Support {
 const SOURCES: &[&str] = &[
     "AnalogInput",
     "DigitalIn",
+    // It reads its own value, not 0.
+    "Constant",
     "EIBextsensor",
     "EIBsensor",
     "EIBtextsensor",
@@ -459,6 +489,19 @@ impl Model {
                 v: None,
                 c: Edge::default(),
             },
+            "Average" => Model::Average,
+            "Minmax" => Model::Minmax,
+            "TimeMinmax" => Model::TimeMinmax {
+                range: None,
+                r: Edge::default(),
+            },
+            "AnalogScaler" => Model::Scaler,
+            "AnalogStepper" => Model::Stepper {
+                v: 0.0,
+                s: Edge::default(),
+            },
+            "Radio" => Model::Radio(Box::new(Radio::new(8))),
+            "Radio2" => Model::Radio(Box::new(Radio::new(16))),
             "Mode" => {
                 if wired("I") {
                     return Support::Unsupported(
@@ -479,9 +522,10 @@ impl Model {
                 },
                 Err(e) => return Support::Unsupported(e),
             },
-            other => {
-                return Support::Unsupported(format!("no model for `{other}` blocks"));
-            }
+            other => match ValueBlock::new(other) {
+                Some(block) => Model::Value(block),
+                None => return Support::Unsupported(format!("no model for `{other}` blocks")),
+            },
         };
         M(model)
     }
@@ -519,6 +563,13 @@ impl Model {
             Model::AMemory { .. } => &["Input", "Trigger", "Reset"],
             Model::Counter { .. } => &["Trigger", "Reset", "EndValue", "Mode"],
             Model::UpDownCounter { .. } => &["Trigger", "InputDir", "Reset", "StartValue"],
+            Model::Average => &["Input1", "Input2", "Input3", "Input4"],
+            Model::Minmax => &["Reset", "Input1", "Input2", "Input3", "Input4"],
+            Model::TimeMinmax { .. } => &["Input", "Reset"],
+            Model::Scaler => &["Input", "Src1", "Dst1", "Src2", "Dst2"],
+            Model::Stepper { .. } => &["Trigger", "Reset", "Dir", "Step", "Max"],
+            Model::Radio(r) => r.reads(),
+            Model::Value(b) => b.reads(),
             Model::Mode { .. } => &[],
             Model::DayTimer { .. } => &["InputTrigger", "Reset", "Manual", "PulseTime"],
         }
@@ -551,6 +602,10 @@ impl Model {
             | Model::Int
             | Model::AMemory { .. }
             | Model::UpDownCounter { .. } => &["AQ"],
+            Model::Average | Model::Scaler | Model::Stepper { .. } => &["AQ"],
+            Model::Minmax | Model::TimeMinmax { .. } => &["AQmin", "AQmax"],
+            Model::Radio(r) => r.writes(),
+            Model::Value(b) => b.writes(),
             Model::Counter { .. } => &["Q", "AQ"],
             Model::Switch { .. } | Model::PushSwitch { .. } => &["Q", "Qon", "Qoff"],
             Model::FixedMeter(_) | Model::Meter(_) => {
@@ -1123,7 +1178,97 @@ impl Model {
                 io.set_bool("Q", n == limit);
                 io.set("AQ", n);
             }
-            // A pulse at C counts V by 1, up while Dir is 0, down while it
+            // The average of V1–V4 (kb/average). Whether an open input
+            // counts as 0 or not at all is undocumented.
+            Model::Average => {
+                let ins = [io.i(0), io.i(1), io.i(2), io.i(3)];
+                if ins.iter().any(|i| !i.connected) {
+                    return Err("how the average treats an open input is undocumented".into());
+                }
+                io.set("AQ", ins.iter().map(|i| i.v).sum::<f64>() / 4.0);
+            }
+            // "The inputs (V1) and (V2) are always analyzed, inputs (V3)
+            // and (V4) only if they are used"; Off resets the outputs and
+            // locks (kb/minmax).
+            Model::Minmax => {
+                let (mut lo, mut hi) = (0.0, 0.0);
+                if !io.i(0).on() {
+                    let (v1, v2) = (io.i(1).v, io.i(2).v);
+                    (lo, hi) = (v1.min(v2), v1.max(v2));
+                    for i in [io.i(3), io.i(4)] {
+                        if i.is_fixed() {
+                            return Err("whether a fixed value at V3 or V4 counts as used is \
+                                        undocumented"
+                                .into());
+                        }
+                        if i.connected {
+                            (lo, hi) = (lo.min(i.v), hi.max(i.v));
+                        }
+                    }
+                }
+                io.set("AQmin", lo);
+                io.set("AQmax", hi);
+            }
+            // The lowest and highest V so far; R sets both to the current
+            // value (kb/minmax-since-reset).
+            Model::TimeMinmax { range, r } => {
+                let v = io.i(0).v;
+                let reset = io.i(1).on();
+                let (rising, _) = r.update(reset);
+                let (lo, hi) = match *range {
+                    Some(old) if !rising => (old.0.min(v), old.1.max(v)),
+                    _ => (v, v),
+                };
+                if reset && !rising && *range != Some((lo, hi)) {
+                    return Err("a value that changes while R stays on is undocumented".into());
+                }
+                *range = Some((lo, hi));
+                io.set("AQmin", lo);
+                io.set("AQmax", hi);
+            }
+            // The line through (V1, Sv1) and (V2, Sv2) (kb/scaler). The
+            // page does not say what happens outside V1 to V2.
+            Model::Scaler => {
+                let (v, v1, s1, v2, s2) = (io.i(0).v, io.i(1).v, io.i(2).v, io.i(3).v, io.i(4).v);
+                if v1 == v2 {
+                    return Err("V1 and V2 are equal".into());
+                }
+                if v < v1.min(v2) || v > v1.max(v2) {
+                    return Err(format!(
+                        "scaling {v}, outside V1 {v1} to V2 {v2}, is undocumented"
+                    ));
+                }
+                io.set("AQ", s1 + (v - v1) * (s2 - s1) / (v2 - v1));
+            }
+            // Each pulse at S moves V by the step size, up (Dir 0) or down
+            // (Dir 1); M is the maximum; Off resets and dominates
+            // (kb/stepper).
+            Model::Stepper { v, s } => {
+                let (rising, _) = s.update(io.i(0).on());
+                if io.i(1).on() {
+                    *v = 0.0;
+                } else if rising {
+                    let (dir, step, max) = (io.i(2).v, io.i(3).v, io.i(4).v);
+                    if step < 0.0 {
+                        return Err(format!("a step size of {step} is undocumented"));
+                    }
+                    let next = match dir {
+                        0.0 => *v + step,
+                        1.0 => *v - step,
+                        d => return Err(format!("direction {d} is undocumented (0 or 1)")),
+                    };
+                    if next > max + EPS || next < -EPS {
+                        return Err(format!(
+                            "a step from {v} to {next}, outside 0 to the maximum {max}, is undocumented"
+                        ));
+                    }
+                    *v = next;
+                }
+                let n = *v;
+                io.set("AQ", n);
+            }
+            Model::Radio(r) => r.step(io)?,
+            Model::Value(b) => b.step(io)?,
             // is 1; R sets V to the start value Sv (kb/up-down-counter).
             Model::UpDownCounter { v, c } => {
                 let (rising, _) = c.update(io.i(0).on());
@@ -1165,6 +1310,161 @@ impl Model {
 /// Inputs of an `AutoJalousie` in [`Model::reads`] order; the first
 /// [`BLIND_REFUSED`] are inputs without a model, the last of those
 /// taking a value.
+/// `Radio` and `Radio2` (kb/radio-buttons, kb/radio-buttons-16x): one
+/// output on at a time.
+#[derive(Debug, Clone)]
+pub struct Radio {
+    outputs: usize,
+    active: usize,
+    /// The value of Sel it last switched to.
+    selected: f64,
+    keys: Vec<Edge>,
+    next: Edge,
+    prev: Edge,
+}
+
+const RADIO_READS: &[&str] = &[
+    "InputTriggerP",
+    "InputTriggerM",
+    "InputSel",
+    "Reset",
+    "InputDisable",
+    "Max",
+    "Mode",
+    "InputTrigger 1",
+    "InputTrigger 2",
+    "InputTrigger 3",
+    "InputTrigger 4",
+    "InputTrigger 5",
+    "InputTrigger 6",
+    "InputTrigger 7",
+    "InputTrigger 8",
+    "InputTrigger 9",
+    "InputTrigger 10",
+    "InputTrigger 11",
+    "InputTrigger 12",
+    "InputTrigger 13",
+    "InputTrigger 14",
+    "InputTrigger 15",
+    "InputTrigger 16",
+];
+
+const RADIO_WRITES: &[&str] = &[
+    "AQ", "Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9", "Q10", "Q11", "Q12", "Q13", "Q14",
+    "Q15", "Q16",
+];
+
+/// The reads in front of the numbered inputs.
+const RADIO_FIXED: usize = 7;
+
+impl Radio {
+    fn new(outputs: usize) -> Radio {
+        Radio {
+            outputs,
+            active: 0,
+            selected: 0.0,
+            keys: vec![Edge::default(); outputs],
+            next: Edge::default(),
+            prev: Edge::default(),
+        }
+    }
+
+    fn reads(&self) -> &'static [&'static str] {
+        &RADIO_READS[..RADIO_FIXED + self.outputs]
+    }
+
+    fn writes(&self) -> &'static [&'static str] {
+        &RADIO_WRITES[..1 + self.outputs]
+    }
+
+    /// A pulse at I1… switches that output on, + and − go one output on or
+    /// back, through "all off" (0) unless Sk0 is on, Sel switches to the
+    /// output with its number, 0 to none. Off resets and dominates; DisPc
+    /// disables the inputs.
+    fn step(&mut self, io: &mut Io) -> Result<(), String> {
+        let pressed: Vec<usize> = (0..self.outputs)
+            .filter(|&k| self.keys[k].update(io.i(RADIO_FIXED + k).on()).0)
+            .collect();
+        let next = self.next.update(io.i(0).on()).0;
+        let prev = self.prev.update(io.i(1).on()).0;
+        let max = io.i(5).v;
+        if max < 1.0 || max > self.outputs as f64 || max.fract() != 0.0 {
+            return Err(format!("Max {max} is undocumented (1 to {})", self.outputs));
+        }
+        let max = max as usize;
+        if io.i(2).is_fixed() {
+            return Err("how a fixed value at Sel acts is undocumented".into());
+        }
+        if io.i(2).connected {
+            if next || prev || !pressed.is_empty() || io.i(4).on() {
+                return Err("how Sel acts next to the other inputs is undocumented".into());
+            }
+            self.select(io.i(2).v, max, io.i(3).on())?;
+        } else {
+            self.press(io, &pressed, (next, prev), max)?;
+        }
+        io.set("AQ", self.active as f64);
+        for (k, key) in self.writes().iter().enumerate().skip(1) {
+            io.set_bool(key, self.active == k);
+        }
+        Ok(())
+    }
+
+    fn select(&mut self, sel: f64, max: usize, off: bool) -> Result<(), String> {
+        if off {
+            if sel != self.selected {
+                return Err("a change of Sel while Off is on is undocumented".into());
+            }
+            self.active = 0;
+        } else if sel != self.selected {
+            if sel < 0.0 || sel > max as f64 || sel.fract() != 0.0 {
+                return Err(format!("Sel {sel} is undocumented (0 to Max {max})"));
+            }
+            self.active = sel as usize;
+            self.selected = sel;
+        } else if self.active as f64 != sel {
+            return Err("whether Sel acts again after Off is undocumented".into());
+        }
+        Ok(())
+    }
+
+    fn press(
+        &mut self,
+        io: &Io,
+        pressed: &[usize],
+        (next, prev): (bool, bool),
+        max: usize,
+    ) -> Result<(), String> {
+        match (io.i(3).on(), io.i(4).on()) {
+            (true, true) => return Err("Off while DisPc is on is undocumented".into()),
+            (true, false) => self.active = 0,
+            (false, true) => {}
+            (false, false) => match (pressed, next, prev) {
+                ([], false, false) => {}
+                ([k], false, false) => {
+                    if *k < max {
+                        self.active = k + 1;
+                    }
+                }
+                ([], true, false) | ([], false, true) => {
+                    if self.active > max {
+                        return Err("+ or - from an output above Max is undocumented".into());
+                    }
+                    let first = usize::from(io.i(6).on());
+                    self.active = match (next, self.active) {
+                        (true, a) if a >= max => first,
+                        (true, a) => a + 1,
+                        (false, a) if a <= first => max,
+                        (false, a) => a - 1,
+                    };
+                }
+                _ => return Err("two inputs in the same cycle are undocumented".into()),
+            },
+        }
+        Ok(())
+    }
+}
+
 const BLIND_READS: &[&str] = &[
     "AutoShade",
     "ReactAutoShade",
