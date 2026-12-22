@@ -268,3 +268,4 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D149 | [Constants from source, and the lint for values the Miniserver ignores](decisions/0149-constants.md) | accepted, extends [D101](decisions/0101-hardware-declarations.md) |
 | D150 | [Validation of virtual commands, and the login methods](decisions/0150-validation-and-login-methods.md) | accepted, extends [D64](decisions/0064-virtual-modbus-devices.md) and [D135](decisions/0135-project-and-miniserver-settings.md) |
 | D151 | [App entries for the function blocks](decisions/0151-app-entries.md) | accepted, extends [D61](decisions/0061-app-catalogue.md) and [D66](decisions/0066-app-blocks.md) |
+| D152 | [Inputs that stay 0, and two values a new block gets](decisions/0152-live-gaps.md) | accepted, amends [D54](decisions/0054-virtual-inputs.md), extends [D64](decisions/0064-virtual-modbus-devices.md) |

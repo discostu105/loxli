@@ -112,8 +112,11 @@ Automatic rules (autopilot) are made in the Loxone app. There is no API to run o
   seems to be a mode that only counts.
 - A client has a `ref` (`ref:0:` and 32 hex digits), its address as `key`, and a `measure`: `allow`, `delay`,
   `tooMany` or `block`. `idle` counts seconds. The `…Remaining` fields are read as seconds too, which is not checked.
-- `GET /jdev/sys/firewall/unblock/<ref>`, `unblock/all` and `endlockdown` change something. They are not tested on a
-  Miniserver yet, so loxli reads the status again after each.
+- `GET /jdev/sys/firewall/unblock/<ref>`, `unblock/all` and `endlockdown` change something. loxli
+  reads the status again after each. `unblock/<ref>` works (live, 17.3.12.11). `unblock/all` and `endlockdown` are not
+  tested.
+- Ten failed logins from one address blocked it for about a minute, with HTTP 403. The user name was blocked too, as a
+  client of its own with the key `name:<user>`. Lifting one block leaves the other.
 
 ## System messages
 
@@ -124,8 +127,9 @@ The messages the app shows under *System status* (`loxone_client::messages`, `sr
 - `GET /jdev/sps/io/<center>/getEntries/2` answers all messages, past ones included. Seen on firmware 17.3.12.11.
   Times are Unix seconds, and titles can come in different languages.
 - A message is open while `setHistoricAt` and `confirmedAt` are both null.
-- `GET /jdev/sps/io/<center>/action/<message>/<action>` runs an action. The Loxone app sends it; it is not tested on
-  a Miniserver yet. Action 1005 is "Confirm", 1003 "OK", 2009 "Stop monitoring this device".
+- `GET /jdev/sps/io/<center>/action/<message>/<action>` runs an action, as the Loxone app does. Confirming a
+  message this way works (live, 17.3.12.11); other actions are not tested. Action 1005 is
+  "Confirm", 1003 "OK", 2009 "Stop monitoring this device".
 - An answer with Code 200 is no proof, so loxli reads the messages again after an action.
 - The app also sends `readEntry/<message>` and `deleteEntry/<message>`. loxli uses neither.
 
@@ -195,7 +199,7 @@ GET /jdev/cfg/ip, mac, mask, gateway, dns1, dns2, dhcp, ntp       → network co
 GET /jdev/bus/packetssent, packetsreceived, ..., parityerrors      → CAN bus stats
 GET /jdev/lan/txp, txe, txc, txu, rxp, rxo, eof, exh, nob        → LAN stats
 GET /jdev/sys/firewallstatus        → application firewall: status
-GET /jdev/sys/firewall/unblock/{ref|all}, endlockdown → lift a block, end a lockdown (untested)
+GET /jdev/sys/firewall/unblock/{ref|all}, endlockdown → lift a block, end a lockdown (the last untested)
 GET /jdev/sys/date, /jdev/sys/time                                 → system clock
 GET /jdev/sps/LoxAPPversion3        → structure file version check
 GET /binstatisticdata/{uuid}/{period} → binary statistics (u32 ts + f64[] values)

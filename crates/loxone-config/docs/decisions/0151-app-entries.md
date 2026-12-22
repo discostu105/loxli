@@ -29,9 +29,11 @@ writes them for any project ([oracle-wine.md](../oracle-wine.md), *A stand-in fo
 - **A block that an older loxli pushed** has no special states and no entry. The compile does not add them later, because
   the block's identity is the base's by then. One save in Loxone Config adds both.
 - `EFM`, `Intercom`, `NfcCodeTouch` and a wallbox manager with wallboxes have no entry from source.
-- Whether the app shows each new entry as it shows Loxone Config's was not looked at. The entries are the same bytes.
 
 ## Evidence
+
+Live, firmware 17.3.12.11, 2026-12-22: 46 new blocks showed up in the app in their room and category, and each one's
+page opened. A `SpotOpt` without prices made the app log an error.
 
 Oracle session 134 ([oracle-sessions.md](../oracle-sessions.md)), `tests/app_entries.rs`, and the tests in
 `src/catalogue.rs` and `src/catalogue/blocks.rs`. `LOXL_CATALOGUE_CORPUS=<dir> cargo test -p loxone-config --lib

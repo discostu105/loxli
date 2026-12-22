@@ -3150,11 +3150,15 @@ const LOAD_BOOLS: &[&str] = &[
 /// Text attribute parameters that may be empty. A save writes `On=""` and
 /// `Off=""` on a day timer and an empty recipient and subject on a mailer,
 /// and real configs have loggers without an address; an empty name or unit
-/// is not seen.
+/// is not seen. An empty `Desc` or `Hint` takes the text away
+/// ([`omitted_value`]).
 pub fn empty_ok(block_type: &str, param: &str) -> bool {
     matches!(
         (block_type, param),
-        ("DayTimer", "On" | "Off") | ("Mailer", "Recipient" | "Subject") | ("Logger", "Address")
+        ("DayTimer", "On" | "Off")
+            | ("Mailer", "Recipient" | "Subject")
+            | ("Logger", "Address")
+            | (_, "Desc" | "Hint")
     )
 }
 
@@ -3418,9 +3422,12 @@ pub fn is_zero(value: &str) -> bool {
 
 /// Whether a save leaves out this attribute at this value: `off` on a
 /// box of [`omitted_when_off`], 0 on a number of [`omitted_when_zero`].
+/// An empty display name or hint text is no attribute either, like on every
+/// block without one.
 pub fn omitted_value(block_type: &str, attr: &str, value: &str) -> bool {
     (value == "false" && omitted_when_off(block_type, attr))
         || (is_zero(value) && omitted_when_zero(block_type, attr))
+        || (value.is_empty() && matches!(attr, "Desc" | "NTXT"))
         || (block_type == "JoinWindowSensor" && attr == "PosW" && value == "0")
         // The green every room and category has.
         || (attr == "BkColor" && value == "141,255,112")
@@ -3809,6 +3816,21 @@ impl SaveDefaults {
     /// How many UUIDs the block gets.
     pub fn uuids(&self) -> usize {
         self.special + self.lists.iter().map(|(_, n)| n).sum::<usize>()
+    }
+}
+
+/// The value a new block gets for a setting the source leaves out, where a
+/// save adds none and the block is of little use without it. Every meter in
+/// the real configs shows its power in kW; without `Un1=` the app shows the
+/// bare number.
+pub fn mint_default(block_type: &str, attr: &str) -> Option<&'static str> {
+    match (block_type, attr) {
+        (
+            "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
+            | "MeterPSt" | "Wallbox",
+            "Un1",
+        ) => Some("<v.3>kW"),
+        _ => None,
     }
 }
 

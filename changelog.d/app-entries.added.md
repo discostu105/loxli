@@ -1,3 +1,5 @@
 - **`loxli config push`** puts new function blocks into the app right away: alarms, room controllers, presence detectors, ventilation, gates, wallboxes, radio buttons and 30 more types. Before, they appeared only after a save in Loxone Config
   - A new light controller with declared circuits is there with its lamps, dimmers and colour pickers
   - Needs a project saved by Loxone Config 17.3, in German or English. The push names a block it cannot add
+- **`loxl lint`** reports an HTTP command or Modbus sensor that stays 0 because the Miniserver never reads it (`not-polled`), and an analog input whose range is empty (`empty-range`). The compile and `loxli config push` warn about the first
+- **Lox Logic**: `Hint: ""` and `Desc: ""` remove the text

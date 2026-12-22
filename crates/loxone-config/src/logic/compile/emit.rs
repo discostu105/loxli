@@ -347,6 +347,10 @@ fn element_attrs(
         }
         if let Some(v) = claimed(name) {
             el.set_attr(name, v);
+        } else if res.is_none()
+            && let Some(v) = crate::connectors::mint_default(&block.block_type, name)
+        {
+            el.set_attr(name, v);
         }
     }
     // A formula travels with its `Valid=`. Loxone Config checks a formula
@@ -697,8 +701,10 @@ fn special_states(el: &mut Element, block_type: &str, version: &str, uuids: &[St
 
 /// A VirtualIn's input-dialog attributes in the order a Loxone
 /// Config save writes them. Each is the source's binding, else the base's
-/// value, else (on a fresh mint only) what a save fills in: an analog input gets `EnVal="true"`, a digital one the
-/// 0/1 range and its change filter.
+/// value, else (on a fresh mint only) what a save fills in: an analog input
+/// gets `EnVal="true"`, a digital one the 0/1 range and its change filter.
+/// A fresh analog input without a range also gets 0 to 100. A save adds none,
+/// and an absent `MaxVal=` is 0: the input would read 0 whatever it is sent.
 fn virtual_in_attrs(
     el: &mut Element,
     slug: &str,
@@ -734,8 +740,11 @@ fn virtual_in_attrs(
             return Err(Error::Compile(e));
         }
     }
-    let fresh: &[(&str, &str)] = if analog == "true" {
+    let ranged = bound("MinVal").is_some() || bound("MaxVal").is_some();
+    let fresh: &[(&str, &str)] = if analog == "true" && ranged {
         &[("Analog", "true"), ("EnVal", "true")]
+    } else if analog == "true" {
+        &[("Analog", "true"), ("EnVal", "true"), ("MaxVal", "100")]
     } else {
         &[
             ("Analog", "false"),

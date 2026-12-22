@@ -580,6 +580,13 @@ pub(crate) fn push_saying(
              as \"Not Assigned\"."
         ));
     }
+    let unpolled = loxone_config::logic::unpolled_inputs(&compiled_doc);
+    for slug in loxone_config::logic::slugs_of(&lock, &unpolled) {
+        say(&format!(
+            "Warning: `{slug}` stays 0. The Miniserver reads an HTTP or Modbus input only when it \
+             has an `InputRef` on a page, `Visu: on` or `Statistics:`."
+        ));
+    }
     let mut compiled = compiled_doc.to_bytes();
     lock.save(&scratch_lock)?;
     let (pending, kept_custom, seen) =
@@ -1221,6 +1228,13 @@ pub(crate) fn sync(ms: &dyn Miniserver, project_dir: &Path) -> Result<SyncReport
                     ),
                 );
             }
+            // A lock an older loxli wrote records an older form of the
+            // fingerprint. The next compile rewrites it; nothing is out of step.
+            if let Some(recorded) = &lock.target.semantic_fingerprint
+                && loxone_config::diff::matches_older_form(&compiled, recorded).is_some()
+            {
+                scratch.target.semantic_fingerprint = Some(recorded.clone());
+            }
             if scratch.to_json() == lock_json {
                 check(
                     "lock",
@@ -1249,12 +1263,23 @@ pub(crate) fn sync(ms: &dyn Miniserver, project_dir: &Path) -> Result<SyncReport
                 "the live config is the last compile's".into(),
             )
         }
-        Some(_) => check(
-            "drift",
-            false,
-            "the live config changed since the last compile. Run `loxli logic drift` on a download."
-                .into(),
-        ),
+        Some(recorded) => match loxone_config::diff::matches_older_form(&live_doc, recorded) {
+            Some(blind_to) => check(
+                "drift",
+                true,
+                format!(
+                    "the live config is the last compile's. An older loxli recorded it and \
+                         did not compare {blind_to}. The next compile updates the record."
+                ),
+            ),
+            None => check(
+                "drift",
+                false,
+                "the live config changed since the last compile. Run `loxli logic drift` on \
+                     a download."
+                    .into(),
+            ),
+        },
         None => check(
             "drift",
             false,
@@ -2292,6 +2317,34 @@ mod tests {
             fs::read_to_string(dir.path().join("lox.toml")).unwrap(),
             toml
         );
+    }
+
+    /// A lock an older loxli wrote holds an older form of the fingerprint.
+    #[test]
+    fn sync_passes_with_the_lock_of_an_older_loxli() {
+        let dir = project();
+        let ms = FakeMiniserver::new(config_zip(&base(dir.path())));
+        push(&ms, &options(dir.path(), true), true).unwrap();
+        let path = Project::load(&dir.path().join("lox.toml")).unwrap().lock;
+        let mut lock = Lockfile::load(&path).unwrap();
+        let live = parse(&fs::read(base_path(dir.path())).unwrap()).unwrap();
+        let older = loxone_config::diff::semantic_fingerprint_v13(&live);
+        assert_ne!(lock.target.semantic_fingerprint.as_ref(), Some(&older));
+        lock.target.semantic_fingerprint = Some(older);
+        lock.save(&path).unwrap();
+
+        let report = sync(&ms, dir.path()).unwrap();
+        assert!(report.in_sync, "{}", report.text());
+        assert!(
+            report.text().contains("An older loxli recorded it"),
+            "{}",
+            report.text()
+        );
+
+        lock.target.semantic_fingerprint = Some("0".repeat(64));
+        lock.save(&path).unwrap();
+        let report = sync(&ms, dir.path()).unwrap();
+        assert_eq!(failed(&report), ["lock", "drift"], "{}", report.text());
     }
 
     /// The base path of the project in `dir`.

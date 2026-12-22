@@ -670,8 +670,9 @@ The upload ZIP also holds `LoxAPP3.json`, the catalogue the app shows. The Minis
 updates it for the controls it changes:
 
 - New names, rooms, categories, stars, favourites, icons and statistics, deleted and hidden controls.
-- New entries for push buttons, digital virtual inputs, memory flags, pulses at a time, digital day timers and
-  sensor info displays that have a room and a category.
+- New entries for most function blocks the app can show, when they have a room and a category: from push buttons and
+  virtual inputs to alarms, room controllers and light controllers with declared circuits. This needs a project saved
+  by Loxone Config 17.3, in German or English.
 - The circuits of a light controller that is listed already: a circuit the push names gets its switch or colour
   picker, and the controller its masters. A Lumitech circuit gets a colour picker. An entry that holds something
   loxli can't derive from the live program stays as it is, and the push says so.
@@ -680,8 +681,9 @@ updates it for the controls it changes:
 When the Miniserver already runs the compiled program and only the catalogue is behind, the push uploads the
 catalogue. That happens once after an earlier loxli named a circuit without listing it.
 
-Other block types, a room the catalogue doesn't list and the icon of a light controller, a blind or a central block
-wait for a save from Loxone Config. Step 7 checks that the Miniserver serves the uploaded catalogue.
+These wait for a save from Loxone Config: an energy flow monitor, an intercom, a Code Touch, a wallbox manager with
+wallboxes, a room the catalogue doesn't list, and the icon of a light controller, a blind or a central block.
+Step 7 checks that the Miniserver serves the uploaded catalogue.
 
 `permissions.bin` lists who may use each object. The push regenerates it when loxone-config reproduces the live
 file byte for byte. Otherwise the live file stays, and the push warns if the compiled config assigns users and
@@ -739,8 +741,10 @@ out for a while. This needs firmware 17.3.12.11 or newer.
 
 - `external` counts every address outside the Miniserver's own subnet, other VLANs included.
 - If an address appears in several channels, name the client by its `ref` from `loxli firewall -o json`.
-- `unblock` and `end-lockdown` read the status again and fail when nothing changed. Neither is tested on a Miniserver
-  yet. A block ends by itself.
+- `unblock` and `end-lockdown` read the status again and fail when nothing changed. `end-lockdown` is not tested on a
+  Miniserver yet. A block ends by itself.
+- Failed logins block the address and the user name separately. `loxli firewall` lists the name as `name:<user>`:
+  unblock both.
 - If the computer loxli runs on is blocked itself, run the command from another address.
 
 ### System messages: `loxli messages`
@@ -764,7 +768,7 @@ These are the messages the Loxone app shows under *System status*. They need a M
   `not_confirmed`.
 - Actions that open a page in the app, and actions that need the visualization password, only work in the app.
 - Listing does not mark a message as read.
-- `confirm` and `run` are not tested on a Miniserver yet.
+- `run` is not tested on a Miniserver yet.
 
 `-o json` gives an array, the newest message first:
 

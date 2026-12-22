@@ -185,7 +185,9 @@ rendered inline (`<Key>2B35</Key>`).
     their display fields in `PwrN=` (*Anzeigename* of the power value),
     `Un1=` and `Un2=` (the two *Einheit* fields) and, on `MeterAbsSt`,
     `UnSt=` and `MaxLvl=` (storage unit, *Max. Speicherstand*). A save
-    keeps them; a minted meter gets none of them, only `Rec=""`. `Rec=`
+    keeps them and adds none. Without `Un1=` the app shows the power as a bare
+    number (live, 2026-12-22), so a minted meter gets `Un1="<v.3>kW"`, the
+    value of every corpus meter. `Rec=`
     holds the UUID of the energy flow monitor the meter belongs to.
     `StatsType=` is 8 on every corpus meter (see *Statistics*). Source: corpus, oracle
     session 43.
@@ -281,6 +283,16 @@ rendered inline (`<Key>2B35</Key>`).
   directly into page blocks. The GUI's own pattern inserts an `InputRef`
   when a mode is dragged onto a page (nine corpus configs). A save keeps
   the direct wire and creates no `InputRef`. Source: oracle, 2026-08-25.
+- **Which inputs the Miniserver reads** (live, firmware 17.3.12.11, 2026-12-22). For some inputs the wire is not
+  enough. The Miniserver asks the device only when an `InputRef` names the input in `Ref=`, the input has its own
+  app entry (`<IoData Visu="true">`), or it records a statistic. Otherwise it stays 0.
+  - `ModbusASensor` and `ModbusSensor`: judged one by one. In a house config the unused sensors of a device
+    read 0 while its used ones had values: a battery at 0.0 V and 10 % charge, a hot water tank at 0.0 °C below and
+    38.5 °C on top. The registers differ, so this is strong but not direct evidence.
+  - `VirtualHttpInCmd`: judged per device. One command in use has the page fetched, and every command of the device
+    gets its value.
+  - `VirtualUdpInCmd` and Tree sensors work with a direct wire. The device sends by itself.
+  - `on="true"` on the element changes nothing.
 - A connector may hold several `<In>`: a wire added onto an already-wired
   extern connector survives a save next to the old one.
 - A save keeps a wire drawn in the wrong direction. A save therefore never
@@ -2335,7 +2347,9 @@ its own evidence; these are leads, marked by how far they hold.
 - **A `VirtualIn` outside its range reads 0.** An analog virtual input
   with `MaxVal="1000"` fed air pressure (~1024 hPa) read 0 until
   `MaxVal` was raised. `MinVal=`/`MaxVal=` are attribute parameters
-  ([D54](decisions/0054-virtual-inputs.md)); set them to cover the values the input will receive.
+  ([D54](decisions/0054-virtual-inputs.md)); set them to cover the values the input will receive. With
+  neither attribute the range is 0 to 0, so the input always reads 0 and the Miniserver reports it as out of range.
+  A save adds neither. Live, 2026-12-22.
 - **LightController2 moods** ([D58](decisions/0058-lighting-moods.md)).
   - **Shape.** A `<LightscenesC Num= Outputs= FC=>` holds one
     `<LightsceneC Name= UUID= [Move="true"|ReadOnly="true"] Outputs= SID=
