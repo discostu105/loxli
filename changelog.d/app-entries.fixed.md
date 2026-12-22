@@ -1,2 +1,0 @@
-- **`loxli config push`** writes a meter with a unit of its own for the reading, a dimmer circuit and an analog day timer into the app, and uses English texts when the project was saved in English
-- **`loxli config sync`** no longer reports `lock` and `drift` as failed after an update of loxli, when only the way it records the program changed

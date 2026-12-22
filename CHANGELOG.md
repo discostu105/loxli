@@ -10,6 +10,82 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.111.0] — 2026-12-22 — the web UI switches the house; 74 more block types, miniserver backup
+
+The web UI now has a clear line: see and switch the house in one part, change the Miniserver's program in Config.
+
+`loxli logic` creates most blocks of a home, and the app shows them right after the push. `loxli backup` keeps a copy
+of the files on the Miniserver's SD card, not only of the program.
+
+### Added
+- **`loxli web serve`** switches the house: lights, moods, dimmers, blinds and switches, from the new House page,
+  a room, a control or your pinned controls on Home. Doors, gates and alarms ask first
+- **`loxli web serve`** has an Energy page: where the power comes from and where it goes, as a picture, and every meter
+- **`loxli messages`** lists the Miniserver's open system messages (device offline, serial number differs, update
+  ready, …), with severity, room and local time; `--all` adds confirmed and past ones
+  - `loxli messages confirm <message>` confirms one after asking you. Any other action, such as "Stop monitoring this
+    device", needs `loxli messages run` with its ID. `run` is not tested on a Miniserver yet
+  - `loxli status` and `loxli health` show the number of open messages and the worst severity
+  - MCP: `list_messages`, and `confirm_message` after you agree in the client
+  - OpenTelemetry: the gauge `loxone.system.messages`, by severity
+- **`loxli backup create`** reads the files on the Miniserver's SD card over FTP into one ZIP: the program, changes made
+  in the app, certificates, statistics, logs. It changes nothing on the Miniserver
+  - `loxli backup verify` checks every file, `ls` lists and `extract` unpacks them
+  - Putting files other than the program back is not tested, and there is no command for it
+- **`loxli logic`** creates and adopts 14 more block types: exclusive or, addition of four values, average, minimum and maximum (now and since the last reset), on and off delay, scaler, stepper, long click, multi-click, heating curve, radio buttons with 8 and 16 outputs, and the dimmer. Radio buttons take their output names from source, for example `Name1: "Heating"`
+- **`loxl test`** simulates the average, both minimum and maximum blocks, the scaler, the stepper and the radio buttons
+- **`loxli logic`** also creates and adopts the garage door and gate, the door and window monitor, the combined window contact, presence, the alarm clock, the AC unit controller, room ventilation, the PV production forecast and the three pulse meters. Settings from the block's pane come from source too, for example `Connection: "controller"` on a gate. `loxl types <Type>` lists them
+- **`loxl compile`** refuses a wire into a parameter that Loxone Config hides at the block's settings, because a save would drop it
+- **`loxli logic`** also creates and adopts the energy manager, the load manager, the status monitor, the spot price optimizer, and the mail and call generators. Their tables come from source with the number of the terminal at the end of the setting, for example `Load1: "Boiler", Power1: 3, DailyRun1: 2h, Until1: "18:00"`
+- **`loxli firewall`** shows the Miniserver's application firewall (firmware 17.3.12.11 or newer): requests and failed
+  logins per channel, the clients it knows and which of them it slows down or blocks
+  - `loxli firewall unblock <address>` or `--all` lifts a block and `loxli firewall end-lockdown` ends a lockdown, after
+    asking you. `end-lockdown` is not tested on a Miniserver yet
+- **`loxli logic`** creates and adopts 27 more block types: limiter, multiplexer, comparator, differential threshold switch, value monitor, value validator, PWM, PI and PID controller, ramp, dew point, modulo, binary encoder and decoder, shift register, sequencer, two flip-flops, saving switch-on delay, random number and random switch, on/off switch, value switches with one and two buttons, step selector, comfort switch and text generator. `loxl types <Type>` lists the ports of each
+- **`loxl test`** simulates 13 of them, among them the comparator, the flip-flops, the binary encoder and decoder and the dew point
+- **`loxli logic`** creates and adopts 17 more block types: window, wallbox and wallbox manager, leaf and toilet ventilation, mixing valve, flow temperature, wind gauge, ping, alarm chain, mail and parcel box, edge-triggered wiping relay, and the central blocks for alarms, gates, presence, windows and air conditioners. `loxl types <Type>` lists the ports of each
+- **`loxli logic`** sets the members of the central blocks for alarms, gates, presence and windows with `.members = (…)`
+- **`loxli logic`** sets from source whether the app shows a block, an input or an output, its stars and the favourite: `Visu: off`, `Rating: 5`, `UseFav: on`. `loxl diff` shows a change, and `loxli config push` updates the app
+- **`loxli logic`** records statistics from source on blocks, virtual inputs and outputs, meters and all hardware inputs and outputs that Loxone Config records: `Statistics: on`, or an interval such as `5min` for an analog value
+- **`loxli logic`** sets the icon the app shows for an object: `Icon: "lightbulb-3"`. `loxli logic icons` lists the names
+- **`loxli logic`** sets the icon, the accent color, the area and the group of rooms and categories: `Icon: "sofa-1"`, `Color: "yellow"`, `Area: 16.25`, `Group: "lighting"`. `loxli config push` updates the app
+- **`loxli logic`** sets the options of the climate controller (`Surplus:`, `AllSources:`, `SingleComfort:`, `PwmOutputs:`, `NoMonitoring:`), the burglar alarm (`StartDelay:`, `SuppressOutputs:`, `Messages:`), the smoke alarm and the irrigation (`Messages:`)
+- **`loxli logic`** sets whether the app asks for the visualization password, and the hint text of an object: `VisuPwd: on`, `Hint: "Closes after 5 minutes"`. Nine more block types take a name for the app (`Desc:`)
+- **`loxli logic`** creates push notifications, trackers, cloud mailers, log files and messages for the Miniserver's message center: `frost = Notification("Frost")`, `post = Mailer("Post", Recipient: "a@example.com")`. An `OutputRefLM` now sends to all of them, and to a caller
+- **`loxli logic`** creates constants: `immer = Constant("Immer ein", Value: on)`, for an input that ignores a value and needs a wire
+- **`loxli logic lint`** reports a value the Miniserver ignores (`ignored-constant`): `Active: on` on a `MeterDig`, a text on a program's text input or on a `Memory` (#493)
+- **`loxli logic`** sets the validation of a virtual HTTP or UDP command: `RangeCheck: on` checks the value against `MinVal:` and `MaxVal:`, `OutOfRange: "last value"` keeps the last one instead of `DefVal:`, `NoMonitoring: on` switches the monitoring off (#355)
+- **`loxli logic`** sets the allowed methods of the multi-factor login: `haus.MultiFactorMethods = "app, passkey"` (#489)
+- **`loxli config push`** puts new function blocks into the app right away: alarms, room controllers, presence detectors, ventilation, gates, wallboxes, radio buttons and 30 more types. Before, they appeared only after a save in Loxone Config
+  - A new light controller with declared circuits is there with its lamps, dimmers and colour pickers
+  - Needs a project saved by Loxone Config 17.3, in German or English. The push names a block it cannot add
+- **`loxl lint`** reports an HTTP command or Modbus sensor that stays 0 because the Miniserver never reads it (`not-polled`), and an analog input whose range is empty (`empty-range`). The compile and `loxli config push` warn about the first
+- **Lox Logic**: `Hint: ""` and `Desc: ""` remove the text
+
+### Changed
+- **`loxli web serve`** has two parts. Home, House, Activity, Energy and System show and switch the house. Config
+  alone changes the program: wall switches, automations, moods, logic, source and the unsaved changes. A control
+  shows Now, History and Why, and *Change in Config* opens its settings
+- **`loxli logic`** refuses a `ValOT:` other than 0 and 1 on a virtual UDP command. Loxone Config offers only these two (#355)
+- **`loxl compile`** gives a new meter the unit kW and a new analog `VirtualIn` without a range 0 to 100. Before, the app showed the meter without a unit, and the input always read 0
+
+### Fixed
+- **`loxl compile`** keeps a block at the left edge of a page where it is. It used to lose the position after a save in Loxone Config
+- **`loxli send <block> all`** reads answers with line breaks in a text. That is where a program block (PicoC) says why it
+  stopped, at its output `Etxt`: `loxli -o json send <block> all`
+- **`loxli logic`** gives a new light, room or AC unit controller with a room the stars Loxone Config starts it with
+- **`loxli logic compile`** no longer leaves references to a block you delete with `removed`: the rights on it go, and its place in the member lists of central blocks and alarms (#495)
+- **`loxli logic`** takes a `.members` list over several lines with a comma after the last member, and `loxli logic fmt` breaks a long one that way (#497)
+- **`loxli logic fmt`** no longer declares an output `Q` on a template whose only block has none, such as a `LightController2`
+- **`loxli config push`** and **`loxli logic drift`** no longer stop at a new `Memory`, `PulseAt`, `Formula` or `Code16` after a save in Loxone Config that only wrote its default settings
+- **`loxli logic diff`** and **`loxli logic drift`** show a changed message (log, mail, tracker) of an input, an output or a block
+- **`loxli logic lint`** no longer calls a block unused that only logs, mails or notifies
+- **`loxli logic`** refuses a file whose elements nest more than 200 deep, instead of crashing
+- **`loxli logic compile`** and **`loxli config push`** leave no reference to a removed block: what Loxone Config drew for it on a page becomes *Not Assigned* and the wires from the block go, as when it is deleted there. A warning names the ones that are still wired
+- **`loxli logic compile`** leaves an object in its room when a claim is taken back whose former room was deleted. The object ended up in a room that does not exist
+- **`loxli config push`** writes a meter with a unit of its own for the reading, a dimmer circuit and an analog day timer into the app, and uses English texts when the project was saved in English
+- **`loxli config sync`** no longer reports `lock` and `drift` as failed after an update of loxli, when only the way it records the program changed
+
 ## [0.110.0] — 2026-12-19
 
 ### Added

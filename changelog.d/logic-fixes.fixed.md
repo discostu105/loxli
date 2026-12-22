@@ -1,2 +1,0 @@
-- **`loxli logic`** takes a `.members` list over several lines with a comma after the last member, and `loxli logic fmt` breaks a long one that way (#497)
-- **`loxli logic fmt`** no longer declares an output `Q` on a template whose only block has none, such as a `LightController2`

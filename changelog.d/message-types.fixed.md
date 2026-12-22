@@ -1,1 +1,0 @@
-- **`loxli logic compile`** no longer leaves references to a block you delete with `removed`: the rights on it go, and its place in the member lists of central blocks and alarms (#495)

@@ -1,1 +1,0 @@
-- **`loxl compile`** keeps a block at the left edge of a page where it is. It used to lose the position after a save in Loxone Config

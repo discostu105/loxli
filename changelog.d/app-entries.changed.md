@@ -1,1 +1,0 @@
-- **`loxl compile`** gives a new meter the unit kW and a new analog `VirtualIn` without a range 0 to 100. Before, the app showed the meter without a unit, and the input always read 0

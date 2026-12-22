@@ -1,2 +1,0 @@
-- **`loxli logic`** creates and adopts 17 more block types: window, wallbox and wallbox manager, leaf and toilet ventilation, mixing valve, flow temperature, wind gauge, ping, alarm chain, mail and parcel box, edge-triggered wiping relay, and the central blocks for alarms, gates, presence, windows and air conditioners. `loxl types <Type>` lists the ports of each
-- **`loxli logic`** sets the members of the central blocks for alarms, gates, presence and windows with `.members = (…)`

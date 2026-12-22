@@ -1,1 +1,0 @@
-- **`loxli logic`** gives a new light, room or AC unit controller with a room the stars Loxone Config starts it with
