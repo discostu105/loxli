@@ -3,3 +3,9 @@ rustflags = ["-C", "target-feature=+crt-static"]
 
 [target.aarch64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# Test threads get 2 MB of stack. An unoptimized loxli needs almost that to
+# build clap's command tree, and overflows on Windows. The release binary
+# needs less than 512 KB.
+[env]
+RUST_MIN_STACK = "8388608"
