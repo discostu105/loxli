@@ -1,0 +1,288 @@
+{
+ "isLimitedUser": false,
+ "entries": [
+  {
+   "entryUuid": "1f000000-0000-0000-ffff000000000000",
+   "eventId": 1016,
+   "sourceUuid": "1f000000-0001-0000-ffff000000000000",
+   "affectedUuids": [
+    "1f000000-0003-0000-ffff000000000000",
+    "1f000000-0004-0000-ffff000000000000",
+    "1f000000-0005-0000-ffff000000000000"
+   ],
+   "severity": 3,
+   "affectedName": "Device 1",
+   "title": "Device Offline",
+   "roomUuid": "1f000000-0002-0000-ffff000000000000",
+   "installationPlace": "Hall",
+   "isHistoric": false,
+   "setHistoricAt": null,
+   "confirmedAt": null,
+   "timestamps": [
+    1767229200
+   ],
+   "readAt": 1767229800,
+   "isVisuLocked": false,
+   "actions": [
+    {
+     "actionId": 2009,
+     "title": "Stop monitoring this device",
+     "location": null,
+     "link": null,
+     "isSecured": false,
+     "requiredPermissions": 64
+    },
+    {
+     "actionId": 1005,
+     "title": "Confirm",
+     "location": null,
+     "link": null,
+     "isSecured": false,
+     "requiredPermissions": 0
+    }
+   ],
+   "desc": "Synthetic description.",
+   "helpLink": "https://www.loxone.com/help/device-offline-diagnostics"
+  },
+  {
+   "entryUuid": "1f000000-0006-0000-ffff000000000000",
+   "eventId": 1072,
+   "sourceUuid": "1f000000-0007-0000-ffff000000000000",
+   "affectedUuids": [
+    "1f000000-0007-0000-ffff000000000000"
+   ],
+   "severity": 4,
+   "affectedName": "Device 2",
+   "title": "Serial number differs",
+   "roomUuid": null,
+   "installationPlace": null,
+   "isHistoric": false,
+   "setHistoricAt": null,
+   "confirmedAt": null,
+   "timestamps": [
+    1767232800
+   ],
+   "readAt": 1767233400,
+   "isVisuLocked": false,
+   "actions": [
+    {
+     "actionId": 1003,
+     "title": "OK",
+     "location": null,
+     "link": null,
+     "isSecured": false,
+     "requiredPermissions": 0
+    }
+   ],
+   "desc": "Synthetic description.",
+   "helpLink": null
+  },
+  {
+   "entryUuid": "1f000000-0008-0000-ffff000000000000",
+   "eventId": 1071,
+   "sourceUuid": "1f000000-0007-0000-ffff000000000000",
+   "affectedUuids": [
+    "1f000000-0007-0000-ffff000000000000"
+   ],
+   "severity": 2,
+   "affectedName": "Device 3",
+   "title": "Address could not be resolved",
+   "roomUuid": "1f000000-0009-0000-ffff000000000000",
+   "installationPlace": null,
+   "isHistoric": false,
+   "setHistoricAt": null,
+   "confirmedAt": null,
+   "timestamps": [
+    1767236400
+   ],
+   "readAt": null,
+   "isVisuLocked": false,
+   "actions": [
+    {
+     "actionId": 1003,
+     "title": "OK",
+     "location": null,
+     "link": null,
+     "isSecured": false,
+     "requiredPermissions": 0
+    }
+   ],
+   "desc": "Synthetic description.",
+   "helpLink": null
+  },
+  {
+   "entryUuid": "1f000000-000a-0000-ffff000000000000",
+   "eventId": 1037,
+   "sourceUuid": "1f000000-000b-0000-ffff000000000000",
+   "affectedUuids": [
+    "1f000000-000b-0000-ffff000000000000"
+   ],
+   "severity": 2,
+   "affectedName": "Device 4",
+   "title": "Push-Benachrichtigung konnte nicht versendet werden",
+   "roomUuid": null,
+   "installationPlace": null,
+   "isHistoric": false,
+   "setHistoricAt": null,
+   "confirmedAt": null,
+   "timestamps": [
+    1767240000
+   ],
+   "readAt": null,
+   "isVisuLocked": false,
+   "actions": [
+    {
+     "actionId": 1003,
+     "title": "Okay",
+     "location": null,
+     "link": null,
+     "isSecured": false,
+     "requiredPermissions": 0
+    }
+   ],
+   "desc": "Synthetic description.",
+   "helpLink": "https://www.loxone.com/help/notifications"
+  },
+  {
+   "entryUuid": "1f000000-000c-0000-ffff000000000000",
+   "eventId": 1045,
+   "sourceUuid": "1f000000-000d-0000-ffff000000000000",
+   "affectedUuids": [
+    "1f000000-000d-0000-ffff000000000000"
+   ],
+   "severity": 3,
+   "affectedName": "Device 5",
+   "title": "Liefert keine Werte",
+   "roomUuid": null,
+   "installationPlace": null,
+   "isHistoric": false,
+   "setHistoricAt": null,
+   "confirmedAt": null,
+   "timestamps": [
+    1767243600
+   ],
+   "readAt": null,
+   "isVisuLocked": false,
+   "actions": [
+    {
+     "actionId": 1005,
+     "title": "Bestätigen",
+     "location": null,
+     "link": null,
+     "isSecured": false,
+     "requiredPermissions": 0
+    }
+   ],
+   "desc": "Synthetic description.",
+   "helpLink": null
+  },
+  {
+   "entryUuid": "1f000000-000e-0000-ffff000000000000",
+   "eventId": 1045,
+   "sourceUuid": "1f000000-000f-0000-ffff000000000000",
+   "affectedUuids": [
+    "1f000000-000f-0000-ffff000000000000",
+    "1f000000-0011-0000-ffff000000000000"
+   ],
+   "severity": 3,
+   "affectedName": "Device 6",
+   "title": "Liefert keine Werte",
+   "roomUuid": "1f000000-0010-0000-ffff000000000000",
+   "installationPlace": null,
+   "isHistoric": false,
+   "setHistoricAt": null,
+   "confirmedAt": 1767247800,
+   "timestamps": [
+    1767247200
+   ],
+   "readAt": null,
+   "isVisuLocked": false,
+   "actions": [
+    {
+     "actionId": 2009,
+     "title": "Dieses Gerät nicht mehr überwachen",
+     "location": null,
+     "link": null,
+     "isSecured": false,
+     "requiredPermissions": 64
+    }
+   ],
+   "desc": "Synthetic description.",
+   "helpLink": null
+  },
+  {
+   "entryUuid": "1f000000-0012-0000-ffff000000000000",
+   "eventId": 1016,
+   "sourceUuid": "1f000000-0013-0000-ffff000000000000",
+   "affectedUuids": [
+    "1f000000-0014-0000-ffff000000000000"
+   ],
+   "severity": 3,
+   "affectedName": "Device 7",
+   "title": "Gerät offline",
+   "roomUuid": "1f000000-0009-0000-ffff000000000000",
+   "installationPlace": null,
+   "isHistoric": true,
+   "setHistoricAt": 1767251400,
+   "confirmedAt": null,
+   "timestamps": [
+    1767250800
+   ],
+   "readAt": 1767251400,
+   "isVisuLocked": false,
+   "actions": [],
+   "desc": "Synthetic description.",
+   "helpLink": "https://www.loxone.com/help/checklist-air"
+  },
+  {
+   "entryUuid": "1f000000-0015-0000-ffff000000000000",
+   "eventId": 502,
+   "sourceUuid": "1f000000-0016-0000-ffff000000000000",
+   "affectedUuids": [
+    "1f000000-0017-0000-ffff000000000000"
+   ],
+   "severity": 2,
+   "affectedName": "Device 8",
+   "title": "SD-Karte Schreiblast hoch",
+   "roomUuid": null,
+   "installationPlace": null,
+   "isHistoric": true,
+   "setHistoricAt": 1767255000,
+   "confirmedAt": null,
+   "timestamps": [
+    1767254400
+   ],
+   "readAt": 1767255000,
+   "isVisuLocked": false,
+   "actions": [],
+   "desc": "Synthetic description.",
+   "helpLink": "https://www.loxone.com/help/sd-card-diagnostics#high-write-load"
+  },
+  {
+   "entryUuid": "1f000000-0018-0000-ffff000000000000",
+   "eventId": 1045,
+   "sourceUuid": "1f000000-0019-0000-ffff000000000000",
+   "affectedUuids": [
+    "1f000000-0019-0000-ffff000000000000"
+   ],
+   "severity": 3,
+   "affectedName": "Device 9",
+   "title": "Liefert keine Werte",
+   "roomUuid": null,
+   "installationPlace": null,
+   "isHistoric": true,
+   "setHistoricAt": 1767258600,
+   "confirmedAt": null,
+   "timestamps": [
+    1767258000
+   ],
+   "readAt": 1767258600,
+   "isVisuLocked": false,
+   "actions": [],
+   "desc": "Synthetic description.",
+   "helpLink": null
+  }
+ ],
+ "activeEntryUuid": "1f000000-0006-0000-ffff000000000000",
+ "controlUUID": "1f000000-001a-0000-ffff000000000000"
+}

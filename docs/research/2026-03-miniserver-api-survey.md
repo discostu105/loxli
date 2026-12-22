@@ -19,8 +19,8 @@ so verify a fact before you build on it. What lox implements is in [COMMANDS.md]
 
 ## Structure file fields
 
-`LoxApp3.json` keys lox doesn't read (checked 2026-11-01): `weatherServer` (coordinates, elevation),
-`messageCenter` and `times`. The Structure File document is the reference.
+`LoxApp3.json` keys lox doesn't read (checked 2026-12-21): `weatherServer` (coordinates, elevation)
+and `times`. The Structure File document is the reference.
 
 ## Files on the Miniserver
 

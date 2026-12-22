@@ -107,6 +107,12 @@ Error codes:
 | `tag_not_found` | The user has no NFC tag with that name or ID |
 | `code_in_use` | Another user has this access code already |
 | `learn_timeout` | No NFC tag was held to the Code Touch in time |
+| `no_message_center` | This Miniserver has no system messages |
+| `message_not_found` | No system message matches |
+| `ambiguous_message` | Several system messages match — use the ID of one |
+| `message_not_open` | The system message is confirmed or past |
+| `action_not_available` | The system message does not offer this action, or only the app can run it |
+| `not_confirmed` | The system message is still open after confirming it |
 | `unauthorized` | Invalid credentials |
 | `forbidden` | Insufficient permissions |
 | `not_found` | Resource not found |
@@ -198,6 +204,7 @@ Miniserver context.
 | `list_light_moods` | read | Mood IDs of a lighting controller |
 | `list_scenes` | read | Your `loxli` scenes |
 | `system_status` | read | Firmware, PLC state, memory |
+| `list_messages` | read | System messages: device offline, serial number differs, update ready, …; the open ones, or all |
 | `get_wiring` | read | The Loxone Config logic around a control: what drives it, what it drives, parameters; `trace` up to the sensors or down to the actuators |
 | `list_users` | read | Users with state and admin flag (needs a connection user that may manage users) |
 | `get_user` | read | One user: validity, groups, NFC tags, number of access codes |
@@ -218,6 +225,7 @@ Miniserver context.
 | `alarm` | risky | `arm`, `arm-home`, `disarm` (confirmed), `quit` |
 | `door` | risky | `lock`, `unlock`, `open` (all confirmed) |
 | `send_command` | risky | Raw Loxone command, only with `--allow-raw` |
+| `confirm_message` | risky | Confirm a system message (confirmed by you). Never runs another action of the message, such as "Stop monitoring this device" |
 | `learn_nfc_tag` | risky | Read an NFC tag's ID at a Code Touch (confirmed). Tell the user to have the tag or unlocked phone ready. A secured Code Touch needs `LOX_VISU_PASSWORD` or `visu_password_file` in the config of the `loxli mcp` process |
 | `assign_nfc_tag` | risky | Pair an NFC tag with a user (confirmed) |
 | `remove_nfc_tag` | risky | Remove a user's NFC tag (confirmed) |
@@ -229,8 +237,8 @@ action tool accepts `dry_run: true` and returns the equivalent `loxli` command l
 
 ### Safety
 
-High-risk actions (doors, opening or closing gates, arming or disarming the alarm) are confirmed by
-**you**, not by the model. When the AI asks to open the front door, your MCP client shows a
+High-risk actions (doors, opening or closing gates, arming or disarming the alarm, confirming a system message) are
+confirmed by **you**, not by the model. When the AI asks to open the front door, your MCP client shows a
 confirmation such as:
 
 ```
@@ -313,8 +321,8 @@ mcp_profiles:
 | `controls.deny` | Controls by UUID, alias, or name substring with an optional `[Room]`. |
 | `controls.allow` | Controls to keep although a deny rule matches them. |
 
-Tool categories: `read` (rooms, controls, sensors, energy, moods, scenes, status, hardware), `control` (`switch`,
-`blind`, `light`, `thermostat`, `run_scene`), `access` (doors, gates, alarm, users, NFC, access codes), `raw`
+Tool categories: `read` (rooms, controls, sensors, energy, moods, scenes, status, system messages, hardware), `control`
+(`switch`, `blind`, `light`, `thermostat`, `run_scene`, `confirm_message`), `access` (doors, gates, alarm, users, NFC, access codes), `raw`
 (`send_command`) and `config` (`get_wiring`, `logic_*`, `config_*`). An unknown tool, category, key or profile
 name stops the server from starting.
 
@@ -324,6 +332,8 @@ What a profile does:
 - Denied controls are missing from every listing and from name lookup. Every tool refuses them with
   `denied_by_profile`, including `send_command` with a UUID, an alias, a sub-control, and `switch` on a door
   opener. A name that also matches a denied control is refused rather than resolved to another control.
+- System messages about a denied control or room are missing from `list_messages`, and `confirm_message` does not
+  find them.
 - A scene with a step on a denied control is hidden from `list_scenes`, and `run_scene` refuses it before
   sending anything.
 - Confirmations work as without a profile: risky actions on the controls that remain, and the `confirm:` list,

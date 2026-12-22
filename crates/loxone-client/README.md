@@ -11,6 +11,7 @@ the WebSocket state stream, FTP backups and statistics. It is the transport of t
 | `stream` | The state stream: binary event tables (values, texts, daytimers, weather) decoded to `StateEvent`s, keepalives, reconnect-friendly sessions |
 | `system` | System state: firmware, PLC state, heap, CPU, diagnostic counters, network settings, CAN bus and LAN counters, the system log |
 | `firewall` | The application firewall: its status and the clients it restricts; lifting a block (untested) |
+| `messages` | The message center: the system messages the app shows, their severity and state, and running an action such as "Confirm" |
 | `ws` | The WebSocket connector (TLS without certificate checks) |
 | `ftp` | Backups (`/prog/sps_*.zip`), the program upload (`sps_new.zip`), custom changes |
 | `statv2`, `stats` | Statistics V2 (energy flow monitor meters), statistics and weather files |

@@ -8,6 +8,7 @@ pub mod energy;
 pub mod firewall;
 pub mod hw;
 pub mod inspect;
+pub mod messages;
 pub mod schema;
 pub mod system;
 
