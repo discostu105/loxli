@@ -123,20 +123,20 @@ const DEFAULT_OUTPUTS: &[(&str, &str)] = &[
     ("Radio", "AQ"),
     ("Radio2", "AQ"),
     ("PushDimmer", "AQ"),
-    ("AlarmClock", "Qa"),
-    ("WindowsMonitor", "AQo"),
-    ("JoinWindowSensor", "AQ"),
-    ("PresenceDetector", "OutputPresence"),
-    ("AcControl", "status"),
-    ("Ventilation", "OUT_V"),
-    ("PVProductionForecast", "Ppwr"),
-    ("MeterPUni", "OMr"),
-    ("MeterPBi", "OPf"),
-    ("MeterPSt", "OPf"),
-    ("StatusMonitor", "Txlc"),
-    ("LoadShed", "aP"),
-    ("EnergyManager2", "ONext"),
-    ("SpotOpt", "Act"),
+    ("AlarmClock", "Buzzer"),
+    ("WindowsMonitor", "Opened"),
+    ("JoinWindowSensor", "Position"),
+    ("PresenceDetector", "Combined"),
+    ("AcControl", "Status"),
+    ("Ventilation", "Fan"),
+    ("PVProductionForecast", "Power"),
+    ("MeterPUni", "Reading"),
+    ("MeterPBi", "Power"),
+    ("MeterPSt", "Power"),
+    ("StatusMonitor", "LastChange"),
+    ("LoadShed", "AvailablePower"),
+    ("EnergyManager2", "Next"),
+    ("SpotOpt", "Active"),
     ("VirtualIn", "Q"),
     ("VirtualHttpInCmd", "AQ"),
     ("VirtualUdpInCmd", "AQ"),
@@ -1120,6 +1120,23 @@ mod tests {
         assert_eq!(key_of("Monoflop", "InputTrigger"), None);
         assert_eq!(renamed("Monoflop", "InputTrigger"), Some("Trigger"));
         assert_eq!(renamed("Monoflop", "Reset"), None);
+    }
+
+    /// A bare block name compiles only when the table holds the port's
+    /// source name: `AQo` of a WindowsMonitor is `Opened`.
+    #[test]
+    fn default_outputs_are_source_names() {
+        for (block_type, output) in DEFAULT_OUTPUTS {
+            let Some(specs) = crate::connectors::builtin(block_type) else {
+                continue;
+            };
+            assert!(
+                specs
+                    .iter()
+                    .any(|s| s.name == *output && s.dir == crate::connectors::PortDir::Output),
+                "{block_type}: `{output}` is no output name"
+            );
+        }
     }
 
     #[test]
