@@ -21,6 +21,10 @@ use crate::xml::Element;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
+use texts::Lang;
+
+mod blocks;
+mod texts;
 
 /// The file name in the program ZIP.
 pub const MEMBER: &str = "LoxAPP3.json";
@@ -129,7 +133,9 @@ fn update_once(
         }
     }
 
-    let (was, now) = (Objects::of(live), Objects::of(compiled));
+    let lang = Lang::of(root["msInfo"]["languageCode"].as_str());
+    let (mut was, mut now) = (Objects::of(live), Objects::of(compiled));
+    (was.lang, now.lang) = (lang, lang);
     let mut listed = BTreeSet::new();
     let mut removed = BTreeSet::new();
 
@@ -325,7 +331,7 @@ fn update_once(
             let kind = |el: &Element| crate::statistics::shown(el).unwrap_or("off".to_string());
             let what = format!("statistics {} → {}", kind(el_was), kind(el_now));
             let states = field("states");
-            match recording(el_now, value["type"].as_str().unwrap_or("")) {
+            match recording(el_now, value["type"].as_str().unwrap_or(""), lang) {
                 Some((key, json)) if states.is_some() || field(key).is_some() => {
                     if let Some(at) = fields.iter().position(|m| m.key == key) {
                         // A new unit is in the new text already.
@@ -561,18 +567,29 @@ fn circuits(
             Circuits::Leave(what)
         };
     };
+    // The sub-control, or the one an older loxli wrote in its place.
+    let alike = |have: &Value, ours: &Value| {
+        let mut older = ours.clone();
+        if older["details"]["TWMin"] == UNDRIVEN.0 && older["details"]["TWMax"] == UNDRIVEN.1 {
+            older["details"]["TWMin"] = OLDER_UNDRIVEN.0.into();
+            older["details"]["TWMax"] = OLDER_UNDRIVEN.1.into();
+        }
+        have == ours || *have == older
+    };
     let empty = Value::Object(serde_json::Map::new());
     let have_details = listed.get("details").unwrap_or(&empty);
     let have_subs = listed.get("subControls").unwrap_or(&empty);
-    if *have_details == new_details && *have_subs == new_subs {
-        return Circuits::Same;
-    }
     let within = |have: &Value, derived: &Value| {
         have.as_object().is_some_and(|h| {
             h.iter()
-                .all(|(k, v)| derived.get(k).is_some_and(|d| d == v))
+                .all(|(k, v)| derived.get(k).is_some_and(|d| alike(v, d)))
         })
     };
+    let count = |v: &Value| v.as_object().map_or(0, serde_json::Map::len);
+    let same_subs = within(have_subs, &new_subs) && count(have_subs) == count(&new_subs);
+    if *have_details == new_details && same_subs {
+        return Circuits::Same;
+    }
     let derived = parts(was);
     let read_alike = derived
         .as_ref()
@@ -593,7 +610,7 @@ fn circuits(
         spans.push((details_at.value.clone(), details));
     }
     match field("subControls") {
-        Some(_) if *have_subs == new_subs => {}
+        Some(_) if same_subs => {}
         Some(m) => spans.push((m.value.clone(), subs)),
         None => {
             // Loxone Config writes them last.
@@ -897,6 +914,8 @@ fn trusted_types(
     entries: &[Member],
     live: &Objects,
 ) -> BTreeSet<&'static str> {
+    let range = |(min, max): (u32, u32)| format!(r#""TWMin":{min},"TWMax":{max}"#);
+    let older = |json: &str| json.replace(&range(UNDRIVEN), &range(OLDER_UNDRIVEN));
     let mut bad = BTreeSet::new();
     for e in entries {
         let Some(uuid) = root["controls"][&e.key]["uuidAction"].as_str() else {
@@ -924,7 +943,7 @@ fn trusted_types(
                     .iter()
                     .find(|m| m.key == *k)
                     .map(|m| &body[m.value.clone()]);
-                a == b
+                a == b || a.map(older).as_deref() == b
             }),
             _ => false,
         };
@@ -940,7 +959,7 @@ fn trusted_types(
 }
 
 /// The block types `entry` knows.
-pub const KNOWN: [&str; 22] = [
+pub const KNOWN: [&str; 64] = [
     "PButtonT",
     "PushButton",
     "VirtualIn",
@@ -963,6 +982,48 @@ pub const KNOWN: [&str; 22] = [
     "MeterAbsBi",
     "MeterAbsSt",
     "LightController2",
+    "MeterPUni",
+    "MeterPBi",
+    "MeterPSt",
+    "AcControl",
+    "Alarm",
+    "AlarmClock",
+    "CentralAlarm",
+    "CentralGate",
+    "CentralPresence",
+    "CentralRoofwindow",
+    "Door",
+    "EnergyManager2",
+    "HeatIRoomController2",
+    "Heatmixer",
+    "HourCounter",
+    "HvacAC",
+    "Irrigation",
+    "Leaf",
+    "Ventilation",
+    "LoadShed",
+    "MailBox",
+    "MultiFuncSW",
+    "StairwayLS",
+    "PVProductionForecast",
+    "Ping",
+    "PresenceDetector",
+    "PushButton2",
+    "PushButton2Sel",
+    "PushButtonSel",
+    "PushDimmer",
+    "Radio",
+    "Radio2",
+    "StepSel",
+    "RoofWindow",
+    "SmokeAlarm",
+    "SpotOpt",
+    "State",
+    "StateV",
+    "StatusMonitor",
+    "WBEM",
+    "Wallbox",
+    "WindowsMonitor",
 ];
 
 /// The members of an entry the self-check compares (the rest come from
@@ -990,7 +1051,14 @@ const INFO_ANALOG: [&str; 5] = [
     "ModbusAActor",
 ];
 
-const ON_OFF: &str = r##"{"jLockable":false,"text":{"off":"Aus","on":"Ein"},"color":{"off":"#FF0054","on":"#8DFF70"}}"##;
+/// The details of an info display of an on/off state.
+fn on_off(history: &str, lang: Lang) -> Option<String> {
+    Some(format!(
+        r##"{{"jLockable":false{history},"text":{{"off":"{}","on":"{}"}},"color":{{"off":"#FF0054","on":"#8DFF70"}}}}"##,
+        lang.text("Aus")?,
+        lang.text("Ein")?
+    ))
+}
 
 /// The catalogue entry Loxone Config writes for `el`, compact, in its key
 /// order; `None` for a type (or variant) whose entry is not known, and for
@@ -1059,10 +1127,12 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
         el.attr("SpStates")
             .map_or_else(Vec::new, |s| s.split(',').collect())
     };
+    let history = history(el)?;
+    let lockable = format!(r#"{{"jLockable":true{history}}}"#);
     let (ty, details, states) = match el.attr("Type")? {
         "PButtonT" => (
             "Pushbutton",
-            r#"{"jLockable":true}"#.to_string(),
+            lockable,
             format!(
                 r#"{{"jLocked":{},"active":{}}}"#,
                 json_str(&locked(&co("Reset")?)?),
@@ -1071,10 +1141,11 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
         ),
         "PushButton" => {
             let locked_on = el.attr("SpStates")?.split(',').nth(2)?.to_string();
-            let switch = display.is_some_and(|d| d.attr("Type") == Some("1"));
+            // One no save has written yet becomes a switch.
+            let switch = display.is_none_or(|d| d.attr("Type") == Some("1"));
             (
                 if switch { "Switch" } else { "Pushbutton" },
-                r#"{"jLockable":true}"#.to_string(),
+                lockable,
                 format!(
                     r#"{{"jLocked":{},"active":{},"lockedOn":{}}}"#,
                     json_str(&locked(&co("Reset")?)?),
@@ -1086,22 +1157,30 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
         "VirtualIn" if el.attr("Analog") == Some("false") => {
             let info = display.is_some_and(|d| d.attr("StateOnly") == Some("true"));
             let details = if info {
-                ON_OFF
+                on_off(history.as_str(), objs.lang)?
             } else {
-                r#"{"jLockable":false,"type":71}"#
+                format!(r#"{{"jLockable":false{history},"type":71}}"#)
             };
             (
                 if info { "InfoOnlyDigital" } else { "Switch" },
-                details.to_string(),
+                details,
                 format!(r#"{{"active":{}}}"#, json_str(uuid)),
             )
         }
-        t if INFO_DIGITAL.contains(&t) && state_only(display) => (
-            "InfoOnlyDigital",
-            ON_OFF.to_string(),
-            format!(r#"{{"active":{}}}"#, json_str(uuid)),
-        ),
-        t if INFO_ANALOG.contains(&t) && state_only(display) => {
+        // A memory no save has written yet gets the settings of one that
+        // shows its state only.
+        t if INFO_DIGITAL.contains(&t)
+            && (state_only(display) || t == "Memory" && display.is_none()) =>
+        {
+            (
+                "InfoOnlyDigital",
+                on_off("", objs.lang)?,
+                format!(r#"{{"active":{}}}"#, json_str(uuid)),
+            )
+        }
+        t if (INFO_ANALOG.contains(&t) || t == "StateV" && el.attr("Analog") == Some("true"))
+            && state_only(display) =>
+        {
             let (format, _) = value_format(&display?.attr_decoded("Unit")?)?;
             // The error output: `Qe`, or `Q` beside the value `AQ`.
             let error = co("Qe").or_else(|| co("AQ").and(co("Q")));
@@ -1125,7 +1204,10 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
             };
             (
                 "PulseAt",
-                r#"{"jLockable":true,"pulseDurationLocked":false}"#.to_string(),
+                format!(
+                    r#"{{"jLockable":true,"pulseDurationLocked":{}}}"#,
+                    wired(el, "Time")
+                ),
                 format!(
                     r#"{{"jLocked":{},"isActive":{},"pulseDuration":{},"startTime":{},"oneTimePulseDate":{},"type":{}}}"#,
                     json_str(&locked(&co("InputDisable")?)?),
@@ -1137,21 +1219,31 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
                 ),
             )
         }
-        // A digital day timer with the default texts.
-        "DayTimer"
-            if el.attr("Analog").is_none()
-                && el.attr("On") == Some("")
-                && el.attr("Off") == Some("") =>
-        {
+        "DayTimer" => {
             let sp: Vec<&str> = el.attr("SpStates")?.split(',').collect();
             let [needs_activation, modes] = sp[..] else {
                 return None;
             };
             let reset = co("Reset")?;
+            let text = |k: &str, default| {
+                Some(match el.attr_decoded(k).filter(|t| !t.is_empty()) {
+                    Some(own) => json_str(&own),
+                    None => json_str(objs.lang.text(default)?),
+                })
+            };
+            let value = if el.attr("Analog") == Some("true") {
+                let (format, _) = value_format(&display?.attr_decoded("Unit")?)?;
+                format!(r#""analog":true,"format":{}"#, json_str(&format))
+            } else {
+                format!(
+                    r#""analog":false,"text":{{"on":{},"off":{}}}"#,
+                    text("On", "Aktiv")?,
+                    text("Off", "Inaktiv")?
+                )
+            };
             (
                 "Daytimer",
-                r#"{"jLockable":true,"analog":false,"text":{"on":"Aktiv","off":"Inaktiv"}}"#
-                    .to_string(),
+                format!(r#"{{"jLockable":true,{value}}}"#),
                 format!(
                     r#"{{"jLocked":{},"mode":{},"override":{},"value":{},"needsActivation":{},"modeList":{},"entriesAndDefaultValue":{},"resetActive":{}}}"#,
                     json_str(&locked(&reset)?),
@@ -1180,17 +1272,14 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
             else {
                 return None;
             };
-            let history = el
-                .child_elements()
-                .find(|c| c.name == "COHist")?
-                .attr("TRK_NE")?
-                .parse::<u32>()
-                .ok()?;
+            if history.is_empty() {
+                return None;
+            }
             icon = false;
             (
                 "Jalousie",
                 format!(
-                    r#"{{"jLockable":true,"controlHistory":true,"hasHistory":{history},"isAutomatic":true,"animation":0,"type":348}}"#
+                    r#"{{"jLockable":true{history},"isAutomatic":true,"animation":0,"type":348}}"#
                 ),
                 format!(
                     r#"{{"jLocked":{},"infoText":{},"up":{},"down":{},"position":{},"shadePosition":{},"safetyActive":{},"autoAllowed":{},"autoActive":{},"locked":{},"autoInfoText":{},"autoState":{},"deviceState":{},"targetPosition":{},"targetPositionLamelle":{},"adjustingEndPos":{}}}"#,
@@ -1213,14 +1302,12 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
                 ),
             )
         }
-        // A central block lists its members (`rec=`, in order); one
-        // without members is not known.
+        // A central block lists its members (`rec=`, in order).
         t @ ("CentralLight" | "CentralShade") => {
-            let rec = el.attr("rec").filter(|r| !r.is_empty())?;
             let sp = sp();
             let details = format!(
-                r#"{{"jLockable":true,"controls":{},"parameterConnections":0}}"#,
-                central_controls(rec)
+                r#"{{"jLockable":true{history},"controls":{},"parameterConnections":0}}"#,
+                central_controls(el.attr("rec").unwrap_or(""))
             );
             icon = false;
             match (t, &sp[..]) {
@@ -1253,18 +1340,28 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
             ("LightControllerV2", details, states)
         }
         t if t.starts_with("Meter") => {
-            let (details, states, groups) = meter(el, &co)?;
-            tail = format!(r#","statisticV2":{{"groups":[{groups}]}}"#);
+            let (details, states, groups) = meter(el, &co, objs.lang)?;
+            if el.attr("StatsType").is_some() {
+                tail = format!(r#","statisticV2":{{"groups":[{}]}}"#, groups?);
+            }
             ("Meter", details, states)
         }
-        _ => return None,
+        t => {
+            let block = blocks::of(t)?;
+            let parts = blocks::parts(block, el, objs)?;
+            icon = block.icon;
+            if let Some(subs) = parts.sub_controls {
+                tail = format!(r#","subControls":{subs}"#);
+            }
+            (block.app, parts.details, parts.states)
+        }
     };
     let v = view(el);
     // A meter's statistic is its `statisticV2`.
     let statistic = match el.attr("StatsType") {
         None => String::new(),
         Some(_) if ty == "Meter" => String::new(),
-        Some(_) => format!(r#","statistic":{}"#, statistic(el, ty)?),
+        Some(_) => format!(r#","statistic":{}"#, statistic(el, ty, objs.lang)?),
     };
     // Notes on the object (`NTXT=`, not the documentation `NDOC=`).
     let notes = if v.hint {
@@ -1277,8 +1374,12 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
         true => default_icon(own.as_deref()).or(default_icon(None))?,
         false => String::new(),
     };
+    let details = match details.is_empty() {
+        true => String::new(),
+        false => format!(r#""details":{details},"#),
+    };
     Some(format!(
-        r#"{{"name":{},"type":"{ty}","uuidAction":{},"room":{},"cat":{},"defaultRating":{},"isFavorite":{},"isSecured":{},{notes}{icon}"restrictions":0,"details":{details},"states":{states}{statistic}{tail}}}"#,
+        r#"{{"name":{},"type":"{ty}","uuidAction":{},"room":{},"cat":{},"defaultRating":{},"isFavorite":{},"isSecured":{},{notes}{icon}"restrictions":0,{details}"states":{states}{statistic}{tail}}}"#,
         json_str(&v.name),
         json_str(uuid),
         json_str(v.room.as_deref()?),
@@ -1289,10 +1390,16 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
     ))
 }
 
+/// The colour range of a master over circuits that drive no actuator.
+const UNDRIVEN: (u32, u32) = (16000, 0);
+/// The one loxli wrote up to v0.110. An entry with it is still Lox Logic's.
+const OLDER_UNDRIVEN: (u32, u32) = (1000, 16000);
+
 /// What drives a light controller's circuit, as its catalogue entry has it.
 #[derive(Clone, Copy, PartialEq)]
 enum Circuit {
     Switch,
+    Dimmer,
     /// A colour picker: `Rgb` or `TunableWhite` with the actuator's range,
     /// or `Lumitech`.
     Color(&'static str, (u32, u32)),
@@ -1330,37 +1437,56 @@ fn light_controller(
         .collect();
     // The mood the movement switches on, by its place in the list.
     let movement = moods.iter().position(|m| m.attr("Move") == Some("true"))? + 1;
-    let history = el
-        .child_elements()
-        .find(|c| c.name == "COHist")?
-        .attr("TRK_NE")?
-        .parse::<u32>()
-        .ok()?;
+    let history = history(el)?;
 
+    // Block version 179 (Loxone Config 17.3): three states more, other
+    // ranges without the actuator's.
+    let recent = sp.len() == 17;
     let mut circuits: Vec<(usize, String, Circuit)> = Vec::new();
+    let mut driven: Vec<(u32, u32)> = Vec::new();
     for i in 0..18 {
         let Some(name) = el.attr_decoded(&format!("NameAI{i}")) else {
             continue;
         };
         let output = co(&format!("AQ{}", i + 1))?;
-        let range = objs.tw.get(&output.to_ascii_lowercase()).copied();
+        let actuator = objs.tw.get(&output.to_ascii_lowercase()).copied();
+        let range = match actuator {
+            Some(Some(range)) => range,
+            Some(None) if recent => (2000, 6500),
+            None if recent => (1000, 16000),
+            _ => (2200, 6500),
+        };
+        if actuator.is_some() {
+            driven.push(range);
+        }
         let kind = match el.attr(&format!("CapAI{i}")) {
-            Some("31") => Circuit::Color("Rgb", range.unwrap_or((2200, 6500))),
-            Some("80") => Circuit::Color("TunableWhite", range.unwrap_or((2200, 6500))),
+            Some("31") => Circuit::Color("Rgb", range),
+            Some("80") => Circuit::Color("TunableWhite", range),
             Some(_) => return None,
             None => {
                 let q = format!("Q{}", i + 1);
                 let switched = moods
                     .iter()
                     .all(|m| m.attr(&q).is_none_or(|v| v == "0" || v == "1"));
-                let lumitech = moods.iter().all(|m| {
-                    m.attr(&q)
-                        .and_then(|v| v.parse::<u32>().ok())
-                        .is_some_and(|v| v >> 28 == crate::connectors::LUMITECH_PREFIX)
-                });
-                if lumitech {
-                    Circuit::Color("Lumitech", (1000, 16000))
-                } else if !switched || objs.analog_sink.contains(&output.to_ascii_lowercase()) {
+                let all_of = |prefix: u32| {
+                    moods.iter().all(|m| {
+                        m.attr(&q)
+                            .and_then(|v| v.parse::<u32>().ok())
+                            .is_some_and(|v| v >> 28 == prefix)
+                    })
+                };
+                let analog = objs.analog_sink.contains(&output.to_ascii_lowercase());
+                if all_of(crate::connectors::LUMITECH_PREFIX) {
+                    // None seen that drives an actuator with a range.
+                    if actuator.is_some() {
+                        return None;
+                    }
+                    Circuit::Color("Lumitech", range)
+                } else if objs.taken.contains(&output.to_ascii_lowercase())
+                    && all_of(crate::connectors::DIMMER_PREFIX)
+                {
+                    Circuit::Dimmer
+                } else if !switched || analog {
                     return None;
                 } else {
                     Circuit::Switch
@@ -1369,10 +1495,6 @@ fn light_controller(
         };
         circuits.push((i, name.into_owned(), kind));
     }
-    if circuits.is_empty() {
-        return None;
-    }
-
     let sub = |key: &str, name: &str, ty: &str, details: Option<String>, states: String| {
         let action = format!("{uuid}/{key}");
         let details = details.map_or_else(String::new, |d| format!(r#""details":{d},"#));
@@ -1395,9 +1517,7 @@ fn light_controller(
         )
     };
 
-    let mut details = format!(
-        r#"{{"jLockable":true,"controlHistory":true,"hasHistory":{history},"movementScene":{movement}"#
-    );
+    let mut details = format!(r#"{{"jLockable":true{history},"movementScene":{movement}"#);
     let mut subs = Vec::new();
     if circuits.len() > 1 {
         details.push_str(&format!(
@@ -1408,7 +1528,7 @@ fn light_controller(
         if circuits.iter().all(|c| c.2 == Circuit::Switch) {
             subs.push(sub(
                 "masterValue",
-                "Master-Schalter",
+                objs.lang.text("Master-Schalter")?,
                 "Switch",
                 None,
                 format!(r#"{{"active":{}}}"#, json_str(&master)),
@@ -1416,7 +1536,7 @@ fn light_controller(
         } else {
             subs.push(sub(
                 "masterValue",
-                "Master-Helligkeit",
+                objs.lang.text("Master-Helligkeit")?,
                 "Dimmer",
                 None,
                 format!(
@@ -1432,10 +1552,18 @@ fn light_controller(
             .iter()
             .map(|c| match c.2 {
                 Circuit::Color(_, r) => Some(r),
-                Circuit::Switch => None,
+                Circuit::Switch | Circuit::Dimmer => None,
             })
             .collect();
-        if let Some(ranges) = ranges {
+        if let Some(mut ranges) = ranges {
+            // A circuit that drives nothing does not widen the master: when
+            // none does, the range stays at the ends it starts from.
+            if recent {
+                ranges = match driven.is_empty() {
+                    true => vec![UNDRIVEN],
+                    false => driven,
+                };
+            }
             details.push_str(&format!(
                 r#","masterColor":{}"#,
                 json_str(&format!("{uuid}/masterColor"))
@@ -1446,7 +1574,7 @@ fn light_controller(
             );
             subs.push(sub(
                 "masterColor",
-                "Master-Farbe",
+                objs.lang.text("Master-Farbe")?,
                 "ColorPickerV2",
                 Some(picker("Rgb", range)),
                 color(co("AQ19")?, 18),
@@ -1465,6 +1593,19 @@ fn light_controller(
                 None,
                 format!(r#"{{"active":{}}}"#, json_str(&output)),
             ),
+            Circuit::Dimmer => sub(
+                &key,
+                name,
+                "Dimmer",
+                None,
+                format!(
+                    r#"{{"position":{},"min":{},"max":{},"step":{}}}"#,
+                    json_str(&output),
+                    json_str(&co("Min")?),
+                    json_str(&co("Max")?),
+                    json_str(&co("Step")?)
+                ),
+            ),
             Circuit::Color(kind, range) => sub(
                 &key,
                 name,
@@ -1474,8 +1615,17 @@ fn light_controller(
             ),
         });
     }
+    let since = match sp[..] {
+        [.., automatic, previous, version] if recent => format!(
+            r#","automaticConfig":{},"prevMoods":{},"moodOutputsVersion":{}"#,
+            json_str(automatic),
+            json_str(previous),
+            json_str(version)
+        ),
+        _ => String::new(),
+    };
     let states = format!(
-        r#"{{"jLocked":{},"activeMoods":{},"moodList":{},"activeMoodsNum":{},"favoriteMoods":{},"additionalMoods":{},"circuitNames":{},"daylightConfig":{},"presence":{}}}"#,
+        r#"{{"jLocked":{},"activeMoods":{},"moodList":{},"activeMoodsNum":{},"favoriteMoods":{},"additionalMoods":{},"circuitNames":{},"daylightConfig":{}{since},"presence":{}}}"#,
         json_str(&locked(&co("Reset")?)?),
         json_str(sp[2]),
         json_str(sp[3]),
@@ -1491,14 +1641,35 @@ fn light_controller(
 
 /// The `statistic` of an object that records (`StatsType=`), on an app
 /// control of type `ty`. Known for the info displays: every change of a
-/// digital one, a value per interval of an analog one. An interval has the
+/// digital one, a value per interval of an analog one; for a presence
+/// detector, an hour counter and a room controller. An interval has the
 /// same number in both files (8 to 12, the structure file's `frequency`).
-fn statistic(el: &Element, ty: &str) -> Option<String> {
+fn statistic(el: &Element, ty: &str, lang: Lang) -> Option<String> {
     let name = view(el).name;
-    // The first connector is the one recorded.
-    let recorded = el.child_elements().find(|c| c.name == "Co")?.attr("U")?;
+    // The first connector is the one recorded, on most.
+    let key = match el.attr("Type")? {
+        "StateV" => Some("AQ"),
+        "PresenceDetector" => Some("OutputActive"),
+        "HourCounter" => Some("AQs"),
+        _ => None,
+    };
+    let recorded = el
+        .child_elements()
+        .find(|c| c.name == "Co" && (key.is_none() || c.attr("K") == key))?
+        .attr("U")?;
     Some(match (ty, el.attr("StatsType")?) {
-        ("InfoOnlyDigital", "7") => format!(
+        ("Hourcounter", "5") => format!(
+            r#"{{"frequency":5,"outputs":[{{"id":0,"name":"{}","format":"<v.t>","uuid":{},"visuType":2}}]}}"#,
+            lang.text("Betriebsstunden")?,
+            json_str(recorded)
+        ),
+        // Temperature, target and mode, which the app names itself.
+        ("IRoomControllerV2", "11") => concat!(
+            r#"{"frequency":11,"outputs":[{"id":0,"visuType":0},"#,
+            r#"{"id":1,"visuType":0},{"id":2,"visuType":0}]}"#
+        )
+        .to_string(),
+        ("InfoOnlyDigital" | "PresenceDetector", "7") => format!(
             r#"{{"frequency":1,"outputs":[{{"id":0,"name":{},"uuid":{},"visuType":1}}]}}"#,
             json_str(&name),
             json_str(recorded)
@@ -1520,7 +1691,7 @@ fn statistic(el: &Element, ty: &str) -> Option<String> {
 /// The member of a listed control's entry that names what it records, and
 /// its value, `None` for an object that records nothing. The outer `None`
 /// is a control or a recording kind whose member is not known.
-fn recording(el: &Element, control: &str) -> Option<(&'static str, Option<String>)> {
+fn recording(el: &Element, control: &str, lang: Lang) -> Option<(&'static str, Option<String>)> {
     let meter_entry = control == "Meter";
     let key = if meter_entry {
         "statisticV2"
@@ -1537,31 +1708,37 @@ fn recording(el: &Element, control: &str) -> Option<(&'static str, Option<String
                 .and_then(|c| c.attr("U"))
                 .map(str::to_string)
         };
-        format!(r#"{{"groups":[{}]}}"#, meter(el, &co)?.2)
+        format!(r#"{{"groups":[{}]}}"#, meter(el, &co, lang)?.2?)
     } else {
-        statistic(el, control)?
+        statistic(el, control, lang)?
     };
     Some((key, Some(value)))
 }
 
-/// A meter's details, states and statistic groups. Known for the units
-/// the corpus shows: a power unit (`Un1=`) and name (`PwrN=`), no unit of
-/// its own for the total (`Un2=`), recorded (`StatsType="8"`).
-fn meter(el: &Element, co: &dyn Fn(&str) -> Option<String>) -> Option<(String, String, String)> {
-    if el.attr("Un2").is_some() || el.attr("StatsType") != Some("8") {
-        return None;
-    }
-    let power = el.attr_decoded("PwrN")?;
-    let (actual, actual_stat) = value_format(&el.attr_decoded("Un1")?)?;
+/// A meter's details, states and statistic groups, the groups for one
+/// that records (`StatsType="8"`).
+type Meter = (String, String, Option<String>);
+
+/// A meter by its settings: the power's name and unit (`PwrN=`, `Un1=`),
+/// the total's unit (`Un2=`), and a storage's (`UnSt=`).
+fn meter(el: &Element, co: &dyn Fn(&str) -> Option<String>, lang: Lang) -> Option<Meter> {
+    let unit = |k: &str| match el.attr_decoded(k).filter(|u| !u.is_empty()) {
+        Some(u) => value_format(&u),
+        None => Some((String::new(), String::new())),
+    };
+    let power = el.attr_decoded("PwrN").unwrap_or_default();
+    let (actual, actual_stat) = unit("Un1")?;
+    let (total, total_stat) = unit("Un2")?;
     let kind = match el.attr("Type")? {
-        "MeterDig" | "MeterAbsUni" => "unidirectional",
-        "MeterAbsBi" => "bidirectional",
-        "MeterAbsSt" => "storage",
+        "MeterDig" | "MeterAbsUni" | "MeterPUni" => "unidirectional",
+        "MeterAbsBi" | "MeterPBi" => "bidirectional",
+        "MeterAbsSt" | "MeterPSt" => "storage",
         _ => return None,
     };
     let mut details = format!(
-        r#"{{"jLockable":false,"type":"{kind}","displayType":0,"actualFormat":{},"totalFormat":"","powerName":{}"#,
+        r#"{{"jLockable":false,"type":"{kind}","displayType":0,"actualFormat":{},"totalFormat":{},"powerName":{}"#,
         json_str(&actual),
+        json_str(&total),
         json_str(&power)
     );
     // State name → connector, in Loxone Config's order.
@@ -1578,12 +1755,12 @@ fn meter(el: &Element, co: &dyn Fn(&str) -> Option<String>) -> Option<(String, S
     } else {
         states.extend([("total", "OMr1"), ("totalNeg", "OMr2")]);
         if kind == "storage" {
-            let (format, stat) = value_format(&el.attr_decoded("UnSt")?)?;
-            let max: f64 = el.attr("MaxLvl")?.parse().ok()?;
+            let (format, stat) = unit("UnSt")?;
+            let max = float(el.attr("MaxLvl").unwrap_or("0"))?;
             details.push_str(&format!(
                 r#","storageFormat":{},"storageMax":{}"#,
                 json_str(&format),
-                serde_json::to_string(&max).ok()?
+                max
             ));
             states.push(("storage", "Slvl"));
             storage = Some(stat);
@@ -1606,8 +1783,28 @@ fn meter(el: &Element, co: &dyn Fn(&str) -> Option<String>) -> Option<(String, S
         let u = if name == "jLocked" { locked(&u)? } else { u };
         out.push(format!("{}:{}", json_str(name), json_str(&u)));
     }
-    // The groups the meter records into (`<statGrp id m acc>`): power,
-    // the meter reading(s), the storage level.
+    let states = format!("{{{}}}", out.join(","));
+    if el.attr("StatsType") != Some("8") {
+        return Some((details, states, None));
+    }
+    let units = (
+        actual_stat.as_str(),
+        total_stat.as_str(),
+        storage.as_deref(),
+    );
+    let groups = meter_groups(el, kind, &power, units, lang);
+    Some((details, states, groups))
+}
+
+/// The groups a meter records into (`<statGrp id m acc>`): power, the
+/// meter reading(s), the storage level.
+fn meter_groups(
+    el: &Element,
+    kind: &str,
+    power: &str,
+    (actual, total, storage): (&str, &str, Option<&str>),
+    lang: Lang,
+) -> Option<String> {
     let point = |title: &str, format: &str, output: &str| {
         format!(
             r#"{{"title":{},"format":{},"output":"{output}"}}"#,
@@ -1620,16 +1817,18 @@ fn meter(el: &Element, co: &dyn Fn(&str) -> Option<String>) -> Option<(String, S
         let id = g.attr("id")?;
         let mode: u32 = g.attr("m")?.parse().ok()?;
         let points = match id {
-            "1" => point(&power, &stat_format(&actual_stat)?, "actual"),
-            "2" if kind == "unidirectional" => point("Zählerstand", "", "total"),
-            "2" => format!(
-                "{},{}",
-                point("Zählerstand", "", "total"),
-                point("Zählerstand", "", "totalNeg")
-            ),
+            "1" => point(power, &stat_format(actual)?, "actual"),
+            "2" => {
+                let (title, format) = (lang.text("Zählerstand")?, stat_format(total)?);
+                let used = point(title, &format, "total");
+                match kind {
+                    "unidirectional" => used,
+                    _ => format!("{used},{}", point(title, &format, "totalNeg")),
+                }
+            }
             "3" => point(
-                "Speicherstand",
-                &stat_format(storage.as_deref()?)?,
+                lang.text("Speicherstand")?,
+                &stat_format(storage?)?,
                 "storageLevel",
             ),
             _ => return None,
@@ -1644,11 +1843,15 @@ fn meter(el: &Element, co: &dyn Fn(&str) -> Option<String>) -> Option<(String, S
             json_str(id)
         ));
     }
-    Some((details, format!("{{{}}}", out.join(",")), groups.join(",")))
+    Some(groups.join(","))
 }
 
 /// A statistic's number format from a printf one: `%.3fkW` is `0.000kW`.
+/// Empty for a value without a unit.
 fn stat_format(printf: &str) -> Option<String> {
+    if printf.is_empty() {
+        return Some(String::new());
+    }
     let open = printf.find("%.")?;
     let close = open + printf[open..].find('f')?;
     let digits: usize = printf[open + 2..close].parse().ok()?;
@@ -1702,11 +1905,35 @@ fn value_format(unit: &str) -> Option<(String, String)> {
     ))
 }
 
+/// A number setting as Loxone Config writes it: `2` is `2.000`.
+fn float(value: &str) -> Option<String> {
+    let v: f64 = value.parse().ok()?;
+    v.is_finite().then(|| format!("{v:.3}"))
+}
+
 /// The `jLocked` state of a block: its `Reset` connector with the top bit
 /// of the first byte set.
 fn locked(reset: &str) -> Option<String> {
     let first = u8::from_str_radix(reset.get(..2)?, 16).ok()?;
     Some(format!("{:02x}{}", first | 0x80, &reset[2..]))
+}
+
+/// The members of `details` a block with a history in the app has
+/// (`<COHist>`): Loxone Config 17.3 gives most controls one, older releases
+/// a few.
+fn history(el: &Element) -> Option<String> {
+    let Some(h) = el.child_elements().find(|c| c.name == "COHist") else {
+        return Some(String::new());
+    };
+    let n: u32 = h.attr("TRK_NE")?.parse().ok()?;
+    Some(format!(r#","controlHistory":true,"hasHistory":{n}"#))
+}
+
+/// Whether a wire ends at the connector.
+fn wired(el: &Element, key: &str) -> bool {
+    el.child_elements()
+        .filter(|c| c.name == "Co" && c.attr("K") == Some(key))
+        .any(|c| c.child_elements().any(|i| i.name == "In"))
 }
 
 /// What the catalogue takes from an object for every control type.
@@ -1753,6 +1980,8 @@ fn view(el: &Element) -> AppView {
 
 /// The objects of a document as the catalogue sees them.
 struct Objects<'d> {
+    /// The language of the texts Loxone Config adds.
+    lang: Lang,
     /// Lowercase UUID → the object shown in the app (`<IoData
     /// Visu="true">`), in document order. The first object with an
     /// `<IoData>` wins (an `InputRef` twin shares the UUID).
@@ -1763,24 +1992,33 @@ struct Objects<'d> {
     /// The UUIDs an `InputRef` names (`Ref=`): virtual inputs a page uses.
     referenced: BTreeSet<String>,
     /// Lowercase output UUID → the colour range (`TWMIN`, `TWMAX`) of the
-    /// actuator an `OutputRef` on it drives.
-    tw: BTreeMap<String, (u32, u32)>,
+    /// colour actuator an `OutputRef` on it drives, `None` for one without.
+    tw: BTreeMap<String, Option<(u32, u32)>>,
     /// The outputs an analog `OutputRef` takes.
     analog_sink: BTreeSet<String>,
+    /// Every output a wire starts at.
+    taken: BTreeSet<String>,
+    /// Lowercase connector UUID → the object that has it; for the
+    /// connector of an `InputRef`, the object it stands for.
+    owner: BTreeMap<String, &'d Element>,
 }
 
 impl<'d> Objects<'d> {
     fn of(doc: &'d LoxoneDoc) -> Self {
         let mut out = Objects {
+            lang: Lang::German,
             shown_in_order: Vec::new(),
             shown: BTreeMap::new(),
             all: BTreeSet::new(),
             referenced: BTreeSet::new(),
             tw: BTreeMap::new(),
             analog_sink: BTreeSet::new(),
+            taken: BTreeSet::new(),
+            owner: BTreeMap::new(),
         };
         let mut by_uuid: BTreeMap<String, &'d Element> = BTreeMap::new();
         let mut output_refs: Vec<&'d Element> = Vec::new();
+        let mut objects: Vec<&'d Element> = Vec::new();
         let mut seen = BTreeSet::new();
         for o in doc.objects() {
             let uuid = o.uuid.to_ascii_lowercase();
@@ -1789,6 +2027,7 @@ impl<'d> Objects<'d> {
                 continue;
             };
             by_uuid.entry(uuid.clone()).or_insert(el);
+            objects.push(el);
             if o.block_type == "OutputRef" {
                 output_refs.push(el);
             }
@@ -1812,7 +2051,8 @@ impl<'d> Objects<'d> {
             let target = r
                 .attr("Ref")
                 .and_then(|t| by_uuid.get(&t.to_ascii_lowercase()));
-            let range = target.and_then(|t| {
+            let color = target.filter(|t| t.attr("CCap").is_some());
+            let range = color.and_then(|t| {
                 Some((
                     t.attr("TWMIN")?.parse().ok()?,
                     t.attr("TWMAX")?.parse().ok()?,
@@ -1826,12 +2066,32 @@ impl<'d> Objects<'d> {
                 .filter_map(|i| i.attr("Input"))
             {
                 let input = input.to_ascii_lowercase();
-                if let Some(range) = range {
-                    out.tw.entry(input.clone()).or_insert(range);
+                if color.is_some() {
+                    let known = out.tw.entry(input.clone()).or_default();
+                    *known = known.or(range);
                 }
                 if analog {
                     out.analog_sink.insert(input);
                 }
+            }
+        }
+        for el in objects {
+            let source = match el.attr("Type") {
+                Some("InputRef") => el
+                    .attr("Ref")
+                    .and_then(|r| by_uuid.get(&r.to_ascii_lowercase()))
+                    .copied(),
+                _ => Some(el),
+            };
+            for co in el.child_elements().filter(|c| c.name == "Co") {
+                if let (Some(u), Some(source)) = (co.attr("U"), source) {
+                    out.owner.entry(u.to_ascii_lowercase()).or_insert(source);
+                }
+                out.taken.extend(
+                    co.child_elements()
+                        .filter_map(|i| i.attr("Input"))
+                        .map(str::to_ascii_lowercase),
+                );
             }
         }
         out
@@ -2216,7 +2476,7 @@ mod tests {
         )
         .unwrap();
         assert!(st.contains(r#""type":"storage","#));
-        assert!(st.contains(r#""storageFormat":"%.0f%%","storageMax":100.0}"#));
+        assert!(st.contains(r#""storageFormat":"%.0f%%","storageMax":100.000}"#));
         assert!(st.contains(r#""storage":"1f000000-0000-0004-04ff000000000000","totalDay""#));
         assert!(st.contains(r#"{"title":"Zählerstand","format":"","output":"totalNeg"}"#));
         assert!(st.contains(
@@ -2267,15 +2527,14 @@ mod tests {
         )
         .unwrap();
         assert!(light.contains(r#""type":"CentralLightController""#));
-        assert_eq!(
-            central(
-                "CentralLight",
-                "",
-                "e0000000-0000-0000-ffff000000000000",
-                &["Reset"]
-            ),
-            None
-        );
+        let empty = central(
+            "CentralLight",
+            "",
+            "e0000000-0000-0000-ffff000000000000",
+            &["Reset"],
+        )
+        .unwrap();
+        assert!(empty.contains(r#""controls":[],"parameterConnections":0"#));
     }
 
     #[test]
@@ -2364,7 +2623,7 @@ mod tests {
         let (off, on) = (5u32 << 28, (5u32 << 28) + 201_002_700);
         format!(
             r#"<C Type="LightController2" U="{NEW}" Title="Licht" {names} SpStates="{}" uuidSeqencing="{}" uuidSeqenceIx="{}">{}<COHist TRK_NE="20"/><LightscenesC><LightsceneC Title="Aus" Q1="0" Q2="{off}"/><LightsceneC Title="Bewegung" Move="true" Q1="1" Q2="{on}"/></LightscenesC><IoData Visu="true" Pr="{ROOM}" Cr="{CAT}"/></C>"#,
-            list("e", 13),
+            list("e", 17),
             list("a", 20),
             list("b", 20),
             cos(&["Reset", "Step", "AQ1", "AQ2", "AQ19", "AQ20"]),
@@ -2384,12 +2643,96 @@ mod tests {
         // Next to a switch: the master is a dimmer, as with any colour.
         assert!(e.contains(r#""name":"Master-Helligkeit","type":"Dimmer""#));
         assert!(!e.contains("masterColor"));
+        // Only such circuits, on no actuator: a master colour whose range
+        // is still the ends it starts from.
+        let alone = with_q3(&lumitech(r#"NameAI1="Hue" NameAI2="Hue 2""#)).replace(
+            r#"<Co K="AQ19""#,
+            r#"<Co K="AQ3" U="3f000000-0000-0003-03ff000000000000"/><Co K="AQ19""#,
+        );
+        let master = entry_of("LightController2", &alone).unwrap();
+        assert!(master.contains(r#""pickerType":"Rgb","TWMin":16000,"TWMax":0"#));
+        // Before 17.3 the range was another.
+        let older = lumitech(r#"NameAI0="Spots" NameAI1="Hue""#)
+            .replace(",e0000000-0000-0010-ffff000000000000", "");
+        let older = entry_of("LightController2", &older).unwrap();
+        assert!(older.contains(r#""pickerType":"Lumitech","TWMin":2200,"TWMax":6500"#));
         // A mood without the prefix: not a Lumitech circuit.
         let mixed = lumitech(r#"NameAI0="Spots" NameAI1="Hue""#).replace(
             &format!(r#"Q2="{}"/><LightsceneC Title="Bew"#, 5u32 << 28),
             r#"Q2="0"/><LightsceneC Title="Bew"#,
         );
         assert_eq!(entry_of("LightController2", &mixed), None);
+    }
+
+    /// Gives every mood of [`lumitech`] the value of `Q2` on `Q3` too.
+    fn with_q3(xml: &str) -> String {
+        xml.split("<LightsceneC ")
+            .map(|part| match part.split_once(" Q2=\"") {
+                Some((head, rest)) => {
+                    let (value, rest) = rest.split_once('"').unwrap();
+                    format!("{head} Q2=\"{value}\" Q3=\"{value}\"{rest}")
+                }
+                None => part.to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join("<LightsceneC ")
+    }
+
+    #[test]
+    fn a_dimmer_circuit_has_the_controllers_limits() {
+        let dimmer = |q: u32| {
+            lumitech(r#"NameAI0="Spots" NameAI1="Tisch""#)
+                .replace(
+                    &format!(r#"Q2="{}""#, 5u32 << 28),
+                    &format!(r#"Q2="{}""#, 1u32 << 28),
+                )
+                .replace(
+                    &format!(r#"Q2="{}""#, (5u32 << 28) + 201_002_700),
+                    &format!(r#"Q2="{q}""#),
+                )
+                .replace(
+                    r#"<Co K="AQ1""#,
+                    r#"<Co K="Min" U="4f000000-0000-0001-01ff000000000000"/><Co K="Max" U="4f000000-0000-0002-02ff000000000000"/><Co K="AQ1""#,
+                )
+        };
+        // The output drives an actuator.
+        let wired = r#"<C Type="Memory" U="2f000000-0000-0003-ffff000000000000"><Co K="In" U="2f000000-0000-0004-00ff000000000000"><In Input="1f000000-0000-0003-03ff000000000000"/></Co></C>"#;
+        let xml = dimmer((1 << 28) + 30);
+        let e = entry_of("LightController2", &format!("{xml}{wired}")).unwrap();
+        assert!(e.contains(
+            r#""name":"Tisch","type":"Dimmer","uuidAction":"0f000000-0000-0004-ffff000000000000/AI2","defaultRating":0,"isFavorite":false,"isSecured":false,"restrictions":0,"states":{"position":"1f000000-0000-0003-03ff000000000000","min":"4f000000-0000-0001-01ff000000000000","max":"4f000000-0000-0002-02ff000000000000","step":"1f000000-0000-0001-01ff000000000000"}}"#
+        ));
+        assert!(e.contains(r#""name":"Master-Helligkeit""#));
+        // None seen that drives nothing.
+        assert_eq!(entry_of("LightController2", &xml), None);
+    }
+
+    #[test]
+    fn a_master_range_from_an_older_loxli_does_not_block_new_controllers() {
+        let one = with_q3(&lumitech(r#"NameAI1="Hue" NameAI2="Hue 2""#)).replace(
+            r#"<Co K="AQ19""#,
+            r#"<Co K="AQ3" U="3f000000-0000-0003-03ff000000000000"/><Co K="AQ19""#,
+        );
+        let renamed = one.replace("Hue 2", "Hue 3");
+        let second = one.replace(NEW, "0f000000-0000-0014-ffff000000000000");
+        let cat = catalogue(&format!(
+            ",\"U:{NEW}\":{}",
+            entry_of("LightController2", &one).unwrap()
+        ));
+        let older = cat.replace(
+            r#""TWMin":16000,"TWMax":0"#,
+            r#""TWMin":1000,"TWMax":16000"#,
+        );
+        assert_ne!(older, cat);
+        let live = doc("Licht", ROOM, &one);
+        // Nothing changed: the entry stays.
+        let u = update(&older, &live, &live, NOW).unwrap();
+        assert_eq!((whats(&u), &u.text), ((vec![], vec![]), &older));
+        let u = update(&older, &live, &doc("Licht", ROOM, &renamed), NOW).unwrap();
+        assert_eq!(whats(&u), (vec!["circuits: Hue, Hue 3"], vec![]));
+        let both = doc("Licht", ROOM, &format!("{one}{second}"));
+        let u = update(&older, &live, &both, NOW).unwrap();
+        assert_eq!(whats(&u), (vec!["added to the app"], vec![]));
     }
 
     #[test]
@@ -2923,9 +3266,10 @@ mod tests {
             ["not in the app: it needs a room and a category"]
         );
 
-        // A block type Lox Logic does not write an entry for is named.
+        // A block type Lox Logic does not write an entry for is named: here
+        // for its texts.
         let memory = format!(
-            r#"<C Type="Memory" U="{NEW}" Title="Merker"><IoData Visu="true" Pr="{ROOM}" Cr="{CAT}"/></C>"#
+            r#"<C Type="Memory" U="{NEW}" Title="Merker"><Display Type="1" StateOnly="true" On="Da" Off="Weg"/><IoData Visu="true" Pr="{ROOM}" Cr="{CAT}"/></C>"#
         );
         let u = update(&catalogue(""), &live, &doc("Licht", ROOM, &memory), NOW).unwrap();
         assert_eq!(
@@ -2979,5 +3323,81 @@ mod tests {
             let v: Value = serde_json::from_str(&out).unwrap_or_else(|e| panic!("{out}: {e}"));
             assert_eq!(v["o"].as_object().unwrap().len(), 4 - set.len(), "{out}");
         }
+    }
+
+    /// Opt-in, on the saves of `tests/catalogue.rs`: every entry Lox Logic
+    /// writes is Loxone Config's, byte for byte, and which it does not
+    /// write is printed.
+    #[test]
+    fn the_entries_of_real_saves() {
+        let Ok(dir) = std::env::var("LOXL_CATALOGUE_CORPUS") else {
+            return;
+        };
+        let mut same = BTreeMap::<String, usize>::new();
+        let mut none = BTreeMap::<String, Vec<String>>::new();
+        let mut wrong = Vec::new();
+        for d in std::fs::read_dir(&dir).unwrap() {
+            let d = d.unwrap().path();
+            let (Ok(xml), Ok(cat)) = (
+                std::fs::read(d.join("prog.Loxone")),
+                std::fs::read_to_string(d.join(MEMBER)),
+            ) else {
+                continue;
+            };
+            let save = d.file_name().unwrap().to_string_lossy().into_owned();
+            let doc = LoxoneDoc::parse(&xml).unwrap();
+            let mut objs = Objects::of(&doc);
+            let body = cat.strip_prefix(BOM).unwrap_or(&cat);
+            let root: Value = serde_json::from_str(body).unwrap();
+            objs.lang = Lang::of(root["msInfo"]["languageCode"].as_str());
+            let (top, _) = object(body, skip_ws(body, 0)).unwrap();
+            let controls = top.iter().find(|m| m.key == "controls").unwrap();
+            for e in object(body, controls.value.start).unwrap().0 {
+                let theirs = &body[e.value.clone()];
+                let v: Value = serde_json::from_str(theirs).unwrap();
+                let Some(el) = v["uuidAction"]
+                    .as_str()
+                    .and_then(|u| objs.shown(&u.to_ascii_lowercase()))
+                else {
+                    continue;
+                };
+                let ty = el.attr("Type").unwrap().to_string();
+                match entry(el, &objs) {
+                    Some(ours) if ours == theirs => *same.entry(ty).or_default() += 1,
+                    Some(ours) => {
+                        let at = ours
+                            .bytes()
+                            .zip(theirs.bytes())
+                            .position(|(a, b)| a != b)
+                            .unwrap_or(ours.len().min(theirs.len()));
+                        let around = |s: &str| {
+                            let (a, b) = (at.saturating_sub(60), (at + 100).min(s.len()));
+                            String::from_utf8_lossy(&s.as_bytes()[a..b]).into_owned()
+                        };
+                        wrong.push(format!(
+                            "{save}: {ty} {}\n  ours   {}\n  theirs {}",
+                            v["name"],
+                            around(&ours),
+                            around(theirs)
+                        ));
+                    }
+                    None => none
+                        .entry(ty)
+                        .or_default()
+                        .push(format!("{save} {}", v["name"])),
+                }
+            }
+        }
+        eprintln!("same: {same:?}");
+        for (ty, names) in &none {
+            let some: Vec<_> = names.iter().take(6).collect();
+            eprintln!("not written: {} {ty}, e.g. {some:?}", names.len());
+        }
+        assert!(
+            wrong.is_empty(),
+            "{} wrong:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
     }
 }

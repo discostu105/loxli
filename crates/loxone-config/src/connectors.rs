@@ -3788,29 +3788,84 @@ pub fn carried_children(block_type: &str) -> &'static [&'static str] {
     }
 }
 
-/// What a Loxone Config save gives a block minted from source whose app
-/// entry names it (verified with Loxone Config): the number of special states
-/// (`SpStates=`, minted once and pinned in the lock) and the child
-/// elements after the connectors, in the save's order. A block the base
-/// carries keeps its own.
-pub fn save_defaults(block_type: &str) -> Option<SaveDefaults> {
-    match block_type {
-        "AutoJalousie" => Some((
-            7,
-            &[
-                ("IoData", &[("Visu", "true")]),
-                ("COHist", &[("TRK_NE", "20"), ("TRK_MAX", "100")]),
-            ],
-        )),
-        _ => None,
+/// What a Loxone Config save gives a block minted from source, as far as its
+/// app entry names it (oracle session 134, D151): UUIDs, minted once and pinned in
+/// the lock, and child elements. A block the base carries keeps its own.
+#[derive(Debug, Clone, Copy)]
+pub struct SaveDefaults {
+    /// The number of special states (`SpStates=`)
+    pub special: usize,
+    /// Further attributes of UUIDs with their number, in front of the
+    /// special states
+    pub lists: &'static [(&'static str, usize)],
+    /// Shown in the app without a setting that says so (`<IoData Visu>`)
+    pub shown: bool,
+    /// The history the app keeps, in entries (`<COHist TRK_NE=>`, the last
+    /// child)
+    pub history: Option<&'static str>,
+}
+
+impl SaveDefaults {
+    /// How many UUIDs the block gets.
+    pub fn uuids(&self) -> usize {
+        self.special + self.lists.iter().map(|(_, n)| n).sum::<usize>()
     }
 }
 
-/// The special-state count and child elements of [`save_defaults`].
-pub type SaveDefaults = (
-    usize,
-    &'static [(&'static str, &'static [(&'static str, &'static str)])],
-);
+/// The [`SaveDefaults`] of a type at a block version, `None` for one that
+/// gets nothing its entry names. The number of special states belongs to the
+/// version: a save of 17.3 gives a smoke alarm nine, one of 16.1 eight. The
+/// first types here had the same number in every version Lox Logic writes,
+/// the others get theirs from 179 (Loxone Config 17.3) on.
+pub fn save_defaults(block_type: &str, version: &str) -> Option<SaveDefaults> {
+    const KEPT: &str = "20";
+    const EMPTY: &str = "0";
+    let (special, history) = match block_type {
+        "Alarm" => (9, None),
+        "AutoJalousie" => (7, Some(KEPT)),
+        "CentralLight" => (1, Some(EMPTY)),
+        "CentralShade" => (2, Some(EMPTY)),
+        "DayTimer" => (2, None),
+        "PulseAt" => (3, None),
+        "PushButton" => (3, Some(EMPTY)),
+        "PButtonT" => (0, Some(EMPTY)),
+        _ if version != "179" => return None,
+        "AcControl" => (7, Some(KEPT)),
+        "AlarmClock" => (14, None),
+        "CentralAlarm" | "CentralGate" | "CentralRoofwindow" => (1, Some(EMPTY)),
+        "CentralPresence" => (0, Some(EMPTY)),
+        "Door" => (2, Some(KEPT)),
+        "EnergyManager2" => (1, Some(KEPT)),
+        "HeatIRoomController2" => (21, Some(KEPT)),
+        "HourCounter" => (2, None),
+        "HvacAC" => (15, None),
+        "Irrigation" | "MailBox" => (3, None),
+        "Leaf" | "Ventilation" => (12, None),
+        "LightController2" => (17, Some(KEPT)),
+        "LoadShed" => (5, None),
+        "MultiFuncSW" | "PushDimmer" | "StairwayLS" => (2, Some(EMPTY)),
+        "PVProductionForecast" | "PresenceDetector" => (5, None),
+        "PushButton2" | "PushButton2Sel" | "PushButtonSel" | "Radio" | "Radio2" | "StepSel" => {
+            (0, Some(EMPTY))
+        }
+        "RoofWindow" | "StatusMonitor" | "WBEM" => (1, Some(KEPT)),
+        "SmokeAlarm" => (9, None),
+        "SpotOpt" => (4, None),
+        "Wallbox" => (15, None),
+        "WindowsMonitor" => (2, None),
+        _ => return None,
+    };
+    Some(SaveDefaults {
+        special,
+        lists: match block_type {
+            "LightController2" => &[("uuidSeqencing", 20), ("uuidSeqenceIx", 20)],
+            "HeatIRoomController2" => &[("UUIDTimer", 1)],
+            _ => &[],
+        },
+        shown: block_type == "AutoJalousie",
+        history,
+    })
+}
 
 /// Builtin types that are adopted but never minted: a block a device
 /// carries — the Code Touch's and the Intercom's (bound by `Ref=`), and
@@ -3903,12 +3958,18 @@ pub fn circuit_name_param(block_type: &str, key: &str) -> Option<usize> {
 /// The circuit kinds source can declare and the mood prefix each stores
 /// (`Q<n> >> 28`): the editor's *Schalter*, *Dimmer 0-100%* and
 /// *Lumitech DMX*.
-pub const CIRCUIT_KINDS: &[(&str, u32)] =
-    &[("switch", 0), ("dimmer", 1), ("lumitech", LUMITECH_PREFIX)];
+pub const CIRCUIT_KINDS: &[(&str, u32)] = &[
+    ("switch", 0),
+    ("dimmer", DIMMER_PREFIX),
+    ("lumitech", LUMITECH_PREFIX),
+];
 
 /// The mood prefix of a Lumitech circuit: its output carries the mood's
 /// colour value, packed like the mood, for logic to read.
 pub const LUMITECH_PREFIX: u32 = 5;
+
+/// The mood prefix of a dimmer circuit.
+pub const DIMMER_PREFIX: u32 = 1;
 
 /// Attribute parameters holding program text — the only bindings that
 /// take a `file("…")` value: a PicoC program is hundreds of lines,

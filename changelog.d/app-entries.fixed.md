@@ -1,0 +1,1 @@
+- **`loxli config push`** writes a meter with a unit of its own for the reading, a dimmer circuit and an analog day timer into the app, and uses English texts when the project was saved in English

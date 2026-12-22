@@ -35,6 +35,8 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `src/tree_kinds.rs` | the Tree device kinds a declaration can create, each element as a save writes it | only verified kinds ([connector-db.md](connector-db.md#tree-devices)) |
 | `src/archive.rs` | feature `archive`: backup ZIPs, the LoxCC codec, `stage_upload_zip` | bytes only, no transport; other entries copied raw |
 | `src/catalogue.rs` | `LoxAPP3.json`: carries a compile's renames, rooms, categories, deletions, light controller circuits and new entries into the app catalogue | new entries only for types in `KNOWN` |
+| `src/catalogue/blocks.rs` | the entries of the function blocks: a table of states per type, and the details | a setting whose entry was not seen gives no entry |
+| `src/catalogue/texts.rs` | the texts Loxone Config puts into an entry, in German and English | |
 | `src/permissions.rs` | `permissions.bin`: which principals may see and use which object | |
 | `src/layout.rs` | page geometry as Loxone Config draws it (`PageGeometry`) and `place`: layered clusters, ref tags beside their port, on the paper sheet | deterministic; moves only the objects it is handed |
 | `src/render.rs` | `loxl render`: one page as SVG, and `PageMetrics` (overlaps, backward and long wires, crossings) | read only |

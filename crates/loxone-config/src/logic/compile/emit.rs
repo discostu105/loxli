@@ -90,7 +90,7 @@ pub(super) fn emit_blocks(
         let mut el = element_attrs(cx, lock, params, &mut fresh, block)?;
         check_hidden_ports(block, &el)?;
         push_connectors(cx, params, block, &mut el)?;
-        push_children(cx, lock, params, block, &mut el)?;
+        push_children(cx, lock, params, &fresh, block, &mut el)?;
         insert_block(doc, &page_index, cx, block, el)?;
     }
     Ok(())
@@ -269,7 +269,7 @@ fn element_attrs(
         && let Some(o) = lock.objects.get(&block.slug)
         && !o.states.is_empty()
     {
-        el.set_attr("SpStates", &o.states.join(","));
+        special_states(&mut el, &block.block_type, block_version, &o.states);
     }
     if let Some(m) = mirror_of.get(&block.slug) {
         match m.value {
@@ -498,6 +498,7 @@ fn push_children(
     cx: &Rebuild,
     lock: &Lockfile,
     params: &Params,
+    fresh: &Fresh,
     block: &BlockDecl,
     el: &mut Element,
 ) -> Result<()> {
@@ -555,14 +556,6 @@ fn push_children(
             c.self_closing = !open;
             el.push_child(c);
         }
-    } else if let Some((_, children)) = save_defaults(&block.block_type) {
-        for (name, attrs) in children {
-            let mut c = Element::new(*name);
-            for (k, v) in *attrs {
-                c.set_attr(k, v);
-            }
-            el.push_child(c);
-        }
     } else if block.block_type == "VirtualIn" {
         // What a save gives a fresh virtual input (oracle session
         // 18): shown in the app, one decimal — the GUI's from then on.
@@ -582,6 +575,21 @@ fn push_children(
             .map_or(&[][..], |o| o.companions.as_slice());
         for row in rows.mint(ids) {
             el.push_child(row);
+        }
+    }
+    if res.is_none()
+        && let Some(d) = save_defaults(&block.block_type, &fresh.block_version)
+    {
+        if d.shown {
+            let mut io = Element::new("IoData");
+            io.set_attr("Visu", "true");
+            el.push_child(io);
+        }
+        if let Some(n) = d.history {
+            let mut history = Element::new("COHist");
+            history.set_attr("TRK_NE", n);
+            history.set_attr("TRK_MAX", "100");
+            el.push_child(history);
         }
     }
     for param in crate::rows::params(&block.block_type) {
@@ -667,6 +675,24 @@ fn insert_block(
         .or_else(|| base_tree_order.get(&plan.page_uuid));
     insert_in_page(page, el, order.map_or(&[], Vec::as_slice));
     Ok(())
+}
+
+/// The UUIDs a save gives a fresh block for its app entry, from the lock:
+/// the special states come first there, the further lists after them.
+fn special_states(el: &mut Element, block_type: &str, version: &str, uuids: &[String]) {
+    let mut special = uuids;
+    if let Some(d) = save_defaults(block_type, version)
+        && d.uuids() == uuids.len()
+    {
+        let mut rest;
+        (special, rest) = uuids.split_at(d.special);
+        for (attr, n) in d.lists {
+            let list;
+            (list, rest) = rest.split_at(*n);
+            el.set_attr(attr, &list.join(","));
+        }
+    }
+    el.set_attr("SpStates", &special.join(","));
 }
 
 /// A VirtualIn's input-dialog attributes in the order a Loxone

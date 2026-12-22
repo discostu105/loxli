@@ -1752,8 +1752,10 @@ as `/data/LoxApp3.json` exactly as uploaded and reports its
 `lastModified` equals the program's `Date=`.
 
 Evidence: three Loxone Config 17.2 saves of one installation
-(2026-10-29, 148 controls each) and two pushes to the same Miniserver
-(2026-10-30).
+(2026-10-29, 148 controls each), two pushes to the same Miniserver
+(2026-10-30), and oracle session 134: 25 saves by 17.3.12.11 to a
+stand-in Miniserver, each block type with its settings and wires in many
+combinations, four of the projects in German and in English.
 
 - **Text.** UTF-8 with a BOM, one line, compact, no escapes beyond JSON's
   own (`/` and non-ASCII unescaped). The keys of `controls`, `modes`,
@@ -1763,6 +1765,13 @@ Evidence: three Loxone Config 17.2 saves of one installation
 - **Every control.** `name` is the object's `Desc=` when set, else its
   `Title=`; `room`/`cat` are `<IoData Pr=/Cr=>`; `isFavorite` is
   `UseInFav="true"`. 148 of 148 in each save.
+- **Language.** Loxone Config puts texts of its own into some entries, in
+  the language it runs in (`msInfo.languageCode`: `DEU`, `ENU`): the texts
+  of a digital state, of a day timer, of the masters of a light controller,
+  of a meter's statistics, of a room controller's modes, of a ventilation's
+  profiles and of an alarm clock's sounds. `src/catalogue/texts.rs` has both
+  languages. In another language Lox Logic writes only the entries without
+  such a text.
 - **Which objects are listed.** Not every `Visu="true"` object: a
   `VirtualIn` no `InputRef` uses (2 in each save), a `PushButton` with
   neither room nor category (1), the weather server, the device monitor,
@@ -1780,18 +1789,19 @@ Evidence: three Loxone Config 17.2 saves of one installation
   - `PButtonT` → `Pushbutton`, details `{"jLockable":true}`, states
     `jLocked` (the `Reset` connector with the top bit of its first byte
     set: `1de6…` → `9de6…`), `active` (`Q`).
-  - `PushButton` → `Switch` when its last `<Display>` has `Type="1"`,
-    else `Pushbutton`; details `{"jLockable":true}`, states `jLocked` (as
-    above), `active` (`Q`), `lockedOn` (the third `SpStates=` UUID).
+  - `PushButton` → `Switch` when its last `<Display>` has `Type="1"` or it
+    has none, else `Pushbutton`; details `{"jLockable":true}`, states
+    `jLocked` (as above), `active` (`Q`), `lockedOn` (the third `SpStates=` UUID).
   - `VirtualIn` with `Analog="false"` → `InfoOnlyDigital` when its
     `<Display>` has `StateOnly="true"` (details `jLockable` false, texts
     `Aus`/`Ein`, colours `#FF0054`/`#8DFF70`), else `Switch` (details
     `{"jLockable":false,"type":71}`); states `active`: the input's own
-    UUID.
+    UUID. With a history (`<COHist TRK_NE>`) both have
+    `"controlHistory":true,"hasHistory":N` after `jLockable`.
   - `Memory`, `DigitalIn`, `LoxAIRsensor`, `LoxAIRactor` with a
     `<Display StateOnly="true">` (no attributes beyond `Type`, `Unit`,
     `StateOnly`) → `InfoOnlyDigital`, details and `active` as the
-    virtual input's.
+    virtual input's. A `Memory` without a `<Display>` has the same entry.
   - `TreeAsensor`, `LoxAIRAsensor`, `Lox1wireAsensor`, `ModbusASensor`,
     `ModbusAActor`, likewise → `InfoOnlyAnalog`, details
     `{"jLockable":false,"format":F}`: the display unit with `<v>` as
@@ -1804,10 +1814,13 @@ Evidence: three Loxone Config 17.2 saves of one installation
     for an `InfoOnlyDigital` with `StatsType="7"`, and
     `{"frequency":11,"outputs":[{"id":0,"name":N,"format":F,"uuid":U,"visuType":0}]}`
     for an `InfoOnlyAnalog` with `StatsType="11"` (`F` with `%` as it
-    is); `N` the entry's name, `U` the first `<Co>`. No other
-    `StatsType` was seen. Lox Logic writes `8`, `9`, `10` and `12` with
-    their own number as `frequency`, because both use the same numbers
-    (see *Statistics*).
+    is); `N` the entry's name, `U` the first `<Co>`. A `PresenceDetector`
+    has the digital one (`U` its `OutputActive`), an `HourCounter`
+    `"frequency":5` with the name `Betriebsstunden`, the format `<v.t>` and
+    `visuType` 2 (`U` its `AQs`), a `HeatIRoomController2` `"frequency":11`
+    with three outputs of `id` and `visuType` 0 only. Lox Logic writes
+    `8`, `9`, `10` and `12` with their own number as `frequency`, because
+    both use the same numbers (see *Statistics*).
   - `PulseAt` → `PulseAt`, details
     `{"jLockable":true,"pulseDurationLocked":false}`, states `jLocked`
     (the `InputDisable` connector, top bit set), `isActive` (`Q`),
@@ -1818,7 +1831,8 @@ Evidence: three Loxone Config 17.2 saves of one installation
     states `jLocked` (`Reset`, top bit set), `mode` (`AQm`), `override`
     (`AQmt`), `value` (`AQ`), `needsActivation` and `modeList` (the two
     `SpStates=`), `entriesAndDefaultValue` (the object's UUID),
-    `resetActive` (`Reset`).
+    `resetActive` (`Reset`). `On=` and `Off=` replace the texts. With
+    `Analog="true"` the details are `"analog":true,"format":F` instead.
   - `AutoJalousie` → `Jalousie`, details
     `{"jLockable":true,"controlHistory":true,"hasHistory":H,"isAutomatic":true,"animation":0,"type":348}`
     (`H` the `<COHist TRK_NE>`; 16 of 16 alike), states `jLocked`
@@ -1838,25 +1852,28 @@ Evidence: three Loxone Config 17.2 saves of one installation
   - `MeterDig`, `MeterAbsUni` (`unidirectional`), `MeterAbsBi`
     (`bidirectional`), `MeterAbsSt` (`storage`) → `Meter`, details
     `{"jLockable":false,"type":T,"displayType":0,"actualFormat":F,"totalFormat":"","powerName":P}`
-    (`F` from `Un1=` as above, `P` the `PwrN=`; the storage adds
-    `storageFormat` from `UnSt=` and `storageMax`, `MaxLvl=` as a
-    float); states `jLocked` (`R`, top bit set), `actual` (`OPf`),
+    (`F` from `Un1=` as above, `totalFormat` from `Un2=` likewise, `P` the
+    `PwrN=`; the storage adds `storageFormat` from `UnSt=` and `storageMax`,
+    `MaxLvl=` with three decimals: `100.000`); states `jLocked` (`R`, top
+    bit set), `actual` (`OPf`),
     `total` (`OMr`) or `total`/`totalNeg` (`OMr1`/`OMr2`), the storage's
     `storage` (`Slvl`), then the day/week/month/year readings (`ORd`,
     `ORw`, `ORm`, `ORy`; `…1` and `…2` for the bidirectional ones as
     `total…` and `totalNeg…`). `statisticV2` after `states`: one group
     per `<statGrp id m [acc]>` (`{"id":"1","mode":m,[ "accumulated":true,]"dataPoints":[…]}`):
     group 1 the power (title `P`, format `0.000kW` for `<v.3>kW`),
-    group 2 the reading(s) (title `Zählerstand`, format `""`), group 3
-    the storage level (`Speicherstand`, `0%`). Seen only with
-    `StatsType="8"` and no `Un2=`.
+    group 2 the reading(s) (title `Zählerstand`, format `0.0kWh` for
+    `<v.1>kWh`), group 3 the storage level (`Speicherstand`, `0%`). The
+    format is `""` without a unit. Seen only with `StatsType="8"`.
   - `LightController2` → `LightControllerV2`, no `defaultIcon`. Details
     `{"jLockable":true,"controlHistory":true,"hasHistory":N,"movementScene":M[,"masterValue":"U/masterValue"][,"masterColor":"U/masterColor"]}`
     (`N` the `<COHist TRK_NE=>`, `M` the place of the `Move="true"` mood
     in `<LightscenesC>`, from 1); states `jLocked` (`Reset`, top bit
     set), `activeMoods`, `moodList`, `activeMoodsNum`, `favoriteMoods`,
     `additionalMoods`, `circuitNames`, `daylightConfig`, `presence`
-    (`SpStates[2, 3, 10, 4, 5, 9, 11, 12]`). After the states
+    (`SpStates[2, 3, 10, 4, 5, 9, 11, 12]`). 17.3 has 17 special states
+    and, before `presence`, `automaticConfig`, `prevMoods` and
+    `moodOutputsVersion` (`SpStates[14, 15, 16]`). After the states
     `subControls`: the masters, then a circuit `U/AI<n>` per
     `NameAI<n-1>=` (output `AQ<n>`), each
     `{"name","type","uuidAction","defaultRating":0,"isFavorite":false,"isSecured":false,"restrictions":0[,"details"],"states"}`.
@@ -1864,23 +1881,28 @@ Evidence: three Loxone Config 17.2 saves of one installation
     onto the block (`CapAI<i>=`, the actuator's `CCap=`): `31` a
     `ColorPickerV2` `Rgb`, `80` one `TunableWhite`, details
     `{"pickerType":K,"TWMin":a,"TWMax":b}` from the `TWMIN=`/`TWMAX=` of
-    the actuator an `OutputRef` on the output names (2200/6500 without),
-    states `color` (`AQ<n>`), `sequence`/`sequenceColorIdx`
-    (`uuidSeqencing[n-1]`/`uuidSeqenceIx[n-1]`); without a capability a
-    `Switch` (`active`: `AQ<n>`), or, when every mood's `Q<n>` has
-    prefix 5, a `ColorPickerV2` with
-    `{"pickerType":"Lumitech","TWMin":1000,"TWMax":16000}` and the
-    colour states (one controller with one such circuit, written by
-    Loxone Config 17.2). With two circuits or more a master:
+    the actuator an `OutputRef` on the output names, states `color`
+    (`AQ<n>`), `sequence`/`sequenceColorIdx`
+    (`uuidSeqencing[n-1]`/`uuidSeqenceIx[n-1]`). Without those two
+    attributes 17.3 writes 2000/6500 for an actuator and 1000/16000 for a
+    circuit that drives none, an older release 2200/6500. Without a
+    capability the kind is the prefix every mood's `Q<n>` has: 0 a
+    `Switch` (`active`: `AQ<n>`), 1 a `Dimmer` (`position` `AQ<n>`,
+    `min`/`max`/`step` the `Min`, `Max` and `Step` connectors), 5 a
+    `ColorPickerV2` with `"pickerType":"Lumitech"` and the colour states.
+    What the output drives does not matter: a dimmer circuit on a relay is
+    a `Dimmer`. With two circuits or more a master:
     `Master-Schalter` (`Switch`, `AQ20`) over switches only, else
     `Master-Helligkeit` (`Dimmer`: `position` `AQ20`, `min`/`max`
     `SpStates[7]`/`[8]`, `step` `Step`); `Master-Farbe` (`ColorPickerV2`
-    `Rgb` over the circuits' widest range, `AQ19`, the sequence lists'
-    19th) when every circuit is a colour. A Lumitech circuit counts as
-    a colour for the masters. No save of Loxone Config shows the masters
-    next to one. Live on a Miniserver (17.3, 2026-12-19) after a push
-    wrote them, for a switch with a Lumitech circuit and for two
-    Lumitech circuits:
+    `Rgb` over the widest range of the circuits that drive an actuator,
+    `AQ19`, the sequence lists' 19th) when every circuit is a colour. A
+    Lumitech circuit counts as a colour for the masters. When no circuit
+    drives an actuator, 17.3 writes the master's range as
+    `"TWMin":16000,"TWMax":0`. loxli up to v0.110 wrote 1000/16000 there:
+    such an entry stays and counts as Lox Logic's own. Live on a
+    Miniserver (17.3, 2026-12-19) after a push wrote them, for a switch
+    with a Lumitech circuit and for two Lumitech circuits:
     - The circuit's `color` state reads `temp(40,3000)`, and
       `U/AI<n>/temp(…)` sets the output.
     - `Master-Helligkeit` reports a `position`, and `U/masterValue/30`
@@ -1888,9 +1910,104 @@ Evidence: three Loxone Config 17.2 saves of one installation
     - `Master-Farbe` reports `hsv(0,0,60)`, and `U/masterColor/temp(…)`
       and `hsv(…)` set both circuits.
 
-    How the app draws these controls was not recorded. Not derived: a circuit without a capability whose moods mix prefixes or
-    carry values other than `0`/`1` under prefix 0, one an analog
-    `OutputRef` takes, other capabilities.
+    How the app draws these controls was not recorded. Not derived: a
+    circuit without a capability whose moods mix prefixes or carry values
+    other than `0`/`1` under prefix 0, a switched one an analog
+    `OutputRef` takes, a dimmer that drives nothing, a Lumitech circuit on
+    a colour actuator, other capabilities.
+  - **The function blocks**, from saves of 17.3 (block version 179). The
+    states name a connector, `~` its UUID with the top bit set, `#n` the
+    n-th special state from 0, `@` the block itself. `jLocked` and the
+    other states come in this order.
+
+    | Block | Control | Special states | States |
+    |---|---|---|---|
+    | `AcControl` | `AcControl` | 7 | `jLocked=~off status=status mode=mode fan=fan ventMode=airDir targetTemperature=tempTarget temperature=tempCurr pauseTime=parPause silentMode=SilentMode minTemp=minTemp maxTemp=maxTemp operatingModes=#0 fanspeeds=#2 airflows=#1 override=#3 pauseUntil=#4 pauseReason=#5 settings=#6` |
+    | `Alarm` | `Alarm` | 9 | `jLocked=~Inactive armed=Q nextLevel=#0 nextLevelDelay=#1 nextLevelDelayTotal=#2 level=#3 startTime=#4 armedAt=#7 nextLevelAt=#8 armedDelay=AQr armedDelayTotal=Delay sensors=@ disabledMove=#5 events=#6` |
+    | `AlarmClock` | `AlarmClock` | 14 | `jLocked=~Reset isEnabled=#8 isAlarmActive=Qa confirmationNeeded=#0 entryList=#1 currentEntry=#2 nextEntry=#3 nextEntryMode=#9 ringingTime=#4 ringDuration=#5 prepareDuration=#6 snoozeTime=AQs snoozeDuration=#7 nextEntryTime=#10 deviceState=#11 deviceSettings=#12 wakeAlarmSoundSettings=#13` |
+    | `CentralAlarm` | `CentralAlarm` | 1 | `jLocked=~Inactive events=#0` |
+    | `CentralGate` | `CentralGate` | 1 | `jLocked=~InputStop events=#0` |
+    | `CentralPresence` | `CentralPresence` | 0 | `jLocked=~InputReset` |
+    | `CentralRoofwindow` | `CentralWindow` | 1 | `jLocked=~Reset events=#0` |
+    | `Door` | `Gate` | 2 | `jLocked=~InputStop position=OutputPos active=OutputActive preventOpen=#0 preventClose=#1` |
+    | `EnergyManager2` | `EnergyManager2` | 1 | `jLocked=~Reset Gpwr=Gpwr Spwr=Spwr Ppwr=Ppwr Ssoc=Soc MinSoc=MinSoc MaxSpwr=MaxSpwr loads=#0` |
+    | `HeatIRoomController2` | `IRoomControllerV2` | 21 | `jLocked=~Reset tempActual=Temp tempTarget=AQt comfortTemperature=TComfort comfortTemperatureCool=TComfortC comfortTolerance=TDiff absentMinOffset=TSaveL absentMaxOffset=TSaveU frostProtectTemperature=TDeepSleep heatProtectTemperature=TMax shadingCoolTemp=TShadeCool shadingHeatTemp=TShadeHeat co2=InCo2 humidityActual=InHumid actualOutdoorTemp=TempO currentMode=AQs shadingOut=Qs active=AQhc activeMode=#4 comfortTemperatureOffset=#0 overrideEntries=#1 prepareState=#2 useOutdoor=#3 operatingMode=#5 overrideReason=#7 excessEnergyTempOffset=#8 averageOutdoorTemp=#9 temperatureBoundaryInfo=#10 capabilities=#12 fan=#14 ventMode=#15 co2Target=#16 airDeviceState=#17 openWindow=Window` |
+    | `Heatmixer` | `Heatmixer` | 0 | `jLocked=~Stop tempActual=Temp tempTarget=Input` |
+    | `HourCounter` | `Hourcounter` | 2 | `total=AQ remaining=AQr lastActivation=AQl overdue=Q maintenanceInterval=Maintenance stateUnit=Unit totalTime=AQs active=#0 overdueSince=#1` |
+    | `HvacAC` | `ClimateControllerUS` | 15 | `jLocked=~Stop controls=#0 currentStatus=#1 demandCool=#4 demandHeat=#5 mode=Mode maximumTempHeating=TempLimitC minimumTempCooling=TempLimitH actualOutdoorTemp=Temp modeTimerUntil=#6 emergencyTimerUntil=#8 fanTimerUntil=#7 fan=#10 emergencyOverride=#11 humidity=#12 threshold=#13 stage=#9 outdoorTempInfo=#14 outdoorTempMode=TOm` |
+    | `Irrigation` | `Irrigation` | 3 | `jLocked=~Reset expectedPrecipitation=Rf rainActive=Ra maxExpectedPrecipitation=MaxP active=Qp currentZone=AQv zones=#1 rainTime=#2` |
+    | `Leaf`, `Ventilation` | `Ventilation` | 12 | `jLocked=~IN_S ventReason=OUT_R speed=OUT_V absenceMax=IN_V_MAX absenceMin=IN_V_MIN presenceMax=IN_V_P_MAX presenceMin=IN_V_P_MIN humidityIndoor=IN_H_I humidityMax=IN_H_MAX airQualityMax=IN_A_MAX airQualityIndoor=IN_A_I stoppedBy=#0 controlInfo=#1 activeTimerProfile=#2 presence=#5 overwriteUntil=#3 mode=#4 temperatureIndoor=#6 temperatureOutdoor=#7 temperatureTarget=#8 temperatureSupport=#9 frostTemp=#10 activeMode=#11 heatExchanger=OUT_HE` |
+    | `LoadShed` | `LoadManager` | 5 | `jLocked=~Reset currentPower=#2 peakOverloadPower=#3 maxPower=maxP maxTp=maxTp maxPowerExceeded=maxPe availablePower=aP availablePowerPeak=aPPeak lockedLoads=#0 statusLoads=#1 reducedLoads=#4` |
+    | `MailBox` | `MailBox` | 3 | `notificationsDisabledInput=IDisNot packetReceived=Qp mailReceived=Qm disableEndTime=#1` |
+    | `MultiFuncSW` | `TimedSwitch` | 2 | `jLocked=~Reset deactivationDelay=@ deactivationDelayTotal=TimeHigh` |
+    | `StairwayLS` | `TimedSwitch` | 2 | `jLocked=~Reset deactivationDelay=@ deactivationDelayTotal=TimeHigh` |
+    | `PVProductionForecast` | `PvProductionForecast` | 5 | `jLocked=~Off inputperiod=Period period=Pp today=Ptd tomorrow=Pnd ready=Ready timestamp=#0 cycleFrom=#1 cycleUntil=#2 after=#3 errorInfo=#4` |
+    | `Ping` | `InfoOnlyDigital` | 0 | `jLocked=~InputDisable active=@` |
+    | `PresenceDetector` | `PresenceDetector` | 5 | `jLocked=~InputReset active=OutputActive locked=InputReset events=OutputPresence time=ParamTOn activeSince=#1 infoText=#2 lockedUntil=#3 activeUntil=#4` |
+    | `PushButton2` | `Switch` | 0 | `jLocked=~Reset active=Q` |
+    | `PushButton2Sel` | `ValueSelector` | 0 | `jLocked=~Reset min=Min max=Max step=Step value=AQ` |
+    | `PushButtonSel` | `ValueSelector` | 0 | `jLocked=~Reset min=Min max=Max step=Step value=AQ` |
+    | `PushDimmer` | `Dimmer` | 2 | `jLocked=~Reset position=AQ min=Min max=Max step=Step` |
+    | `Radio` | `Radio` | 0 | `jLocked=~Reset activeOutput=AQ` |
+    | `Radio2` | `Radio` | 0 | `jLocked=~Reset activeOutput=AQ` |
+    | `StepSel` | `Radio` | 0 | `jLocked=~Reset activeOutput=AQ` |
+    | `RoofWindow` | `Window` | 1 | `jLocked=~Reset position=Position direction=Direction lockedReason=ProtectionOut targetPosition=#0` |
+    | `SmokeAlarm` | `SmokeAlarm` | 9 | `jLocked=~Reset sensors=@ testAlarm=OutAlarmTest acousticAlarm=OutHorn level=#0 nextLevel=#1 nextLevelDelay=#2 nextLevelDelayTotal=#3 timeServiceMode=#4 alarmCause=#5 startTime=#6 areAlarmSignalsOff=#7 spdPendingAcknowledge=#8` |
+    | `SpotOpt` | `SpotPriceOptimizer` | 4 | `jLocked=~R active=Act current=Uc veryHigh=vHigh high=High low=Low veryLow=vLow demand=Tn period=Ta minRuntime=Mrt manualMax=Mvh forecastsTimestamp=#0 cycleFrom=#1 cycleUntil=#2 currentPriceCategory=#3` |
+    | `State` | `TextState` | 0 | `textAndIcon=@ iconAndColor=I1` |
+    | `StateV` | `InfoOnlyDigital` | 0 | `active=@` |
+    | `StatusMonitor` | `StatusMonitor` | 1 | `numState0=Cs1 numState1=Cs2 numState2=Cs3 numState3=Cs4 numState4=Cs5 numState5=Cs6 numState6=Cs7 numState7=Cs8 numState8=Cs9 numState9=Cs10 numDef=Csr inputStates=#0` |
+    | `WBEM` | `WallboxManager` | 1 | `jLocked=~Off priceEco=PrEco pricePrio=PrPrio priceHour=PrHour Peco=Peco Pmax=Pmax Cp=Cp Ap=Ap limitedBy=#0` |
+    | `Wallbox` | `Wallbox2` | 15 | `jLocked=~off actual=outPower total=outMeterReading totalDay=outConsDay totalWeek=outConsWeek totalMonth=outConsMonth totalYear=outConsYear connected=outConnected enabled=outAllow loadshed=#12 active=outActive stateOfCharge=outStateOfCharge mode=outMode limit=outLimit modeUnplug=modeUnplug priority=prio pricePerHour=priceHour session=#1 modes=#2 phaseSwitching=#3 temporaryLimitation=#6 pricePerkWh=#4 vehicleLearnResult=#11 vehicleLearned=#13` |
+    | `WindowsMonitor` | `WindowMonitor` | 2 | `numOpen=AQo numClosed=AQc numTilted=AQt numOffline=AQof numLocked=AQl numUnlocked=AQu windowStates=#0` |
+
+    Their details, after `jLockable` (`true` but for the ones marked) and the
+    history:
+
+    - A **mask** adds up the bits of the connectors something is wired to.
+    - `HourCounter`, `State`: no `details` at all. `MailBox`, `Wallbox`, `WindowsMonitor`, `StatusMonitor`
+      and `StateV`: `jLockable` is `false`.
+    - `Heatmixer`, `Irrigation`, `PushButton2`, `PushDimmer`: nothing more.
+    - `Ping`, digital `StateV`: `text` and `color`. The texts follow `<Display IxText=>`: 0 `Aus`/`Ein`, 2
+      `Offen`/`Geschlossen`, 8 `Offline`/`Online` (a `Ping` without a `<Display>`). Other numbers were not
+      looked at.
+    - An analog `StateV` is an `InfoOnlyAnalog`.
+    - `AcControl`: `modes` 1 to 5, `airflow` 1 to 8 and `fanspeed` 0 to 7, each `{"id","used":true}`, and the
+      masks `connectedInputs` and `connectedParameters`. A mode taken out of use was not looked at.
+    - `Alarm`: `alert` `true`, `presenceConnected` when `I1` or `HI1` is wired.
+    - `AlarmClock`: `hasNightLight` `false`, `snoozeDurationConnected`, four more `…Connected` that are
+      `false`, and `wakeAlarmSounds` with five sounds.
+    - `CentralAlarm`, `CentralGate`, `CentralPresence`, `CentralRoofwindow`: `controls` as a central light's, and
+      `parameterConnections` (1 when `ParamTAbsence` is wired).
+    - `Door`: `animation`, the value of `Type`.
+    - `EnergyManager2`: whether `MinSoc`, `MaxSpwr`, `Spwr` and `Soc` are wired.
+    - `HeatIRoomController2`: `timerModes`, `format`, the mask `connectedInputs`, `possibleCapabilities` 3,
+      `singleComfortTemperature` (`ComfHC=`), and empty `sources` and `linkedAcControls`. Its schedule is a
+      sub-control of type `IRCV2Daytimer` under the UUID in `UUIDTimer=`.
+    - `HvacAC`: `type` 0, `ctype` 536, `capabilities` 3, and masks of the inputs, parameters and outputs.
+    - `Leaf`, `Ventilation`: which inputs are wired, `modes` and `timerProfiles` (two more of each with
+      `Exh="true"`), `type` `Leaf` or `Generic`, `hasHeatExchanger`.
+    - `LoadShed`: `loads` from the `<Load>` rows that have a name, and `mode` (`opMode=`).
+    - `MultiFuncSW`, `StairwayLS`: `isStairwayLs`. `RoofWindow`: `type` 0.
+    - `PVProductionForecast`: `periodByLogic`, four automations that are `false`, `maxPower` (`Pwr=`).
+    - `PresenceDetector`: `parameterConnections`, 1 for `ParamTOn` and 2 for `ParamTWarn`.
+    - `PushButtonSel`, `PushButton2Sel`: `increaseOnly` (`true` for the first) and `format` from the display.
+    - `Radio` (8 outputs), `Radio2`, `StepSel` (16): `allOff` and `outputs`, the texts `T<n>=` that are set. The
+      text after the last output is `allOff`.
+    - `SmokeAlarm`: `hasAcousticAlarm` `false`, the mask `availableAlarms` (1 smoke, 2 water, 4 temperature, 8
+      arc).
+    - `SpotOpt`: `format` (`Un=`), whether `Tn`, `Ta` and `Mrt` are wired, `hasAutomation` `false`.
+    - `StatusMonitor`: `inputs`, the wired objects in their order, and `status`, the `<State>` rows with a value and
+      always row 10.
+    - `WindowsMonitor`: `windows`, the wired objects.
+    - `WBEM`: `actualFormat` `%.3fkW` and `nodes`, empty without wallboxes. With wallboxes the entry is not
+      known.
+    - `Wallbox`: like a meter, with `min`/`max` (`P1=`, `P2=`), five `modes` and mode 99, and the mask
+      `connectedInputs`.
+    - **Lists of events** are a sub-control of type `Tracker` with `maxEntries`: `sensors` of an `Alarm` and a
+      `SmokeAlarm` (`Entries=`, 40 without) and of a `PresenceDetector`, `events` of a `MailBox` (`TE=`),
+      `activities` of an `Irrigation`, `history` of a `Wallbox` (`<COHist TRK_NE=>`).
+
   - **A listed light controller's circuits.** A push that names a
     circuit rewrites the entry's `details` and `subControls`, when
     everything they hold is what the live program derives. That also
@@ -1920,19 +2037,24 @@ Evidence: three Loxone Config 17.2 saves of one installation
   time. `permissions.bin` follows the catalogue's control order (above).
 - **A minted block lacks what a save adds.** Loxone Config gives a new
   block its special states on the first save (see *What a first save
-  adds*); the catalogue entry names them. Lox Logic mints a jalousie's
-  ([D66](decisions/0066-app-blocks.md)), which the save keeps.
+  adds*), and the entry names them. Lox Logic mints them with the block,
+  and the save keeps them ([D66](decisions/0066-app-blocks.md), oracle
+  session 134). An `AutoJalousie`, `Alarm`, `DayTimer`, `PulseAt`,
+  `PushButton`, `CentralLight` and `CentralShade` get them at every block
+  version Lox Logic writes, the others from 179 on, because the number
+  differs between releases (a smoke alarm has 8 in 16.1 and 9 in 17.3). A light controller also gets `uuidSeqencing=`
+  and `uuidSeqenceIx=` (20 UUIDs each), a room controller `UUIDTimer=`. A
+  block pushed by an older loxli has none: save the project once in Loxone
+  Config to get it into the app.
 - **Unknown:**
   - the entries of the other block types, taken over as they are: the
-    energy flow monitor, intercom, alarms, irrigation, room controllers.
-    The corpus has one each, with details and states no setting or
-    connector explains (the irrigation's `maxExpectedPrecipitation` names
-    a connector the block does not write);
-  - a light controller minted from source: it has no `NameAI<n>=` and no
-    circuits until its mood editor is confirmed (see *LightController2
-    moods*);
-  - analog day timers, display texts of an object's own, and the
-    `StatsType` values 1 to 6 and an analog `7`;
+    energy flow monitor, the intercom, the Code Touch, a wallbox manager
+    with wallboxes;
+  - a light controller without moods and named circuits: a block minted
+    from source has none until it declares one (`Circuit1:`) or its mood
+    editor is confirmed (see *LightController2 moods*);
+  - display texts and colours of an object's own, and the `StatsType`
+    values 1 to 6 and an analog `7`;
   - whether Loxone Config drops an entry when the room is removed, and
     where it puts a new entry (Lox Logic appends it).
 

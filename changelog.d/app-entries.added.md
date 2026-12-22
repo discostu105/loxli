@@ -1,0 +1,3 @@
+- **`loxli config push`** puts new function blocks into the app right away: alarms, room controllers, presence detectors, ventilation, gates, wallboxes, radio buttons and 30 more types. Before, they appeared only after a save in Loxone Config
+  - A new light controller with declared circuits is there with its lamps, dimmers and colour pickers
+  - Needs a project saved by Loxone Config 17.3, in German or English. The push names a block it cannot add
