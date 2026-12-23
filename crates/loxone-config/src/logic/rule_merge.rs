@@ -441,7 +441,8 @@ fn merge(
         if *src == text {
             continue;
         }
-        if Module::parse_fragment(&text).ok().as_ref() != Some(m) {
+        let reads = Module::parse_fragment(&text).ok();
+        if reads.map(without_lines) != Some(without_lines(m.clone())) {
             return Err(Error::Compile(format!(
                 "after the merge {} does not read back as it was checked; nothing written",
                 path.display()
@@ -461,6 +462,23 @@ fn merge(
         kept: kept_live,
         settings: written.lines,
     })
+}
+
+/// The module without the line numbers of its bulk statements, which a changed
+/// line above them moves.
+fn without_lines(mut m: Module) -> Module {
+    fn clear(items: &mut [Item]) {
+        for item in items {
+            match item {
+                Item::Set(s) => s.bulk = None,
+                Item::Attr(a) => a.bulk = None,
+                Item::Template(t) => clear(&mut t.body),
+                _ => {}
+            }
+        }
+    }
+    clear(&mut m.items);
+    m
 }
 
 /// A connector a newer block version brought, on a managed block whose lock

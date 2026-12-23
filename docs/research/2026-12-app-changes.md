@@ -37,3 +37,6 @@ The app's settings editor writes a block's fields by number. Seen on a `Memory`,
 
 Each change is a custom change of the block, at once and without a restart. Loading an
 uploaded program deletes it.
+
+The downloaded ZIP does not have it: its program, `LoxAPP3.json` and `permissions.bin` are the ones last uploaded.
+`/data/LoxApp3.json` shows the new name and room at once.

@@ -168,7 +168,13 @@ impl Outside {
     /// The Miniserver, without downloading the same again.
     pub fn reuse<'a>(&self, ms: &'a dyn Miniserver) -> Seen<'a> {
         match &self.live {
-            Some(l) => Seen::again(ms, l.name.clone(), l.zip.clone(), l.folded.clone()),
+            Some(l) => Seen::again(
+                ms,
+                l.name.clone(),
+                l.zip.clone(),
+                l.file.clone(),
+                l.folded.clone(),
+            ),
             None => Seen::nothing(ms),
         }
     }
@@ -181,6 +187,8 @@ struct Live {
     serial: Option<String>,
     name: String,
     zip: Vec<u8>,
+    /// The program without the changes of the app that `zip` has
+    file: Option<Vec<u8>>,
     /// Changes of the app that the program does not have
     custom: CustomFiles,
     /// Changes of the app that `zip` has
@@ -198,6 +206,9 @@ impl Miniserver for Live {
     }
     fn download_newest(&self) -> Result<(String, Vec<u8>)> {
         Ok((self.name.clone(), self.zip.clone()))
+    }
+    fn program_file(&self) -> Option<Vec<u8>> {
+        self.file.clone()
     }
     fn custom_changes(&self) -> Result<Vec<(String, Vec<u8>)>> {
         Ok(self.custom.clone())
@@ -307,6 +318,7 @@ fn look_at_miniserver(program: &Program, project_file: &Path, out: &mut Outside)
         serial: ms.serial(),
         name: got.seen.name.clone(),
         zip: got.seen.zip.clone(),
+        file: got.seen.file.clone(),
         custom: got.seen.rest.clone(),
         folded: got.seen.folded.clone(),
         rules_changed: time,

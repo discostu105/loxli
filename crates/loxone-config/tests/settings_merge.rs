@@ -188,6 +188,30 @@ fn a_room_goes_into_the_statement_that_names_it() {
     assert_eq!(settings, lines("puls", &["room: \"Küche\" → \"Garten\""]));
 }
 
+/// One block leaves a bulk statement, and the statement below it moves.
+#[test]
+fn a_room_leaves_its_bulk_statement() {
+    let p = project(
+        "puls = PulseAt(\"Pumpe\", Visu: on)
+eins = Memory(\"Eins\", Visu: on)
+zwei = Memory(\"Zwei\", Visu: on)
+
+(puls, eins, zwei).room = \"Küche\"
+(eins, zwei).category = \"Beleuchtung\"
+",
+    );
+    let live = p.app("Pumpe", &[(KITCHEN, GARDEN)]);
+    let (text, settings) = p.merged(&live);
+    assert_eq!(
+        text,
+        p.source.replace(
+            "(puls, eins, zwei).room = \"Küche\"\n",
+            "puls.room = \"Garten\"\n(eins, zwei).room = \"Küche\"\n"
+        )
+    );
+    assert_eq!(settings, lines("puls", &["room: \"Küche\" → \"Garten\""]));
+}
+
 #[test]
 fn a_block_without_a_room_gets_a_statement() {
     let p = project("puls = PulseAt(\"Pumpe\", Visu: on)\n");

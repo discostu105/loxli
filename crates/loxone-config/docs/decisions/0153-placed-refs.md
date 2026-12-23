@@ -40,11 +40,10 @@ The other commands need nothing new:
 - **One ref per input** instead of one per page would draw wires across pages.
 - **A ref for every wired input**, read or not, would change every project.
 
-## Not verified
-
-No Miniserver has read an input through a placed ref yet. The rule itself was measured with refs from source.
-
 ## Evidence
+
+On a Miniserver (firmware 17.3.12.11, 2026-12-23) an HTTP command wired only to an expression got a placed ref, and the
+Miniserver read it: the ref and the command had the value of the page. A Modbus input was not tried there.
 
 Oracle session 136: a save keeps the placed refs with an empty semantic diff, and a compile onto that save gives the same
 bytes. `tests/polled_refs.rs`.

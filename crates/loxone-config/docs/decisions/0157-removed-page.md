@@ -32,11 +32,9 @@ page deletes whatever else was drawn on it.
 - **Deleting the drawn objects too**, with a flag, would delete logic the source has never shown.
 - **A `page` argument** (`page "T" (removed: on)`) would need a file for a page that no longer exists.
 
-## Not verified
-
-No config with a deleted page has been pushed to a Miniserver yet.
-
 ## Evidence
+
+On a Miniserver (firmware 17.3.12.11, 2026-12-23) a push deleted an empty page. The program loaded and came back the same.
 
 Oracle session 136: deleting a page in Loxone Config removes its `<C Type="Page">` and nothing else, and the compile gives the
 same program. A save keeps it with an empty semantic diff. `tests/pages.rs`.

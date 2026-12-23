@@ -37,6 +37,12 @@ pub(crate) trait Miniserver {
     /// The program the Miniserver runs: the name of its newest program file,
     /// and the program ZIP (see `live_program`).
     fn download_newest(&self) -> Result<(String, Vec<u8>)>;
+    /// The program file as it is, when `download_newest` gives it with the
+    /// app's changes. The app catalogue and the access table in the ZIP
+    /// belong to this one.
+    fn program_file(&self) -> Option<Vec<u8>> {
+        None
+    }
     /// The files of `/sys/custom` (name, LoxCC bytes): custom changes an
     /// upload would delete.
     fn custom_changes(&self) -> Result<Vec<(String, Vec<u8>)>>;
@@ -77,6 +83,8 @@ pub(crate) trait Miniserver {
 pub(crate) struct Download {
     pub name: String,
     pub zip: Vec<u8>,
+    /// The program without the app's changes, if `zip` has some
+    pub file: Option<Vec<u8>>,
     /// The app's changes in it
     pub folded: CustomFiles,
     /// The app's other changes
@@ -98,6 +106,7 @@ impl Download {
         Ok(Download {
             name,
             zip,
+            file: (new != xml).then_some(xml),
             folded,
             rest,
         })
@@ -108,6 +117,7 @@ impl Download {
 pub(crate) struct Seen<'a> {
     ms: &'a dyn Miniserver,
     first: RefCell<Option<(String, Vec<u8>)>>,
+    file: Option<Vec<u8>>,
     folded: CustomFiles,
 }
 
@@ -118,18 +128,20 @@ impl<'a> Seen<'a> {
         let custom = ms.custom_changes().unwrap_or_default();
         let (name, raw) = ms.download_newest()?;
         let d = Download::new(name, &raw, custom)?;
-        Ok(Seen::again(ms, d.name, d.zip, d.folded))
+        Ok(Seen::again(ms, d.name, d.zip, d.file, d.folded))
     }
 
     pub(crate) fn again(
         ms: &'a dyn Miniserver,
         name: String,
         zip: Vec<u8>,
+        file: Option<Vec<u8>>,
         folded: CustomFiles,
     ) -> Seen<'a> {
         Seen {
             ms,
             first: RefCell::new(Some((name, zip))),
+            file,
             folded,
         }
     }
@@ -138,6 +150,7 @@ impl<'a> Seen<'a> {
         Seen {
             ms,
             first: RefCell::new(None),
+            file: None,
             folded: Vec::new(),
         }
     }
@@ -155,6 +168,9 @@ impl Miniserver for Seen<'_> {
             Some(got) => Ok(got),
             None => self.ms.download_newest(),
         }
+    }
+    fn program_file(&self) -> Option<Vec<u8>> {
+        self.file.clone()
     }
     fn custom_changes(&self) -> Result<Vec<(String, Vec<u8>)>> {
         let mut files = self.ms.custom_changes()?;
@@ -204,6 +220,11 @@ pub(crate) struct LiveMiniserver {
 impl LiveMiniserver {
     pub(crate) fn new(cfg: Config) -> Self {
         LiveMiniserver { cfg }
+    }
+
+    /// The program changed, so the cached list of controls is out of date.
+    fn forget_structure(&self) {
+        let _ = fs::remove_file(self.cfg.structure_cache_path());
     }
 }
 
@@ -260,6 +281,7 @@ impl Miniserver for LiveMiniserver {
                 && ftp::list_backups(&self.cfg.connection())
                     .is_ok_and(|b| b.first().is_some_and(|n| n.filename != before))
             {
+                self.forget_structure();
                 return Ok(());
             }
             if Instant::now() > deadline {
@@ -295,6 +317,7 @@ impl Miniserver for LiveMiniserver {
         }
         // Let the program and FTP settle before downloading again.
         std::thread::sleep(Duration::from_secs(10));
+        self.forget_structure();
         Ok(())
     }
 
@@ -618,19 +641,24 @@ pub(crate) fn push_saying(
         fixpoint: None,
     };
     let (live_doc, compiled_doc) = (parse(&live_xml)?, parse(&compiled)?);
-    let catalogue = match app_catalogue::update(&live_zip, &live_doc, &compiled_doc) {
-        Ok(catalogue) => catalogue,
-        Err(e) => {
+    // The side files of the download are those of the program file, which lacks
+    // what the app changed since.
+    let file_doc = match ms.program_file() {
+        Some(xml) => parse(&xml)?,
+        None => parse(&live_xml)?,
+    };
+    let catalogue_from = |from: &LoxoneDoc| {
+        app_catalogue::update(&live_zip, from, &compiled_doc).unwrap_or_else(|e| {
             say(&format!(
                 "Warning: cannot update the app catalogue of {name}, it stays as live: {e:#}"
             ));
             None
-        }
+        })
     };
     if compiled == live_xml {
         // The catalogue can still lack what the program has: a circuit an
         // earlier push named.
-        if catalogue.as_ref().is_none_or(|c| c.content.is_none()) {
+        if catalogue_from(&live_doc).is_none_or(|c| c.content.is_none()) {
             say("Nothing to push: the Miniserver already runs the compiled module.");
             if opts.force {
                 record_app_changes(ms, &project.root, say)?;
@@ -646,6 +674,7 @@ pub(crate) fn push_saying(
         }
     }
     report.compiled = Some(compiled_path.clone());
+    let catalogue = catalogue_from(&file_doc);
     if let Some(c) = &catalogue {
         report.app_catalogue_updated = c.updated.clone();
         report.app_catalogue_stale = c.stale.clone();
@@ -674,7 +703,7 @@ pub(crate) fn push_saying(
 
     // 5. Stage exactly the compiled bytes, with the access table to match.
     let new_catalogue = catalogue.as_ref().and_then(|c| c.content.as_deref());
-    let permissions = permissions_for(&live_zip, &live_doc, &compiled_doc, new_catalogue)?;
+    let permissions = permissions_for(&live_zip, &file_doc, &compiled_doc, new_catalogue)?;
     report.permissions = Some(permissions.status);
     report.permissions_stale = permissions.stale;
     match (&permissions.content, &permissions.kept_because) {
@@ -1771,7 +1800,8 @@ struct Permissions {
     stale: bool,
 }
 
-/// `permissions.bin` for the compiled config. Loxone Config writes it next to
+/// `permissions.bin` for the compiled config. `live` is the program file the
+/// live one belongs to. Loxone Config writes it next to
 /// the program, from the program and `LoxAPP3.json` (`loxone_config::permissions`).
 /// Only when the generator reproduces the live file byte for byte does the
 /// push trust it with the compiled config; otherwise the live file stays,
@@ -3200,6 +3230,90 @@ mod tests {
         );
         assert!(running.contains("Title=\"Filterzeit\""));
         assert!(!running.contains("To=\"1320\""));
+    }
+
+    /// The side files of the download lack what the app changed: the push
+    /// carries it into the app catalogue, and trusts the access table.
+    #[test]
+    fn a_name_and_a_room_from_the_app_stay_in_the_app_after_the_push() {
+        use std::io::Write;
+        let dir = project();
+        let pump = "30000006-0000-0060-ffff504f94112233";
+        let room = "30000000-0000-0004-ffff504f94112233";
+        let garden = "30000000-0000-0009-ffff504f94112233";
+        let category = "30000000-0000-0007-ffff504f94112233";
+        // who may use what is in the room
+        let group = "50000012-0000-0120-ffff504f94112233";
+        let place = format!("U=\"{room}\" Title=\"Technikraum\"");
+        let bob = "<C Type=\"User\" V=\"175\" U=\"50000002-";
+        let live = base_with_users(dir.path())
+            .replacen(&place, &format!("{place} RGR=\"{group}\""), 1)
+            .replacen(
+                bob,
+                &format!(
+                    "<C Type=\"RightGroup\" V=\"175\" U=\"{group}\" Title=\"Technikraum\"/>\r\n\
+                     \t\t\t{bob}"
+                ),
+                1,
+            );
+        assert_eq!(live.matches(group).count(), 2);
+        fs::write(dir.path().join("pool.Loxone"), &live).unwrap();
+        let catalogue = loxapp3().replacen(
+            "\"controls\": {",
+            &format!(
+                "\"rooms\": {{\"{room}\": {{\"name\": \"Technikraum\", \"uuid\": \"{room}\"}}, \
+                 \"{garden}\": {{\"name\": \"Garten\", \"uuid\": \"{garden}\"}}}}, \
+                 \"cats\": {{\"{category}\": {{\"name\": \"Technik\", \"uuid\": \"{category}\"}}}}, \
+                 \"controls\": {{\"{pump}\": {{\"name\": \"Freigabe\", \"type\": \"Switch\", \
+                 \"uuidAction\": \"{pump}\", \"room\": \"{room}\", \"cat\": \"{category}\"}}, "
+            ),
+            1,
+        );
+        let table = |program: &str, catalogue: &str| {
+            let doc = LoxoneDoc::parse(program.as_bytes()).unwrap();
+            loxone_config::permissions::encode(
+                &loxone_config::permissions::generate(&doc, catalogue).unwrap(),
+            )
+        };
+        let before = table(&live, &catalogue);
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let opts = zip::write::SimpleFileOptions::default();
+        for (name, content) in [
+            (
+                "sps0.LoxCC",
+                archive::compress_loxcc(live.as_bytes()).unwrap(),
+            ),
+            (app_catalogue::MEMBER, catalogue.clone().into_bytes()),
+            (archive::PERMISSIONS_ENTRY, before.clone()),
+        ] {
+            w.start_file(name, opts).unwrap();
+            w.write_all(&content).unwrap();
+        }
+        let mut ms = FakeMiniserver::new(w.finish().unwrap().into_inner());
+        let changed = element(live.as_bytes(), pump)
+            .replacen("Title=\"Freigabe\"", "Title=\"Filterpumpe\"", 1)
+            .replacen(room, garden, 1);
+        ms.custom = Some(vec![lcc(pump, &changed)]);
+
+        merge(
+            &Seen::new(&ms).unwrap(),
+            &merge_options(dir.path(), false),
+            true,
+        )
+        .unwrap();
+        let report = push(&Seen::new(&ms).unwrap(), &options(dir.path(), false), true).unwrap();
+        assert_eq!(report.app_catalogue_updated[0].app_name, "Freigabe");
+        assert_eq!(report.permissions, Some("regenerated"));
+        let staged = fs::read(report.staged.as_ref().unwrap()).unwrap();
+        let entry = |name: &str| archive::read_entry(&staged, name).unwrap().unwrap();
+        let new = entry(app_catalogue::MEMBER);
+        let control = &app_catalogue::parse(&new).unwrap()["controls"][pump];
+        assert_eq!(control["name"], "Filterpumpe");
+        assert_eq!(control["room"], garden);
+        let compiled = fs::read_to_string(report.compiled.as_ref().unwrap()).unwrap();
+        let new = String::from_utf8(new).unwrap();
+        assert_eq!(entry(archive::PERMISSIONS_ENTRY), table(&compiled, &new));
+        assert_ne!(table(&compiled, &new), before);
     }
 
     #[test]

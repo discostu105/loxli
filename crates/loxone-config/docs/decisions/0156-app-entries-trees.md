@@ -38,4 +38,8 @@ created without circuits.
 ## Evidence
 
 Oracle session 135 ([oracle-sessions.md](../oracle-sessions.md)), `tests/app_entries.rs`, `tests/logic.rs` and the tests
-in `src/catalogue/blocks.rs`. No Miniserver and no app has seen these entries.
+in `src/catalogue/blocks.rs`.
+
+On a Miniserver (firmware 17.3.12.11, 2026-12-23) a pushed `EFM`, `WBEM`, `Wallbox` and `LightController2` without circuits
+opened in the web app. None had nodes, so an energy flow with meters has not been seen there. Neither have a Code Touch or
+an intercom, which only pairing creates.

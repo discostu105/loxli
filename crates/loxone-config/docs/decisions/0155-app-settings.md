@@ -31,5 +31,8 @@ hand.
 - Every setting of the app's editor and the times of a `DayTimer` and a room controller, changed on a Miniserver on
   2026-12-23. The custom changes and what a save adds to a block are in [loxone-format.md](../loxone-format.md)
   (*Blocks changed in the app*).
+- The whole way on a Miniserver on 2026-12-23: a new name, room, rating, duration and times from the app, merged into
+  source and pushed. The push compares `LoxAPP3.json` and `permissions.bin` of the download with the program file they
+  belong to, without the app's changes. Otherwise the app would show the old name again.
 - A Miniserver restarted by itself after times were set on a `DayTimer` without days. With days, the same commands
   worked.
