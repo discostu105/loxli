@@ -57,6 +57,10 @@ pub(crate) fn pending_in(xml: &[u8], live: &[User]) -> Result<Vec<PendingUserCha
     Ok(pending(&model, live))
 }
 
+/// A new password leaves the user's own file one second behind the edit time
+/// the Miniserver tells (live, firmware 17.3).
+const EDIT_SLACK_SECS: u64 = 2;
+
 /// Per user: existence, name, last edit, groups, NFC tags (count and names)
 /// and the number of access codes.
 pub(crate) fn pending(model: &AccessModel, live: &[User]) -> Vec<PendingUserChange> {
@@ -74,7 +78,7 @@ pub(crate) fn pending(model: &AccessModel, live: &[User]) -> Vec<PendingUserChan
                     changes.push(format!("name: '{}' in the program file", cu.name));
                 }
                 if let (Some(file), Some(live)) = (cu.last_edit, user.last_edit)
-                    && file != live
+                    && file.abs_diff(live) > EDIT_SLACK_SECS
                 {
                     changes.push(format!(
                         "last edit: {} live, {} in the program file",
@@ -248,6 +252,15 @@ pub(crate) mod tests {
     #[test]
     fn users_as_the_program_file_holds_them_are_no_change() {
         assert!(pending(&model(), &live_users()).is_empty());
+    }
+
+    #[test]
+    fn a_second_between_two_edit_times_is_no_change() {
+        for (later, changes) in [(1, 0), (2, 0), (3, 1)] {
+            let mut live = live_users();
+            live[0].last_edit = live[0].last_edit.map(|t| t + later);
+            assert_eq!(pending(&model(), &live).len(), changes, "{later} s");
+        }
     }
 
     #[test]
