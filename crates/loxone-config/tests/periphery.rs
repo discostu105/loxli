@@ -130,13 +130,16 @@ fn devices_are_minted_into_their_folders_and_converge() {
     );
 
     // The wire from the page into the Modbus actuator, and from the
-    // commands into the formula.
+    // commands into the formula, by way of the refs that make the
+    // Miniserver read them.
     let wires = out.wires();
     let port = |s: &str, k: &str| lock.objects[s].ports[k].clone();
     for (from, to) in [
         (port("plus", "AQ"), port("mb_set", "I")),
-        (port("http_power", "AQ"), port("plus", "Input1")),
-        (port("mb_temp", "Q"), port("plus", "Input2")),
+        (port("http_power", "AQ"), port("http_power__ref1", "AI")),
+        (port("http_power__ref1", "AQ"), port("plus", "Input1")),
+        (port("mb_temp", "Q"), port("mb_temp__ref1", "AI")),
+        (port("mb_temp__ref1", "AQ"), port("plus", "Input2")),
     ] {
         assert!(
             wires.iter().any(|w| w.from_port == from && w.to_port == to),
@@ -264,7 +267,7 @@ fn removing_a_device_and_an_io_converges_against_the_old_base() {
     // and the Modbus actuator from a device that stays.
     let mut lock = Lockfile::default();
     let deployed = compile(&base(), &devices(), &mut lock, &opts()).unwrap();
-    let gone: Vec<String> = ["http", "http_power", "mb_set"]
+    let gone: Vec<String> = ["http", "http_power", "http_power__ref1", "mb_set"]
         .iter()
         .map(|s| lock.objects[*s].uuid.clone())
         .collect();
@@ -279,7 +282,7 @@ fn removing_a_device_and_an_io_converges_against_the_old_base() {
     let out = compile(&deployed, &module, &mut lock, &opts()).unwrap();
     let has = |d: &LoxoneDoc, u: &str| d.objects().iter().any(|o| o.uuid == u);
     assert!(gone.iter().all(|u| !has(&out, u)));
-    assert_eq!(lock.removed.len(), 3);
+    assert_eq!(lock.removed.len(), 4);
 
     // Until the removal is deployed, every compile against the old base
     // removes them again — none comes back with the device that held it.

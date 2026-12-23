@@ -1,0 +1,2 @@
+- **`loxli send <block> all`** lists every output with its value. A program block (PicoC) that stopped says why at `Etxt`
+- **`loxli`** also accepts raw line breaks in the structure file and in the user and device lists

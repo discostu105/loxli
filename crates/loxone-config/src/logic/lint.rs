@@ -1677,8 +1677,9 @@ pub fn lint_circuits(
 /// value only when an `InputRef` stands for it (`Ref=`), it has its own app
 /// entry (`<IoData Visu="true">`) or it records a statistic. A wire straight
 /// from the sensor is not enough. One command of a virtual HTTP input that
-/// meets this has the whole device read, with all its commands. Loxone Config
-/// always draws an `InputRef`, so only a wire from source can miss it.
+/// meets this has the whole device read, with all its commands. The compile
+/// draws an `InputRef` for a wire from source, as Loxone Config does for an
+/// input dragged to a page.
 pub fn unpolled_inputs(doc: &LoxoneDoc) -> Vec<String> {
     let objects = doc.objects();
     let mut owner: BTreeMap<String, usize> = BTreeMap::new();
@@ -1721,10 +1722,8 @@ pub fn unpolled_inputs(doc: &LoxoneDoc) -> Vec<String> {
     wired
         .into_iter()
         .filter(|&i| {
-            matches!(
-                objects[i].block_type.as_str(),
-                "VirtualHttpInCmd" | "ModbusASensor" | "ModbusSensor"
-            ) && !read(i)
+            super::compile::POLLED_TYPES.contains(&objects[i].block_type.as_str())
+                && !read(i)
                 && !(is_http(i) && read_devices.contains(&device(i)))
         })
         .map(|i| objects[i].uuid.clone())
@@ -1760,11 +1759,11 @@ pub fn lint_inputs(lock: &Lockfile, compiled: &LoxoneDoc) -> Vec<LintFinding> {
     let mut findings: Vec<LintFinding> = slugs_of(lock, &unpolled)
         .into_iter()
         .map(|slug| LintFinding {
-            detail: format!(
+            detail:
                 "the Miniserver never reads it, so it stays 0: a wire alone does not make it ask \
-                 the device. Draw it on the page (`{slug}_ref = InputRef(mirrors: {slug}, …)`), \
-                 or set `Visu: on` or `Statistics:`"
-            ),
+                     the device. Wire it in the source, where the compile draws its `InputRef`, or \
+                     set `Visu: on` or `Statistics:`"
+                    .to_string(),
             kind: LintKind::NotPolled,
             slug,
         })

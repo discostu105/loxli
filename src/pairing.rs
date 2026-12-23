@@ -528,7 +528,7 @@ pub fn options<H: Http + ?Sized>(http: &mut H, kind: &str) -> Result<Vec<(String
         &format!("jdev/sps/livelearn/getoptions/{kind}"),
         "reading the options",
     )?;
-    let list: Value = serde_json::from_str(&r.value)
+    let list = loxone_client::system::parse_json(r.value.as_bytes())
         .with_context(|| format!("unexpected answer from the Miniserver: {}", r.value))?;
     let field = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).map(str::to_string);
     Ok(list

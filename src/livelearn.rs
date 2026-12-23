@@ -102,7 +102,7 @@ pub fn read_json(lox: &LoxClient, path: &str) -> Result<Value> {
             r.code
         );
     }
-    serde_json::from_str(&r.value)
+    loxone_client::system::parse_json(r.value.as_bytes())
         .with_context(|| format!("unexpected answer from the Miniserver to {path}"))
 }
 
@@ -135,7 +135,7 @@ pub fn paired(lox: &LoxClient, techs: &[&str]) -> Result<Vec<PairedDevice>> {
 /// Read an `{"LL": {"Code": …, "value": …}}` answer. A body without the
 /// envelope (the `listtree` answers are bare JSON) is the value itself.
 pub fn parse_reply(http_status: u16, body: &str) -> Reply {
-    let parsed: Option<Value> = serde_json::from_str(body).ok();
+    let parsed = loxone_client::system::parse_json(body.as_bytes()).ok();
     let ll = parsed.as_ref().and_then(|v| v.get("LL"));
     let Some(ll) = ll else {
         return Reply {
@@ -425,7 +425,7 @@ pub fn parse_results(value: &str) -> Result<Vec<Found>> {
     if value.is_empty() {
         return Ok(Vec::new());
     }
-    let v: Value = serde_json::from_str(value)
+    let v = loxone_client::system::parse_json(value.as_bytes())
         .with_context(|| format!("unexpected search results from the Miniserver: {value}"))?;
     Ok(v.as_array()
         .into_iter()

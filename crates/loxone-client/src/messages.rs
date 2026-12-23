@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use crate::client::{LoxClient, Retry, is_uuid, validate_uuid};
 use crate::error::{Result, bail, err};
-use crate::system::check_ll;
+use crate::system::{check_ll, parse_json};
 
 /// The action "Confirm".
 pub const ACTION_CONFIRM: i64 = 1005;
@@ -230,7 +230,7 @@ impl Messages {
         let parsed;
         let v = match value.as_str() {
             Some(text) => {
-                parsed = serde_json::from_str::<Value>(text)
+                parsed = parse_json(text.as_bytes())
                     .map_err(|e| err!("The message center sent no valid JSON: {e}"))?;
                 &parsed
             }

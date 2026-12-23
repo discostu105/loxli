@@ -350,6 +350,32 @@ impl Lockfile {
         Ok(())
     }
 
+    /// The refs the compile placed on its own for the input `input`.
+    pub(crate) fn placed_refs(&self, input: &str) -> Vec<String> {
+        let first = format!("{input}{PLACED_REF}");
+        self.objects
+            .range(first.clone()..)
+            .take_while(|(slug, _)| slug.starts_with(&first))
+            .filter(|(slug, o)| {
+                o.expr_owned
+                    && o.block_type == "InputRef"
+                    && slug[first.len()..].parse::<u32>().is_ok()
+            })
+            .map(|(slug, _)| slug.clone())
+            .collect()
+    }
+
+    /// After the input `old` became `new`: its placed refs follow.
+    pub(crate) fn rename_placed_refs(&mut self, old: &str, new: &str) -> Result<()> {
+        for slug in self.placed_refs(old) {
+            let to = format!("{new}{}", &slug[old.len()..]);
+            if !self.objects.contains_key(&to) {
+                self.rename_object(&slug, &to)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Raise lock counters to at least the document's (never decrease).
     pub fn absorb_counters(&mut self, doc: crate::doc::Counters) {
         let c = &mut self.counters;
@@ -358,6 +384,14 @@ impl Lockfile {
         c.next_note = c.next_note.max(doc.next_note);
         c.next_mem = c.next_mem.max(doc.next_mem);
     }
+}
+
+/// Between an input's slug and the number of a ref the compile placed for it.
+const PLACED_REF: &str = "__ref";
+
+/// The slug of the `n`th ref the compile places for the input `input`.
+pub(crate) fn placed_ref_slug(input: &str, n: u32) -> String {
+    format!("{input}{PLACED_REF}{n}")
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {

@@ -293,6 +293,7 @@ rendered inline (`<Key>2B35</Key>`).
     gets its value.
   - `VirtualUdpInCmd` and Tree sensors work with a direct wire. The device sends by itself.
   - `on="true"` on the element changes nothing.
+  - The compile places the `InputRef` for a wire from source ([D153](decisions/0153-placed-refs.md)).
 - A connector may hold several `<In>`: a wire added onto an already-wired
   extern connector survives a save next to the old one.
 - A save keeps a wire drawn in the wrong direction. A save therefore never
@@ -379,6 +380,8 @@ Evidence: the house config (all 113 uuid-pinned ref externs resolved,
   `mirrors:` matcher resolves through `Ref=` ([D32](decisions/0032-mirrors-matching.md)).
 - `LinkRefType` — a type-registry code of the mirrored object's XML type
   (`VirtualIn` 71, `Actor` 63, `Memory` 320, …; also 172, 173, 174 seen).
+  `ModbusSensor` is 152 without `Analog=` (oracle session 136). Its `Q` feeds the ref's `AI` all the same, its `Qe` the
+  ref's `I`.
   `Analog="true"` marks analog refs and follows the target type. Lox Logic
   mints refs with these from a corpus-learned table
   (`connectors::ref_link_type`) and refuses a type it does not know ([D33](decisions/0033-minted-mirrors.md)).
@@ -1495,10 +1498,12 @@ A value on an input is the `Def=` of its `<Co>`. The Miniserver ignores it on so
 |---|---|
 | Text in `Def=` on a program's text input (`TI1`) | an empty text |
 | Text in `Def=` on a text `Memory`, wired to `TI1` | an empty text |
-| `VirtualTextIn` wired to `TI1`, set over the API | the text, also after a restart of the program |
+| `VirtualTextIn` wired to `TI1`, set over the API | the text, with bit `0x1` in the program's input events. It is still there after a restart of the program |
 | `VirtualTextIn` with `Def=`, wired to `TI1` | the text, from the first read on |
 | The same after a push that changes that `Def=` | still the old text: `Def=` sets the first value only |
-| Number in `Def=` on a program's analog input (`I7`) | the number, from the first read on, and after a push the new one |
+| Number in `Def=` on a program's analog input (`I7`) | the number, from the first read on |
+| The same after a push that changes that `Def=` | the new number |
+| The same after a push that removes that `Def=` | 0 |
 | `Def="1"` on `A` of a `MeterDig` | off: the meter does not run. With `A` wired to a block that is on, it does |
 
 No config of the corpus has a `Def=` on a digital input of a logic block. Loxone Config users wire a `Constant` there.

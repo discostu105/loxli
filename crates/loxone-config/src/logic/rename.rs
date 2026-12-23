@@ -459,6 +459,7 @@ pub fn apply_rekeys(lock: &mut Lockfile, rekeys: &[Rekey]) -> Result<usize> {
             RekeyKind::Object => {
                 if lock.objects.contains_key(old.as_str()) {
                     lock.rename_object(old, new)?;
+                    lock.rename_placed_refs(old, new)?;
                     moved += 1;
                 }
             }
@@ -470,6 +471,7 @@ pub fn apply_rekeys(lock: &mut Lockfile, rekeys: &[Rekey]) -> Result<usize> {
                         )));
                     }
                     lock.externals.insert(new.clone(), entry);
+                    lock.rename_placed_refs(old, new)?;
                     moved += 1;
                 }
                 // A created device keeps its UUID under the new slug.

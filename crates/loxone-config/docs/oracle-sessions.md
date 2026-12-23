@@ -1242,6 +1242,19 @@ climate controller, the alarms and the irrigation* and *The app entry* in [loxon
 - The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
   unknown.
 
+## Placed refs (session 136, D153) — passed, one finding
+
+Ran 2026-12-23 with Loxone Config 17.3.12.11 in a network namespace without a way out. The base was
+`examples/library/energy/energy.Loxone`, saved once by this release. The facts are in *Refs* in
+[loxone-format.md](loxone-format.md).
+
+1. **From source:** two HTTP commands, a `ModbusASensor` and a `ModbusSensor`, each wired straight to a block. The compile
+   placed four `InputRef`. The save kept them: an empty semantic diff. A compile onto the saved file gave the same bytes.
+2. **By hand:** the `ModbusSensor` dragged from the periphery tree to a page, before the compile could place its ref.
+
+- **Finding — the code of a `ModbusSensor` is 152**, without `Analog=`. Loxone Config wires `Q` to the ref's `AI` and `Qe` to
+  its `I`, as for a `ModbusASensor`.
+
 ## App entries from a stand-in Miniserver (session 134, D151) — passed, four findings
 
 Ran 2026-12-22 with Loxone Config 17.3.12.11 in a network namespace without a way out, connected to a stand-in for the

@@ -1160,7 +1160,7 @@ loxli token clear                        # delete local token file
 ```bash
 loxli send <uuid> <command>              # send raw command to a control
 loxli send <uuid> <command> --secured <hash>  # secured command
-loxli -o json send <uuid> all            # every output with its value; a program block says at `Etxt` why it stopped
+loxli send <uuid> all                    # every output with its value; a program block says at `Etxt` why it stopped
 loxli watch "Temperatur"                 # poll state and print changes (Ctrl+C to stop)
 loxli watch "Temperatur" -i 5            # custom poll interval in seconds
 ```

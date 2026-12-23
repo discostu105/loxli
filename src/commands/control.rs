@@ -13,7 +13,7 @@ use crate::commands::RunContext;
 use crate::config::Config;
 use crate::inventory::{fetch_mood_list_json, resolve_mood_list};
 use crate::scene::Scene;
-use crate::util::{bar, encode_path_value, json_val_str, xml_attr};
+use crate::util::{bar, clean, encode_path_value, json_val_str, xml_attr};
 use loxone_client::client::{LoxClient, USER_AGENT};
 
 /// Print a command's answer. A `Code` other than 200 is an error: the
@@ -34,8 +34,44 @@ fn print_resp(resp: &Value, json: bool, quiet: bool, name: &str, cmd: &str) -> R
             .and_then(json_val_str)
             .unwrap_or_else(|| "?".to_string());
         println!("✓  {} → {} = {}", name, cmd, val);
+        for line in output_lines(resp) {
+            println!("   {line}");
+        }
     }
     Ok(())
+}
+
+/// The outputs in the answer to `all`, one line each. A text of several
+/// lines, such as the error of a stopped program at `Etxt`, goes below its
+/// name with its columns kept.
+fn output_lines(resp: &Value) -> Vec<String> {
+    let number = |key: &str| key.strip_prefix("output")?.parse::<u32>().ok();
+    let mut outputs: Vec<(u32, &Value)> = resp
+        .get("LL")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter_map(|(key, v)| Some((number(key)?, v)))
+        .collect();
+    outputs.sort_by_key(|(n, _)| *n);
+    let mut lines = Vec::new();
+    for (_, output) in outputs {
+        let Some(name) = output.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        let value = output.get("value").and_then(json_val_str);
+        let value = value.unwrap_or_default();
+        let text: Vec<String> = value.trim_end().lines().map(clean).collect();
+        match text.as_slice() {
+            [] => lines.push(format!("{} =", clean(name))),
+            [one] => lines.push(format!("{} = {one}", clean(name))),
+            many => {
+                lines.push(format!("{} =", clean(name)));
+                lines.extend(many.iter().map(|l| format!("   {l}")));
+            }
+        }
+    }
+    lines
 }
 
 /// The answer to setting a value: `✓  name = value`, or an error with the

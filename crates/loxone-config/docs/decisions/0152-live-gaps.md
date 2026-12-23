@@ -1,6 +1,7 @@
 # D152: Inputs that stay 0, and two values a new block gets
 
-Status: accepted (2026-12-22), amends [D54](0054-virtual-inputs.md), extends [D64](0064-virtual-modbus-devices.md)
+Status: accepted (2026-12-22), amends [D54](0054-virtual-inputs.md), extends [D64](0064-virtual-modbus-devices.md),
+amended by [D153](0153-placed-refs.md): the compile places the ref
 
 ## Context
 
@@ -21,10 +22,6 @@ and did not work:
 - **A new meter gets `Un1="<v.3>kW"`**, the unit of every meter in the corpus. `Un1:` sets another one.
 - **`Desc: ""` and `Hint: ""` take the text away.** Leaving the setting out hands it back to Loxone Config, so there was
   no way to delete it from source.
-
-## Not decided
-
-- Drawing the `InputRef` from source without naming it.
 
 ## Evidence
 

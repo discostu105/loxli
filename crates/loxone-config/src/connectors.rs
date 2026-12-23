@@ -2439,6 +2439,8 @@ const REF_LINK_TYPES: &[(&str, u32, RefValue)] = &[
     ("Lox1wireAsensor", 103, Analog),
     ("OvertempShutdown", 109, Digital),
     ("ApiActor", 136, Text),
+    // Dragged to a page and saved (oracle session 136).
+    ("ModbusSensor", 152, Digital),
     ("ModbusASensor", 153, Analog),
     ("ModbusAActor", 156, Analog),
     ("LoxAIRsensor", 172, Digital),
