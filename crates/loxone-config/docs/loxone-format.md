@@ -192,7 +192,8 @@ rendered inline (`<Key>2B35</Key>`).
     keeps them and adds none. Without `Un1=` the app shows the power as a bare
     number (live, 2026-12-22), so a minted meter gets `Un1="<v.3>kW"`, the
     value of every corpus meter. `Rec=`
-    holds the UUID of the energy flow monitor the meter belongs to.
+    lists the energy flow monitors and wallbox managers whose tree names
+    the meter, in document order and comma-separated. The bit `0x40000000` of `WF=` is set with it.
     `StatsType=` is 8 on every corpus meter (see *Statistics*). Source: corpus, oracle
     session 43.
   - A `MeterDig` takes a wired power (live, house config, 2026-12-19).
@@ -1626,8 +1627,9 @@ objects (196 in the corpus, among them the built-in *Always* and
 *Never*). Loxone Config, the app and the Miniserver's user management
 API all write this tree. Lox Logic reads it (`loxone_config::access`, the users/access
 section of `loxl diff`) and writes only access rights on NFC Code
-Touches, for an `access` declaration ([D49](decisions/0049-nfc-access-rights.md)), and the recipients of push
-notifications, for a `recipients` declaration ([D51](decisions/0051-push-notifications.md)).
+Touches, for an `access` claim ([D49](decisions/0049-nfc-access-rights.md)), the recipients of push
+notifications, for a `recipients` claim ([D51](decisions/0051-push-notifications.md)), and the UI rights on blocks,
+rooms and categories, for a `permissions` claim ([D159](decisions/0159-permissions.md)).
 
 ```xml
 <C Type="User" … Title="alice" UsR="-1" LastEdit="562500000"
@@ -1679,7 +1681,7 @@ notifications, for a `recipients` declaration ([D51](decisions/0051-push-notific
   of `PRM` children in all 188 lists, and no list names the same `REF=`
   twice.
 - `REF=` is the object the right is on. `ACT=` is a UI right (`3` in
-  642 entries, `1` in 5); `TIM=` makes the entry an access right
+  642 entries, `1` in 5; *UI rights* below); `TIM=` makes the entry an access right
   (*Zutritt*) under the access schedule it names — always a
   `SwitchingTimer`. One entry may carry both. Attribute orders: `REF
   ACT` (547), `REF TIM ACT` (100), `REF TIM` (6). In Config 16 and 17
@@ -1702,6 +1704,28 @@ notifications, for a `recipients` declaration ([D51](decisions/0051-push-notific
 - **A right on no object.** A `<PRM REF=>` that names no object opens in
   Loxone Config 17.3 without a message, and a save keeps it with its
   list's `NUM=` (oracle session 100).
+- **UI rights** are what *Berechtigte Benutzer / Gruppen* of a block offers in its column *Visualisierung*
+  (oracle session 138, Loxone Config 17.3.12.11):
+
+  | Choice | `<PRM>` |
+  |---|---|
+  | *Interner & Externer Zugriff* (when added) | `REF= ACT="3"` |
+  | *Interner Zugriff* | `REF= ACT="1"` |
+  | *Externer Zugriff* | `REF= ACT="2"` |
+  | *Verweigert* | `REF= ACT="16" DENY="true"` |
+  | *Kein Zugriff* | `REF=` alone, and a save keeps it |
+
+  A new right is appended to the list, a changed one stays where it is, and *Entfernen* deletes the `<PRM>`. `NUM=`
+  follows. `LastEdit=` and `LEd=` do not change. The dialog does not offer the groups *Full access* (its members are
+  listed as inherited, greyed out) and *Nobody*.
+- **How they add up** (live Miniserver, FW 17.3.12.11, 2026-12-23, a user and their group on 20 test blocks, logged in
+  from the home network): `ACT="3"` or `ACT="1"` on the block, its room or its category lets the user see the block in
+  `LoxAPP3.json` and operate it. `ACT="2"` does not count there, and takes nothing away from the other rights.
+  `DENY="true"` on any of the three, for the user or a group, wins. Otherwise the block is missing in the user's
+  `LoxAPP3.json`, and reading or commanding it answers `403`.
+- **A room or category has no such field.** Its rights are set in the dialog of a user or group, on the tabs *Räume* and
+  *Kategorien*. They go on its permission group, the `RightGroup` that `RGR=` of the `Place` or `Category` names, with
+  the same `ACT=` and `DENY=`. Each room and category has one of its own.
 - **Full access is no access right.** A user in the full access group
   without a `TIM=` right on a Code Touch is refused there (live
   Miniserver, FW 17.x).
@@ -1737,17 +1761,21 @@ generator reproduces all 19 files of the evidence byte for byte
   (u32, u16, u16), the last eight bytes as written. A marker record is
   one byte sixteen times: `FE`, `FC`, `FB`, `FD` or `FF`.
 - **Groups.** One per object:
-  `object, FE, state…, FC, principal…, [FB, principal…]…, [FD], FF`.
+  `object, FE, state…, FC, principal…, [FB, principal…], [FD], FF`.
   The states are UUIDs the app reads for the object, the principals
   who may use it.
 - **Principals** of an object, in document order: every `User` and
   `UserGroup` with a `<PRM REF=…>` on it, whatever the right (`ACT=`,
   `TIM=` or both), and every `RightGroup` that is the `RGR=` of the
-  object's room or category (`<IoData Pr=/Cr=>`). An `FB` section
-  follows for the object its `Rec=` attribute names, with that object's
-  principals, and so on along the chain. Neither the schedule (`TIM=`
+  object's room or category (`<IoData Pr=/Cr=>`). For a meter or wallbox
+  in a tree one `FB` section follows, with the principals of the monitors
+  and managers its `Rec=` names: one after the other in that order, each
+  principal once. There is no section when they have none (oracle session
+  137). Neither the schedule (`TIM=`
   value) nor the kind of right is in the file: granting a right to
   someone who had none on the object changes it, rescheduling does not.
+  A user who is denied is listed like one who is allowed, and so is an
+  entry without any right (oracle session 138).
 - **Order and content.** The file follows `LoxAPP3.json`, which the
   program alone does not determine:
   1. Six global groups, each with `FD` and no principals:
@@ -1765,7 +1793,7 @@ generator reproduces all 19 files of the evidence byte for byte
      `<Co>`; for `Alarm` and `SmokeAlarm`, a fixed list of connectors
      (`loxone_config::permissions`); then per subcontrol its `uuidAction` (when
      keyed `U:…`) and its states. Repeats are dropped. `FD` when the
-     control has neither `room` nor `cat`.
+     control has an empty `type`, which is a system variable a page uses.
   4. The weather server (its first state as the object, `FD`); every
      `autopilot` rule (`uuidAction` and states), whose principals are
      the users with `UsR=` bit `0x40`; every `messageCenter` entry
@@ -2272,18 +2300,28 @@ one `<root>`, a `<nd>` per meter, wallbox or group, and groups with `<nd>` of th
 
 | Attribute | Meaning |
 |---|---|
-| `u` | the node's own UUID |
+| `u` | the node's own UUID. It stays when the node moves |
 | `t` | the kind, absent for a group |
-| `tit`, `ico` | title and icon |
+| `tit`, `ico` | title and icon. The title of a meter's node is the meter's |
 | `ctrlUuid` | the meter or wallbox. On an `EFM`'s `<root>`, the block |
-| `liveState`, `efmState` | the special state (`SpStates=`) of a node right below the `<root>` |
-| `rst`, `rstName` | on `<root>` or a group: show the unmetered rest, and its name |
-| `fuse` | `WBEM` only: the limit of a group in kW |
+| `liveState`, `efmState` | the special state (`SpStates=`) of a node right below the `<root>`. `liveState` since block version 179 |
+| `rst`, `rstName` | on `<root>` or a node with meters below it: show the unmetered rest, and its name. Both are absent when it is off |
+| `fuse` | `WBEM` only: the limit of the manager (`<root>`) or a group in kW |
+
+The order is `u t tit ico liveState ctrlUuid rst efmState rstName` on a node, `u t ico ctrlUuid rst rstName` on the
+`<root>` of an `EFM`. A node of a `WBEM` has `u t tit ctrlUuid state state2 Pmax="0" Pmin="0" HPwr="false"`, a group
+`u tit state state2 fuse`.
+
+**What a tree writes on its blocks.** Every meter and wallbox in it names the block in `Rec=`, and a wallbox its manager
+in `WBEM=` as well. One that was in none gets the statistics of a meter (`StatsType="8"`). A block that leaves loses the
+UUID from `Rec=` (`Rec=""` stays) and `WBEM=`, and keeps its statistics.
+
+**A deleted meter** keeps its node. Loxone Config leaves the tree as it is when the meter goes.
 
 The app's entry lists the same tree in `details.nodes`:
 
 - **Title:** the name the app shows for the meter, or the meter's title. A group, and a node whose meter is gone, has its
-  `tit=`. A push that only renames a meter does not change the node's title in an entry that is listed already.
+  `tit=`.
 - **Icon:** `ico=`, or the meter's `IconV=`, or empty.
 - A node without children has no `nodes`.
 
@@ -2293,21 +2331,28 @@ The app's entry lists the same tree in `details.nodes`:
 |---|---|---|
 | absent, 0 | `Group` | |
 | 1 | `Load` | *Verbraucher* |
-| 2 | `Grid` | grid |
-| 3 | `Storage` | storage |
-| 4 | `Production` | producer |
-| 5 | `Load` | *Verteiler* |
+| 2 | `Grid` | *Netz* |
+| 3 | `Storage` | storage: every `MeterAbsSt` |
+| 4 | `Production` | *Erzeuger* |
+| 5 | `Load` | *Verteiler*: every node with others below it, also a storage or a wallbox |
 | 6 | `Wallbox` | wallbox |
 | 7, 8 | `Load` | never written by the dialog |
 
-- `SpStates=` has one state per node right below the `<root>`, `actualEfmState` in the entry.
-- `rst="true"` gives `"rest":true` and `"restMeter"`, the `u=` of the same element, and `restName` when it has a name.
-- **The dialog makes a meter for the rest:** a nested `MeterAbsBi` *Rest* with `NOEFM="true"`. Its `U=` is the `u=` of
-  the `<root>`, and so is its `IName=`. A *Verteiler* gets one as well. The entry then has a node with `"isRest":true`
-  instead of the keys above. That node's `uuid` is new in every save and nowhere in the program. Lox Logic leaves such a
-  monitor to Loxone Config.
+- **The dialog** offers every meter and wallbox that is not in this monitor. One may be in several monitors. *Verbraucher*,
+  *Netz* and *Erzeuger* are a choice for `MeterAbsBi`, `MeterAbsUni` and `MeterDig`. A node that loses its last child is a
+  *Verbraucher* again.
+- `SpStates=` has one state per node right below the `<root>`, `actualEfmState` in the entry, and one more, the last,
+  when the `<root>` shows the rest. When the count stays, Loxone Config uses the states again by position, and a node that
+  moved deeper keeps the attributes of its old one.
+- **Every rest has a meter:** a nested `MeterAbsBi` with `NOEFM="true"`, whose `U=` and `IName=` are the `u=` of the element
+  with the `rst=`. They stand behind the `<statGrp>` rows, in the order of the tree. Title: `rstName=`, else *Rest*
+  (*Other* in an English project). Room, category, units and statistics are the monitor's and follow it.
+- **In the entry** the rest is the last node of its level, with `"isRest":true`. Its `uuid` is new in every save and nowhere
+  in the program. `subControls` has an entry for the meter, `U:<uuid>`. A `<root>` with `rst=` but without the meter, as in
+  a program before the dialog was opened, gives `"rest":true`, `"restMeter"` and `restName` instead.
 - A save gives a new `EFM` an empty `SpStates=` and
-  `<root u= t="5" ctrlUuid=<the block> rst="true" rstName=""/>`.
+  `<root u= t="5" ctrlUuid=<the block> rst="true" rstName=""/>`. One inserted on a page has the meter for the rest too, the
+  units `<v.3>kW`, `<v.1>kWh` and `<v>%`, and statistics.
 - **Statistics** (`StatsType="8"`) are groups like a meter's. A save adds group 4 when it is missing. `<statGrp>` rows
   without `StatsType=` record nothing.
 
@@ -2322,10 +2367,11 @@ The app's entry lists the same tree in `details.nodes`:
 
 - `SpStates=` starts with the block's `limitedBy`. A pair per node right below the `<root>` follows, `actualState` and
   `limitedByState` in the entry.
-- A group has its `fuse`, with three decimals.
+- A group has its `fuse`, with three decimals in the entry. A new one has 11.
+- Nothing goes below a wallbox, and a wallbox is in one manager.
 - A save gives a new `WBEM` `<root u= ctrlUuid=<the block> fuse="11"/>`.
 
-Source: oracle sessions 33 and 135.
+Source: oracle sessions 33, 135 and 137, and the four trees in the public corpus.
 
 ## What a save changes
 

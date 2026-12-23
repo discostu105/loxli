@@ -111,12 +111,12 @@ const bare = (line: string) => line.replace(/"(?:[^"\\]|\\.)*"?|#.*/g, (s) => (s
 const balance = (code: string) => [...code].reduce((n, c) => n + (c === '(' ? 1 : c === ')' ? -1 : 0), 0)
 
 const BLOCK = /^(extern\s+)?([a-z]\w*)\s*=(?!=)\s*(?:([A-Z]\w*)\s*\()?/
-const SET = /^(moods|rule|schedule|tiles|access|recipients)\s+([a-z]\w*)/
+const SET = /^(moods|rule|schedule|tiles|access|recipients|permissions)\s+([a-z]\w*)/
 
 /** The last line of what starts at a line, to fold it. Looks at no more lines than it must. */
 export function foldEnd(line: (n: number) => string, n: number, last: number): number | undefined {
   const first = bare(line(n))
-  if (/^(template|test|moods|rule|schedule|tiles|access|recipients)\s+[^=(.]/.test(first)) {
+  if (/^(template|test|moods|rule|schedule|tiles|access|recipients|permissions)\s+[^=(.]/.test(first)) {
     for (let i = n + 1; i <= last; i++) if (/^end\b/.test(line(i))) return i
     return
   }

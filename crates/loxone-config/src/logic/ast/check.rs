@@ -23,10 +23,13 @@ struct Scope<'a> {
 struct Seen<'a> {
     attrs_seen: BTreeSet<(&'a str, Attr)>,
     tiles_claimed: BTreeSet<&'a str>,
-    access_claimed: BTreeSet<&'a str>,
+    access_claimed: BTreeSet<(&'a str, RightKind)>,
     schedules_claimed: BTreeSet<&'a str>,
     moods_claimed: BTreeSet<&'a str>,
     members_claimed: BTreeSet<&'a str>,
+    trees_claimed: BTreeSet<&'a str>,
+    /// The manager of each wallbox in a tree
+    managed_wallboxes: BTreeMap<&'a str, &'a str>,
     rules_declared: BTreeSet<&'a str>,
     rule_titles: BTreeSet<&'a str>,
 }
@@ -335,6 +338,7 @@ impl Module {
             Item::Moods(t) => check_moods(t)?,
             Item::MoodsClaim(c) => self.check_moods_claim(sc, c, seen)?,
             Item::MembersClaim(c) => self.check_members_claim(sc, c, seen)?,
+            Item::TreeClaim(c) => self.check_tree_claim(sc, c, seen)?,
             Item::Rule(r) => self.check_rule(sc, r, seen)?,
             Item::Page(p) if p.title.is_empty() => {
                 return compile_err("`page \"\"`: the page title must not be empty".into());
@@ -944,8 +948,8 @@ impl Module {
         Ok(())
     }
 
-    /// An `access`/`recipients` set: each principal once, with a schedule
-    /// exactly where the right takes one.
+    /// An `access`, `recipients` or `permissions` set: each principal once,
+    /// with a schedule exactly where the right takes one.
     fn check_access(&self, a: &AccessDecl) -> Result<()> {
         let ctx = format!("`{} {}`", a.right.keyword(), a.name);
         let mut principals: BTreeSet<(PrincipalKind, &str)> = BTreeSet::new();
@@ -960,8 +964,8 @@ impl Module {
                         g.kind.as_str()
                     ));
                 }
-                (RightKind::Recipients, None) if !g.principal.is_empty() => {}
-                (RightKind::Recipients, None) => {
+                (_, None) if !g.principal.is_empty() => {}
+                (_, None) => {
                     return compile_err(format!(
                         "{ctx}: `{g}`. Name the {} by its title",
                         g.kind.as_str()
@@ -971,6 +975,15 @@ impl Module {
                     return compile_err(format!(
                         "{ctx}: `{g}`: a recipient takes no schedule. Write \
                                      `{} {}`",
+                        g.kind.as_str(),
+                        quote(&g.principal)
+                    ));
+                }
+                (RightKind::Permissions, Some(_)) => {
+                    return compile_err(format!(
+                        "{ctx}: `{g}`: a permission takes no schedule. Write \
+                                     `{} {}`, or `internal`, `external` or `denied` \
+                                     after the colon, without quotes",
                         g.kind.as_str(),
                         quote(&g.principal)
                     ));
@@ -987,8 +1000,8 @@ impl Module {
         Ok(())
     }
 
-    /// `code_touch.access = set` / `notification.recipients = set`
-    /// claims a block's access rights or recipients.
+    /// `code_touch.access = set`, `notification.recipients = set` or
+    /// `block.permissions = set` claims a block's rights of that kind.
     fn check_access_claim<'a>(
         &self,
         sc: &Scope,
@@ -996,11 +1009,7 @@ impl Module {
         seen: &mut Seen<'a>,
     ) -> Result<()> {
         let (names, flattened) = (&sc.names, sc.flattened);
-        let (kw, ty_want, noun) = (
-            c.right.keyword(),
-            c.right.block_type(),
-            c.right.block_noun(),
-        );
+        let (kw, owners) = (c.right.keyword(), c.right.owners());
         let rights = c.right.rights_noun();
         let ty = match names.get(c.slug.as_str()) {
             Some(NameKind::Extern) => self
@@ -1010,11 +1019,11 @@ impl Module {
             // A managed block works as well: an adopted Code Touch keeps
             // its rights in the source.
             Some(NameKind::Block) => self.block_type_of(&c.slug),
-            None if !flattened => ty_want,
+            None if !flattened => c.right.example_type(),
             Some(kind) => {
                 return compile_err(format!(
-                    "`{c}`: `{}` is {}. Claim {rights} on {noun} (`{ty_want}`), an extern or \
-                     a managed block",
+                    "`{c}`: `{}` is {}. Claim {rights} on {owners}, as an extern or a managed \
+                     block",
                     c.slug,
                     kind.describe()
                 ));
@@ -1026,14 +1035,27 @@ impl Module {
                 );
                 return compile_err(format!(
                     "`{c}`: undeclared slug `{}`{hint}. Declare the block as \
-                     `extern {} = {ty_want}(…)`",
-                    c.slug, c.slug
+                     `extern {} = {}(…)`",
+                    c.slug,
+                    c.slug,
+                    c.right.example_type()
                 ));
             }
         };
-        if ty != ty_want {
+        if c.right == RightKind::Permissions && RightKind::Recipients.takes(ty) {
             return compile_err(format!(
-                "`{c}`: {rights} belong to {noun}, a `{ty_want}`, but `{}` is a `{ty}`",
+                "`{c}`: who gets a push notification is a `recipients` set. Claim it with \
+                 `{}.recipients = <name>`",
+                c.slug
+            ));
+        }
+        // The app may show an extern of a type Lox Logic does not know: the
+        // compile looks at the object.
+        let looked_up = c.right == RightKind::Permissions
+            && names.get(c.slug.as_str()) == Some(&NameKind::Extern);
+        if !c.right.takes(ty) && !looked_up {
+            return compile_err(format!(
+                "`{c}`: {rights} belong to {owners}, but `{}` is a `{ty}`",
                 c.slug
             ));
         }
@@ -1059,7 +1081,7 @@ impl Module {
                 return compile_err(format!("`{c}`: no `{kw} {}` set is declared{hint}", c.set));
             }
         }
-        if !seen.access_claimed.insert(&c.slug) {
+        if !seen.access_claimed.insert((&c.slug, c.right)) {
             return compile_err(format!(
                 "duplicate assignment `{}.{kw} = …`. A block takes one `{kw}` set",
                 c.slug
@@ -1395,6 +1417,77 @@ impl Module {
             return compile_err(format!(
                 "duplicate assignment `{}.members = …`. Write the whole list once",
                 c.slug
+            ));
+        }
+        Ok(())
+    }
+
+    /// `monitor.meters = (…)` and `manager.wallboxes = (…)`: the block has
+    /// such a tree, and each node is an extern or managed block it takes.
+    fn check_tree_claim<'a>(
+        &self,
+        sc: &Scope,
+        c: &'a TreeClaim,
+        seen: &mut Seen<'a>,
+    ) -> Result<()> {
+        let fail = |m: String| compile_err(format!("`{}`: {m}", c.name()));
+        // The declared types; a template body leaves out the names it takes
+        // from its instance.
+        let mut types: BTreeMap<&str, &str> = BTreeMap::new();
+        for slug in std::iter::once(c.slug.as_str()).chain(c.tree.blocks()) {
+            match sc.names.get(slug) {
+                Some(NameKind::Extern | NameKind::Block) => {
+                    types.insert(slug, self.type_of_central(slug).unwrap_or_default());
+                }
+                None if !sc.flattened => {}
+                Some(kind) => {
+                    return fail(format!(
+                        "`{slug}` is {}, not an extern or a managed block",
+                        kind.describe()
+                    ));
+                }
+                None => {
+                    return fail(format!(
+                        "undeclared slug `{slug}`. Declare it as an extern or a block"
+                    ));
+                }
+            }
+        }
+        let owner = c.kind.block_type();
+        if let Some(ty) = types.get(c.slug.as_str())
+            && *ty != owner
+        {
+            return fail(format!(
+                "`{}` belong to a block of type `{owner}`, but `{}` is a `{ty}`",
+                c.kind.word(),
+                c.slug
+            ));
+        }
+        for m in c.tree.blocks() {
+            if let Some(ty) = types.get(m)
+                && !c.kind.takes(ty)
+            {
+                return fail(format!(
+                    "the tree of a `{owner}` holds {}, but `{m}` is a `{ty}`",
+                    c.kind.members()
+                ));
+            }
+            if c.kind == TreeKind::Wallboxes
+                && let Some(other) = seen.managed_wallboxes.insert(m, &c.slug)
+                && other != c.slug
+            {
+                return fail(format!(
+                    "`{m}` is in `{other}.wallboxes` too. A wallbox belongs to one manager"
+                ));
+            }
+        }
+        if let Err(m) = crate::logic::trees::check(&c.tree, &|slug| types.get(slug).copied()) {
+            return fail(m);
+        }
+        if !seen.trees_claimed.insert(&c.slug) {
+            return compile_err(format!(
+                "duplicate assignment `{} = …`. Write the whole tree once",
+                c.name()
             ));
         }
         Ok(())
@@ -1881,6 +1974,7 @@ fn check_template<'a>(t: &'a TemplateDecl) -> Result<()> {
             | Item::Set(_)
             | Item::MoodsClaim(_)
             | Item::MembersClaim(_)
+            | Item::TreeClaim(_)
             | Item::ScheduleClaim(_)
             | Item::TilesClaim(_)
             | Item::AccessClaim(_)

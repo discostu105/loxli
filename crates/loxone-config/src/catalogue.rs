@@ -19,6 +19,7 @@
 use crate::doc::LoxoneDoc;
 use crate::xml::Element;
 use serde_json::Value;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use texts::Lang;
@@ -139,13 +140,46 @@ fn update_once(
     let mut listed = BTreeSet::new();
     let mut removed = BTreeSet::new();
 
+    let action = |entry: &Member| {
+        let uuid = root["controls"][&entry.key].get("uuidAction")?;
+        Some(uuid.as_str()?.to_ascii_lowercase())
+    };
+    // Deleted or hidden by the compile. In neither config: an earlier push
+    // deleted the object and left the entry, because another one named it.
+    let goes = |uuid: &str| {
+        now.shown(uuid).is_none()
+            && (was.shown(uuid).is_some()
+                || !was.by_uuid.contains_key(uuid) && !now.by_uuid.contains_key(uuid))
+    };
+    // An entry that names the control and stays (a central block's list,
+    // say) would dangle.
+    let mut unnamed: BTreeMap<usize, String> = entries
+        .iter()
+        .enumerate()
+        .filter_map(|(i, e)| action(e).filter(|u| goes(u)).map(|u| (i, u)))
+        .collect();
+    loop {
+        let mut stays = String::new();
+        let mut at = 0;
+        for i in unnamed.keys() {
+            stays.push_str(&body[at..entries[*i].span.start]);
+            at = entries[*i].span.end;
+        }
+        stays.push_str(&body[at..]);
+        stays.make_ascii_lowercase();
+        let before = unnamed.len();
+        unnamed.retain(|_, uuid| !stays.contains(uuid.as_str()));
+        if unnamed.len() == before {
+            break;
+        }
+    }
+
     // The entries of the controls the catalogue lists.
     for (idx, entry) in entries.iter().enumerate() {
         let value = &root["controls"][&entry.key];
-        let Some(uuid) = value.get("uuidAction").and_then(Value::as_str) else {
+        let Some(uuid) = action(entry) else {
             continue;
         };
-        let uuid = uuid.to_ascii_lowercase();
         listed.insert(uuid.clone());
         let app_name = value["name"].as_str().unwrap_or("").to_string();
         let change = |what: String| Change {
@@ -160,25 +194,15 @@ fn update_once(
             } else {
                 "deleted"
             };
-            if was.shown(&uuid).is_none()
-                && (was.by_uuid.contains_key(&uuid) || now.by_uuid.contains_key(&uuid))
-            {
+            if !goes(&uuid) {
                 // Not the compile's doing.
                 continue;
             }
-            // In neither config: an earlier push deleted the object and
-            // left the entry, because another one named it.
-            // Another entry naming the control (a central block's list,
-            // say) would dangle.
-            let outside = [&body[..entry.span.start], &body[entry.span.end..]];
-            if outside
-                .iter()
-                .any(|t| t.to_ascii_lowercase().contains(&uuid))
-            {
-                left.push(change(format!("{what}: {REFERRED}")));
-            } else {
+            if unnamed.contains_key(&idx) {
                 removed.insert(idx);
                 applied.push(change(what.to_string()));
+            } else {
+                left.push(change(format!("{what}: {REFERRED}")));
             }
             continue;
         }
@@ -295,12 +319,28 @@ fn update_once(
             && el_now.attr("Type") == Some("LightController2")
         {
             match circuits(body, entry, &fields, value, (el_was, &was), (el_now, &now)) {
-                Circuits::Same => {}
-                Circuits::Carry(spans, what) => {
+                Rewrite::Same => {}
+                Rewrite::Carry(spans, what) => {
                     edits.extend(spans);
                     applied.push(change(what));
                 }
-                Circuits::Leave(what) => left.push(change(what)),
+                Rewrite::Leave(what) => left.push(change(what)),
+            }
+        }
+        // The tree of an energy flow monitor or a wallbox manager, and the
+        // manager of a wallbox.
+        let mut whole = false;
+        if let (Some(el_now), Some(el_was)) = (shown, was.shown(&uuid))
+            && TREES.contains(&el_now.attr("Type").unwrap_or(""))
+        {
+            match tree(body, entry, &fields, (el_was, &was), (el_now, &now)) {
+                Rewrite::Same => {}
+                Rewrite::Carry(spans, what) => {
+                    edits.extend(spans);
+                    applied.push(change(what));
+                    whole = true;
+                }
+                Rewrite::Leave(what) => left.push(change(what)),
             }
         }
         // Its icon.
@@ -328,6 +368,7 @@ fn update_once(
         }
         // What it records: `statistic`, a meter's `statisticV2`.
         if let (Some(el_now), Some(el_was)) = (shown, was.shown(&uuid))
+            && !whole
             && crate::statistics::compared(el_now) != crate::statistics::compared(el_was)
         {
             let kind = |el: &Element| crate::statistics::shown(el).unwrap_or("off".to_string());
@@ -517,8 +558,10 @@ fn update_once(
     })
 }
 
-/// What a compile changes about the circuits of a listed light controller.
-enum Circuits {
+/// What a compile changes about the parts of a listed entry that only make
+/// sense together: the circuits of a light controller, the tree of an energy
+/// flow monitor.
+enum Rewrite {
     Same,
     /// The text edits, and what they carry over
     Carry(Vec<(Range<usize>, String)>, String),
@@ -539,7 +582,7 @@ fn circuits(
     listed: &Value,
     was: (&Element, &Objects),
     now: (&Element, &Objects),
-) -> Circuits {
+) -> Rewrite {
     let names = |el: &Element| -> Vec<String> {
         (0..18)
             .filter_map(|i| el.attr_decoded(&format!("NameAI{i}")))
@@ -565,9 +608,9 @@ fn circuits(
     let Some((details, subs, new_details, new_subs)) = parts(now) else {
         // A circuit Lox Logic writes no entry for.
         return if names(was.0) == names(now.0) {
-            Circuits::Same
+            Rewrite::Same
         } else {
-            Circuits::Leave(what)
+            Rewrite::Leave(what)
         };
     };
     // The sub-control, or the one an older loxli wrote in its place.
@@ -591,7 +634,7 @@ fn circuits(
     let count = |v: &Value| v.as_object().map_or(0, serde_json::Map::len);
     let same_subs = within(have_subs, &new_subs) && count(have_subs) == count(&new_subs);
     if *have_details == new_details && same_subs {
-        return Circuits::Same;
+        return Rewrite::Same;
     }
     let derived = parts(was);
     let read_alike = derived
@@ -603,9 +646,9 @@ fn circuits(
         // compile changes the circuits.
         let changed = derived.is_none_or(|(_, _, d, s)| d != new_details || s != new_subs);
         return if changed {
-            Circuits::Leave(what)
+            Rewrite::Leave(what)
         } else {
-            Circuits::Same
+            Rewrite::Same
         };
     };
     let mut spans = Vec::new();
@@ -622,7 +665,124 @@ fn circuits(
             spans.push((close..close, format!(r#","subControls":{subs}"#)));
         }
     }
-    Circuits::Carry(spans, what)
+    Rewrite::Carry(spans, what)
+}
+
+/// The types whose entry follows from a tree.
+const TREES: [&str; 3] = ["EFM", "WBEM", "Wallbox"];
+
+/// Whether an entry's states are `derived` except for UUIDs that are neither
+/// a connector nor a state of the block.
+fn dead_states(el: &Element, listed: &str, derived: &str) -> bool {
+    let of = |json: &str| serde_json::from_str::<BTreeMap<String, String>>(json).ok();
+    let (Some(listed), Some(derived)) = (of(listed), of(derived)) else {
+        return false;
+    };
+    let connectors = el.child_elements().filter_map(|c| c.attr("U"));
+    let own: BTreeSet<&str> = connectors
+        .chain(el.attr("SpStates").unwrap_or("").split(','))
+        .collect();
+    listed.keys().eq(derived.keys())
+        && listed
+            .iter()
+            .all(|(k, v)| derived[k] == *v || k != "jLocked" && !own.contains(v.as_str()))
+}
+
+/// The entry of a block of [`TREES`] against the one Loxone Config would
+/// write for `now`. Like [`circuits`], the parts are written only when the
+/// entry is the one Lox Logic derives from `was`, the live program. One that
+/// differs only in states the block does not have (the entry is from another
+/// save than the program) is put right.
+fn tree(
+    body: &str,
+    listed: &Member,
+    fields: &[Member],
+    was: (&Element, &Objects),
+    now: (&Element, &Objects),
+) -> Rewrite {
+    const PARTS: [&str; 4] = ["details", "states", "statisticV2", "subControls"];
+    type Parts = [Option<String>; PARTS.len()];
+    let pick = |json: &str, fields: &[Member]| -> Parts {
+        PARTS.map(|k| {
+            let m = fields.iter().find(|m| m.key == k)?;
+            Some(json[m.value.clone()].to_string())
+        })
+    };
+    let alike = |a: &Parts, b: &Parts| {
+        let mut both = a.iter().zip(b);
+        both.all(|(a, b)| {
+            a.as_deref().map(without_rest_uuids) == b.as_deref().map(without_rest_uuids)
+        })
+    };
+    let derived = |(el, objs): (&Element, &Objects)| {
+        let json = entry_any_icon(el, objs)?;
+        let (fields, _) = object(&json, 0).ok()?;
+        Some(pick(&json, &fields))
+    };
+    let count = |el: &Element| crate::trees::named(el).len();
+    let outline = |el: &Element| crate::trees::outline(el);
+    let what = match crate::trees::TreeKind::of(now.0.attr("Type").unwrap_or("")) {
+        Some(kind) if count(was.0) != count(now.0) => {
+            format!("{} {} → {}", kind.word(), count(was.0), count(now.0))
+        }
+        Some(kind) if outline(was.0) != outline(now.0) => format!("{} changed", kind.word()),
+        Some(_) => "settings or names".to_string(),
+        None if was.0.attr("WBEM") != now.0.attr("WBEM") => "wallbox manager".to_string(),
+        None => "settings".to_string(),
+    };
+    let have = pick(body, fields);
+    let (old, new) = (derived(was), derived(now));
+    let Some(want) = &new else {
+        // An entry Lox Logic does not write.
+        return if outline(was.0) != outline(now.0) {
+            Rewrite::Leave(what)
+        } else {
+            Rewrite::Same
+        };
+    };
+    if alike(&have, want) {
+        return Rewrite::Same;
+    }
+    let mut known = have.clone();
+    let mut what = what;
+    if let (Some(states), Some(derived)) = (&have[1], old.as_ref().and_then(|o| o[1].as_ref()))
+        && dead_states(was.0, states, derived)
+    {
+        known[1] = Some(derived.clone());
+        if alike(&known, want) {
+            what = "states the program no longer had".to_string();
+        }
+    }
+    if old.as_ref().is_none_or(|o| !alike(&known, o)) {
+        // An entry Lox Logic does not explain stays; say so when the compile
+        // changes it.
+        return if old == new {
+            Rewrite::Same
+        } else {
+            Rewrite::Leave(what)
+        };
+    }
+    let mut spans = Vec::new();
+    // Behind the part before it, which every entry has.
+    let mut end = listed.value.end - 1;
+    for ((key, have), want) in PARTS.iter().zip(&have).zip(want) {
+        let at = fields.iter().position(|m| m.key == *key);
+        match (at, want) {
+            (Some(i), Some(json))
+                if have.as_deref().map(without_rest_uuids) != Some(without_rest_uuids(json)) =>
+            {
+                spans.push((fields[i].value.clone(), json.clone()));
+            }
+            (Some(i), None) => spans
+                .extend(removal_spans(fields, &BTreeSet::from([i])).map(|r| (r, String::new()))),
+            (None, Some(json)) => spans.push((end..end, format!(r#","{key}":{json}"#))),
+            _ => {}
+        }
+        if let Some(i) = at {
+            end = fields[i].value.end;
+        }
+    }
+    Rewrite::Carry(spans, what)
 }
 
 /// The operating modes the compile adds, renames or deletes, in
@@ -907,6 +1067,31 @@ fn plain(key: &str) -> &str {
     key.strip_prefix("U:").unwrap_or(key)
 }
 
+/// A member with a string value, nothing without one.
+fn member(key: &str, value: Option<&str>) -> String {
+    match value.filter(|v| !v.is_empty()) {
+        Some(v) => format!(r#","{key}":{}"#, json_str(v)),
+        None => String::new(),
+    }
+}
+
+/// An entry, or a member of one, without the UUIDs of the nodes for the
+/// rests of an energy flow monitor: they are new with every save, and nothing
+/// refers to them.
+fn without_rest_uuids(json: &str) -> Cow<'_, str> {
+    const END: &str = r#","isRest":true"#;
+    const START: &str = r#"{"uuid":""#;
+    let mut out = Cow::Borrowed(json);
+    for (end, _) in json.match_indices(END) {
+        if let Some(at) = json[..end].rfind(START).map(|i| i + START.len())
+            && let Some(uuid) = json[at..].find('"')
+        {
+            out.to_mut().replace_range(at..at + uuid, &"0".repeat(uuid));
+        }
+    }
+    out
+}
+
 /// The block types whose entries [`entry`] writes exactly as the catalogue
 /// has them: every listed control of the type (in `live`) reproduces its
 /// `type`, `details` and `states` byte for byte. A type the catalogue does
@@ -946,7 +1131,9 @@ fn trusted_types(
                     .iter()
                     .find(|m| m.key == *k)
                     .map(|m| &body[m.value.clone()]);
-                a == b || a.map(older).as_deref() == b
+                a == b
+                    || a.map(older).as_deref() == b
+                    || a.map(without_rest_uuids) == b.map(without_rest_uuids)
             }),
             _ => false,
         };
@@ -1393,12 +1580,12 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
         true => String::new(),
         false => format!(r#""details":{details},"#),
     };
+    // Without a room or a category, the entry has none.
+    let place = member("room", v.room.as_deref()) + &member("cat", v.cat.as_deref());
     Some(format!(
-        r#"{{"name":{},"type":"{ty}","uuidAction":{},"room":{},"cat":{},"defaultRating":{},"isFavorite":{},"isSecured":{},{notes}{icon}"restrictions":0,{secured_details}{details}"states":{states}{statistic}{tail}}}"#,
+        r#"{{"name":{},"type":"{ty}","uuidAction":{}{place},"defaultRating":{},"isFavorite":{},"isSecured":{},{notes}{icon}"restrictions":0,{secured_details}{details}"states":{states}{statistic}{tail}}}"#,
         json_str(&v.name),
         json_str(uuid),
-        json_str(v.room.as_deref()?),
-        json_str(v.cat.as_deref()?),
         v.rating,
         v.favorite,
         v.secured,
@@ -3388,8 +3575,12 @@ mod tests {
                 };
                 let ty = el.attr("Type").unwrap().to_string();
                 match entry(el, &objs) {
-                    Some(ours) if ours == theirs => *same.entry(ty).or_default() += 1,
+                    Some(ours) if without_rest_uuids(&ours) == without_rest_uuids(theirs) => {
+                        *same.entry(ty).or_default() += 1;
+                    }
                     Some(ours) => {
+                        let ours = without_rest_uuids(&ours);
+                        let theirs = without_rest_uuids(theirs);
                         let at = ours
                             .bytes()
                             .zip(theirs.bytes())
@@ -3403,7 +3594,7 @@ mod tests {
                             "{save}: {ty} {}\n  ours   {}\n  theirs {}",
                             v["name"],
                             around(&ours),
-                            around(theirs)
+                            around(&theirs)
                         ));
                     }
                     None => none

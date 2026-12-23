@@ -109,7 +109,7 @@
       },
       "patterns": [
         {
-          "match": "([a-z][a-z0-9_]*)\\s*(:)\\s*(moods|schedule|tiles|access|recipients|any)\\b",
+          "match": "([a-z][a-z0-9_]*)\\s*(:)\\s*(moods|schedule|tiles|access|recipients|permissions|any)\\b",
           "captures": {
             "1": { "name": "variable.parameter.loxl" },
             "2": { "name": "punctuation.separator.loxl" },
@@ -309,10 +309,10 @@
       ]
     },
     "access": {
-      "comment": "access <name> … end with user/group \"<title>\": \"<schedule>\" grants; recipients <name> … end with user/group \"<title>\" (D83); claimed with <slug>.access|recipients = <name>",
+      "comment": "access <name> … end with user/group \"<title>\": \"<schedule>\" grants; recipients <name> … end with user/group \"<title>\" (D83); permissions <name> … end with user/group \"<title>\"[: internal|external|denied] (D159); claimed with <slug>.access|recipients|permissions = <name>",
       "patterns": [
         {
-          "match": "^\\s*(access|recipients)\\s+([a-z][a-z0-9_]*)\\s*(?=$|#)",
+          "match": "^\\s*(access|recipients|permissions)\\s+([a-z][a-z0-9_]*)\\s*(?=$|#)",
           "captures": {
             "1": { "name": "keyword.control.access.loxl" },
             "2": { "name": "variable.other.loxl" }
@@ -322,6 +322,13 @@
           "match": "^\\s*(user|group)\\s+(?=\")",
           "captures": {
             "1": { "name": "keyword.other.access.loxl" }
+          }
+        },
+        {
+          "match": "(?<=\")\\s*(:)\\s*(internal|external|denied)\\s*(?=$|#)",
+          "captures": {
+            "1": { "name": "punctuation.separator.loxl" },
+            "2": { "name": "constant.language.loxl" }
           }
         }
       ]
@@ -448,7 +455,7 @@
       }
     },
     "attr": {
-      "match": "^\\s*([a-z][a-z0-9_]*)(\\.)(title|room|category|tiles|schedule|moods|access|recipients)\\s*(=)",
+      "match": "^\\s*([a-z][a-z0-9_]*)(\\.)(title|room|category|tiles|schedule|moods|access|recipients|permissions|members|meters|wallboxes)\\s*(=)",
       "captures": {
         "1": { "name": "variable.other.loxl" },
         "2": { "name": "punctuation.accessor.loxl" },

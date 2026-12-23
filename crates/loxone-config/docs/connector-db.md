@@ -502,7 +502,7 @@ Settings, from the pane of each type:
   keeps their wires. They have no description.
 - Members (`rec=`) in Lox Logic: `Alarm` for a `CentralAlarm`, `Door` for a `CentralGate`, `PresenceDetector` for a
   `CentralPresence`, `RoofWindow` for a `CentralRoofwindow`. An `HvacAC` has no list: each `AcControl` names it.
-- These need Loxone Config to be complete: a device for `Leaf` and `MailBox`, the fuses of a `WBEM` (`<root>`), the
+- These need Loxone Config to be complete: a device for `Leaf` and `MailBox`, the
   charging modes of a `Wallbox` (`<Modes>`), and the heating controller of a `Heatmixer2` (`HVAC=`). Lox Logic keeps
   them.
 - The window type of a `RoofWindow` is no setting, because Loxone Config 17.3 loses it

@@ -533,7 +533,7 @@ pub(crate) fn push_saying(
 
     // 2. Drift: nobody else may have changed the logic since the base.
     let mut kept_as_live = Vec::new();
-    let (compile_base, rebased) = match &opts.patched_from {
+    let (mut compile_base, rebased) = match &opts.patched_from {
         Some(source) => {
             let source_xml =
                 fs::read(source).with_context(|| format!("Cannot read {}", source.display()))?;
@@ -580,6 +580,10 @@ pub(crate) fn push_saying(
         }
     };
 
+    // Users and phones the app changed since come first: the source can name a
+    // new user, and rights are kept with the user, where the compile puts them.
+    let mut custom = read_custom_changes(ms, opts, &live_xml, &mut compile_base, say)?;
+
     // 3. Compile, with a scratch lock: the project stays untouched until the
     // push is verified.
     let scratch_lock = file("push.lock.json");
@@ -610,10 +614,14 @@ pub(crate) fn push_saying(
              has an `InputRef` on a page, `Visu: on` or `Statistics:`."
         ));
     }
-    let mut compiled = compiled_doc.to_bytes();
+    let compiled = compiled_doc.to_bytes();
     lock.save(&scratch_lock)?;
-    let (pending, kept_custom, seen) =
-        check_custom_changes(ms, opts, &live_xml, &mut compiled, say)?;
+    check_custom_changes(opts, &mut custom, &compiled, say)?;
+    let CustomSeen {
+        pending,
+        kept: kept_custom,
+        files: seen,
+    } = custom;
     let compiled_path = file("push.Loxone");
     fs::write(&compiled_path, &compiled)?;
 
@@ -1375,6 +1383,14 @@ pub(crate) fn sync(ms: &dyn Miniserver, project_dir: &Path) -> Result<SyncReport
                 true,
                 format!("rules unchanged since {}", local_time(changed)),
             ),
+            Some(_) if only_restarted(ms, &project, &live_xml, changed) => check(
+                "app-changes",
+                true,
+                format!(
+                    "rules unchanged. A restart moved their change time to {}",
+                    local_time(changed)
+                ),
+            ),
             Some(rec) => check(
                 "app-changes",
                 false,
@@ -1576,24 +1592,29 @@ fn check_still(ms: &dyn Miniserver, mut seen: CustomFiles) -> Result<()> {
     Ok(())
 }
 
-/// Check the custom changes an upload would delete. Returns the pending ones,
-/// the app-owned ones carried into `compiled` (phone push settings), and the
-/// files it saw.
-///
-/// - With `--force`, pending changes stop the push unless `--discard-custom-changes`;
-///   a staging run only warns. A failed check counts as changes present.
-/// - A change to an object the upload deletes goes with it and stops nothing.
-fn check_custom_changes(
+/// The Miniserver's custom changes, as a push finds them.
+#[derive(Default)]
+struct CustomSeen {
+    /// Those the upload would delete
+    pending: Vec<CustomChange>,
+    /// Those that belong to the app, carried into the upload
+    kept: Vec<CustomChange>,
+    files: CustomFiles,
+}
+
+/// Read the custom changes, and put the app-owned ones (phone push settings,
+/// users) into `base`, the program to compile against. With `--force`, a
+/// failed read stops the push unless `--discard-custom-changes`.
+fn read_custom_changes(
     ms: &dyn Miniserver,
     opts: &PushOptions,
     live_xml: &[u8],
-    compiled: &mut Vec<u8>,
+    base: &mut Vec<u8>,
     say: &dyn Fn(&str),
-) -> Result<(Vec<CustomChange>, Vec<CustomChange>, CustomFiles)> {
-    let refuse = opts.force && !opts.discard_custom_changes;
+) -> Result<CustomSeen> {
     let files = match ms.custom_changes() {
         Ok(files) => files,
-        Err(e) if refuse => {
+        Err(e) if opts.force && !opts.discard_custom_changes => {
             return Err(e.context(format!(
                 "Cannot check {} for custom changes, which loading the upload would delete. \
                  --discard-custom-changes pushes without the check.",
@@ -1605,36 +1626,48 @@ fn check_custom_changes(
                 "Warning: cannot check {} for custom changes: {e:#}",
                 ftp::CUSTOM_CHANGES_DIR
             ));
-            return Ok((Vec::new(), Vec::new(), Vec::new()));
+            return Ok(CustomSeen::default());
         }
     };
     let mut pending = custom_changes::describe(&files, Some(live_xml));
-    if pending.is_empty() {
-        return Ok((pending, Vec::new(), files));
-    }
-    let mut kept_custom = Vec::new();
-    if !opts.discard_custom_changes {
-        let mut doc = parse(compiled)?;
+    let mut kept = Vec::new();
+    if !pending.is_empty() && !opts.discard_custom_changes {
+        let mut doc = parse(base)?;
         let folded = custom_changes::fold_app_owned(&mut doc, &files);
         if !folded.is_empty() {
-            *compiled = doc.to_bytes();
-            let (k, rest): (Vec<_>, Vec<_>) = pending
+            *base = doc.to_bytes();
+            (kept, pending) = pending
                 .into_iter()
                 .partition(|c| folded.iter().any(|u| u.eq_ignore_ascii_case(&c.uuid)));
-            kept_custom = k;
-            pending = rest;
-            let list: String = kept_custom
-                .iter()
-                .map(|c| format!("\n  {}", c.label()))
-                .collect();
+            let list: String = kept.iter().map(|c| format!("\n  {}", c.label())).collect();
             say(&format!(
                 "Kept: custom changes that belong to the app (push settings of registered \
                  phones, users), carried into the upload:{list}"
             ));
         }
     }
+    Ok(CustomSeen {
+        pending,
+        kept,
+        files,
+    })
+}
+
+/// Check the custom changes an upload of `compiled` would delete.
+///
+/// - With `--force`, pending changes stop the push unless `--discard-custom-changes`;
+///   a staging run only warns.
+/// - A change to an object the upload deletes goes with it and stops nothing.
+fn check_custom_changes(
+    opts: &PushOptions,
+    seen: &mut CustomSeen,
+    compiled: &[u8],
+    say: &dyn Fn(&str),
+) -> Result<()> {
+    let refuse = opts.force && !opts.discard_custom_changes;
+    let mut pending = std::mem::take(&mut seen.pending);
     if pending.is_empty() {
-        return Ok((pending, kept_custom, files));
+        return Ok(());
     }
     let kept: std::collections::HashSet<String> = parse(compiled)?
         .objects()
@@ -1653,7 +1686,8 @@ fn check_custom_changes(
         ));
     }
     if pending.is_empty() {
-        return Ok((gone, kept_custom, files));
+        seen.pending = gone;
+        return Ok(());
     }
     let list: String = pending
         .iter()
@@ -1680,11 +1714,8 @@ fn check_custom_changes(
              --discard-custom-changes)."
         ));
     }
-    Ok((
-        gone.into_iter().chain(pending).collect(),
-        kept_custom,
-        files,
-    ))
+    seen.pending = gone.into_iter().chain(pending).collect();
+    Ok(())
 }
 
 /// After a push that changed controls of the app: does the Miniserver serve
@@ -2395,6 +2426,18 @@ mod tests {
             fs::read_to_string(dir.path().join("lox.toml")).unwrap(),
             toml
         );
+    }
+
+    #[test]
+    fn sync_passes_after_a_mere_restart() {
+        let dir = project();
+        let mut ms = FakeMiniserver::new(config_zip(&base(dir.path())));
+        push(&ms, &options(dir.path(), true), true).unwrap();
+        fs::write(dir.path().join(APP_CHANGES_FILE), "900\n").unwrap();
+        assert_eq!(failed(&sync(&ms, dir.path()).unwrap()), ["app-changes"]);
+        ms.starts = vec![1_098];
+        let after = sync(&ms, dir.path()).unwrap();
+        assert!(after.in_sync, "{}", after.text());
     }
 
     /// A lock an older loxli wrote holds an older form of the fingerprint.
@@ -3652,6 +3695,68 @@ mod tests {
         let again = push(&ms, &options(dir.path(), true), true).unwrap();
         assert_eq!(again.outcome, "nothing-to-push");
         assert_eq!(*ms.restarts.borrow(), 2);
+    }
+
+    #[test]
+    fn users_the_app_changed_keep_the_rights_of_the_source() {
+        // The app made carol and gave bob a password; the source gives both
+        // access to the door. Rights are kept with the user.
+        let dir = project();
+        let xml = base_with_users(dir.path()).replacen(
+            "Type=\"LoxCaption\" V=\"175\" U=\"50000000-",
+            "Type=\"UserCaption\" V=\"175\" U=\"50000000-",
+            1,
+        );
+        fs::write(dir.path().join("pool.Loxone"), &xml).unwrap();
+        let mut ms = FakeMiniserver::new(config_zip(xml.as_bytes()));
+        let user = |uuid: &str, name: &str| {
+            lcc(
+                uuid,
+                &format!(
+                    "<C Type=\"User\" V=\"175\" U=\"{uuid}\" Title=\"{name}\" UsR=\"129\">\
+                     <HP H=\"cc\" Sc=\"3\" S=\"dd\" Alg=\"1\"/></C>"
+                ),
+            )
+        };
+        const ALICE: &str = "50000001-0000-0010-ffff504f94112233";
+        let (bob, carol) = (
+            "50000002-0000-0020-ffff504f94112233",
+            "50000003-0000-0030-ffff504f94112233",
+        );
+        ms.custom = Some(vec![user(bob, "bob"), user(carol, "carol")]);
+        let mut alice = push_users::tests::user(ALICE, "alice", 1);
+        alice.nfc_tags.push(crate::usermgmt::NfcTag {
+            name: "Key fob".into(),
+            id: "0A1B".into(),
+        });
+        ms.users = Some(vec![
+            alice,
+            push_users::tests::user(bob, "bob", 1),
+            push_users::tests::user(carol, "carol", 1),
+        ]);
+        fs::write(
+            dir.path().join("pages/door.loxl"),
+            "page \"Pool\"\n\
+             extern door = NfcCodeTouch(title: \"Front door\")\n\
+             access residents\n\tuser \"bob\": \"Always\"\n\tuser \"carol\": \"Always\"\nend\n\
+             door.access = residents\n",
+        )
+        .unwrap();
+
+        let report = push(&ms, &options(dir.path(), true), true).unwrap();
+
+        assert_eq!(report.outcome, "pushed");
+        assert_eq!(report.custom_changes_kept.len(), 2);
+        assert!(report.custom_changes_pending.is_empty());
+        let loaded = ms.current.borrow().clone();
+        let loaded = archive::extract_and_decompress(&loaded).unwrap();
+        for uuid in [bob, carol] {
+            let user = element(&loaded, uuid);
+            assert!(user.contains("H=\"cc\""), "the app's password: {user}");
+            assert!(user.contains(DOOR), "the source's right: {user}");
+        }
+        let alice = element(&loaded, ALICE);
+        assert!(!alice.contains(DOOR), "{alice}");
     }
 
     #[test]

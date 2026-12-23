@@ -223,8 +223,8 @@ alarm.Q) … end`, called like a block (`bad = Melder(quelle: feuchte_bad)`). `b
 header declares, `bad.alarm.Q` the port of a body block; the lock keys are `bad_alarm`, and source
 never writes those. A call binds parameters only: a port of the body is fed through an input
 parameter (`quelle: input`), a value through a typed one (`grenze: number`), a `moods`, `schedule`,
-`tiles`, `access` or `recipients` set through a set parameter (`stimmungen: moods = standard`, called
-as `stimmungen: kueche`).
+`tiles`, `access`, `recipients` or `permissions` set through a set parameter (`stimmungen: moods =
+standard`, called as `stimmungen: kueche`).
 
 Removing a block declaration makes the next compile **fail on purpose**. When deletion is intended,
 add `removed <slug>`: it covers that one block and shows the intent in the diff. For a slug rename,
@@ -281,6 +281,9 @@ no-ops once applied. `--allow-removals` authorizes every pending removal at once
   `OutputRefLM(mirrors: <it>, AI: x.Q, On: "…")` sends to it. For a push, a `recipients <set> … end`
   (`user "<title>"`) claimed with `<it>.recipients = <set>` says who gets it. `loxl adopt` lifts
   both.
+- **Permissions in the app.** A `permissions <set> … end` lists users and groups (`group "Gäste"`,
+  `: internal`, `: external` or `: denied`). `<it>.permissions = <set>` claims it for a block, a room or a
+  category. Whoever the set leaves out loses their right on that object.
 - **Central blocks.** `zentral.members = (licht_1, licht_2)` lists the `LightController2`s of a
   `CentralLight` in order. The same goes for `CentralShade` (`AutoJalousie`), `CentralRoofwindow`
   (`RoofWindow`), `CentralGate` (`Door`), `CentralAlarm` (`Alarm`) and `CentralPresence`
@@ -399,7 +402,7 @@ it only when it matches what you intended.
 | `users are titled` / `groups are titled` / `schedules are titled` | several objects share the title an `access` grant names | give them distinct titles in Loxone Config or the app |
 | `access rights belong to an NFC Code Touch` | `.access` claimed on an extern of another type | claim `access` sets only on an `NfcCodeTouch` extern |
 | `but access rights are a named set` / `but recipients are a named set` | the v1 form `access <extern> … end` / `recipients <extern> … end` | rename the set as the error says and add the claim after its `end` (`<extern>.access = <extern>_access`); the language server does both |
-| `A block takes one` (`access`/`recipients`) | two claims of the same kind on one block | merge the sets into one; several blocks may share a set, a block takes one |
+| `A block takes one` (`access`/`recipients`/`permissions`) | two claims of the same kind on one block | merge the sets into one; several blocks may share a set, a block takes one |
 | `` `removed page "…"`: the page is not empty `` | the page still holds blocks of the source or objects drawn in Loxone Config; the error lists them | `removed <name>` for the blocks, or move them to another page's file; delete or move the drawn ones in Loxone Config |
 | `which the base config does not have` (page) | no page has the title | fix the title, or create the page: `page "…" (room: "…")` |
 | `needs a real room for a page` | `page … (room: "Nicht zugeordnet")` | name the room the page belongs to |
@@ -409,6 +412,8 @@ it only when it matches what you intended.
 | `must be an object of the messages folder` | an `OutputRefLM` whose `mirrors:` names another kind of object | name a `Notification`, `Mailer`, `Caller`, `CSysM`, `Tracker` or `Logger` |
 | `is removed, but it is still used by` | the source removed a message target something in the config still sends to | remove that object as well, or give it another target |
 | `a recipient takes no schedule` | `user "x": "…"` in a `recipients` body | write `user "x"` |
+| `a permission takes no schedule` | `user "x": "…"` in a `permissions` body | write `user "x"`, or `user "x": internal`, `: external` or `: denied` |
+| `permissions belong to` | a `.permissions` claim on a block the app never shows | claim it on a block of the app, its room or its category |
 | `members belong to a` / `the members of a … are` | `.members` on a block that is no central block, or a member of the wrong type | claim `.members` on a central block, with the member type the message names |
 | `a rule belongs to an Automatic Designer rule` / `not an Automatic Designer rule` | `rule` on a block of another type | declare `rule` only on an `AutopilotRule` extern |
 | `which Lox Logic cannot write` (rule) | the rule has conditions or actions Lox Logic cannot write (text values, the weather type, calls, speech output) | remove the declaration; edit that rule in the app |
@@ -436,6 +441,7 @@ run again.
   - tile programs it declared;
   - access rights (`TIM=`) on Code Touches with an `access` claim;
   - recipients (`ACT=`) of notifications with a `recipients` claim;
+  - permissions (`ACT=`, `DENY=`) on blocks, rooms and categories with a `permissions` claim;
   - what names a block it removes: rights on it, and its place in the `rec=` of a central block and the
     `Objects=` of an alarm;
   - the `APC=`/`STA=` of rules with a `rule` declaration whose content changed;

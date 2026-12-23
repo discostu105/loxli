@@ -1,0 +1,1 @@
+- **`loxl diff` and `loxl drift`** compare the trees of energy flow monitors and wallbox managers. The first compile with this version rewrites the fingerprint in the lockfile

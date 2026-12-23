@@ -1,0 +1,1 @@
+- **`loxl diff`** and **`loxli config diff`** say what a permission allows: `UI rights 1 added ("Licht" denied)`

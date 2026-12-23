@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react'
 import { foldEnd, type Lines } from './files'
 
 const KEYWORDS = new Set(
-  'access all clock defaults device end expect extern let mirrors moods moved page recipients removed rule schedule step template test then tick tile tiles when'.split(
+  'access all clock defaults device end expect extern let mirrors moods moved page permissions recipients removed rule schedule step template test then tick tile tiles when'.split(
     ' ',
   ),
 )

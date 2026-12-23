@@ -62,9 +62,70 @@ pub struct Permission {
     /// `TIM=`: the access schedule (a `SwitchingTimer`) of an access right.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub schedule: Option<String>,
-    /// `ACT=`: the UI right (observed: `3`, rarely `1`).
+    /// `ACT=`: the UI right, one of [`UiLevel`]'s.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ui: Option<String>,
+}
+
+impl Permission {
+    /// What the UI right allows, `None` without one and for a value Loxone
+    /// Config does not write.
+    pub fn level(&self) -> Option<UiLevel> {
+        UiLevel::of(self.ui.as_deref()?)
+    }
+}
+
+/// What a UI right allows: the *Visualization* column of the permission
+/// dialog, which says from where a user may see and operate the object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum UiLevel {
+    /// *Internal & External Access*, what a new right starts with.
+    #[default]
+    Both,
+    /// *Internal Access*: in the house's network.
+    Internal,
+    /// *External Access*.
+    External,
+    /// *Deny Access*.
+    Denied,
+}
+
+impl UiLevel {
+    pub const ALL: [UiLevel; 4] = [
+        UiLevel::Both,
+        UiLevel::Internal,
+        UiLevel::External,
+        UiLevel::Denied,
+    ];
+
+    /// The `ACT=` Loxone Config 17.3 writes.
+    pub fn act(self) -> &'static str {
+        match self {
+            UiLevel::Internal => "1",
+            UiLevel::External => "2",
+            UiLevel::Both => "3",
+            UiLevel::Denied => "16",
+        }
+    }
+
+    /// The level of an `ACT=` value.
+    pub fn of(act: &str) -> Option<UiLevel> {
+        UiLevel::ALL.into_iter().find(|l| l.act() == act)
+    }
+
+    /// The word in source; full access has none.
+    pub fn word(self) -> Option<&'static str> {
+        match self {
+            UiLevel::Both => None,
+            UiLevel::Internal => Some("internal"),
+            UiLevel::External => Some("external"),
+            UiLevel::Denied => Some("denied"),
+        }
+    }
+
+    pub fn parse(word: &str) -> Option<UiLevel> {
+        UiLevel::ALL.into_iter().find(|l| l.word() == Some(word))
+    }
 }
 
 /// One NFC tag of a user: the name from `NFCNArr=` and the hashed ID from
@@ -515,10 +576,33 @@ pub enum Change {
     /// UI rights (`ACT=`), summarized per principal: the objects that
     /// gained one, lost one, or whose value changed.
     UiRights {
-        added: Vec<ObjRef>,
-        removed: Vec<ObjRef>,
-        changed: Vec<ObjRef>,
+        added: Vec<UiRight>,
+        removed: Vec<UiRight>,
+        changed: Vec<UiRight>,
     },
+}
+
+/// A UI right in a diff: the object, and what the right allows now (a
+/// removed one: what it allowed).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UiRight {
+    #[serde(flatten)]
+    pub on: ObjRef,
+    /// `internal`, `external` or `denied`. Access from everywhere is named
+    /// only where a right changed to it. An `ACT=` value Loxone Config does
+    /// not write stands as it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level: Option<String>,
+}
+
+impl UiRight {
+    /// `"Title"`, or `"Title" denied`.
+    fn label(&self) -> String {
+        match &self.level {
+            Some(l) => format!("{} {l}", self.on.label()),
+            None => self.on.label(),
+        }
+    }
 }
 
 impl AccessChange {
@@ -649,9 +733,9 @@ fn fp(fingerprint: &Option<String>) -> String {
 }
 
 /// Up to three labels, then how many more.
-fn some_labels(list: &[ObjRef]) -> String {
+fn some_labels(list: &[UiRight]) -> String {
     const SHOWN: usize = 3;
-    let mut out: Vec<String> = list.iter().take(SHOWN).map(ObjRef::label).collect();
+    let mut out: Vec<String> = list.iter().take(SHOWN).map(UiRight::label).collect();
     if list.len() > SHOWN {
         out.push(format!("+{} more", list.len() - SHOWN));
     }
@@ -1009,16 +1093,29 @@ fn rights(titles: &Titles, pa: &[Permission], pb: &[Permission]) -> Vec<Change> 
     };
     let (ui_a, ui_b) = (ui(pa), ui(pb));
     let (mut added, mut removed, mut changed) = (Vec::new(), Vec::new(), Vec::new());
+    let right = |target: &str, act: &str| UiRight {
+        on: titles.obj(target),
+        level: match UiLevel::of(act) {
+            Some(level) => level.word().map(str::to_string),
+            None => Some(format!("ACT={act}")),
+        },
+    };
     for (target, value) in &ui_b {
         match find(&ui_a, target) {
-            None => added.push(titles.obj(target)),
-            Some(old) if &old != value => changed.push(titles.obj(target)),
+            None => added.push(right(target, value)),
+            Some(old) if &old != value => {
+                let mut r = right(target, value);
+                // Named here: "changed" alone would leave the reader guessing.
+                r.level
+                    .get_or_insert_with(|| "internal and external".into());
+                changed.push(r);
+            }
             Some(_) => {}
         }
     }
-    for (target, _) in &ui_a {
+    for (target, value) in &ui_a {
         if find(&ui_b, target).is_none() {
-            removed.push(titles.obj(target));
+            removed.push(right(target, value));
         }
     }
     if !(added.is_empty() && removed.is_empty() && changed.is_empty()) {

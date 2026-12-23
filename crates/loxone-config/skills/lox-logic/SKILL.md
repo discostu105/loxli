@@ -71,10 +71,11 @@ end
   `flur_taster`. A set goes in by a set parameter: `template raum(stimmungen: moods = standard)`.
 - `defaults <Type>(Port: value, …)` gives every managed block of the type the values it does not bind
   itself. Values only, one per type. Look for it at the top of a file before repeating a value.
-- Tiles, schedules, light moods, access rights and notification recipients are named sets:
+- Tiles, schedules, light moods, access rights, notification recipients and permissions are named sets:
   `access bewohner … end` declares one, `tuer.access = bewohner` claims it for one block, and many
   blocks may claim one set. A set owns what it lists: users missing from an `access` set lose access,
-  recipients missing from a `recipients` set get no message.
+  recipients missing from a `recipients` set get no message, users missing from a `permissions` set lose their
+  right on the block, room or category.
 - Write time values with their unit (`Delay: 3h`, `Time: 500ms`). `loxl lint` names bare ones
   (`unit-suffix`), and `loxl lint --fix` writes the units without changing the compiled config.
 - A new block gets Loxone Config's defaults on the ports you leave out (`loxl types <Type>`). An

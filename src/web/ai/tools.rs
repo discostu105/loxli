@@ -488,7 +488,7 @@ impl Turn {
             .context("Your unsaved changes do not compile")?;
         let after = ws.compile_after(&before)?;
         if AccessModel::read(&before.doc) != AccessModel::read(&after.doc) {
-            bail!("This changes users or who may open a door. You cannot do that.");
+            bail!("This changes users or what they may do. You cannot do that.");
         }
         if outside::house_settings(&before.doc) != outside::house_settings(&after.doc) {
             bail!("This changes settings of the house or the Miniserver. You cannot do that.");

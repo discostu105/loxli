@@ -51,7 +51,8 @@ Some declarations write content of Loxone Config without recording that content 
 - the named sets and their claims: the tiles of a Touch Pure Flex
   ([D41](decisions/0041-touch-pure-flex-tiles.md)), the access rights on an NFC Code Touch
   ([D49](decisions/0049-nfc-access-rights.md)), the recipients of a push notification
-  ([D51](decisions/0051-push-notifications.md)), the schedule of a DayTimer
+  ([D51](decisions/0051-push-notifications.md)), the permissions on a block, room or category
+  ([D159](decisions/0159-permissions.md)), the schedule of a DayTimer
   ([D53](decisions/0053-daytimer-schedules.md)) and the moods of a lighting controller
   ([D58](decisions/0058-lighting-moods.md)), each a set and its claims
   ([D83](decisions/0083-access-recipients-sets.md)),
@@ -215,7 +216,7 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D80 | [Language v2, one spelling per value](decisions/0080-v2-one-spelling.md) | accepted |
 | D81 | [Named signals](decisions/0081-named-signals.md) | accepted, amended by [D122](decisions/0122-signal-title.md) and [D123](decisions/0123-decompile-lifts-expressions.md) |
 | D82 | [Template instances are named by the instance](decisions/0082-template-instance-names.md) | accepted |
-| D83 | [Access rights and recipients are named sets](decisions/0083-access-recipients-sets.md) | accepted |
+| D83 | [Access rights and recipients are named sets](decisions/0083-access-recipients-sets.md) | accepted, extended by [D159](decisions/0159-permissions.md) |
 | D84 | [A `page` statement governs its own file](decisions/0084-page-per-fragment.md) | accepted |
 | D85 | [`defaults <Type>(…)` states a type's shared parameters once](decisions/0085-defaults.md) | accepted |
 | D86 | [Contextual words, one-line calls and the v2 polish](decisions/0086-v2-polish.md) | accepted, amended by [D125](decisions/0125-fmt-short-values-comments-fix-in-place.md) |
@@ -274,3 +275,5 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D155 | [A merge writes what the app changed in a block into source](decisions/0155-app-settings.md) | accepted, extends [D21](decisions/0021-drift-baseline.md) and [D53](decisions/0053-daytimer-schedules.md) |
 | D156 | [App entries for the energy flow monitor, wallbox manager, Code Touch and intercoms](decisions/0156-app-entries-trees.md) | accepted, extends [D151](decisions/0151-app-entries.md) and [D58](decisions/0058-lighting-moods.md) |
 | D157 | [Deleting an empty page from source](decisions/0157-removed-page.md) | accepted, amends [D56](decisions/0056-creating-pages.md) |
+| D158 | [The trees of energy flow monitors and wallbox managers from source](decisions/0158-energy-trees.md) | accepted, extends [D156](decisions/0156-app-entries-trees.md) and [D39](decisions/0039-attribute-claims.md) |
+| D159 | [Permissions on blocks, rooms and categories from source](decisions/0159-permissions.md) | accepted, extends [D83](decisions/0083-access-recipients-sets.md) |

@@ -269,7 +269,10 @@ pub fn summary(ty: &str) -> Option<&'static str> {
         "Wallbox" => {
             "Wallbox: allows charging, limits the power by charging mode and counts the energy per session."
         }
-        "WBEM" => "Wallbox manager: shares the available power among several wallboxes.",
+        "WBEM" => {
+            "Wallbox manager: shares the available power among several wallboxes \
+             (`<manager>.wallboxes = (…)`)."
+        }
         "ToiletFan" => {
             "Toilet fan: starts after a delay when the room is used and runs on afterwards."
         }
@@ -314,7 +317,7 @@ pub fn summary(ty: &str) -> Option<&'static str> {
         }
         "EFM" => {
             "Energy flow monitor: grid, production, storage and consumption of a \
-             house, with the meters' statistics."
+             house, from the meters in its tree (`<monitor>.meters = (…)`)."
         }
         "TpfController" => {
             "Touch Pure Flex controller: presence, do-not-disturb, setpoints, \

@@ -39,8 +39,8 @@ const END: u8 = 0xFF;
 pub struct Group {
     pub object: LoxUuid,
     pub states: Vec<LoxUuid>,
-    /// The principals of the object; then, behind an `FB` marker each,
-    /// those of the object its `Rec=` names, and so on.
+    /// The principals of the object; then, behind an `FB` marker, those of
+    /// the objects its `Rec=` names, when they have any.
     pub principals: Vec<Vec<LoxUuid>>,
     /// An `FD` marker before the end; it never has entries.
     pub fd: bool,
@@ -410,17 +410,22 @@ impl<'a> Program<'a> {
             .collect()
     }
 
-    /// The object's principals, then those of the `Rec=` chain.
+    /// The object's principals, then those of the energy flow monitors and
+    /// wallbox managers that show it (`Rec=`, a list), when they have any:
+    /// one monitor after the other, each principal once.
     fn sections(&self, uuid: &str) -> Vec<Vec<&'a str>> {
         let mut out = vec![self.principals_of(uuid)];
-        let mut seen = BTreeSet::from([uuid]);
-        let mut cur = self.by_uuid.get(uuid);
-        while let Some(rec) = cur.and_then(|el| el.attr("Rec")) {
-            if !seen.insert(rec) {
-                break;
+        let rec = self.by_uuid.get(uuid).and_then(|el| el.attr("Rec"));
+        let mut through = Vec::new();
+        for monitor in rec.unwrap_or("").split(',').filter(|r| !r.is_empty()) {
+            for principal in self.principals_of(monitor) {
+                if !through.contains(&principal) {
+                    through.push(principal);
+                }
             }
-            out.push(self.principals_of(rec));
-            cur = self.by_uuid.get(rec);
+        }
+        if !through.is_empty() {
+            out.push(through);
         }
         out
     }
@@ -434,7 +439,7 @@ impl<'a> Program<'a> {
 }
 
 /// The principals of every object that has any, as [`generate`] lists them
-/// (direct, then along `Rec=`), without `LoxAPP3.json`. Two programs with
+/// (direct, then through `Rec=`), without `LoxAPP3.json`. Two programs with
 /// the same assignments get the same `permissions.bin` from the same
 /// `LoxAPP3.json`. It covers objects the app does not list too, so a
 /// difference here may not reach the file.
@@ -569,7 +574,8 @@ pub fn generate(doc: &LoxoneDoc, loxapp3: &str) -> Result<Vec<Group>> {
         }
         let mut seen = BTreeSet::new();
         st.retain(|s| seen.insert(*s));
-        let fd = control.get("room").is_none() && control.get("cat").is_none();
+        // A system variable a page uses: an entry without a type.
+        let fd = ty.is_empty();
         out.push(group(uuid(u, &what)?, st, program.sections_parsed(u)?, fd));
     }
 

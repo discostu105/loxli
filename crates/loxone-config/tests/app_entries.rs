@@ -36,6 +36,10 @@ fn element<'a>(doc: &'a LoxoneDoc, uuid: &str) -> &'a loxone_config::xml::Elemen
     doc.element_at(&o.path).unwrap()
 }
 
+fn child<'a>(el: &'a loxone_config::xml::Element, name: &str) -> &'a loxone_config::xml::Element {
+    el.child_elements().find(|c| c.name == name).unwrap()
+}
+
 #[test]
 fn a_minted_jalousie_gets_its_states_and_an_app_entry() {
     let module = Module::parse(SOURCE).unwrap();
@@ -201,6 +205,17 @@ fn an_older_release_gets_only_the_states_every_release_has() {
     );
 }
 
+/// The entry of an energy flow monitor names the currency of the project.
+fn base_with_currency() -> LoxoneDoc {
+    let xml = String::from_utf8(base_of("179").to_bytes()).unwrap();
+    let xml = xml.replacen(
+        "<C Type=\"Document\"",
+        "<C Type=\"Document\" Currency=\"€\"",
+        1,
+    );
+    LoxoneDoc::parse(xml.as_bytes()).unwrap()
+}
+
 /// The app settings a source line gives each of `slugs`.
 fn placed(source: &str, slugs: &[&str]) -> String {
     let mut out = format!("page \"Pool\"\n{source}");
@@ -218,7 +233,7 @@ const CATALOGUE: &str = concat!(
 
 #[test]
 fn energy_blocks_and_a_bare_light_controller_from_source_reach_the_app() {
-    let base = base_of("179");
+    let base = base_with_currency();
     let source = placed(
         "fluss = EFM(\"Fluss\", Visu: on, Un1: \"<v.3>kW\")\n\
          manager = WBEM(\"Manager\", Visu: on)\n\
@@ -236,19 +251,26 @@ fn energy_blocks_and_a_bare_light_controller_from_source_reach_the_app() {
             .map(|c| c.name.as_str())
             .collect()
     };
-    // A monitor gets a tree without meters. Its UUID is in the lock.
-    assert_eq!(children("fluss"), ["IoData", "root"]);
-    assert_eq!(el("fluss").attr("SpStates"), Some(""));
-    let root = el("fluss")
-        .child_elements()
-        .find(|c| c.name == "root")
-        .unwrap();
+    // A monitor gets a tree without meters, whose UUID is in the lock, its
+    // statistics and the meter for the rest.
+    assert_eq!(
+        children("fluss"),
+        [
+            "IoData", "root", "statGrp", "statGrp", "statGrp", "statGrp", "C"
+        ]
+    );
+    assert_eq!(count(el("fluss"), "SpStates"), 1);
+    let root = child(el("fluss"), "root");
     assert_eq!(
         root.attr("u"),
         Some(lock.objects["fluss"].states[0].as_str())
     );
     assert_eq!(root.attr("ctrlUuid"), el("fluss").attr("U"));
     assert_eq!(root.attr("rst"), Some("true"));
+    let rest = child(el("fluss"), "C");
+    assert_eq!(rest.attr("U"), root.attr("u"));
+    assert_eq!(rest.attr("NOEFM"), Some("true"));
+    assert_eq!(children("manager"), ["IoData", "root", "COHist"]);
     assert_eq!(
         children("licht"),
         ["LightscenesC", "LSConfig", "IoData", "PSD", "HCL", "COHist"]
@@ -267,42 +289,129 @@ fn energy_blocks_and_a_bare_light_controller_from_source_reach_the_app() {
     let v: serde_json::Value = serde_json::from_str(&u.text).unwrap();
     let entry = |slug: &str| &v["controls"][format!("U:{}", lock.objects[slug].uuid)];
     assert_eq!(entry("fluss")["type"], "EFM");
+    let nodes = entry("fluss")["details"]["nodes"].as_array().unwrap();
+    assert_eq!(nodes.len(), 1);
+    assert_eq!(nodes[0]["isRest"], true);
+    assert_eq!(nodes[0]["ctrlUuid"], rest.attr("U").unwrap());
     assert_eq!(
-        entry("fluss")["details"]["restMeter"],
-        root.attr("u").unwrap()
+        nodes[0]["actualEfmState"],
+        el("fluss").attr("SpStates").unwrap()
     );
-    assert_eq!(entry("fluss")["details"]["nodes"], serde_json::json!([]));
+    let part = &entry("fluss")["subControls"][format!("U:{}", rest.attr("U").unwrap())];
+    assert_eq!(part["type"], "Meter");
     assert_eq!(entry("manager")["type"], "WallboxManager");
     assert_eq!(entry("licht")["type"], "LightControllerV2");
     assert_eq!(entry("licht")["subControls"], serde_json::json!({}));
 }
 
+const FLOW: &str = "\
+haus = MeterAbsUni(\"Haus\", Visu: on)
+pumpe = MeterDig(\"Pumpe\", Visu: on)
+box = Wallbox(\"Box\", Visu: on)
+fluss = EFM(\"Fluss\", Visu: on)
+laden = WBEM(\"Laden\", Visu: on)
+";
+const FLOW_BLOCKS: [&str; 5] = ["haus", "pumpe", "box", "fluss", "laden"];
+
+/// Compiles `source` onto `base` and returns the config, the catalogue and
+/// what changed in it.
+fn push(
+    base: &LoxoneDoc,
+    source: &str,
+    lock: &mut Lockfile,
+    catalogue: &str,
+) -> (LoxoneDoc, String, Vec<String>) {
+    let module = Module::parse(source).unwrap();
+    let opts = CompileOptions {
+        allow_removals: true,
+        ..opts()
+    };
+    let out = compile(base, &module, lock, &opts).unwrap();
+    let u = update(catalogue, base, &out, "2026-01-02 00:00:00").unwrap();
+    assert!(u.left.is_empty(), "{:?}", u.left);
+    let applied = u.applied.iter();
+    let applied = applied.map(|c| format!("{}: {}", c.name, c.what)).collect();
+    (out, u.text, applied)
+}
+
 #[test]
-fn a_monitor_with_a_meter_for_the_rest_is_named_not_listed() {
-    let base = base_of("179");
-    let source = placed("fluss = EFM(\"Fluss\", Visu: on)\n", &["fluss"]);
-    let module = Module::parse(&source).unwrap();
+fn a_changed_tree_reaches_the_app() {
+    let base = base_with_currency();
     let mut lock = Lockfile::default();
-    let out = compile(&base, &module, &mut lock, &opts()).unwrap();
-    let root = &lock.objects["fluss"].states[0];
-    // What the dialog of Loxone Config adds, shown in the app as well.
-    let xml = String::from_utf8(out.to_bytes()).unwrap();
-    let meter = format!(
-        "<C Type=\"MeterAbsBi\" V=\"179\" IName=\"U\" U=\"{root}\" Title=\"Rest\" NOEFM=\"true\">\
-         <IoData Visu=\"true\" Pr=\"{POOL}\" Cr=\"{HEIZUNG}\"/></C>"
+    let blocks = placed(FLOW, &FLOW_BLOCKS);
+    let one = format!("{blocks}fluss.meters = (haus, box, Rest: on)\nladen.wallboxes = (box)\n");
+    let (first, text, applied) = push(&base, &one, &mut lock, CATALOGUE);
+    assert_eq!(applied.len(), 5, "{applied:?}");
+
+    let two = format!(
+        "{}fluss.meters = (haus (pumpe, Rest: \"Sonstiges\"), box)\nladen.wallboxes = ()\n",
+        blocks.replace("\"Pumpe\"", "\"Filter\"")
     );
-    let at = xml.find("rstName=\"\"/>").unwrap() + "rstName=\"\"/>".len();
-    let xml = format!("{}{meter}{}", &xml[..at], &xml[at..]);
-    let saved = LoxoneDoc::parse(xml.as_bytes()).unwrap();
-    let u = update(CATALOGUE, &base, &saved, "2026-01-02 00:00:00").unwrap();
-    // The meter is part of the monitor's entry, not a control of its own.
-    let left: Vec<_> = u.left.iter().map(|c| (&*c.name, &*c.what)).collect();
-    assert_eq!(
-        left,
-        [(
-            "Fluss",
-            "not added: Lox Logic does not write this kind of EFM entry"
-        )]
+    let (second, changed, applied) = push(&first, &two, &mut lock, &text);
+    for want in [
+        "Fluss: meters 2 → 3",
+        "Laden: wallboxes 1 → 0",
+        "Box: wallbox manager",
+    ] {
+        assert!(applied.iter().any(|a| a == want), "{want}: {applied:?}");
+    }
+    // The entry is the one a push of the same program from scratch writes.
+    let fresh = update(CATALOGUE, &base, &second, "2026-01-02 00:00:00").unwrap();
+    let controls = |text: &str| -> serde_json::Value {
+        let v: serde_json::Value = serde_json::from_str(text).unwrap();
+        v["controls"].clone()
+    };
+    for slug in FLOW_BLOCKS {
+        let key = format!("U:{}", lock.objects[slug].uuid);
+        assert_eq!(
+            controls(&changed)[&key],
+            controls(&fresh.text)[&key],
+            "{slug}"
+        );
+    }
+
+    // A new name alone is a change of the monitor as well.
+    let three = two.replace("\"Haus\"", "\"Wohnhaus\"");
+    let (_, renamed, _) = push(&second, &three, &mut lock, &changed);
+    let key = format!("U:{}", lock.objects["fluss"].uuid);
+    let nodes = &controls(&renamed)[&key]["details"]["nodes"];
+    assert_eq!(nodes[0]["title"], "Wohnhaus");
+}
+
+#[test]
+fn blocks_of_a_tree_that_all_go_leave_the_app_together() {
+    let base = base_with_currency();
+    let mut lock = Lockfile::default();
+    let blocks = placed(FLOW, &FLOW_BLOCKS);
+    let source = format!("{blocks}fluss.meters = (haus, box, Rest: on)\nladen.wallboxes = (box)\n");
+    let (first, text, _) = push(&base, &source, &mut lock, CATALOGUE);
+    // Each entry names another one: the monitor its meters, a wallbox its
+    // manager.
+    let (_, empty, applied) = push(&first, "page \"Pool\"\n", &mut lock, &text);
+    assert_eq!(applied.len(), 5, "{applied:?}");
+    let v: serde_json::Value = serde_json::from_str(&empty).unwrap();
+    assert_eq!(v["controls"], serde_json::json!({}));
+}
+
+#[test]
+fn states_the_monitor_no_longer_has_are_put_right() {
+    let base = base_with_currency();
+    let mut lock = Lockfile::default();
+    let source = format!(
+        "{}fluss.meters = (haus, Rest: on)\n",
+        placed(FLOW, &FLOW_BLOCKS)
     );
-    assert_eq!(u.text, CATALOGUE);
+    let (first, text, _) = push(&base, &source, &mut lock, CATALOGUE);
+    // The list is from another save than the program.
+    let state = |text: &str| -> String {
+        let v: serde_json::Value = serde_json::from_str(text).unwrap();
+        let entry = &v["controls"][format!("U:{}", lock.objects["fluss"].uuid)];
+        entry["states"]["selfConsumption"].as_str().unwrap().into()
+    };
+    let old = "11111111-0111-1111-07ff111111111111";
+    let stale = text.replace(&state(&text), old);
+    assert_eq!(state(&stale), old);
+    let u = update(&stale, &first, &first, "2026-01-03 00:00:00").unwrap();
+    assert_eq!(state(&u.text), state(&text));
+    assert_eq!(u.applied[0].what, "states the program no longer had");
 }

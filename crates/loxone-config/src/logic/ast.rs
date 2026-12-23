@@ -1,8 +1,10 @@
 //! Lox Logic abstract syntax and canonical text emission.
 
 pub use crate::access::PrincipalKind;
+use crate::access::UiLevel;
 use crate::connectors::{PortUnit, central_member_type, port_unit};
 use crate::error::{Error, Result};
+use crate::trees::{Tree, TreeKind};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -94,6 +96,9 @@ pub enum Item {
     /// `<central>.members = (a, b, …)` — the blocks a CentralLight or
     /// CentralShade commands, in order.
     MembersClaim(MembersClaim),
+    /// `<monitor>.meters = (…)` or `<manager>.wallboxes = (…)` — the tree of
+    /// an energy flow monitor or a wallbox manager.
+    TreeClaim(TreeClaim),
     /// `rule <slug>` … `end` — what an extern Automatic Designer rule does:
     /// active or not, its conditions and its actions.
     Rule(RuleDecl),
@@ -1337,16 +1342,18 @@ pub enum SetKind {
     Tiles,
     Access,
     Recipients,
+    Permissions,
 }
 
 impl SetKind {
     /// Every kind, in the order messages list them.
-    pub const ALL: [SetKind; 5] = [
+    pub const ALL: [SetKind; 6] = [
         SetKind::Moods,
         SetKind::Schedule,
         SetKind::Tiles,
         SetKind::Access,
         SetKind::Recipients,
+        SetKind::Permissions,
     ];
 
     pub fn parse(s: &str) -> Option<SetKind> {
@@ -1360,19 +1367,21 @@ impl SetKind {
             SetKind::Tiles => "tiles",
             SetKind::Access => "access",
             SetKind::Recipients => "recipients",
+            SetKind::Permissions => "permissions",
         }
     }
 
-    /// The right an `access` or `recipients` set holds.
+    /// The right an `access`, `recipients` or `permissions` set holds.
     pub fn right(self) -> Option<RightKind> {
         match self {
             SetKind::Access => Some(RightKind::Access),
             SetKind::Recipients => Some(RightKind::Recipients),
+            SetKind::Permissions => Some(RightKind::Permissions),
             _ => None,
         }
     }
 
-    /// `moods|schedule|tiles|access|recipients`, for messages.
+    /// `moods|schedule|tiles|access|recipients|permissions`, for messages.
     pub fn choices() -> String {
         SetKind::ALL.map(SetKind::keyword).join("|")
     }
@@ -1794,10 +1803,11 @@ impl fmt::Display for TilesClaim {
 /// `access <name>` … `end` — a named set of access rights (`TIM=`) for
 /// NFC Code Touches: every user and group that may open one, each with
 /// the access schedule that says when. `recipients <name>` … `end` — a
-/// named set of push notification recipients (`ACT=`). Like a `moods`
-/// set it declares nothing by itself; each claim
-/// `<block>.access = <name>` (`.recipients`) makes it the block's whole
-/// set of these rights. Users, groups and schedules stay with Loxone
+/// named set of push notification recipients (`ACT=`). `permissions
+/// <name>` … `end` — a named set of who may see and use an object in the
+/// app (`ACT=` too). Like a `moods` set it declares nothing by itself; each
+/// claim `<block>.access = <name>` (`.recipients`, `.permissions`) makes it
+/// the block's whole set of these rights. Users, groups and schedules stay with Loxone
 /// Config and the app and are named by title.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccessDecl {
@@ -1820,9 +1830,10 @@ impl AccessDecl {
     }
 }
 
-/// `<block>.access = <name>` or `<block>.recipients = <name>` — the
-/// access rights of an NFC Code Touch or the recipients of a push
-/// notification, extern or managed, become those of the named set.
+/// `<block>.access = <name>`, `<block>.recipients = <name>` or
+/// `<block>.permissions = <name>` — the access rights of an NFC Code Touch,
+/// the recipients of a push notification or the permissions of a block,
+/// room or category, extern or managed, become those of the named set.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccessClaim {
     pub slug: String,
@@ -1854,6 +1865,9 @@ pub enum RightKind {
     Access,
     /// `recipients`: `ACT=` on a push notification.
     Recipients,
+    /// `permissions`: `ACT=` on an object the app shows, or on the
+    /// permission group of a room or category.
+    Permissions,
 }
 
 impl RightKind {
@@ -1866,6 +1880,7 @@ impl RightKind {
         match self {
             RightKind::Access => SetKind::Access,
             RightKind::Recipients => SetKind::Recipients,
+            RightKind::Permissions => SetKind::Permissions,
         }
     }
 
@@ -1874,36 +1889,64 @@ impl RightKind {
         match self {
             RightKind::Access => "access rights",
             RightKind::Recipients => "recipients",
+            RightKind::Permissions => "permissions",
         }
     }
 
-    /// The block type the declaration applies to.
-    pub fn block_type(self) -> &'static str {
+    /// Whether objects of this type have such rights.
+    pub fn takes(self, block_type: &str) -> bool {
+        match self {
+            RightKind::Access => block_type == ACCESS_BLOCK_TYPE,
+            RightKind::Recipients => block_type == crate::connectors::NOTIFICATION,
+            RightKind::Permissions => {
+                super::taxonomy::TYPES.contains(&block_type)
+                    || crate::app_entry::has_entry(block_type)
+            }
+        }
+    }
+
+    /// A type to declare such an object with, for messages.
+    pub fn example_type(self) -> &'static str {
         match self {
             RightKind::Access => ACCESS_BLOCK_TYPE,
             RightKind::Recipients => crate::connectors::NOTIFICATION,
+            RightKind::Permissions => "LightController2",
         }
     }
 
-    /// What the block is called in messages.
+    /// What the object is called in messages.
     pub fn block_noun(self) -> &'static str {
         match self {
             RightKind::Access => "an NFC Code Touch",
             RightKind::Recipients => "a push notification",
+            RightKind::Permissions => "the object",
+        }
+    }
+
+    /// Which objects have such rights, for messages.
+    pub fn owners(self) -> &'static str {
+        match self {
+            RightKind::Access => "an NFC Code Touch, a `NfcCodeTouch`",
+            RightKind::Recipients => "a push notification, a `Notification`",
+            RightKind::Permissions => {
+                "a block the app shows, a room (`Place`) or a category (`Category`)"
+            }
         }
     }
 }
 
 /// `user "<title>": "<schedule>"` or `group "<title>": "<schedule>"` in an
 /// `access` body; `user "<title>"` or `group "<title>"` in a `recipients`
-/// body.
+/// or `permissions` body, there also with a level (`user "<title>": denied`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccessGrant {
     pub kind: PrincipalKind,
     /// The user's or group's title.
     pub principal: String,
-    /// The access schedule's title; `None` in a `recipients` body.
+    /// The access schedule's title; `None` outside an `access` body.
     pub schedule: Option<String>,
+    /// What a `permissions` right allows; [`UiLevel::Both`] elsewhere.
+    pub level: UiLevel,
     /// Trailing `#` comment, verbatim.
     pub comment: Option<String>,
 }
@@ -1911,9 +1954,10 @@ pub struct AccessGrant {
 impl fmt::Display for AccessGrant {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} {}", self.kind.as_str(), quote(&self.principal))?;
-        match &self.schedule {
-            Some(schedule) => write!(f, ": {}", quote(schedule)),
-            None => Ok(()),
+        match (&self.schedule, self.level.word()) {
+            (Some(schedule), _) => write!(f, ": {}", quote(schedule)),
+            (None, Some(level)) => write!(f, ": {level}"),
+            (None, None) => Ok(()),
         }
     }
 }
@@ -2155,6 +2199,32 @@ pub struct MembersClaim {
 impl fmt::Display for MembersClaim {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}.members = ({})", self.slug, self.members.join(", "))
+    }
+}
+
+/// `<monitor>.meters = (…)` — the meters and wallboxes of an energy flow
+/// monitor — or `<manager>.wallboxes = (…)`, those of a wallbox manager, as a
+/// tree: what is in the parentheses behind a name is below it. No lock state:
+/// withdrawing the claim leaves the last written tree in place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TreeClaim {
+    pub slug: String,
+    pub kind: TreeKind,
+    pub tree: Tree,
+    /// Trailing `#` comment on the statement line, verbatim.
+    pub comment: Option<String>,
+}
+
+impl TreeClaim {
+    /// The left side, which stands for the statement in a message.
+    pub fn name(&self) -> String {
+        format!("{}.{}", self.slug, self.kind.word())
+    }
+}
+
+impl fmt::Display for TreeClaim {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} = ({})", self.name(), self.tree)
     }
 }
 
@@ -2577,7 +2647,7 @@ enum NameKind {
     Tiles,
     Schedule,
     Moods,
-    /// An `access` or `recipients` set.
+    /// An `access`, `recipients` or `permissions` set.
     Rights(RightKind),
 }
 
@@ -2595,6 +2665,7 @@ impl NameKind {
             NameKind::Moods => "a `moods` set",
             NameKind::Rights(RightKind::Access) => "an `access` set",
             NameKind::Rights(RightKind::Recipients) => "a `recipients` set",
+            NameKind::Rights(RightKind::Permissions) => "a `permissions` set",
         }
     }
 }
@@ -2868,6 +2939,13 @@ impl Module {
         })
     }
 
+    pub fn tree_claims(&self) -> impl Iterator<Item = &TreeClaim> {
+        self.items.iter().filter_map(|i| match i {
+            Item::TreeClaim(c) => Some(c),
+            _ => None,
+        })
+    }
+
     pub fn schedule_claims(&self) -> impl Iterator<Item = &ScheduleClaim> {
         self.items.iter().filter_map(|i| match i {
             Item::ScheduleClaim(c) => Some(c),
@@ -3096,6 +3174,7 @@ impl Module {
                 | Item::ScheduleClaim(_)
                 | Item::MoodsClaim(_)
                 | Item::MembersClaim(_)
+                | Item::TreeClaim(_)
                 | Item::AccessClaim(_) => 3,
                 Item::Let(_) => 4,
                 Item::Removed(_) | Item::RemovedPage(_) => 5,
@@ -3409,6 +3488,17 @@ impl Module {
                 }
                 out.push('\n');
             }
+            Item::TreeClaim(c) => {
+                let line = format!("{c}{}", tail(&c.comment));
+                if tree_fits(&c.tree, depth * TAB_WIDTH + line.chars().count()) {
+                    out.push_str(&line);
+                } else {
+                    out.push_str(&format!("{} = (\n", c.name()));
+                    push_tree(out, &c.tree, depth, 1);
+                    out.push_str(&format!("){}", tail(&c.comment)));
+                }
+                out.push('\n');
+            }
             Item::Rule(r) => {
                 let title = r.title.as_deref().map(|t| format!(" {}", quote(t)));
                 out.push_str(&format!(
@@ -3432,6 +3522,36 @@ impl Module {
             }
         }
         skip
+    }
+}
+
+/// Whether a tree is written on one line of this width: no level below
+/// another one, which reads badly there.
+fn tree_fits(tree: &Tree, width: usize) -> bool {
+    width <= MAX_LINE
+        && tree
+            .nodes
+            .iter()
+            .all(|n| n.below.nodes.iter().all(|below| !below.opens()))
+        && (tree.nodes.iter().all(|n| !n.opens()) || tree.nodes.len() == 1)
+}
+
+/// The nodes and settings of a tree, one per line, `level` tabs deep.
+fn push_tree(out: &mut String, tree: &Tree, depth: usize, level: usize) {
+    let tabs = "\t".repeat(level);
+    for n in &tree.nodes {
+        let line = format!("{n},");
+        let width = (depth + level) * TAB_WIDTH + line.chars().count();
+        if !n.opens() || (width <= MAX_LINE && n.below.nodes.iter().all(|b| !b.opens())) {
+            out.push_str(&format!("{tabs}{line}\n"));
+        } else {
+            out.push_str(&format!("{tabs}{} (\n", n.head()));
+            push_tree(out, &n.below, depth, level + 1);
+            out.push_str(&format!("{tabs}),\n"));
+        }
+    }
+    for s in tree.settings() {
+        out.push_str(&format!("{tabs}{s},\n"));
     }
 }
 

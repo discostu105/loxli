@@ -61,7 +61,7 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `rename.rs` | `loxl rename`: slug rename across module and lockfile, synthetic slugs included | output unchanged except titles the slug feeds |
 | `lint.rs` | advisory lints: unused names, values out of range, bare durations (`unit-suffix`, fixable), blocks whose outputs feed nothing in the compiled config, existing blocks with a port at 0 where a new one gets a default (`implicit-zero`, fixable), `# lint: allow` comments | never part of compile; `lint --fix` keeps the compile output byte-identical |
 | `tiles.rs` | Touch Pure Flex tiles: tile arguments → functions, rewrite of claimed `<btns>`, tile lints | unlisted tiles and layout kept byte for byte |
-| `access.rs` | access rights on NFC Code Touch blocks, and push notification recipients | an `access` declaration owns every `TIM=` on its block |
+| `access.rs` | access rights on NFC Code Touch blocks, push notification recipients, and permissions on blocks, rooms and categories | an `access` claim owns every `TIM=` on its block, a `permissions` claim every `ACT=` and `DENY=` |
 | `schedule.rs` | DayTimer schedules from source | rewrites `Modes=`, the entries and their counts only |
 | `calendar.rs`, `calendar/date.rs` | the mode a calendar entry switches on (`switches:` → `CalType=`) and its date (`every:`, `easter:`, `from:`/`to:` → `Mode=` and the attributes of its kind), the refusal of the stored attributes, fmt and adopt | writes `CalType=` after every mode has its number; the date through `collect_params`, a date attribute an adopted entry gains in the save's order |
 | `rule.rs` | Automatic Designer rules from source | writes only when the payload differs; edits the way the app does |
