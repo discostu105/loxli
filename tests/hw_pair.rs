@@ -239,7 +239,7 @@ fn replace_keeps_the_uuid_and_warns_about_another_type() {
     assert!(ok, "{stdout}\n{stderr}");
     assert!(ms.acted().contains(&format!("replace/B0000009/{OLD}")));
     assert!(stdout.contains("took the place of"), "{stdout}");
-    assert!(stdout.contains("Before the next `loxli config push`"));
+    assert!(stdout.contains("Run `loxli config merge`"));
     assert_eq!(
         stderr.matches("warning:").count(),
         1,

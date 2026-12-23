@@ -567,7 +567,8 @@ pub(crate) enum ConfigCmd {
     /// Take over what changed on the Miniserver, so the next push loses nothing
     ///
     /// Downloads the live config, rewrites the `rule` declarations of rules
-    /// edited in the app (and drops the ones deleted there), makes the
+    /// edited in the app (and drops the ones deleted there), takes over
+    /// devices paired or replaced in the app or with `loxli hw`, makes the
     /// download the base and records the rules' change time. Refuses while
     /// the Miniserver holds custom changes no download carries, and when the
     /// live config changed what the source owns outside its rules, or a rule
@@ -577,7 +578,7 @@ pub(crate) enum ConfigCmd {
     ///
     /// JSON fields: `outcome` (`in-sync`, `merged`, `planned`), `live`,
     /// `program`, `rules_updated` (`rule`, `changes`), `rules_removed`,
-    /// `rules_unmanaged`, `files`, `rebased`, `source_ahead`, `recorded`,
+    /// `devices_updated` (`device`, `from`, `to`), `rules_unmanaged`, `files`, `rebased`, `source_ahead`, `recorded`,
     /// `commit`.
     Merge {
         /// Project directory (holds lox.toml)

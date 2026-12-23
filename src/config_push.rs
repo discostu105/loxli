@@ -72,8 +72,8 @@ pub(crate) trait Miniserver {
     }
 }
 
-/// A program with the moods and automatic rules that the app changed, as if
-/// Loxone Config had saved them.
+/// A program with the moods, the automatic rules and the paired devices of the
+/// app, as if Loxone Config had saved them.
 pub(crate) struct Download {
     pub name: String,
     pub zip: Vec<u8>,
@@ -531,8 +531,8 @@ pub(crate) fn push_saying(
                 if !drift.logic_is_empty() {
                     bail!(
                         "The live config changed since the base, saved from Loxone Config or \
-                         the app: {}. Review it with `loxli logic diff {} {}`, update the module, \
-                         and set the download as `base` in lox.toml.",
+                         the app: {}. Take it over with `loxli config merge`. To see it first, \
+                         run `loxli logic diff {} {}`.",
                         summary(&drift),
                         project.base.display(),
                         live_path.display()
@@ -833,6 +833,15 @@ pub(crate) struct RuleUpdate {
     pub changes: Vec<String>,
 }
 
+/// A serial [`merge`] wrote into the source: a device was replaced.
+#[derive(Debug, Serialize)]
+pub(crate) struct DeviceUpdate {
+    /// The name in the source
+    pub device: String,
+    pub from: String,
+    pub to: String,
+}
+
 #[derive(Debug, Serialize)]
 pub(crate) struct MergeReport {
     /// `in-sync` (nothing to take over), `merged`, or `planned` (dry run)
@@ -847,6 +856,8 @@ pub(crate) struct MergeReport {
     pub rules_updated: Vec<RuleUpdate>,
     /// Declarations of rules deleted in the app, removed from source
     pub rules_removed: Vec<String>,
+    /// Replaced devices, with the new serial in the source
+    pub devices_updated: Vec<DeviceUpdate>,
     /// Live rules that no declaration owns, by name; a push keeps them
     pub rules_unmanaged: Vec<String>,
     /// Other live changes since the base that the source doesn't own (a
@@ -969,6 +980,13 @@ pub(crate) fn merge(ms: &dyn Miniserver, opts: &MergeOptions, quiet: bool) -> Re
             })
             .collect(),
         rules_removed: plan.removed.clone(),
+        devices_updated: (plan.devices.iter())
+            .map(|d| DeviceUpdate {
+                device: d.slug.clone(),
+                from: d.from.clone(),
+                to: d.to.clone(),
+            })
+            .collect(),
         rules_unmanaged: plan.unmanaged.clone(),
         live_kept: plan.kept.clone(),
         files: plan.files.iter().map(|(p, _)| p.clone()).collect(),
@@ -987,6 +1005,12 @@ pub(crate) fn merge(ms: &dyn Miniserver, opts: &MergeOptions, quiet: bool) -> Re
             "rule {slug}: deleted in the app, removed from source"
         ));
     }
+    for d in &report.devices_updated {
+        say(&format!(
+            "{}: serial {} → {} in the source, the device was replaced",
+            d.device, d.from, d.to
+        ));
+    }
     if !report.rules_unmanaged.is_empty() {
         say(&format!(
             "Not in source (a push keeps them as live; `loxli logic adopt` takes one over): {}",
@@ -1000,7 +1024,7 @@ pub(crate) fn merge(ms: &dyn Miniserver, opts: &MergeOptions, quiet: bool) -> Re
     }
     if !report.live_kept.is_empty() {
         say(&format!(
-            "Kept as live (the source doesn't own them): {}",
+            "Taken over as live: {}",
             report.live_kept.join("; ")
         ));
     }
@@ -3014,35 +3038,59 @@ mod tests {
         }
     }
 
+    /// Merge and push, as the commands do it: with the app's changes put into
+    /// the download first. Returns what the Miniserver runs then.
+    fn merged_and_pushed(dir: &Path, ms: &mut FakeMiniserver) -> (MergeReport, String) {
+        let merged = merge(&Seen::new(ms).unwrap(), &merge_options(dir, false), true).unwrap();
+        assert_eq!(merged.outcome, "merged");
+        // The device runs already. Any later push carries it.
+        let probe = "page \"Pool\"\n\nprobe = Not(\"Probe\")\n";
+        fs::write(dir.join("pages/probe.loxl"), probe).unwrap();
+        let report = push(&Seen::new(ms).unwrap(), &options(dir, true), true).unwrap();
+        assert_eq!(report.outcome, "pushed");
+        assert!(report.custom_changes_pending.is_empty());
+        // Loading the program deletes them.
+        ms.custom = Some(Vec::new());
+        let checked = sync(&Seen::new(ms).unwrap(), dir).unwrap();
+        assert!(checked.in_sync, "{}", checked.text());
+        let running = archive::extract_and_decompress(&ms.current.borrow()).unwrap();
+        (merged, String::from_utf8(running).unwrap())
+    }
+
     #[test]
-    fn push_refuses_to_delete_a_device_in_the_file_of_its_base() {
-        // The Miniserver may write the base with the new device in it instead.
+    fn a_paired_device_is_merged_and_survives_the_push() {
+        // In the file of the element it goes below, alone or with the devices
+        // that were there.
         let dir = project();
         let xml = base(dir.path());
         let air = element(&xml, AIR_BASE);
-        let at = air.rfind("</C>").unwrap();
-        for mark in ["", r#" WF="16777216""#] {
-            let changed = format!("{}{PAIRED_DEVICE}{}", &air[..at], &air[at..]).replacen(
-                "Title=\"Air Base Extension\"",
-                &format!("Title=\"Air Base Extension\"{mark}"),
-                1,
-            );
+        let air = &air[air.find("<C ").unwrap()..];
+        let start = &air[..air.find('>').unwrap() + 1];
+        let marked = start.replace("Title=", "WF=\"16777216\" Title=");
+        for changed in [
+            format!("{marked}{PAIRED_DEVICE}</C>"),
+            format!("{}{PAIRED_DEVICE}</C>", &air[..air.rfind("</C>").unwrap()]),
+        ] {
+            let dir = project();
             let mut ms = FakeMiniserver::new(config_zip(&xml));
             ms.custom = Some(vec![lcc(AIR_BASE, &changed)]);
-            for e in refused(dir.path(), &ms) {
-                assert!(
-                    e.contains(
-                        "\"Air Base Extension\" (LoxAIR), with \"Testfenster\" (LoxAIRDevice) \
-                         that the program file lacks"
-                    ),
-                    "{e}"
-                );
-            }
+            let said = refused(dir.path(), &ms);
+            assert!(
+                said[0].contains("\"Testfenster\" (LoxAIRDevice)"),
+                "{said:?}"
+            );
+            assert!(said[1].contains("`loxli config merge`"), "{said:?}");
+
+            let (merged, running) = merged_and_pushed(dir.path(), &mut ms);
+            assert_eq!(merged.live_kept[0], "added LoxAIRDevice \"Testfenster\"");
+            assert!(running.contains("FE80000000000000524F94FFFE000001"));
+            assert!(running.contains("Title=\"Raumklima Technik\""));
+            assert!(!running.contains("WF=\"16777216\""));
         }
     }
 
     #[test]
-    fn push_never_loses_a_replaced_device() {
+    fn a_replaced_device_gets_its_serial_into_the_source() {
         // The program's device with the new hardware's address.
         let device = "3000000e-0000-00e0-ffff504f94112233";
         let old_ip = r#"IP="FE80000000000000524F94FFFE000001""#;
@@ -3054,12 +3102,33 @@ mod tests {
             1,
         );
         fs::write(dir.path().join("pool.Loxone"), &xml).unwrap();
+        // The source finds the device by its serial.
+        let page = dir.path().join("pages/geraete.loxl");
+        let source = "klima = LoxAIRDevice(\"Raumklima Technik\", serial: \"504F94FFFE000001\")\n";
+        fs::write(&page, source).unwrap();
         let mut ms = FakeMiniserver::new(config_zip(xml.as_bytes()));
-        let changed = element(xml.as_bytes(), device).replacen(old_ip, new_ip, 1);
+        push(&ms, &options(dir.path(), true), true).unwrap();
+        ms.uploaded.take();
+        ms.restarts.take();
+
+        let running = archive::extract_and_decompress(&ms.current.borrow()).unwrap();
+        let changed = element(&running, device).replacen(old_ip, new_ip, 1);
         ms.custom = Some(vec![lcc(device, &changed)]);
-        for e in refused(dir.path(), &ms) {
-            assert!(e.contains("\"Raumklima Technik\" (LoxAIRDevice"), "{e}");
-        }
+        let said = refused(dir.path(), &ms);
+        assert!(
+            said[0].contains("\"Raumklima Technik\" (LoxAIRDevice"),
+            "{said:?}"
+        );
+        assert!(said[1].contains("`loxli config merge`"), "{said:?}");
+
+        let (merged, running) = merged_and_pushed(dir.path(), &mut ms);
+        assert_eq!(merged.devices_updated.len(), 1);
+        assert_eq!(merged.devices_updated[0].device, "klima");
+        assert_eq!(
+            fs::read_to_string(&page).unwrap(),
+            source.replace("FFFE000001", "FFFE000002")
+        );
+        assert!(running.contains(new_ip) && !running.contains(old_ip));
     }
 
     #[test]
@@ -3073,7 +3142,7 @@ mod tests {
 
         for e in refused(dir.path(), &ms) {
             assert!(e.contains("The live config changed since the base"), "{e}");
-            assert!(e.contains("as `base` in lox.toml"), "{e}");
+            assert!(e.contains("Take it over with `loxli config merge`"), "{e}");
         }
 
         // After a merge the download is the base, and the push keeps the device.

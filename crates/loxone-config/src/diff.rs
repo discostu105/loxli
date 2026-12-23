@@ -213,7 +213,7 @@ fn since_v21(block_type: &str, param: &str) -> bool {
     }
 }
 
-const FINGERPRINT_VERSION: u8 = 21;
+const FINGERPRINT_VERSION: u8 = 22;
 
 /// One compared attribute of an object: its own, or `Unit` on its
 /// `<Display>` for a physical input or output.
@@ -375,6 +375,20 @@ fn placement(doc: &LoxoneDoc, o: &ObjectSummary) -> [(&'static str, Option<Strin
         .and_then(|el| el.child_elements().find(|c| c.name == "IoData"));
     let get = |name: &str| io.and_then(|io| io.attr_decoded(name).map(|v| v.into_owned()));
     [("room", get("Pr")), ("category", get("Cr"))]
+}
+
+/// The [`ParamChange::port_key`] of another device in the same place.
+pub const SERIAL: &str = "Serial";
+
+/// The serial of a device ([`crate::doc::element_serial`]), however it is
+/// written. A replaced device keeps its UUID and its wires, and only this
+/// tells it from the old one.
+fn serial(doc: &LoxoneDoc, o: &ObjectSummary) -> Option<String> {
+    if !crate::hardware::is_device(&o.block_type) {
+        return None;
+    }
+    let s = crate::doc::element_serial(doc.element_at(&o.path)?)?;
+    Some(s.replace(':', "").to_ascii_uppercase())
 }
 
 /// The app settings of one object (`Visu`, `VisuPwd`, `Rating`, `UseFav`,
@@ -775,6 +789,16 @@ pub fn diff(a: &LoxoneDoc, b: &LoxoneDoc) -> DocDiff {
                         });
                     }
                 }
+                let (from, to) = (serial(a, oa), serial(b, ob));
+                if from != to {
+                    out.param_changes.push(ParamChange {
+                        object_uuid: uuid.clone(),
+                        block_type: ob.block_type.clone(),
+                        port_key: SERIAL.to_string(),
+                        from,
+                        to,
+                    });
+                }
                 let (pa, pb) = (app_settings(a, oa), app_settings(b, ob));
                 for name in crate::app_entry::SETTINGS {
                     let (from, to) = (pa.get(name), pb.get(name));
@@ -860,7 +884,8 @@ pub fn semantic_fingerprint(doc: &LoxoneDoc) -> String {
 /// comparison later. `None` when `doc` differs in every form.
 pub fn matches_older_form(doc: &LoxoneDoc, recorded: &str) -> Option<&'static str> {
     type Form = fn(&LoxoneDoc) -> String;
-    let older: [(Form, &'static str); 20] = [
+    let older: [(Form, &'static str); 21] = [
+        (semantic_fingerprint_v21, "the serials of devices"),
         (
             semantic_fingerprint_v20,
             "icons, colors, areas and groups of rooms and categories",
@@ -906,7 +931,14 @@ pub fn matches_older_form(doc: &LoxoneDoc, recorded: &str) -> Option<&'static st
         .map(|(_, blind_to)| *blind_to)
 }
 
-/// Fingerprint version 20: the current version without the icon, color, area
+/// Fingerprint version 21: the current version without the serials of devices.
+/// Accepted by `loxl drift` like [`semantic_fingerprint_v20`].
+#[doc(hidden)] // older forms, for drift checks against old locks
+pub fn semantic_fingerprint_v21(doc: &LoxoneDoc) -> String {
+    fingerprint(doc, 21)
+}
+
+/// Fingerprint version 20: version 21 without the icon, color, area
 /// and group of rooms and categories, the visualization password (`VisuPwd`)
 /// and the settings of the climate controller, the alarms and the irrigation.
 /// `loxl drift` accepts every older version, so an upgrade alone does not
@@ -1097,7 +1129,8 @@ fn fingerprint(doc: &LoxoneDoc, version: u8) -> String {
         13..=20 => b"lxir-fingerprint-v13".to_vec(),
         // Its own again: with a shared one, the first setting only v21
         // compares would read as in sync, since v20 does not see it.
-        _ => b"lxir-fingerprint-v21".to_vec(),
+        21 => b"lxir-fingerprint-v21".to_vec(),
+        _ => b"lxir-fingerprint-v22".to_vec(),
     };
     let mut objects = doc.objects();
     objects.sort_by(|a, b| a.uuid.cmp(&b.uuid));
@@ -1175,6 +1208,11 @@ fn fingerprint(doc: &LoxoneDoc, version: u8) -> String {
                 field(&mut buf, b'i', name);
                 field(&mut buf, b'v', &v);
             }
+        }
+        if version >= 22
+            && let Some(v) = serial(doc, o)
+        {
+            field(&mut buf, b'h', &v);
         }
         if version >= 15 {
             for (key, v) in plugin_params(doc, o) {

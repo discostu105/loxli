@@ -3,7 +3,7 @@
 //! compile, released untouched when they leave the source, refused where
 //! the config lacks what they would change, and adopted as a no-op.
 
-use loxone_config::logic::{CompileOptions, Module, adopt_one, compile};
+use loxone_config::logic::{CompileOptions, Module, adopt_one, compile, merge_rules};
 use loxone_config::uuid::parse_serial;
 use loxone_config::{Lockfile, LoxoneDoc};
 
@@ -316,4 +316,77 @@ fn adopting_a_device_keeps_every_wire_into_an_output() {
     let out = compile(&doc, &module, &mut lock, &opts()).unwrap();
     assert!(loxone_config::diff::diff(&doc, &out).is_empty());
     assert_eq!(into_led(&out), into_led(&doc));
+}
+
+/// The config of [`base`] after `Taster Flur` was replaced by `serial`.
+fn replaced(doc: &LoxoneDoc, serial: &str) -> LoxoneDoc {
+    let xml = String::from_utf8(doc.to_bytes()).unwrap();
+    let new = xml.replace("Serial=\"B0A1B2C3\"", &format!("Serial=\"{serial}\""));
+    assert_ne!(xml, new);
+    LoxoneDoc::parse(new.as_bytes()).unwrap()
+}
+
+#[test]
+fn another_serial_is_a_change() {
+    use loxone_config::diff::{
+        SERIAL, diff, matches_older_form, semantic_fingerprint, semantic_fingerprint_v21,
+    };
+    let (old, new) = (base(), replaced(&base(), "B0D4E5F6"));
+    let d = diff(&old, &new);
+    assert_eq!(d.param_changes.len(), 1, "{d:?}");
+    let p = &d.param_changes[0];
+    assert_eq!(
+        (p.port_key.as_str(), p.object_uuid.as_str()),
+        (SERIAL, DEVICE)
+    );
+    assert_eq!(p.from.as_deref(), Some("B0A1B2C3"));
+    assert_eq!(p.to.as_deref(), Some("B0D4E5F6"));
+    assert_ne!(semantic_fingerprint(&old), semantic_fingerprint(&new));
+
+    // A lock from before is in sync, and does not see the serial.
+    let before = semantic_fingerprint_v21(&old);
+    assert_eq!(before, semantic_fingerprint_v21(&new));
+    assert_ne!(before, semantic_fingerprint(&old));
+    let blind_to = matches_older_form(&old, &before).unwrap();
+    assert_eq!(blind_to, "the serials of devices");
+
+    // The same serial in small letters is no change.
+    let same = replaced(&base(), "b0a1b2c3");
+    assert!(diff(&old, &same).is_empty());
+    assert_eq!(semantic_fingerprint(&old), semantic_fingerprint(&same));
+}
+
+#[test]
+fn a_merge_writes_the_serial_of_a_replaced_device() {
+    let sources = [
+        // at the device
+        "# the button\ntaster = TreeDevice(\"Taster Flur\", serial: \"B0A1B2C3\")\n",
+        // at an instance of a template
+        "template Taster(adresse: string)\n\ttaster = TreeDevice(\"Taster Flur\", serial: adresse)\nend\n\n\
+         flur = Taster(adresse: \"B0A1B2C3\")\n",
+        // at externs
+        "extern taster = TreeDevice(serial: \"B0A1B2C3\")\n\
+         extern taste = TreeSensor(title: \"Taste\", device: \"B0A1B2C3\")\n",
+    ];
+    for src in sources {
+        for serial in ["B0D4E5F6", "13000009"] {
+            if serial == "13000009" && src.starts_with("template") {
+                continue; // a `string` parameter takes no text of digits
+            }
+            let mut lock = Lockfile::default();
+            let base = compile(&base(), &Module::parse(src).unwrap(), &mut lock, &opts()).unwrap();
+            let live = replaced(&base, serial);
+            let files = vec![(std::path::PathBuf::from("flur.loxl"), src.to_string())];
+            let m = merge_rules(&files, &base, &live, &lock, &opts())
+                .unwrap_or_else(|e| panic!("{src}{serial}: {e}"));
+            assert_eq!(m.files.len(), 1, "{src}");
+            // `loxl fmt` writes a serial of digits as a number.
+            let bare = |s: &str| s.replace('"', "");
+            assert_eq!(bare(&m.files[0].1), bare(&src.replace("B0A1B2C3", serial)));
+            assert_eq!(m.devices.len(), src.matches("B0A1B2C3").count(), "{src}");
+            assert_eq!(m.out, live.to_bytes(), "{src}");
+            assert!(!m.source_ahead);
+            assert!(m.kept[0].contains(&format!("serial B0A1B2C3 → {serial}")));
+        }
+    }
 }

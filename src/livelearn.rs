@@ -23,7 +23,7 @@ pub const TECHS: [&str; 3] = ["tree", "air", "link"];
 pub const KEEPALIVE: Duration = Duration::from_secs(10);
 
 /// How long the answer to `create` or `replace` may take: an Air device has
-/// to answer over radio first. How long that is on a Miniserver is untested.
+/// to answer over radio first. A Tree device answers within a second.
 pub const WRITE_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// How often a running search asks for new results.

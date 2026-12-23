@@ -2,9 +2,9 @@
 //! `livelearn/create` and `livelearn/replace`, the calls of the Loxone App's
 //! device search.
 //!
-//! UNTESTED: read from the Loxone App 17.3.12.11, never sent to a Miniserver.
-//! docs/research/2026-12-pairing-over-http.md has the protocol and the live
-//! test that is still to do.
+//! Read from the Loxone App 17.3.12.11 and tested live with a Tree device
+//! (2026-12-23, firmware 17.3). An Air device has not been tried.
+//! docs/research/2026-12-pairing-over-http.md has the protocol and the tests.
 //!
 //! The write goes out once, while the search that found the device is still
 //! running, as in the app. The device list says afterwards what happened.
@@ -28,15 +28,15 @@ const ROOM_CAPABILITY_SINCE: [u64; 4] = [16, 2, 11, 8];
 /// running.
 const ASK_FOR: Duration = Duration::from_secs(120);
 
-/// How long the device list may take to show the change. Whether the
-/// Miniserver restarts its program for it is not known.
+/// How long the device list may take to show the change. A Tree device was in
+/// it at once, and the program ran on.
 const LIST_WITHIN: Duration = Duration::from_secs(60);
 const LIST_EVERY: Duration = Duration::from_secs(2);
 
-/// What to do before the next upload of a program. Where the Miniserver keeps
-/// a device paired this way is not known yet.
-pub const BEFORE_NEXT_PUSH: &str = "Before the next `loxli config push`, load the project from \
-     the Miniserver in Loxone Config and save it, then run `loxli config merge`.";
+/// What to do before the next upload of a program. The Miniserver keeps the
+/// pairing as a custom change, which an upload deletes.
+pub const BEFORE_NEXT_PUSH: &str = "Run `loxli config merge` in your project before the next \
+     `loxli config push`. It takes the device over.";
 
 /// What a new device is given.
 #[derive(Debug, Clone, Default, PartialEq)]

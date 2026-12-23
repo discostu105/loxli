@@ -57,8 +57,8 @@ How it was collected:
 |---|---|---|
 | Search devices (Tree, Air, Link, …) ° | part | `hw search` for Tree and Air |
 | Identify a device ° | yes | `hw identify` |
-| **Pair a device** ° | no | See [Pairing](#pairing) |
-| **Replace a broken device** ° | no | See [Pairing](#pairing) |
+| **Pair a device** ° | yes | `loxli hw pair`. Air devices untested, see [Pairing](#pairing) |
+| **Replace a broken device** ° | yes | `loxli hw replace`. Air devices untested, see [Pairing](#pairing) |
 | Device settings | part | From source for paired Tree and Air devices, the Relay and DI extensions and the Miniserver's own I/O |
 | Plan devices before they exist | part | 4 of about 40 Tree kinds, no Air and Link kinds (#341, #359) |
 | Device status ° | yes | `hw status`, `health` |
@@ -157,41 +157,25 @@ while it saves to a Miniserver. Two ways to more samples (#190):
 
 ## Pairing
 
-The Loxone App pairs devices itself, over the HTTP API that `hw search` already uses. It has done so since firmware
-10.3.11.13, for any technology since 15.0.5.7. The search needs the user rights Device management and Expert mode, so
-pairing probably does too. None of these calls were tested:
+The Loxone App pairs devices itself, over the HTTP API that `hw search` uses. `loxli hw pair` and `loxli hw replace`
+do the same, and `loxli config merge` takes the device into the project. Tested with a Tree device on 2026-12-23. The
+calls, and where the Miniserver keeps a new device, are in
+[2026-12-pairing-over-http.md](2026-12-pairing-over-http.md).
 
-| Call | What it does |
-|---|---|
-| `jdev/sps/livelearn/create/{base}/{serial}/{json}` | Pair a found device |
-| `jdev/sps/livelearn/replace/{new}/{old}` | Put a found device in the place of a paired one, by serial |
-| `jdev/sps/livelearn/createlightgroup/{name}/{json}` | Create a lighting group |
-| `jdev/sps/livelearn/getoptions/lightgroup`, `switchboard`, … | Values the JSON may use |
-| `jdev/sps/createroom/{name}` | Create a room, answers with its UUID |
-
-- The JSON takes `name`, `roomUuid` and `description`. Depending on the device it also takes `place`,
-  `switchboard`, `row`, `column`, `autoconfig` and `groupID`.
-- The `capabilities` number of a found device says which: 1 place, 2 switchboard, 4 row, 8 column,
-  16 automatic configuration, 32 lighting group, 64 room.
-- The app takes the technologies it can search from the Miniserver (`listtree`), so it is not limited to Tree and Air.
-
-Open questions, to be answered with a spare device:
-
-1. Where does the Miniserver keep the new device: in the program file, or as a custom change?
-2. If it is a custom change, an upload deletes it. Can `config push` carry it into the upload, as it does for users?
-3. Does the device have the same element that Loxone Config would write, so that the source can take it over?
+Not built: creating a lighting group (`createlightgroup`) and a room (`createroom`) over HTTP. Not tested: Air
+devices, which need one in learn mode.
 
 ## What is needed
 
 Two different goals hide in "never open the Windows app again".
 
-- **Run an existing house.** Seven gaps are left, in this order.
+- **Run an existing house.** Seven gaps were left on 2026-12-21, in this order.
 - **Replace the app for any project.** That adds the other block types, every device kind and all integrations.
   Block types are best added when a project needs one.
 
 | | Gap | Why here | Size |
 |---|---|---|---|
-| 1 | Pair and replace devices (#319, #323) | The only thing that forces the app open when hardware breaks or is added. May make #322, #341 and #359 smaller, because the Miniserver writes the element | Spike, then medium |
+| 1 | Pair and replace devices (#319, #323) | **Done** for Tree, see above. An Air device still needs a test | |
 | 2 | Show new blocks of every type in the app (#190) | A new gate or alarm clock runs, but nobody can see it | Medium: the stand-in Miniserver, then the types in batches |
 | 3 | A tested way back from a backup to a new Miniserver or SD card. The backup itself exists | The worst moment to need a Windows PC | Medium |
 | 4 | Create, change and delete users, group membership, passwords | Documented API, and the code for users exists | Small |

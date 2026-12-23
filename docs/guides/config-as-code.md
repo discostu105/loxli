@@ -242,13 +242,13 @@ the JSON report:
 
 {: .note }
 Automatic rules edited in the app: `loxli config merge` rewrites their `rule` declarations from the live config,
-moves `base` to the download and records the change time. Commit, then push. Details:
+moves `base` to the download and records the change time. It also takes over moods and paired or replaced devices.
+Commit, then push. Details:
 [COMMANDS.md › config merge](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#taking-over-app-edits-loxli-config-merge).
 
 {: .note }
-To keep custom changes, load the project from the Miniserver in Loxone Config and save it. The live config then
-differs from your `base`: bring the project up to date as below, then push. Do the same after pairing a device with
-`loxli hw pair` or in the app.
+To keep custom changes that `loxli config merge` cannot take over, load the project from the Miniserver in Loxone
+Config and save it. The live config then differs from your `base`: bring the project up to date as below, then push.
 
 **Roll back** by uploading the download from before the push:
 

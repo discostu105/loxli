@@ -8,12 +8,13 @@
 //! Miniserver"). loxli names them and refuses, except for the ones that belong
 //! to the app rather than the program, which [`fold_app_owned`] carries into
 //! the upload: the push settings of registered phones, users and groups.
-//! Moods, automatic rules and block settings belong to the program:
-//! [`fold_program`] puts them into the download, as if Loxone Config had saved
-//! them.
+//! Moods, automatic rules, block settings and paired devices belong to the
+//! program: [`fold_program`] puts them into the download, as if Loxone Config
+//! had saved them.
 
 use loxone_config::LoxoneDoc;
 use loxone_config::archive;
+use loxone_config::doc::element_serial;
 use loxone_config::logic::carries_attr;
 use loxone_config::xml::{Element, Node, XmlDocument};
 use serde::Serialize;
@@ -423,6 +424,8 @@ fn fold_user_caption(doc: &mut LoxoneDoc, frag: &Element) -> bool {
 ///   ([`WF_DELETED`]) goes. A new one goes below the last rule of the program:
 ///   without any rule, nobody knows where.
 /// - The rules' container is done when all rules in it are.
+/// - A device paired in the app goes below its Tree branch or Air base, and a
+///   replaced one gets the new serial: see [`fold_paired`], [`fold_replaced`].
 /// - Any other block gives the settings the app changed in it: see
 ///   [`fold_settings`].
 pub(crate) fn fold_program(doc: &mut LoxoneDoc, files: &[(String, Vec<u8>)]) -> Vec<String> {
@@ -434,14 +437,25 @@ pub(crate) fn fold_program(doc: &mut LoxoneDoc, files: &[(String, Vec<u8>)]) -> 
             (root.name == "C").then_some(root)
         })
         .collect();
-    // the container needs its rules
-    fragments.sort_by_key(|f| f.attr("Type") == Some("AutoPilot"));
+    // A new device comes before what changed in it, and the container of the
+    // rules after its rules.
+    fragments.sort_by_key(|f| match f.attr("Type") {
+        Some(t) if PAIRED.iter().any(|(_, parent)| *parent == t) => 0,
+        Some("AutoPilot") => 2,
+        _ => 1,
+    });
     let mut folded = Vec::new();
     for frag in &fragments {
         let ok = match frag.attr("Type") {
             Some("LightController2") => fold_moods(doc, frag),
             Some("AutopilotRule") => fold_rule(doc, frag),
             Some("AutoPilot") => fold_rules(doc, frag),
+            Some(t) if paired_below(t).is_some() && !same_serial(doc, frag) => {
+                fold_replaced(doc, frag)
+            }
+            Some(t) if PAIRED.iter().any(|(_, parent)| *parent == t) && fold_paired(doc, frag) => {
+                true
+            }
             Some(t) if !APP_OWNED.contains(&t) => fold_settings(doc, frag),
             _ => false,
         };
@@ -648,6 +662,155 @@ fn fold_rules(doc: &mut LoxoneDoc, frag: &Element) -> bool {
             let deleted = wf(r).is_some_and(|f| f & WF_DELETED != 0);
             there != deleted
         })
+}
+
+/// The devices a search pairs, each with the element it goes below.
+const PAIRED: &[(&str, &str)] = &[("TreeDevice", "LoxCaption"), ("LoxAIRDevice", "LoxAIR")];
+
+/// The type of the element a device of type `device` goes below, `None` for
+/// any other type.
+fn paired_below(device: &str) -> Option<&'static str> {
+    (PAIRED.iter().find(|(d, _)| *d == device)).map(|(_, parent)| *parent)
+}
+
+/// What the Miniserver leaves out of its custom changes: `TId=`, which Loxone
+/// Config adds to every device when it saves.
+const NOT_WRITTEN: &[&str] = &["TId"];
+
+/// Whether the program has the device of `frag` with the same serial. True for
+/// a device the program lacks: that is no replacement.
+fn same_serial(doc: &mut LoxoneDoc, frag: &Element) -> bool {
+    let new = element_serial(frag).map(|s| s.into_owned());
+    counterpart(doc, frag).is_none_or(|el| element_serial(el).map(|s| s.into_owned()) == new)
+}
+
+/// Whether any device of the program has this serial.
+fn has_serial(doc: &LoxoneDoc, serial: &str) -> bool {
+    doc.objects().iter().any(|o| {
+        (doc.element_at(&o.path).and_then(element_serial))
+            .is_some_and(|s| loxone_config::doc::same_serial(&s, serial))
+    })
+}
+
+/// Only the app's mark is different about `WF=`, and nothing was deleted.
+fn only_marked(program: &Element, frag: &Element) -> bool {
+    (wf(program).zip(wf(frag)))
+        .is_some_and(|(p, f)| f & WF_DELETED == 0 && (p ^ f) & !WF_CHANGED == 0)
+}
+
+/// Whether every child of `frag`, but those `skip` is true for, is in the
+/// program's element too. The Miniserver leaves out children nobody changed.
+fn children_known(el: &Element, frag: &Element, skip: &dyn Fn(&Element) -> bool) -> bool {
+    frag.child_elements().filter(|c| !skip(c)).all(|c| {
+        el.child_elements().any(|p| {
+            only_marked(p, c) && same(p, c, &[&["WF", "V"], NOT_WRITTEN].concat(), &|_| false)
+        })
+    })
+}
+
+/// A new object of the app as Loxone Config saves it (live, 2026-12-23): in
+/// the program's format version and without the app's mark, itself and all in
+/// it. `None` when something in it is marked as deleted or is in the program.
+fn new_object(
+    frag: &Element,
+    version: Option<&str>,
+    known: &dyn Fn(&str) -> bool,
+) -> Option<Element> {
+    let flags = wf(frag)?;
+    if flags & WF_DELETED != 0 || frag.attr("U").is_some_and(known) {
+        return None;
+    }
+    let mut el = frag.clone();
+    if let Some(v) = version.filter(|_| frag.attr("V").is_some()) {
+        el.set_attr_raw("V", v);
+    }
+    if frag.attr("WF").is_some() {
+        el.set_attr_raw("WF", &(flags & !WF_CHANGED).to_string());
+    }
+    for child in el.child_elements_mut() {
+        *child = new_object(child, version, known)?;
+    }
+    Some(el)
+}
+
+/// Devices paired in the app or with `loxli hw pair`. The Miniserver writes
+/// them into the custom change of the element they go below: the caption of a
+/// Tree branch, with the new device and none of the others (live, 2026-12-23,
+/// firmware 17.3). Loxone Config puts them after the devices that are there.
+///
+/// Everything else in the file must be the program's. For an Air device the
+/// element is its Air base. That follows from the Tree and has no recording.
+fn fold_paired(doc: &mut LoxoneDoc, frag: &Element) -> bool {
+    let parent = frag.attr("Type").unwrap_or_default().to_string();
+    let is_device = |c: &Element| {
+        c.name == "C" && c.attr("Type").and_then(paired_below) == Some(parent.as_str())
+    };
+    let objects: std::collections::HashSet<String> = (doc.objects().into_iter())
+        .map(|o| o.uuid.to_ascii_lowercase())
+        .collect();
+    let known = |uuid: &str| objects.contains(&uuid.to_ascii_lowercase());
+    let is_new = |c: &Element| is_device(c) && c.attr("U").is_some_and(|u| !known(u));
+    let new: Vec<&Element> = frag.child_elements().filter(|c| is_new(c)).collect();
+    let serials_free = new
+        .iter()
+        .all(|c| element_serial(c).is_some_and(|s| !has_serial(doc, &s)));
+    if new.is_empty() || !serials_free {
+        return false;
+    }
+    let Some(el) = counterpart(doc, frag) else {
+        return false;
+    };
+    let but = [&["WF", "V"], NOT_WRITTEN].concat();
+    if !only_marked(el, frag)
+        || !same(el, frag, &but, &|_| true)
+        || !children_known(el, frag, &is_new)
+    {
+        return false;
+    }
+    let version = el.attr("V").map(str::to_string);
+    let new: Option<Vec<Element>> = new
+        .iter()
+        .map(|c| new_object(c, version.as_deref(), &known))
+        .collect();
+    let Some(new) = new else {
+        return false;
+    };
+    for device in new {
+        el.push_child(device);
+    }
+    true
+}
+
+/// A device put in the place of another, in the app or with `loxli hw
+/// replace`. The Miniserver writes the device with the new serial and without
+/// its inputs and outputs (live, 2026-12-23, firmware 17.3). Loxone Config
+/// takes the serial and leaves the rest alone: UUIDs, name, room and wires.
+///
+/// The hardware version may change with the serial. Anything else that differs
+/// is a change loxli cannot tell.
+fn fold_replaced(doc: &mut LoxoneDoc, frag: &Element) -> bool {
+    const NEW: &[&str] = &["Serial", "IP", "HwVersion", "Hw"];
+    if !element_serial(frag).is_some_and(|s| !has_serial(doc, &s)) {
+        return false;
+    }
+    let Some(el) = counterpart(doc, frag) else {
+        return false;
+    };
+    let but = [&["WF", "V"], NOT_WRITTEN, NEW].concat();
+    if !only_marked(el, frag)
+        || !same(el, frag, &but, &|_| true)
+        || !children_known(el, frag, &|_| false)
+    {
+        return false;
+    }
+    for name in NEW {
+        if let Some(new) = frag.attr(name)
+            && el.attr(name).is_some_and(|old| old != new)
+        {
+            el.set_attr_raw(name, new);
+        }
+    }
+    true
 }
 
 /// Types that [`fold_app_owned`] carries into the upload instead.
@@ -933,6 +1096,132 @@ mod tests {
         );
         let same = with_door(&door_xml(r#"ans="Gleich da.""#, ""));
         assert_eq!(same, (WITH_DOOR.into(), 1));
+    }
+
+    /// A Tree branch with one paired device, wired.
+    const TREE: &str = r#"<ControlList>
+<C Type="Document" V="178" U="0f000000-0000-0000-ffff000000000000">
+<C Type="LoxCaption" V="178" U="0f000000-0000-0020-ffff000000000000" Title="Tree Ast" Cl="0,0,0" WF="16384" CaptionType="3" SubType="3">
+<C Type="TreeDevice" TId="RgbwDimmerTree" V="178" U="0f000000-0000-0021-ffff000000000000" Title="Dimmer" WF="16384" Serial="B0000001" HwVersion="1" TreeType="32780">
+<IoData Pr="room"/>
+<C Type="TreeAactor" IName="AQ1" V="178" U="0f000000-0000-0022-ffff000000000000" Title="Dimmer" WF="134234112">
+<Co K="I" U="i">
+<In Input="wire"/>
+</Co>
+</C>
+</C>
+</C>
+</C>
+</ControlList>"#;
+    const BRANCH: &str = "0f000000-0000-0020-ffff000000000000";
+    const DIMMER: &str = "0f000000-0000-0021-ffff000000000000";
+
+    /// The branch's custom change after a pairing, as the Miniserver wrote it
+    /// (live, 2026-12-23, firmware 17.3): the new device alone.
+    const PAIRED_IN: &str = r#"<C Type="LoxCaption" V="179" U="0f000000-0000-0020-ffff000000000000" Title="Tree Ast" Cl="0,0,0" WF="16793600" CaptionType="3" SubType="3">
+<C Type="TreeDevice" V="179" U="0f000000-0000-0031-ffff000000000000" Title="Neu" WF="16793600" Serial="B0000002" Installation="Keller" HwVersion="1" TreeType="32780">
+<IoData Pr="room"/>
+<C Type="Online" V="179" U="0f000000-0000-0032-ffff000000000000" Title="Onlinestatus Neu" Nio="1" WF="16797696" Idx="-1">
+<Co K="Q" U="q1"/>
+<Display Unit="&lt;v.1&gt;" StateOnly="true"/>
+</C>
+<C Type="TreeAactor" IName="AQ1" V="179" U="0f000000-0000-0033-ffff000000000000" Title="Neu" WF="151011328">
+<Co K="I" U="i1"/>
+</C>
+</C>
+</C>"#;
+
+    /// The dimmer's custom change after a replacement (live, 2026-12-23): the
+    /// new serial, no inputs and outputs, and no `TId=`.
+    const REPLACED: &str = r#"<C Type="TreeDevice" V="179" U="0f000000-0000-0021-ffff000000000000" Title="Dimmer" WF="16793600" Serial="B0000009" HwVersion="2" TreeType="32780">
+<IoData Pr="room"/>
+</C>"#;
+
+    /// [`TREE`] with custom changes, and how many went in.
+    fn tree(files: &[(String, Vec<u8>)]) -> (String, usize) {
+        let mut doc = LoxoneDoc::parse(TREE.as_bytes()).unwrap();
+        let n = fold_program(&mut doc, files).len();
+        let xml = String::from_utf8(doc.to_bytes()).unwrap();
+        (xml.replace(['\t', '\r'], "").trim().to_string(), n)
+    }
+
+    #[test]
+    fn a_paired_device_goes_below_its_branch() {
+        // As Loxone Config 17.3 saved the same change: after the others, in
+        // the program's version, without the app's mark on any part of it.
+        let device = PAIRED_IN
+            .split_once('\n')
+            .and_then(|(_, rest)| rest.strip_suffix("</C>"))
+            .unwrap()
+            .replace("V=\"179\"", "V=\"178\"")
+            .replace("WF=\"16793600\"", "WF=\"16384\"")
+            .replace("WF=\"16797696\"", "WF=\"20480\"")
+            .replace("WF=\"151011328\"", "WF=\"134234112\"");
+        let end = TREE.rfind("</C>\n</C>\n</ControlList>").unwrap();
+        let want = format!("{}{device}{}", &TREE[..end], &TREE[end..]);
+        assert_eq!(tree(&[file(BRANCH, PAIRED_IN)]), (want, 1));
+    }
+
+    #[test]
+    fn a_replaced_device_gets_the_serial_and_keeps_its_wires() {
+        let want = TREE
+            .replace("B0000001", "B0000009")
+            .replace("HwVersion=\"1\"", "HwVersion=\"2\"");
+        assert_eq!(tree(&[file(DIMMER, REPLACED)]), (want, 1));
+    }
+
+    #[test]
+    fn a_device_paired_and_then_replaced_has_the_new_serial() {
+        let second = REPLACED
+            .replace(DIMMER, "0f000000-0000-0031-ffff000000000000")
+            .replace("Title=\"Dimmer\"", "Title=\"Neu\" Installation=\"Keller\"");
+        // the file of the device comes first in the directory
+        let (xml, n) = tree(&[
+            file("0f000000-0000-0031-ffff000000000000", &second),
+            file(BRANCH, PAIRED_IN),
+        ]);
+        assert_eq!(n, 2, "{xml}");
+        assert!(
+            xml.contains("B0000009") && !xml.contains("B0000002"),
+            "{xml}"
+        );
+    }
+
+    #[test]
+    fn devices_that_do_not_fit_are_not_folded() {
+        let untouched = (TREE.to_string(), 0);
+        let paired = |from: &str, to: &str| {
+            assert!(PAIRED_IN.contains(from), "{from}");
+            tree(&[file(BRANCH, &PAIRED_IN.replacen(from, to, 1))])
+        };
+        // The branch changed too, or is not in the program.
+        assert_eq!(paired("Tree Ast", "Garten"), untouched);
+        assert_eq!(
+            paired(BRANCH, "0f000000-0000-0099-ffff000000000000"),
+            untouched
+        );
+        // The program has a device with this serial.
+        assert_eq!(paired("B0000002", "B0000001"), untouched);
+        // Something in it was deleted, or it is no device.
+        assert_eq!(paired("WF=\"16797696\"", "WF=\"33574912\""), untouched);
+        assert_eq!(paired("Type=\"TreeDevice\"", "Type=\"PuDe\""), untouched);
+        // A device of the program that changed at the same time.
+        let both = REPLACED.replace("Title=\"Dimmer\"", "Title=\"Lampe\"");
+        let end = PAIRED_IN.rfind("</C>").unwrap();
+        let both = format!("{}{both}</C>", &PAIRED_IN[..end]);
+        assert_eq!(tree(&[file(BRANCH, &both)]), untouched);
+
+        // A replacement that changed more than the hardware.
+        for (from, to) in [
+            ("Title=\"Dimmer\"", "Title=\"Lampe\""),
+            ("TreeType=\"32780\"", "TreeType=\"32781\""),
+            ("Pr=\"room\"", "Pr=\"other\""),
+            ("WF=\"16793600\"", "WF=\"33570816\""),
+        ] {
+            assert!(REPLACED.contains(from), "{from}");
+            let frag = REPLACED.replacen(from, to, 1);
+            assert_eq!(tree(&[file(DIMMER, &frag)]), untouched, "{to}");
+        }
     }
 
     #[test]

@@ -219,8 +219,8 @@ GET /jdev/sys/updatetolatestrelease → firmware update
 GET /jdev/sps/livelearn/listtree/techs/{-1|ms/tech[/devs]} → device search: technologies, bases, paired devices
 GET /jdev/sps/livelearn/search/{base}/{id}, keepalive, results, stop → device search (keepalive every 10 s)
 GET /jdev/sps/livelearn/identify/{base}/{serial|0}, identifystop    → let a device flash
-GET /jdev/sps/livelearn/create/{ms}|{base}/{serial}/{json}          → pair a found device (untested, sent once)
-GET /jdev/sps/livelearn/replace/{new serial}/{uuid of the old one}  → replace a paired device (untested, sent once)
+GET /jdev/sps/livelearn/create/{ms}|{base}/{serial}/{json}          → pair a found device (tested with Tree, sent once)
+GET /jdev/sps/livelearn/replace/{new serial}/{uuid of the old one}  → replace a paired device (tested with Tree, sent once)
 GET /jdev/sps/livelearn/getoptions/lightgroup                       → light groups to pair into (untested)
 WSS /ws/rfc6455                     → WebSocket: token auth key exchange, state streaming
 WSS jdev/sys/checktoken, refreshjwt, killtoken → token management (encrypted, after authwithtoken)

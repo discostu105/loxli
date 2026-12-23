@@ -102,7 +102,7 @@ loxli firewall                               # who the Miniserver slows down or 
 loxli messages                               # open system messages: device offline, update ready, …
 loxli hw status --problems                   # devices missing, offline, replaced or not in the program
 loxli hw search air                          # find Air devices in learn mode (pairs nothing)
-loxli hw pair B0123456 --name "Touch hall"   # pair a new device (untested on a Miniserver)
+loxli hw pair B0123456 --name "Touch hall"   # pair a new device
 loxli run abend                              # run a scene
 loxli stream --room "Kitchen" -o json        # state changes as they happen
 loxli otel serve --endpoint http://…         # push metrics, logs and traces via OTLP

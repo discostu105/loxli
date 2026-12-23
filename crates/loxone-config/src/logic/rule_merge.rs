@@ -8,11 +8,16 @@
 //! byte for byte. Other live changes pass through when the source doesn't own
 //! them (a plugin added in Loxone Config, say); a change to what the source
 //! owns stops the merge.
+//!
+//! A replaced device has a new serial and is otherwise the old one. The source
+//! finds its devices by serial, so the merge writes the new one into it.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use super::ast::{Item, Module, RULE_BLOCK_TYPE, RuleDecl, RuleItem};
+use super::ast::{
+    ArgItem, BindingKind, Item, MatchSpec, Module, RULE_BLOCK_TYPE, RuleDecl, RuleItem, Value,
+};
 use super::compile::{CompileOptions, compile};
 use crate::diff::DocDiff;
 use crate::doc::LoxoneDoc;
@@ -32,6 +37,8 @@ pub struct RuleMerge {
     pub updated: Vec<(String, Vec<String>)>,
     /// Declarations of rules deleted in the app, removed from source
     pub removed: Vec<String>,
+    /// Replaced devices the source finds by their serial
+    pub devices: Vec<NewSerial>,
     /// The module changes the live config (source changes not pushed yet)
     pub source_ahead: bool,
     /// Rules of the live config that no declaration owns, by name (new in the
@@ -40,6 +47,16 @@ pub struct RuleMerge {
     /// Other live changes the source doesn't own, one line each: they pass
     /// through as live
     pub kept: Vec<String>,
+}
+
+/// A serial in the source that became another.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewSerial {
+    /// What says it: the device's declaration, or the template instance it
+    /// comes from
+    pub slug: String,
+    pub from: String,
+    pub to: String,
 }
 
 impl RuleMerge {
@@ -61,7 +78,8 @@ pub fn merge_rules(
     lock: &Lockfile,
     opts: &CompileOptions,
 ) -> Result<RuleMerge> {
-    let (kept, mut owned) = live_changes(&crate::diff::diff(base, live), base, lock);
+    let changes = crate::diff::diff(base, live);
+    let (kept, mut owned) = live_changes(&changes, base, lock);
     if !owned.is_empty() {
         let n = owned.len();
         owned.truncate(5);
@@ -71,7 +89,8 @@ pub fn merge_rules(
             owned.join("; ")
         )));
     }
-    merge(sources, base, live, lock, opts, kept, false)
+    let serials = new_serials(&changes);
+    merge(sources, base, live, lock, opts, kept, &serials, false)
 }
 
 /// [`merge_rules`], but where live changed what the source owns, the source
@@ -83,10 +102,81 @@ pub fn merge_rules_keeping_source(
     lock: &Lockfile,
     opts: &CompileOptions,
 ) -> Result<RuleMerge> {
-    let (kept, _) = live_changes(&crate::diff::diff(base, live), base, lock);
-    merge(sources, base, live, lock, opts, kept, true)
+    let changes = crate::diff::diff(base, live);
+    let (kept, _) = live_changes(&changes, base, lock);
+    let serials = new_serials(&changes);
+    merge(sources, base, live, lock, opts, kept, &serials, true)
 }
 
+/// Devices whose serial changed since the base: the old one, the new one.
+fn new_serials(changes: &DocDiff) -> Vec<(String, String)> {
+    let serials = changes.param_changes.iter();
+    serials
+        .filter(|p| p.port_key == crate::diff::SERIAL)
+        .filter_map(|p| Some((p.from.clone()?, p.to.clone()?)))
+        .collect()
+}
+
+/// Put the new serials where the items say the old ones: at a device, and at
+/// a template's argument one may come from. A constant cannot give one.
+fn write_serials(items: &mut [Item], new: &[(String, String)], out: &mut Vec<NewSerial>) {
+    let next = |old: &str| {
+        (new.iter()
+            .find(|(from, _)| crate::doc::same_serial(from, old)))
+        .map(|(_, to)| to.clone())
+    };
+    let value = |slug: &str, v: &mut Value, out: &mut Vec<NewSerial>| {
+        let (Value::Str(old) | Value::Number(old)) = &*v else {
+            return;
+        };
+        let Some(to) = next(old) else { return };
+        out.push(NewSerial {
+            slug: slug.to_string(),
+            from: old.clone(),
+            to: to.clone(),
+        });
+        // a serial of digits only reads as a number
+        *v = match to.bytes().all(|b| b.is_ascii_digit()) {
+            true => Value::Number(to),
+            false => Value::Str(to),
+        };
+    };
+    for item in items {
+        let instance = matches!(item, Item::Instance(_));
+        match item {
+            Item::Block(b) | Item::Instance(b) => {
+                let device = crate::hardware::is_device(&b.block_type);
+                for arg in &mut b.args {
+                    if let ArgItem::Binding(arg) = arg
+                        && let BindingKind::Param(v) = &mut arg.kind
+                        && (instance || device && arg.port == "serial")
+                    {
+                        value(&b.slug, v, out);
+                    }
+                }
+            }
+            Item::Template(t) => write_serials(&mut t.body, new, out),
+            Item::Extern(e) => {
+                let says = match &mut e.match_spec {
+                    MatchSpec::Serial(s) => Some(s),
+                    _ => None,
+                };
+                for s in says.into_iter().chain(&mut e.device) {
+                    if let Some(to) = next(s) {
+                        out.push(NewSerial {
+                            slug: e.slug.clone(),
+                            from: std::mem::replace(s, to.clone()),
+                            to,
+                        });
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn merge(
     sources: &[(PathBuf, String)],
     base: &LoxoneDoc,
@@ -94,6 +184,7 @@ fn merge(
     lock: &Lockfile,
     opts: &CompileOptions,
     kept: Vec<String>,
+    serials: &[(String, String)],
     source_wins: bool,
 ) -> Result<RuleMerge> {
     let mut fragments = Vec::new();
@@ -176,7 +267,11 @@ fn merge(
     let mut taken = Vec::new();
     let mut updated = Vec::new();
     let mut removed = Vec::new();
+    let mut devices = Vec::new();
     for (_, _, module) in &mut fragments {
+        if !serials.is_empty() {
+            write_serials(&mut module.items, serials, &mut devices);
+        }
         let mut kept = Vec::with_capacity(module.items.len());
         for item in std::mem::take(&mut module.items) {
             let Item::Rule(decl) = &item else {
@@ -323,6 +418,7 @@ fn merge(
         out,
         updated,
         removed,
+        devices,
         source_ahead,
         unmanaged,
         kept,
@@ -417,6 +513,23 @@ fn live_changes(d: &DocDiff, base: &LoxoneDoc, lock: &Lockfile) -> (Vec<String>,
     };
     for p in d.param_changes.iter().filter(|p| !is_rule(&p.block_type)) {
         let u = p.object_uuid.as_str();
+        if p.port_key == crate::diff::SERIAL {
+            // The source finds the device by it and cannot set it.
+            let title = (base.objects().into_iter())
+                .find(|o| o.uuid == u)
+                .and_then(|o| o.title);
+            sort(
+                false,
+                format!(
+                    "{} {}: serial {} → {}",
+                    p.block_type,
+                    name(&title, u),
+                    p.from.as_deref().unwrap_or("none"),
+                    p.to.as_deref().unwrap_or("none")
+                ),
+            );
+            continue;
+        }
         sort(
             (managed.contains(u) && !new_connector(u, &p.block_type, &p.port_key))
                 || owned(u)
