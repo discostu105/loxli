@@ -8,7 +8,8 @@ use crate::logic::DesugarInfo;
 /// and pinned identity for every one of them. Each block is pinned to a
 /// page: adopted blocks to the page they were drawn on, new blocks to the
 /// options' page (resolved lazily so a block-free module compiles against a
-/// page-less config).
+/// page-less config). `ref_pages` pins the refs the compile places itself.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn plan_blocks(
     doc: &LoxoneDoc,
     module: &Module,
@@ -17,6 +18,7 @@ pub(super) fn plan_blocks(
     minter: &mut Minter,
     desugar_info: &DesugarInfo,
     residue: &BTreeMap<String, Residue>,
+    ref_pages: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, PlannedBlock>> {
     let default_page_uuid: Option<String> =
         doc.page_path(opts.page_title.as_deref()).and_then(|p| {
@@ -86,6 +88,7 @@ pub(super) fn plan_blocks(
         containers: &containers,
         relayout_pages: &relayout_pages,
         residue,
+        ref_pages,
         opts,
         block_version: &managed_block_version(doc),
     };
@@ -104,6 +107,7 @@ struct Pins<'a> {
     containers: &'a BTreeMap<String, String>,
     relayout_pages: &'a BTreeSet<&'a str>,
     residue: &'a BTreeMap<String, Residue>,
+    ref_pages: &'a BTreeMap<String, String>,
     opts: &'a CompileOptions,
     /// The block version the managed blocks are written at.
     block_version: &'a str,
@@ -125,6 +129,7 @@ fn plan_block(
         containers,
         relayout_pages,
         residue,
+        ref_pages,
         opts,
         block_version,
     } = pins;
@@ -198,6 +203,9 @@ fn plan_block(
         });
     }
     let pinned_before = entry.page_uuid.clone();
+    if let Some(page) = ref_pages.get(&block.slug) {
+        entry.page_uuid = Some(page.clone());
+    }
     let page_uuid = match declared_page.get(block.slug.as_str()) {
         // Governed by a `page` statement: keep a pin that still
         // matches a page with the declared title, otherwise (re)pin to

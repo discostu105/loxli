@@ -835,14 +835,20 @@ follows `page`.
   without the settings that make it work (`Address` and `Poll` for an
   HTTP input, `Check` for a command, `ModbusAddress` for a Modbus I/O).
 - **An HTTP command or a Modbus sensor needs more than a wire.** The Miniserver reads it only when it has an
-  `InputRef` on a page, `Visu: on` or `Statistics:`. Otherwise it stays 0, and the compile warns. For HTTP, one such
-  command per device is enough:
+  `InputRef` on a page, `Visu: on` or `Statistics:`. For HTTP, one such command per device is enough. Otherwise it
+  stays 0. So for a wire from an input that has none of these, the compile draws the `InputRef` itself, as Loxone Config
+  does when you drag the input to a page:
 
   ```text
-  leistung_ref = InputRef(mirrors: leistung, AI: leistung.AQ, In: leistung.Q)
-  vorlauf_ref = InputRef(mirrors: vorlauf, AI: vorlauf.Q)
-  warm = GreaterEqual(In1: vorlauf_ref.AQ, In2: 45)
+  warm = GreaterEqual(In1: vorlauf.Q, In2: 45)
   ```
+
+  - The ref goes on the page of the block that reads the input, one per input and page. Its name in the lockfile is
+    `vorlauf__ref1`. It keeps its UUID and the place it gets in Loxone Config.
+    It goes with the last wire.
+  - An input that is wired nowhere gets no ref.
+  - To name the ref yourself, declare it and wire from it: `vorlauf_ref = InputRef(mirrors: vorlauf, AI: vorlauf.Q)`,
+    then `In1: vorlauf_ref.AQ`.
 - A UDP command's receive timeout: `MaxTime: 30s` sets it (0 is off).
   When nothing arrives in that time, the value becomes `DefVal:`, or
   stays as it was with `ValOT: 1` (0 or 1, nothing else). HTTP commands
@@ -2489,7 +2495,8 @@ Loxone Config, but the block never sees it. Known are the text inputs of a progr
 the input of a `Memory`, and `Active` of a `MeterDig`. Wire a `VirtualTextIn` with a `Def:`, or a `Constant`.
 
 `not-polled` reports an HTTP command or a Modbus sensor that stays 0: it is wired, but the Miniserver never reads
-it. See [Virtual and Modbus devices](#virtual-and-modbus-devices--the-object-tree) for what makes it read one.
+it. The compile prevents this for wires in the source, so the wire is only in the config, or the config has no page. See
+[Virtual and Modbus devices](#virtual-and-modbus-devices--the-object-tree) for what makes the Miniserver read one.
 
 `empty-range` reports an analog `VirtualIn` whose range has the same number at both ends. Every other value is out of
 range, and the input reads 0. Set `MinVal:` and `MaxVal:`.

@@ -293,6 +293,7 @@ rendered inline (`<Key>2B35</Key>`).
     gets its value.
   - `VirtualUdpInCmd` and Tree sensors work with a direct wire. The device sends by itself.
   - `on="true"` on the element changes nothing.
+  - The compile places the `InputRef` for a wire from source ([D153](decisions/0153-placed-refs.md)).
 - A connector may hold several `<In>`: a wire added onto an already-wired
   extern connector survives a save next to the old one.
 - A save keeps a wire drawn in the wrong direction. A save therefore never
@@ -379,6 +380,8 @@ Evidence: the house config (all 113 uuid-pinned ref externs resolved,
   `mirrors:` matcher resolves through `Ref=` ([D32](decisions/0032-mirrors-matching.md)).
 - `LinkRefType` — a type-registry code of the mirrored object's XML type
   (`VirtualIn` 71, `Actor` 63, `Memory` 320, …; also 172, 173, 174 seen).
+  `ModbusSensor` is 152 without `Analog=` (oracle session 136). Its `Q` feeds the ref's `AI` all the same, its `Qe` the
+  ref's `I`.
   `Analog="true"` marks analog refs and follows the target type. Lox Logic
   mints refs with these from a corpus-learned table
   (`connectors::ref_link_type`) and refuses a type it does not know ([D33](decisions/0033-minted-mirrors.md)).
