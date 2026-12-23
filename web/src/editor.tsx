@@ -195,7 +195,7 @@ const indent = indentService.of((cx, pos) => {
   const head = cx.simulatedBreak !== null && line.number === doc.lineAt(cx.simulatedBreak).number ? line.text.slice(0, cx.simulatedBreak - line.from) : line.text
   const code = head.replace(/"(?:[^"\\]|\\.)*"?|#.*|\/\/.*/g, '').trimEnd()
   const depth = /^\t*/.exec(line.text)![0].length
-  const inner = /[([{]$/.test(code) || /^(moods|rule|schedule|tiles|access|recipients|template|test)\s+[^=(.]/.test(code)
+  const inner = /[([{]$/.test(code) || /^(moods|rule|schedule|tiles|access|recipients|permissions|template|test)\s+[^=(.]/.test(code)
   const closes = /^\s*[)\]}]/.test(doc.sliceString(pos, doc.lineAt(pos).to))
   return Math.max(0, depth + (inner ? 1 : 0) - (closes && !inner ? 1 : 0)) * cx.unit
 })

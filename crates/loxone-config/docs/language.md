@@ -2012,7 +2012,7 @@ directly nor through a group: the tag opens nothing. Membership of the
 
 ```text
 extern garten = Place(title: "Garten")
-extern sauna = Switch(title: "Sauna")
+extern sauna = PushButton(title: "Sauna")
 
 permissions familie_garten
 	group "Familie"                              # at home and away

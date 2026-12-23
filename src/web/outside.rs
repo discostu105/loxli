@@ -871,7 +871,7 @@ pub fn delicate(a: &LoxoneDoc, b: &LoxoneDoc) -> Result<Vec<String>> {
     let lines = logic::diff_logic(&old, &new);
     let mut out = Vec::new();
     if AccessModel::read(a) != AccessModel::read(b) {
-        out.push("Users or who may open a door".to_string());
+        out.push("Users or what they may do".to_string());
     }
     if house_settings(a) != house_settings(b) {
         out.push("Settings of the house or the Miniserver".to_string());

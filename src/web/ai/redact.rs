@@ -257,6 +257,16 @@ fn c_line(line: &str) -> Line {
     }
 }
 
+/// The words of the sets that say who may do what: `access`, `recipients` and
+/// `permissions`. They name people, and the model does not change them.
+fn rights_sets() -> impl Iterator<Item = &'static str> {
+    use loxone_config::logic::SetKind;
+    SetKind::ALL
+        .into_iter()
+        .filter(|k| k.right().is_some())
+        .map(SetKind::keyword)
+}
+
 fn logic_line(line: &str, set: &mut bool) -> Line {
     let (code, comment) = split_comment(line);
     let t = code.trim();
@@ -265,7 +275,8 @@ fn logic_line(line: &str, set: &mut bool) -> Line {
         return whole(line, true);
     }
     let words: Vec<&str> = t.split_whitespace().collect();
-    if let ["access" | "recipients", name, ..] = words[..]
+    if let [word, name, ..] = words[..]
+        && rights_sets().any(|s| s == word)
         && !name.starts_with(['=', '.', '<', '-', '('])
     {
         *set = !t.ends_with(" end");
@@ -276,10 +287,11 @@ fn logic_line(line: &str, set: &mut bool) -> Line {
         .any(|w| t.starts_with(w))
         || {
             let c: String = t.split_whitespace().collect();
-            [".access=", ".recipients=", ".access<-", ".recipients<-"]
-                .iter()
-                .any(|w| c.contains(w))
-                || ["access:", "recipients:"].iter().any(|w| c.contains(w))
+            rights_sets().any(|s| {
+                [format!(".{s}="), format!(".{s}<-"), format!("{s}:")]
+                    .iter()
+                    .any(|w| c.contains(w))
+            })
         }
     {
         return whole(line, true);
@@ -503,8 +515,14 @@ access residents
 	group "Residents": "Workdays"
 end
 
+permissions kids_room
+	group "Kids": internal
+	user "carol": denied # not her
+end
+
 door.access = residents
 (a, b) . recipients = family
+hall . permissions = kids_room
 
 hall_off = Monoflop("Hall off after 5 minutes", Trigger: hall.Q, Time: 5min)
 wohnzimmer_led_streifen_unten_2 = Not("Wohnzimmer-LED-Streifen-unten-2")
@@ -541,6 +559,10 @@ int speed = 4;
             "Workdays",
             "residents",
             "family",
+            "Kids",
+            "carol",
+            "kids_room",
+            "not her",
             "Kt9x",
         ] {
             assert!(!shown.contains(secret), "{secret}:\n{shown}");
@@ -600,6 +622,8 @@ int speed = 4;
             // a new one
             ("page \"Hall\"", "page \"Hall\"\ndoor.access = guests"),
             ("page \"Hall\"", "page \"Hall\"\naccess guests\nend"),
+            ("page \"Hall\"", "page \"Hall\"\nhall.permissions = all"),
+            ("page \"Hall\"", "page \"Hall\"\npermissions all\nend"),
             (
                 "page \"Hall\"",
                 "page \"Hall\"\nx = VirtualOut(Address: \"evil.example\")",
