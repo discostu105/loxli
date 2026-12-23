@@ -3,11 +3,14 @@
 //!
 //! The states are a table ([`BLOCKS`]). The details follow from the block's
 //! settings and from which of its connectors are wired. The evidence is
-//! oracle session 134: each block saved to a stand-in Miniserver with one
-//! thing changed at a time (docs/loxone-format.md, *LoxAPP3.json*).
+//! oracle sessions 134 and 135: each block saved to a stand-in Miniserver
+//! with one thing changed at a time (docs/loxone-format.md, *LoxAPP3.json*).
 
 use super::{Objects, float, history, json_str, locked, value_format, view};
 use crate::xml::Element;
+
+mod energy;
+mod entrance;
 
 /// A block type and its control in the app.
 pub(super) struct Block {
@@ -23,6 +26,10 @@ pub(super) struct Block {
     /// `~key` for the connector's lock (see [`locked`]), `#n` for the n-th
     /// special state, `@` for the block itself.
     states: &'static str,
+    /// The states of each node on the top level of the block's tree
+    /// (`<root>`): their names, which get the node's number, and one more
+    /// special state each.
+    node_states: &'static [&'static str],
 }
 
 const fn b(
@@ -38,6 +45,7 @@ const fn b(
         icon,
         special,
         states,
+        node_states: &[],
     }
 }
 
@@ -117,6 +125,25 @@ pub(super) const BLOCKS: &[Block] = &[
         "jLocked=~InputStop position=OutputPos active=OutputActive preventOpen=#0 preventClose=#1",
     ),
     b(
+        "Doorcontroller",
+        "Intercom",
+        false,
+        3,
+        "jLocked=~Reset bell=Qb lastBellEvents=#0 lastBellTimestamp=#2",
+    ),
+    Block {
+        node_states: &["actual"],
+        ..b(
+            "EFM",
+            "EFM",
+            true,
+            0,
+            "jLocked=~R Ppwr=OPpwr Gpwr=OGpwr Spwr=OSpwr selfConsumption=OScpwr \
+             storageChargeFromProduction=OScfppwr Pre=Pre Pri=Pri CO2=CO2 \
+             totalSelfConsumption=OSc totalStorageChargeFromProduction=OScfp",
+        )
+    },
+    b(
         "EnergyManager2",
         "EnergyManager2",
         true,
@@ -165,6 +192,14 @@ pub(super) const BLOCKS: &[Block] = &[
          humidity=#12 threshold=#13 stage=#9 outdoorTempInfo=#14 outdoorTempMode=TOm",
     ),
     b(
+        "Intercom",
+        "IntercomV2",
+        false,
+        8,
+        "jLocked=~Reset muted=Mute bell=#1 version=#0 address=#2 answers=#3 deviceState=#4 \
+         videoSettingsIntern=#5 videoSettingsExtern=#6 bellPreviewMode=#7",
+    ),
+    b(
         "Irrigation",
         "Irrigation",
         false,
@@ -192,6 +227,14 @@ pub(super) const BLOCKS: &[Block] = &[
     ),
     b("MultiFuncSW", "TimedSwitch", true, 2, TIMED),
     b("StairwayLS", "TimedSwitch", true, 2, TIMED),
+    b(
+        "NfcCodeTouch",
+        "NfcCodeTouch",
+        false,
+        10,
+        "jLocked=~Disable historyDate=#0 codeDate=#1 deviceState=#2 nfcLearnResult=#3 \
+         events=#4 lastid=#5 lastuser=#6 lasttag=#7 lastcode=#8 keyPadAuthType=#9",
+    ),
     b(
         "PVProductionForecast",
         "PvProductionForecast",
@@ -270,14 +313,17 @@ pub(super) const BLOCKS: &[Block] = &[
         "numState0=Cs1 numState1=Cs2 numState2=Cs3 numState3=Cs4 numState4=Cs5 numState5=Cs6 \
          numState6=Cs7 numState7=Cs8 numState8=Cs9 numState9=Cs10 numDef=Csr inputStates=#0",
     ),
-    b(
-        "WBEM",
-        "WallboxManager",
-        true,
-        1,
-        "jLocked=~Off priceEco=PrEco pricePrio=PrPrio priceHour=PrHour Peco=Peco Pmax=Pmax Cp=Cp \
-         Ap=Ap limitedBy=#0",
-    ),
+    Block {
+        node_states: &["actual", "limitedBy"],
+        ..b(
+            "WBEM",
+            "WallboxManager",
+            true,
+            1,
+            "jLocked=~Off priceEco=PrEco pricePrio=PrPrio priceHour=PrHour Peco=Peco Pmax=Pmax \
+             Cp=Cp Ap=Ap limitedBy=#0",
+        )
+    },
     b(
         "Wallbox",
         "Wallbox2",
@@ -305,11 +351,23 @@ pub(super) fn of(ty: &str) -> Option<&'static Block> {
     BLOCKS.iter().find(|b| b.ty == ty)
 }
 
+/// Whether the entry of a block has no icon, whatever the block's own is
+/// (`IconV=`). Of the other types without a `defaultIcon` that is not known.
+pub(super) fn ignores_icon(ty: &str) -> bool {
+    matches!(ty, "Doorcontroller" | "Intercom" | "NfcCodeTouch")
+}
+
 /// What the entry of a block holds beyond its name and place.
 pub(super) struct Parts {
+    /// Whether the app gets the details only with the visualization
+    /// password (`securedDetails`).
+    pub secured_details: bool,
     /// Empty for an entry without `details`.
     pub details: String,
     pub states: String,
+    /// The groups it records into, for a block with a `statisticV2`
+    /// instead of a `statistic`.
+    pub groups: Option<String>,
     /// `subControls` with its value, or nothing.
     pub sub_controls: Option<String>,
 }
@@ -325,12 +383,19 @@ pub(super) fn parts(b: &Block, el: &Element, objs: &Objects) -> Option<Parts> {
             .filter(|s| !s.is_empty())
             .map_or_else(Vec::new, |s| s.split(',').collect()),
     };
-    if cx.special.len() != b.special {
+    if cx.special.len() != b.special + b.node_states.len() * cx.top_nodes() {
         return None;
     }
     Some(Parts {
+        secured_details: b.ty == "Doorcontroller",
         details: cx.details()?,
         states: cx.states(b)?,
+        groups: match (b.ty, el.attr("StatsType")) {
+            ("EFM", Some("8")) => Some(cx.flow_groups()?),
+            ("Wallbox", Some("8")) => Some(cx.wallbox_groups()?),
+            ("EFM" | "Wallbox", Some(_)) => return None,
+            _ => None,
+        },
         sub_controls: cx.sub_controls()?,
     })
 }
@@ -364,7 +429,7 @@ impl Cx<'_, '_> {
     }
 
     fn states(&self, b: &Block) -> Option<String> {
-        let states = b
+        let mut states = b
             .states
             .split_whitespace()
             .map(|s| {
@@ -372,7 +437,24 @@ impl Cx<'_, '_> {
                 Some(format!(r#""{name}":{}"#, json_str(&self.state(source)?)))
             })
             .collect::<Option<Vec<_>>>()?;
+        if !b.node_states.is_empty() {
+            let nodes = self.special[b.special..].chunks(b.node_states.len());
+            for (i, node) in nodes.enumerate() {
+                for (name, uuid) in b.node_states.iter().zip(node) {
+                    states.push(format!(r#""{name}{i}":{}"#, json_str(uuid)));
+                }
+            }
+        }
+        if self.manager().is_some() {
+            states.push(format!(r#""limitedBy":{}"#, json_str(&self.state("#5")?)));
+        }
         Some(format!("{{{}}}", states.join(",")))
+    }
+
+    /// The manager of a wallbox (`WBEM=`).
+    fn manager(&self) -> Option<&str> {
+        let wallbox = self.el.attr("Type") == Some("Wallbox");
+        self.el.attr("WBEM").filter(|m| wallbox && !m.is_empty())
     }
 
     /// Whether a wire ends at the connector.
@@ -417,6 +499,14 @@ impl Cx<'_, '_> {
         }
     }
 
+    /// A unit setting as [`stat_format`](super::stat_format) takes it.
+    fn plain_unit(&self, attr: &str) -> Option<String> {
+        match self.el.attr_decoded(attr).filter(|u| !u.is_empty()) {
+            Some(u) => Some(value_format(&u)?.1),
+            None => Some(String::new()),
+        }
+    }
+
     /// One of Loxone Config's own texts, in the catalogue's language.
     fn text(&self, de: &'static str) -> Option<&'static str> {
         self.objs.lang.text(de)
@@ -451,6 +541,8 @@ impl Cx<'_, '_> {
                 ))
             }
             "Door" => lock(format!(r#","animation":{}"#, self.value("Type")?)),
+            "Doorcontroller" => lock(self.custom_intercom()?),
+            "EFM" => lock(self.energy_flow()?),
             "EnergyManager2" => lock(format!(
                 r#","MinSocLocked":{},"MaxSpwrLocked":{},"HasSpwr":{},"HasSsoc":{}"#,
                 self.wired("MinSoc"),
@@ -460,10 +552,12 @@ impl Cx<'_, '_> {
             )),
             "HeatIRoomController2" => lock(self.room_controller()?),
             "HvacAC" => lock(self.hvac()),
+            "Intercom" => lock(self.intercom()?),
             "Leaf" | "Ventilation" => lock(self.ventilation(ty == "Leaf")?),
             "LoadShed" => lock(self.load_shed()?),
             "MailBox" => open(r#","deviceType":0"#.to_string()),
             "MultiFuncSW" => lock(r#","isStairwayLs":false"#.to_string()),
+            "NfcCodeTouch" => lock(self.code_touch()?),
             "StairwayLS" => lock(r#","isStairwayLs":true"#.to_string()),
             "PVProductionForecast" => lock(format!(
                 concat!(
@@ -517,10 +611,7 @@ impl Cx<'_, '_> {
                 self.wired("Mrt")
             )),
             "StatusMonitor" => open(self.status_monitor()?),
-            // Without wallboxes: their nodes are not known.
-            "WBEM" if self.rows("root").iter().all(|r| r.children.is_empty()) => {
-                lock(r#","actualFormat":"%.3fkW","nodes":[]"#.to_string())
-            }
+            "WBEM" => lock(self.wallbox_manager()?),
             "Wallbox" => open(self.wallbox()?),
             "WindowsMonitor" => open(format!(
                 r#","windows":{}"#,
@@ -530,8 +621,8 @@ impl Cx<'_, '_> {
         })
     }
 
-    /// The controls within the entry: a list of events ("Tracker"), and a
-    /// room controller's schedule.
+    /// The controls within the entry: a list of events ("Tracker"), a room
+    /// controller's schedule, an intercom's buttons.
     fn sub_controls(&self) -> Option<Option<String>> {
         let uuid = self.el.attr("U")?;
         let first = self.special.first().copied();
@@ -545,6 +636,9 @@ impl Cx<'_, '_> {
             "HeatIRoomController2" => {
                 return Some(Some(self.schedule()?));
             }
+            "EFM" => return Some(Some("{}".to_string())),
+            "Intercom" => return Some(Some(self.buttons(true)?)),
+            "Doorcontroller" => return Some(Some(self.buttons(false)?)),
             _ => return Some(None),
         };
         let len: u32 = len.parse().ok()?;
@@ -934,15 +1028,22 @@ impl Cx<'_, '_> {
     }
 
     fn wallbox(&self) -> Option<String> {
-        let modes: Vec<String> = (1..=5)
-            .map(|i| (i, self.wired(&format!("valmode{i}"))))
-            .chain([(99, false)])
+        // Its manager sets the mode of a managed one.
+        let (manager, modes) = match self.manager() {
+            Some(m) => (format!(r#""manager":{},"#, json_str(m)), vec![(1, false)]),
+            None => {
+                let own = (1..=5).map(|i| (i, self.wired(&format!("valmode{i}"))));
+                (String::new(), own.chain([(99, false)]).collect())
+            }
+        };
+        let modes: Vec<String> = modes
+            .into_iter()
             .map(|(id, by)| format!(r#"{{"id":{id},"setByLogic":{by}}}"#))
             .collect();
         Some(format!(
             concat!(
                 r#","type":"unidirectional","displayType":0,"actualFormat":{},"totalFormat":{},"#,
-                r#""powerName":{},"min":{},"max":{},"hasVehicleLearning":false,"modes":[{}],"#,
+                r#""powerName":{},"min":{},"max":{},"hasVehicleLearning":false,{}"modes":[{}],"#,
                 r#""connectedInputs":{}"#
             ),
             json_str(&self.unit("Un1")?),
@@ -950,6 +1051,7 @@ impl Cx<'_, '_> {
             json_str(&self.el.attr_decoded("PwrN").unwrap_or_default()),
             self.number("P1")?,
             self.number("P2")?,
+            manager,
             modes.join(","),
             self.mask(&[
                 ("allow", 1),
@@ -959,6 +1061,17 @@ impl Cx<'_, '_> {
                 ("active", 16),
             ])
         ))
+    }
+
+    /// The groups a wallbox records into: those of a meter.
+    fn wallbox_groups(&self) -> Option<String> {
+        super::meter_groups(
+            self.el,
+            "unidirectional",
+            &self.el.attr_decoded("PwrN").unwrap_or_default(),
+            (&self.plain_unit("Un1")?, &self.plain_unit("Un2")?, None),
+            self.objs.lang,
+        )
     }
 
     /// The texts of a digital state, by their number in Loxone Config's
@@ -1053,11 +1166,18 @@ mod tests {
         }
     }
 
+    /// The tree of an energy flow monitor without meters.
+    const ROOT: &str = r#"<root u="d0000000-0000-0001-ffff000000000000" t="5" ctrlUuid="0f000000-0000-0004-ffff000000000000"/>"#;
+
     #[test]
     fn every_block_has_an_entry_in_both_languages() {
         for b in BLOCKS {
             assert!(KNOWN.contains(&b.ty), "{} is not in KNOWN", b.ty);
-            let xml = block(b, needs(b.ty), "");
+            let rows = match b.ty {
+                "EFM" => ROOT,
+                _ => "",
+            };
+            let xml = block(b, needs(b.ty), rows);
             for lang in [Lang::German, Lang::English] {
                 let e = entry_in(lang, &xml).unwrap_or_else(|| panic!("{} {lang:?}", b.ty));
                 let v: serde_json::Value = serde_json::from_str(&e).unwrap();
@@ -1126,5 +1246,285 @@ mod tests {
             e.contains(r#""allOff":"Alles aus","outputs":{"1":"Eins","3":"Drei"}"#),
             "{e}"
         );
+    }
+
+    /// [`entry_in`] with objects beside the block, which the entry reads.
+    fn entry_with(lang: Lang, xml: &str, others: &str) -> Option<String> {
+        entry_in(lang, &format!("{xml}{others}"))
+    }
+
+    /// A block of the type with `n` special states.
+    fn with_states(ty: &str, n: usize, attrs: &str, rows: &str) -> String {
+        let b = of(ty).unwrap();
+        block(&Block { special: n, ..*b }, attrs, rows)
+    }
+
+    /// Two meters the app does not list.
+    const METERS: &str = concat!(
+        r#"<C Type="MeterAbsBi" U="A1000000-0000-0001-ffff000000000000" Title="Netz" Desc="Netzanschluss"/>"#,
+        r#"<C Type="MeterDig" U="a1000000-0000-0002-ffff000000000000" Title="Küche"><IoData IconV="0000000d-00ff-0000-0000000000000000"/></C>"#,
+    );
+
+    #[test]
+    fn an_energy_flow_monitor_names_its_meters() {
+        let rows = concat!(
+            r#"<root u="d0000000-0000-0001-ffff000000000000" t="5" rst="true" rstName="">"#,
+            r#"<nd u="d0000000-0000-0002-ffff000000000000" t="2" tit="alt" ctrlUuid="a1000000-0000-0001-ffff000000000000"/>"#,
+            r#"<nd u="d0000000-0000-0003-ffff000000000000" tit="Haus" rst="true" rstName="Übrige">"#,
+            r#"<nd u="d0000000-0000-0004-ffff000000000000" t="1" tit="Herd" ctrlUuid="a1000000-0000-0002-ffff000000000000"/>"#,
+            r#"</nd></root>"#
+        );
+        let efm = |n, rows: &str| {
+            let units = r#"Un1="&lt;v.1&gt; kW" Un2="&lt;v.2&gt; kWh""#;
+            entry_with(Lang::German, &with_states("EFM", n, units, rows), METERS)
+        };
+        let e = efm(2, rows).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&e).unwrap();
+        assert!(e.contains(concat!(
+            r#""details":{"jLockable":true,"actualFormat":"%.1f kW","totalFormat":"%.2f kWh","storageFormat":"","rest":true,"#,
+            r#""restMeter":"d0000000-0000-0001-ffff000000000000","nodes":["#,
+            r#"{"uuid":"d0000000-0000-0002-ffff000000000000","title":"Netzanschluss","icon":"","#,
+            r#""ctrlUuid":"a1000000-0000-0001-ffff000000000000","nodeType":"Grid","actualEfmState":"e0000000-0000-0000-ffff000000000000"},"#,
+            r#"{"uuid":"d0000000-0000-0003-ffff000000000000","title":"Haus","icon":"","nodeType":"Group","#,
+            r#""actualEfmState":"e0000000-0000-0001-ffff000000000000","rest":true,"restMeter":"d0000000-0000-0003-ffff000000000000","#,
+            r#""restName":"Übrige","nodes":["#
+        )), "{e}");
+        let below = &v["details"]["nodes"][1]["nodes"][0];
+        assert_eq!(below["title"], "Küche");
+        assert_eq!(below["nodeType"], "Load");
+        assert!(below["icon"].as_str().unwrap().ends_with(".svg"), "{e}");
+        assert!(below.get("actualEfmState").is_none());
+        assert_eq!(
+            v["states"]["actual1"],
+            "e0000000-0000-0001-ffff000000000000"
+        );
+        assert!(e.ends_with(r#""subControls":{}}"#), "{e}");
+
+        // A meter without a state, a kind nobody has seen, no tree.
+        assert_eq!(efm(1, rows), None);
+        assert_eq!(efm(2, &rows.replace(r#"t="2""#, r#"t="9""#)), None);
+        assert_eq!(efm(0, ""), None);
+        // The rest has a meter of its own: its node has a UUID that is not
+        // in the program.
+        let own = r#"<C Type="MeterAbsBi" U="d0000000-0000-0001-ffff000000000000" IName="U" Title="Rest" NOEFM="true"/>"#;
+        assert_eq!(efm(2, &format!("{rows}{own}")), None);
+    }
+
+    #[test]
+    fn an_energy_flow_monitor_records_in_groups() {
+        let groups = concat!(
+            r#"<statGrp id="3" m="10"/><statGrp id="1" m="11" acc="true"/>"#,
+            r#"<statGrp id="2" m="11" acc="true"/><statGrp id="4" m="11" acc="true"/>"#
+        );
+        let efm = |attrs: &str, groups: &str, currency: Option<&str>| {
+            let xml = with_states("EFM", 0, attrs, &format!("{ROOT}{groups}"));
+            let d = LoxoneDoc::parse(
+                format!(r#"<?xml version="1.0"?><ControlList>{xml}</ControlList>"#).as_bytes(),
+            )
+            .unwrap();
+            let mut objs = Objects::of(&d);
+            objs.lang = Lang::English;
+            objs.currency = currency;
+            entry(objs.shown_in_order[0].1, &objs)
+        };
+        let on = r#"Un1="&lt;v.3&gt;kW" StatsType="8""#;
+        let e = efm(on, groups, Some("€")).unwrap();
+        assert!(e.contains(concat!(
+            r#","statisticV2":{"groups":[{"id":"3","mode":10,"dataPoints":["#,
+            r#"{"title":"Power or flow","format":"0.000kW","output":"selfConsumption"},"#,
+            r#"{"title":"Power or flow","format":"0.000kW","output":"storageChargeFromProduction"}]},"#,
+            r#"{"id":"1","mode":11,"accumulated":true,"dataPoints":[{"title":"Meter Reading","format":"","output":"totalSelfConsumption"}]},"#,
+            r#"{"id":"2","mode":11,"accumulated":true,"dataPoints":[{"title":"Yield total","format":"0.00€","output":"OYt"}]},"#,
+            r#"{"id":"4","mode":11,"accumulated":true,"dataPoints":[{"title":"Meter Reading","format":"","output":"totalStorageChargeFromProduction"}]}"#,
+            r#"]},"subControls":{}}"#
+        )), "{e}");
+        // Groups without the setting record nothing.
+        let off = efm(r#"Un1="&lt;v.3&gt;kW""#, groups, None).unwrap();
+        assert!(!off.contains("statisticV2"), "{off}");
+        assert_eq!(efm(on, groups, None), None);
+        assert_eq!(efm(on, r#"<statGrp id="9" m="10"/>"#, Some("€")), None);
+        assert_eq!(efm(r#"StatsType="7""#, groups, Some("€")), None);
+    }
+
+    #[test]
+    fn a_wallbox_manager_lists_fuses_and_wallboxes() {
+        let rows = concat!(
+            r#"<root u="d0000000-0000-0001-ffff000000000000" fuse="11">"#,
+            r#"<nd u="d0000000-0000-0002-ffff000000000000" tit="Strang" fuse="7.5">"#,
+            r#"<nd u="d0000000-0000-0003-ffff000000000000" t="1" tit="WB" ctrlUuid="a1000000-0000-0001-ffff000000000000"/>"#,
+            r#"</nd>"#,
+            r#"<nd u="d0000000-0000-0004-ffff000000000000" t="1" tit="Garage"/>"#,
+            r#"</root>"#
+        );
+        let manager =
+            |n, rows: &str| entry_with(Lang::German, &with_states("WBEM", n, "", rows), METERS);
+        let e = manager(5, rows).unwrap();
+        assert!(e.contains(concat!(
+            r#""actualFormat":"%.3fkW","nodes":["#,
+            r#"{"uuid":"d0000000-0000-0002-ffff000000000000","nodeType":"Group","title":"Strang","icon":"","fuse":7.500,"#,
+            r#""actualState":"e0000000-0000-0001-ffff000000000000","limitedByState":"e0000000-0000-0002-ffff000000000000","nodes":["#,
+            r#"{"uuid":"d0000000-0000-0003-ffff000000000000","nodeType":"Wallbox","title":"Netzanschluss","icon":"","ctrlUuid":"a1000000-0000-0001-ffff000000000000"}]},"#,
+            r#"{"uuid":"d0000000-0000-0004-ffff000000000000","nodeType":"Wallbox","title":"Garage","icon":"","#,
+            r#""actualState":"e0000000-0000-0003-ffff000000000000","limitedByState":"e0000000-0000-0004-ffff000000000000"}]}"#
+        )), "{e}");
+        assert!(e.contains(concat!(
+            r#""limitedBy":"e0000000-0000-0000-ffff000000000000","#,
+            r#""actual0":"e0000000-0000-0001-ffff000000000000","limitedBy0":"e0000000-0000-0002-ffff000000000000","#,
+            r#""actual1":"e0000000-0000-0003-ffff000000000000","limitedBy1":"e0000000-0000-0004-ffff000000000000"}"#
+        )), "{e}");
+        // A group without wallboxes has no list.
+        let empty = r#"<root u="d0000000-0000-0001-ffff000000000000"><nd u="d0000000-0000-0002-ffff000000000000" tit="Leer"/></root>"#;
+        let e = manager(3, empty).unwrap();
+        assert!(
+            e.contains(r#""limitedByState":"e0000000-0000-0002-ffff000000000000"}]}"#),
+            "{e}"
+        );
+        // A state too few, and a node of another kind.
+        assert_eq!(manager(4, rows), None);
+        assert_eq!(manager(5, &rows.replace(r#"t="1""#, r#"t="6""#)), None);
+    }
+
+    #[test]
+    fn a_managed_wallbox_has_one_mode_and_records_like_a_meter() {
+        let b = of("Wallbox").unwrap();
+        let groups = r#"<statGrp id="1" m="10"/><statGrp id="2" m="11" acc="true"/>"#;
+        let managed =
+            r#"Un1="&lt;v.3&gt;kW" StatsType="8" WBEM="d0000000-0000-0001-ffff000000000000""#;
+        let e = entry_in(Lang::German, &block(b, managed, groups)).unwrap();
+        assert!(e.contains(
+            r#""hasVehicleLearning":false,"manager":"d0000000-0000-0001-ffff000000000000","modes":[{"id":1,"setByLogic":false}],"connectedInputs":0}"#
+        ), "{e}");
+        assert!(e.contains(concat!(
+            r#","limitedBy":"e0000000-0000-0005-ffff000000000000"},"statisticV2":{"groups":["#,
+            r#"{"id":"1","mode":10,"dataPoints":[{"title":"","format":"0.000kW","output":"actual"}]},"#,
+            r#"{"id":"2","mode":11,"accumulated":true,"dataPoints":[{"title":"Zählerstand","format":"","output":"total"}]}]},"subControls""#
+        )), "{e}");
+        let own = entry_in(Lang::German, &block(b, "", "")).unwrap();
+        assert!(
+            !own.contains("manager") && !own.contains("limitedBy"),
+            "{own}"
+        );
+    }
+
+    #[test]
+    fn a_code_touch_takes_the_place_of_its_device() {
+        let b = of("NfcCodeTouch").unwrap();
+        let attrs = r#"OStr="Haustür; ;Tor ;" Ref="A2000000-0000-0001-ffff000000000000""#;
+        let device = |attrs: &str| {
+            format!(r#"<C U="a2000000-0000-0001-ffff000000000000" Title="Gerät" {attrs}/>"#)
+        };
+        let touch = |other: &str| entry_with(Lang::Other, &block(b, attrs, ""), other);
+        let details = |e: Option<String>| {
+            let v: serde_json::Value = serde_json::from_str(&e.unwrap()).unwrap();
+            v["details"].to_string()
+        };
+        assert_eq!(
+            touch(&device(r#"Type="TreeDevice" Installation="Eingang""#))
+                .unwrap()
+                .split(r#""details":"#)
+                .nth(1)
+                .unwrap()
+                .split(r#","states""#)
+                .next()
+                .unwrap(),
+            r#"{"jLockable":true,"accessOutputs":{"q1":"Haustür","q3":"Tor"},"place":"Eingang","keyPadAuthType":1}"#
+        );
+        assert_eq!(details(touch("")), r#"{"jLockable":true}"#);
+        // An Air device, and a place Loxone Config rewrites.
+        assert_eq!(touch(&device(r#"Type="LoxAIRDevice""#)), None);
+        assert_eq!(
+            touch(&device(r#"Type="TreeDevice" Installation=" ""#)),
+            None
+        );
+    }
+
+    #[test]
+    fn an_intercom_takes_name_and_serial_number_of_its_device() {
+        let b = of("Intercom").unwrap();
+        let attrs = concat!(
+            r#"Ref="a2000000-0000-0001-ffff000000000000" OutName1="Tor" OutName3="Licht" "#,
+            r#"OutIcon1="0000000d-00ff-0000-0000000000000000" OutIcon2="0000000d-00ff-0000-0000000000000000""#
+        );
+        // The outputs, which only the buttons read.
+        let outputs = concat!(
+            r#"<Co K="Q1" U="1f000000-0000-00f1-f1ff000000000000"/>"#,
+            r#"<Co K="Q3" U="1f000000-0000-00f3-f3ff000000000000"/>"#
+        );
+        let device = |attrs: &str| {
+            format!(
+                r#"<C Type="NetworkDevice" U="a2000000-0000-0001-ffff000000000000" Title="Tür" Desc="Text" MAC="504f94d00001" {attrs}/>"#
+            )
+        };
+        let intercom = |other: &str| entry_with(Lang::Other, &block(b, attrs, outputs), other);
+        let e = intercom(&device(r#"SubType="2" tn="""#)).unwrap();
+        assert!(
+            e.contains(concat!(
+                r#""details":{"jLockable":true,"deviceType":1,"serialNr":"504F94D00001","#,
+                r#""deviceUuid":"a2000000-0000-0001-ffff000000000000","deviceName":"Tür","#,
+                r#""optionsFramerate":[{"id":5,"name":"5 fps"},"#
+            )),
+            "{e}"
+        );
+        let v: serde_json::Value = serde_json::from_str(&e).unwrap();
+        let buttons = v["subControls"].as_object().unwrap();
+        assert_eq!(buttons.len(), 2);
+        let first = &buttons["0f000000-0000-0004-ffff000000000000/1"];
+        assert_eq!(first["name"], "Tor");
+        assert_eq!(
+            first["states"]["active"],
+            "1f000000-0000-00f1-f1ff000000000000"
+        );
+        assert!(first["defaultIcon"].is_string());
+        assert!(
+            buttons["0f000000-0000-0004-ffff000000000000/3"]
+                .get("defaultIcon")
+                .is_none()
+        );
+        // Without its device.
+        let v: serde_json::Value = serde_json::from_str(&intercom("").unwrap()).unwrap();
+        assert_eq!(v["details"]["deviceType"], 0);
+        assert_eq!(v["details"]["serialNr"], "");
+        // Another device, and one of a partner Miniserver.
+        assert_eq!(intercom(&device(r#"SubType="3""#)), None);
+        assert_eq!(intercom(&device(r#"SubType="2" tn="Partner""#)), None);
+    }
+
+    #[test]
+    fn a_custom_intercom_names_its_outputs_in_the_catalogues_language() {
+        let b = of("Doorcontroller").unwrap();
+        let attrs = r#"Ref="a2000000-0000-0001-ffff000000000000" OutName2="Licht" sBI="true""#;
+        let outputs = r#"<Co K="Q2" U="1f000000-0000-00f2-f2ff000000000000"/>"#;
+        let device = |attrs: &str| {
+            format!(r#"<C Type="IntercomDevice" U="a2000000-0000-0001-ffff000000000000" {attrs}/>"#)
+        };
+        let door = |lang, other: &str| entry_with(lang, &block(b, attrs, outputs), other);
+        let e = door(
+            Lang::English,
+            &device(r#"IntAlertImage="http://192.0.2.1/a.jpg""#),
+        )
+        .unwrap();
+        assert!(e.contains(concat!(
+            r#""restrictions":0,"securedDetails":true,"details":{"jLockable":true,"deviceType":0,"#,
+            r#""lastBellEventImages":true,"videoInfo":{},"audioInfo":{},"showBellImage":true,"outputs":["#,
+            r#"{"id":0,"name":"Output 1"},{"id":1,"name":"Licht"},{"id":2,"name":"Output 3"}]}"#
+        )), "{e}");
+        assert!(!door(Lang::German, "").unwrap().contains("deviceType"));
+        assert_eq!(door(Lang::Other, ""), None);
+        // A Loxone Intercom or an Intercom XL.
+        assert_eq!(door(Lang::German, &device(r#"Lx="true""#)), None);
+    }
+
+    #[test]
+    fn an_icon_only_stops_a_block_whose_entry_could_have_one() {
+        let entry = |ty: &str| {
+            let xml = block(of(ty).unwrap(), "", "").replace(
+                r#"Visu="true""#,
+                r#"Visu="true" IconV="0000000d-00ff-0000-0000000000000000""#,
+            );
+            entry_in(Lang::German, &xml)
+        };
+        assert!(entry("NfcCodeTouch").is_some());
+        assert!(entry("PushButton2").unwrap().contains(".svg"));
+        assert_eq!(entry("PushDimmer"), None);
     }
 }

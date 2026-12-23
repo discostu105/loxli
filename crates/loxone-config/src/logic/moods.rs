@@ -21,9 +21,10 @@
 //! controller's own moods become the lines of a set, which compile back
 //! to the same bytes.
 //!
-//! A controller without moods — one minted from source, before any
-//! Loxone Config save — first gets what that save would write: the stock
-//! moods "Viel Licht" and "Aus" and their behaviour defaults ([`seed`]).
+//! A controller of the source without moods is one no Loxone Config save
+//! has written yet. It gets what that save would write, with or without a
+//! claim: the stock moods "Viel Licht" and "Aus" and their behaviour
+//! defaults ([`seed`]). The controller's entry in the app names the first.
 
 use super::ast::{Module, MoodLine, MoodSetting, MoodsClaim, MoodsDecl, Value};
 use crate::connectors::{CIRCUIT_KINDS, LUMITECH_PREFIX, circuit_name_param, circuit_param};
@@ -39,8 +40,8 @@ use std::collections::{BTreeMap, BTreeSet};
 /// controller). 778, the off mood, is never listed at all.
 const BUILTIN_SIDS: [&str; 3] = ["776", "777", OFF_SID];
 
-/// Write every claimed mood set onto its controller in the compiled doc.
-/// `uuid_of` maps extern and managed slugs to their object UUIDs; new
+/// Write every claimed mood set onto its controller in the compiled doc,
+/// and the stock moods onto a managed controller that has none. `uuid_of` maps extern and managed slugs to their object UUIDs; new
 /// moods take their UUIDs from `minter`.
 pub(crate) fn apply(
     doc: &mut LoxoneDoc,
@@ -51,7 +52,12 @@ pub(crate) fn apply(
 ) -> Result<BTreeMap<String, BTreeMap<String, String>>> {
     let mut minted: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
     let declared = circuits(doc, module, uuid_of)?;
-    if module.moods_claims().next().is_none() && declared.is_empty() {
+    let managed: Vec<&str> = module
+        .blocks()
+        .filter(|b| b.block_type == "LightController2")
+        .map(|b| uuid_of[&b.slug].as_str())
+        .collect();
+    if module.moods_claims().next().is_none() && managed.is_empty() {
         return Ok(minted);
     }
     let path_of: BTreeMap<String, Vec<usize>> = doc
@@ -75,18 +81,14 @@ pub(crate) fn apply(
             .expect("validate admitted only declared mood sets");
         claims.insert(uuid, (c, set));
     }
-    let controllers: BTreeSet<&str> = claims
-        .keys()
-        .copied()
-        .chain(declared.keys().map(String::as_str))
-        .collect();
+    let english = in_english(doc);
+    let controllers: BTreeSet<&str> = claims.keys().copied().chain(managed).collect();
     for uuid in controllers {
         let claim = claims.get(uuid);
-        let what = match claim {
-            Some((c, _)) => format!("`{c}`"),
-            None => format!("`{}`", declared[uuid].slug),
+        let fail = |m: String| match claim {
+            Some((c, _)) => Error::Compile(format!("`{c}`: {m}")),
+            None => Error::Compile(m),
         };
-        let fail = |m: String| Error::Compile(format!("{what}: {m}"));
         let el = doc
             .element_at_mut(&path_of[uuid])
             .expect("object path from objects()");
@@ -109,7 +111,15 @@ pub(crate) fn apply(
             u
         };
         if Moods::read(el).is_none() {
-            seed(el, &mut mint);
+            let earlier = |name| pinned.get(uuid).is_some_and(|m| m.contains_key(name));
+            // A set names the German ones.
+            let names = match claim {
+                Some(_) => GERMAN,
+                None if earlier(GERMAN[0]) => GERMAN,
+                None if english || earlier(ENGLISH[0]) => ENGLISH,
+                None => GERMAN,
+            };
+            seed(el, names, &mut mint);
         }
         if let Some(d) = declared.get(uuid) {
             write_circuits(el, d);
@@ -124,9 +134,33 @@ pub(crate) fn apply(
     Ok(minted)
 }
 
+/// The names of the stock moods, everything on and everything off, in the
+/// language Loxone Config runs in.
+type StockNames = [&'static str; 2];
+const GERMAN: StockNames = ["Viel Licht", "Aus"];
+const ENGLISH: StockNames = ["Bright", "Off"];
+
+/// Whether an English Loxone Config made the project's controllers. The off
+/// mood is read-only, so its name tells.
+fn in_english(doc: &LoxoneDoc) -> bool {
+    let mut names = Vec::new();
+    for o in doc.objects() {
+        let Some(el) = doc.element_at(&o.path) else {
+            continue;
+        };
+        let scenes = el.child_elements().filter(|c| c.name == "LightscenesC");
+        names.extend(
+            scenes
+                .flat_map(|s| s.child_elements())
+                .filter(|m| m.attr("SID") == Some(OFF_SID))
+                .filter_map(|m| m.attr("Name")),
+        );
+    }
+    !names.is_empty() && names.iter().all(|n| *n == ENGLISH[1])
+}
+
 /// The circuits a managed controller declares (`Circuit<n>:`).
 struct Declared {
-    slug: String,
     circuits: Vec<Circuit>,
 }
 
@@ -209,13 +243,7 @@ fn circuits(
                 typed: typed.contains_key(&n),
             });
         }
-        out.insert(
-            uuid.clone(),
-            Declared {
-                slug: b.slug.clone(),
-                circuits,
-            },
-        );
+        out.insert(uuid.clone(), Declared { circuits });
     }
     Ok(out)
 }
@@ -398,14 +426,12 @@ fn write_circuits(el: &mut Element, d: &Declared) {
     }
 }
 
-/// What Loxone Config 17.2.8.28 writes into a LightController2 on its
-/// first save: the stock
-/// moods "Viel Licht" (every circuit on, the motion mood) and "Aus", the
-/// mood behaviour, presence and HCL defaults. A controller minted from
-/// source has none of it until then; seeding it here lets a claim give
-/// the controller its moods straight away. Missing children only — a
-/// child already there is the controller's own.
-fn seed(el: &mut Element, mint: &mut impl FnMut(&str) -> String) {
+/// What Loxone Config writes into a LightController2 on its first save
+/// (17.2.8.28 and 17.3.12.11): the stock moods "Viel Licht" (every circuit
+/// on, the motion mood) and "Aus", the mood behaviour, presence and HCL
+/// defaults. A controller minted from source has none of it until then.
+/// Missing children only: a child already there is the controller's own.
+fn seed(el: &mut Element, [on, off]: StockNames, mint: &mut impl FnMut(&str) -> String) {
     let mut stock = |name: &str, flag: &str, sid: &str, cid: &str, q: &str| {
         let mut e = Element::new("LightsceneC");
         e.set_attr("Name", name);
@@ -423,8 +449,8 @@ fn seed(el: &mut Element, mint: &mut impl FnMut(&str) -> String) {
     scenes.set_attr("FC", "0040FFFF,008080FF,00FFFF80,0040FF40");
     scenes.set_attr("Outputs", "18");
     scenes.set_attr("Num", "2");
-    scenes.push_child(stock("Viel Licht", "Move", "777", "22", "1"));
-    scenes.push_child(stock("Aus", "ReadOnly", OFF_SID, "11", "0"));
+    scenes.push_child(stock(on, "Move", "777", "22", "1"));
+    scenes.push_child(stock(off, "ReadOnly", OFF_SID, "11", "0"));
     let with = |name: &str, attrs: &[(&str, &str)]| {
         let mut e = Element::new(name);
         for (k, v) in attrs {
@@ -464,9 +490,16 @@ fn seed(el: &mut Element, mint: &mut impl FnMut(&str) -> String) {
         ),
         with("COHist", &[("TRK_NE", "20"), ("TRK_MAX", "100")]),
     ];
-    for d in defaults {
-        if !el.child_elements().any(|c| c.name == d.name) {
-            el.push_child(d);
+    let order: Vec<String> = defaults.iter().map(|d| d.name.clone()).collect();
+    for (i, d) in defaults.into_iter().enumerate() {
+        if el.child_elements().any(|c| c.name == d.name) {
+            continue;
+        }
+        // In front of the first one that comes later in a save.
+        let later = |n: &Node| matches!(n, Node::Element(e) if order[i..].contains(&e.name));
+        match el.children.iter().position(later) {
+            Some(at) => el.children.insert(at, Node::Element(d)),
+            None => el.push_child(d),
         }
     }
 }

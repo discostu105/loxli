@@ -132,7 +132,7 @@ display, since that would open the file as a tab in the desktop instance.
 
 ## A stand-in for the Miniserver
 
-Loxone Config writes `LoxAPP3.json`, the file the app reads, only when it saves to a Miniserver. For session 134 it
+Loxone Config writes `LoxAPP3.json`, the file the app reads, only when it saves to a Miniserver. For sessions 134 and 135 it
 connected to a stand-in: a small program that answers its login, takes the upload and keeps the program ZIP. That
 gives the app entries of any project in about 20 s each, without a Miniserver.
 

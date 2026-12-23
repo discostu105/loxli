@@ -307,9 +307,8 @@ no-ops once applied. `--allow-removals` authorizes every pending removal at once
   blocks still carried from the base and the parameter that claims each (a PulseAt's time is
   `At: 19:00`, the name the app shows is `Desc: "…"`). `loxl types <Type>` lists a type's settings.
 - **The app.** A managed block takes `.room`/`.category`, never `.title` (its label is the title). The
-  app lists a control only with both. The push adds app entries for the types Lox Logic knows
-  (switches, inputs, jalousies, central blocks, meters, …) and names the rest; a save from Loxone
-  Config lists those.
+  push lists a control in the app only with both. It adds entries for most function blocks and names
+  the rest: a save from Loxone Config lists those.
 - **Tests simulate documented behavior only** ([simulator.md](simulator.md)) and name any block or
   input in the way. A lighting controller simulates motion, DisP, Off, M+/M−, T5 (single, double and
   triple clicks, long clicks and mixing, the 30 s rule), Mood, On, Buzzer, Lc1–8, MBr, Alarm (set Afi

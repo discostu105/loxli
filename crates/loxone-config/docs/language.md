@@ -678,8 +678,9 @@ urlaub = Memory("Urlaub", Visu: on, In: schalter.Q)
   from before comes back when the statement leaves the source. An object Loxone Config never gave app
   settings refuses them: save the project there once.
 - A new block that is shown and has a room and a category is in the app after `loxli config push`. The push names
-  the ones that are not: an `EFM`, an object with an icon or a display text the push does not know, or a block in a
-  project saved before Loxone Config 17.3. Those appear when the project is saved in Loxone Config once.
+  the ones that are not: an object with an icon or a display text the push does not know, an `EFM` with a meter for
+  the rest, or a block in a project saved before Loxone Config 17.3. Those appear when the project is saved in Loxone
+  Config once.
 - `loxl icons [<text>]` lists the names `Icon:` takes: the icons Loxone Config installs. Its icon dialog shows
   the pictures without the names. `Icon: "none"` removes the icon. A picture of your own stays with Loxone Config:
   leave the setting out, and it is kept.
@@ -2175,9 +2176,9 @@ selects the mood with scene id n, which is the n-th mood made, whatever its plac
 assignment is stored only in the moods' `SID`s ([loxone-format.md](loxone-format.md),
 *LightController2 moods*).
 
-A controller created from source has no moods until Loxone Config saves it. A claim on it first
-writes what that save would (the stock "Viel Licht" and "Aus" with their defaults), then the set.
-Its circuits have no actuator either: Loxone Config writes `NameAI<n>=` only from its mood editor. On
+A controller created from source gets the stock moods "Viel Licht" and "Aus", as a save in Loxone
+Config would give it. They are "Bright" and "Off" when the project's other controllers name their off
+mood "Off". A claim always starts from the German names. Its circuits have no actuator: Loxone Config writes `NameAI<n>=` only from its mood editor. On
 the Miniserver such a circuit is a switch, and a percentage reads 1 on its output
 ([loxone-format.md](loxone-format.md)). Declare the circuits in source, or set them up in Loxone
 Config.
@@ -2211,7 +2212,6 @@ controller has 18 circuits, `Circuit1` … `Circuit18`:
   - The app shows a named circuit with its own colour picker. `loxli config push` writes that entry.
   - The Miniserver leaves an unnamed Lumitech circuit off in the movement mood, while every other
     mood sets it. `loxl lint` reports this as `unnamed-circuit`.
-- A controller without moods first gets the stock moods, as with a claim.
 - Refused:
   - a switch or dimmer `AQ<n>` that drives nothing, or something other than an actuator;
   - `AQ<n>` driving more than one object, one of them an actuator;

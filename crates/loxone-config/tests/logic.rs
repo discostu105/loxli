@@ -4548,6 +4548,37 @@ fn a_minted_controller_gets_the_stock_moods_first() {
 }
 
 #[test]
+fn a_minted_controller_gets_the_stock_moods_without_a_claim() {
+    let names = |base: &LoxoneDoc, src: &str, lock: &mut Lockfile| {
+        let out = compile(base, &Module::parse(src).unwrap(), lock, &mood_opts()).unwrap();
+        let uuid = &lock.objects["neu"].uuid;
+        let o = out.objects().into_iter().find(|o| &o.uuid == uuid).unwrap();
+        loxone_config::moods::mood_fields(&out, &o)["moods"].clone()
+    };
+    let bare = "neu = LightController2(\"Neu\")\n";
+    let german = mood_base();
+    let mut lock = Lockfile::new();
+    assert_eq!(names(&german, bare, &mut lock), "\"Viel Licht\", \"Aus\"");
+    // The names of the English Loxone Config, which the project's other
+    // controllers have. A mood the lock holds keeps its name.
+    let xml = String::from_utf8(german.to_bytes()).unwrap();
+    let xml = xml
+        .replace("\"Viel Licht\"", "\"Bright\"")
+        .replace("\"Aus\"", "\"Off\"");
+    let english = LoxoneDoc::parse(xml.as_bytes()).unwrap();
+    assert_eq!(names(&english, bare, &mut lock), "\"Viel Licht\", \"Aus\"");
+    let mut lock = Lockfile::new();
+    assert_eq!(names(&english, bare, &mut lock), "\"Bright\", \"Off\"");
+    assert_eq!(names(&german, bare, &mut lock), "\"Bright\", \"Off\"");
+    // A set names the German ones.
+    let claim = format!("{bare}moods abend\n\t\"Viel Licht\": all on\nend\nneu.moods = abend\n");
+    assert_eq!(
+        names(&english, &claim, &mut Lockfile::new()),
+        "\"Viel Licht\", \"Aus\""
+    );
+}
+
+#[test]
 fn a_template_gives_every_room_its_moods() {
     // The loop Loxone Config lacks: one claim in a room template, the set
     // a set parameter with a default (D82).

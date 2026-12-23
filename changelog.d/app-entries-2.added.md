@@ -1,0 +1,4 @@
+- **`loxli config push`** adds app entries for more new blocks:
+  - The energy flow monitor, the wallbox manager with its wallboxes, the Code Touch, the intercom and the custom intercom
+  - A wallbox that belongs to a manager, or records statistics
+  - A light controller without declared circuits

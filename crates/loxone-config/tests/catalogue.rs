@@ -87,7 +87,12 @@ fn hidden_and_shown_again_gives_loxone_configs_entries() {
         let left: Vec<_> = back
             .left
             .iter()
-            .filter(|c| !c.what.contains("icon") && !c.what.contains("this kind of"))
+            .filter(|c| {
+                // Loxone Config lists a block without a room, Lox Logic
+                // does not.
+                let known = ["icon", "this kind of", "needs a room"];
+                !known.iter().any(|k| c.what.contains(k))
+            })
             .collect();
         assert!(left.is_empty(), "{}: {left:?}", d.display());
         let with_icons = back.left.len();

@@ -672,7 +672,7 @@ updates it for the controls it changes:
 
 - New names, rooms, categories, stars, favourites, icons and statistics, deleted and hidden controls.
 - New entries for most function blocks the app can show, when they have a room and a category: from push buttons and
-  virtual inputs to alarms, room controllers and light controllers with declared circuits. This needs a project saved
+  virtual inputs to alarms, room controllers, light controllers, intercoms and energy flow monitors. This needs a project saved
   by Loxone Config 17.3, in German or English.
 - The circuits of a light controller that is listed already: a circuit the push names gets its switch or colour
   picker, and the controller its masters. A Lumitech circuit gets a colour picker. An entry that holds something
@@ -682,8 +682,12 @@ updates it for the controls it changes:
 When the Miniserver already runs the compiled program and only the catalogue is behind, the push uploads the
 catalogue. That happens once after an earlier loxli named a circuit without listing it.
 
-These wait for a save from Loxone Config: an energy flow monitor, an intercom, a Code Touch, a wallbox manager with
-wallboxes, a room the catalogue doesn't list, and the icon of a light controller, a blind or a central block.
+These wait for a save from Loxone Config:
+
+- An energy flow monitor with a meter for the rest. Loxone Config's dialog creates that meter.
+- A custom intercom block on a Loxone Intercom or an Intercom XL, and a Code Touch Air.
+- A room the catalogue doesn't list, and the icon of a light controller, a blind or a central block.
+
 Step 7 checks that the Miniserver serves the uploaded catalogue.
 
 `permissions.bin` lists who may use each object. The push regenerates it when loxone-config reproduces the live
