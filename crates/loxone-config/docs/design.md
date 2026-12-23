@@ -274,3 +274,4 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D155 | [A merge writes what the app changed in a block into source](decisions/0155-app-settings.md) | accepted, extends [D21](decisions/0021-drift-baseline.md) and [D53](decisions/0053-daytimer-schedules.md) |
 | D156 | [App entries for the energy flow monitor, wallbox manager, Code Touch and intercoms](decisions/0156-app-entries-trees.md) | accepted, extends [D151](decisions/0151-app-entries.md) and [D58](decisions/0058-lighting-moods.md) |
 | D157 | [Deleting an empty page from source](decisions/0157-removed-page.md) | accepted, amends [D56](decisions/0056-creating-pages.md) |
+| D158 | [The trees of energy flow monitors and wallbox managers from source](decisions/0158-energy-trees.md) | accepted, extends [D156](decisions/0156-app-entries-trees.md) and [D39](decisions/0039-attribute-claims.md) |
