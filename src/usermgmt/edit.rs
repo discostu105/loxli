@@ -826,10 +826,12 @@ pub fn validate_password(password: &str) -> Result<()> {
 
 /// The `value` of an answer whatever its code, or an answer without envelope.
 fn answer_value(body: &str) -> Option<Value> {
-    let v: Value = serde_json::from_str(body.trim()).ok()?;
+    let v = loxone_client::system::parse_json(body.trim().as_bytes()).ok()?;
     let value = v.pointer("/LL/value").cloned().unwrap_or(v);
     Some(match value {
-        Value::String(s) => serde_json::from_str(&s).unwrap_or(Value::String(s)),
+        Value::String(s) => {
+            loxone_client::system::parse_json(s.as_bytes()).unwrap_or(Value::String(s))
+        }
         v => v,
     })
 }
