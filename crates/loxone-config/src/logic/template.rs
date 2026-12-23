@@ -148,6 +148,7 @@ pub(crate) fn visit_refs(
         | Item::Template(_)
         | Item::Instance(_)
         | Item::Page(_)
+        | Item::RemovedPage(_)
         | Item::FragmentEnd
         | Item::Gap
         | Item::Owned(_)

@@ -56,6 +56,7 @@ mod create;
 pub use create::unpaired_created;
 mod emit;
 mod owned;
+mod pages;
 mod plan;
 mod polled;
 pub(crate) use polled::POLLED_TYPES;
@@ -410,6 +411,7 @@ fn build(
     apply_features(&mut doc, base, lock, &mut minter, &cx)?;
 
     place_blocks(&mut doc, lock, &cx);
+    pages::remove_pages(&mut doc, module, lock)?;
 
     create::check_hardware_kept(base, &doc, lock)?;
     finish(&mut doc, base, lock, opts)?;
@@ -1340,7 +1342,7 @@ fn order_connectors(el: &mut Element, base: &[String]) {
 /// deployment re-creates the same page, and a base where Loxone Config
 /// renamed it is an error instead of a second page. Once the base carries
 /// the page, Loxone Config owns it like any other; a vanished statement
-/// only releases the lock entry, it never deletes a page.
+/// only releases the lock entry. `removed page` deletes one ([`pages`]).
 /// `page "New" (was: "Old")`: the page titled `Old` takes the title `New`.
 /// All renames resolve against the base's titles before any is written,
 /// so one page may take the title another gives up. The lock pins each
@@ -1376,12 +1378,7 @@ fn rename_pages(doc: &mut LoxoneDoc, module: &Module, lock: &mut Lockfile) -> Re
             )));
         }
     }
-    let pages: Vec<(String, String, Vec<usize>)> = doc
-        .objects()
-        .into_iter()
-        .filter(|o| o.block_type == "Page")
-        .map(|o| (o.uuid, o.title.unwrap_or_default(), o.path))
-        .collect();
+    let pages = page_list(doc);
     // New title → the page that takes it.
     let mut targets: BTreeMap<&str, &(String, String, Vec<usize>)> = BTreeMap::new();
     for (new, was) in &wanted {
@@ -1436,6 +1433,15 @@ fn rename_pages(doc: &mut LoxoneDoc, module: &Module, lock: &mut Lockfile) -> Re
         lock.page_renames.insert(new.to_string(), uuid.clone());
     }
     Ok(())
+}
+
+/// UUID, title and path of each page, in document order.
+fn page_list(doc: &LoxoneDoc) -> Vec<(String, String, Vec<usize>)> {
+    doc.objects()
+        .into_iter()
+        .filter(|o| o.block_type == "Page")
+        .map(|o| (o.uuid, o.title.unwrap_or_default(), o.path))
+        .collect()
 }
 
 fn create_pages(

@@ -25,6 +25,8 @@ pub enum Item {
     Attr(AttrDecl),
     Let(LetDecl),
     Removed(RemovedDecl),
+    /// `removed page "T"` — deletes an empty page.
+    RemovedPage(RemovedPageDecl),
     Moved(MovedDecl),
     /// `template <name>(<params>)` … `end` — a reusable statement body.
     /// Declares nothing by itself; each instantiation expands it.
@@ -1149,6 +1151,17 @@ pub struct LetDecl {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemovedDecl {
     pub slug: String,
+    /// Trailing `#` comment on the statement line, verbatim.
+    pub comment: Option<String>,
+}
+
+/// `removed page "<Title>"` — deletes the page with this title from the
+/// config. Refused while anything is on it, drawn in Loxone Config or built
+/// from source. Like `removed`, it may go right after the compile that
+/// applies it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemovedPageDecl {
+    pub title: String,
     /// Trailing `#` comment on the statement line, verbatim.
     pub comment: Option<String>,
 }
@@ -2897,6 +2910,13 @@ impl Module {
         })
     }
 
+    pub fn removed_pages(&self) -> impl Iterator<Item = &RemovedPageDecl> {
+        self.items.iter().filter_map(|i| match i {
+            Item::RemovedPage(p) => Some(p),
+            _ => None,
+        })
+    }
+
     pub fn removed(&self) -> impl Iterator<Item = &RemovedDecl> {
         self.items.iter().filter_map(|i| match i {
             Item::Removed(r) => Some(r),
@@ -3078,7 +3098,7 @@ impl Module {
                 | Item::MembersClaim(_)
                 | Item::AccessClaim(_) => 3,
                 Item::Let(_) => 4,
-                Item::Removed(_) => 5,
+                Item::Removed(_) | Item::RemovedPage(_) => 5,
                 Item::Moved(_) => 6,
                 Item::Template(_) => 7,
                 Item::Instance(_) => 8,
@@ -3283,6 +3303,10 @@ impl Module {
             }
             Item::Removed(r) => {
                 out.push_str(&format!("removed {}{}\n", r.slug, tail(&r.comment)));
+            }
+            Item::RemovedPage(p) => {
+                let title = quote(&p.title);
+                out.push_str(&format!("removed page {title}{}\n", tail(&p.comment)));
             }
             Item::Moved(m) => {
                 out.push_str(&format!(

@@ -2020,7 +2020,10 @@ const KEYWORDS: &[(&str, &str)] = &[
     ),
     ("page", "The page this file's blocks are on"),
     ("recipients", "Who gets a notification"),
-    ("removed", "Deletes a block that is gone from the source"),
+    (
+        "removed",
+        "Deletes a block that is gone from the source, or an empty page",
+    ),
     ("rule", "An automatic rule"),
     ("schedule", "The times of a schedule"),
     ("template", "Blocks to use several times"),

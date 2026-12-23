@@ -1705,6 +1705,31 @@ impl Module {
                 return compile_err(format!("duplicate `removed {}`", r.slug));
             }
         }
+        let mut pages_seen: BTreeSet<&str> = BTreeSet::new();
+        for gone in self.removed_pages() {
+            let title = gone.title.as_str();
+            if title.is_empty() {
+                return compile_err("`removed page \"\"`: the page title must not be empty".into());
+            }
+            for item in &self.items {
+                let Item::Page(p) = item else { continue };
+                if p.title == title || p.was.as_deref() == Some(title) {
+                    return compile_err(format!(
+                        "`removed page {title:?}` contradicts `page {:?}`{}. Delete the \
+                         `removed` line or the file of the page",
+                        p.title,
+                        if p.title == title {
+                            ""
+                        } else {
+                            ", which renames it"
+                        },
+                    ));
+                }
+            }
+            if !pages_seen.insert(title) {
+                return compile_err(format!("duplicate `removed page {title:?}`"));
+            }
+        }
         let mut moved_from: BTreeMap<&str, ()> = BTreeMap::new();
         let mut moved_to: BTreeMap<&str, ()> = BTreeMap::new();
         for m in self.moved() {

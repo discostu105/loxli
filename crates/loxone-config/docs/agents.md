@@ -385,7 +385,7 @@ it only when it matches what you intended.
 | `unused-allow` (from `lint`) | a `# lint: allow` that covers no finding, names no kind or stands above no declaration | delete it, fix the kind, or move it right above its declaration; the language server offers "Remove this allow" |
 | `unused-default` (from `lint`) | no block takes the default: no block of the type, or every block binds the port | delete the statement or the port |
 | `undeclared constant` | bare identifier in value position | declare `let <name> = …`, or quote the value if a string was intended |
-| `stale-lifecycle` (from `lint`) | a `removed` or `moved` the lockfile has nothing left for: the removal or rename is done, or the name is a typo. The compile ignores it | delete the line; for a typo, check the spelling against the lockfile |
+| `stale-lifecycle` (from `lint`) | a `removed` or `moved` the lockfile has nothing left for, or a `removed page` whose title no page has: the removal or rename is done, or the name is a typo. The compile ignores it | delete the line; for a typo, check the spelling against the lockfile, or the title against the config |
 | `is an attribute parameter, not a connector` | wire aimed at e.g. `Formula:` | pass a value instead: `Formula: "I1+I2"` |
 | `warning: cannot adopt` (from `adopt`) | rebuilding that block would lose something (e.g. an input inversion `Inv=`); it stays unmanaged | leave it unmanaged, or remove that setting in Loxone Config and adopt again |
 | `base has N duplicate UUIDs` | two objects or connectors in the base share one UUID (another push tool re-keyed refs) | open and save the config once in Loxone Config, which gives the duplicates new UUIDs, then use that save as the base. Never edit UUIDs by hand |
@@ -401,6 +401,7 @@ it only when it matches what you intended.
 | `access rights belong to an NFC Code Touch` | `.access` claimed on an extern of another type | claim `access` sets only on an `NfcCodeTouch` extern |
 | `but access rights are a named set` / `but recipients are a named set` | the v1 form `access <extern> … end` / `recipients <extern> … end` | rename the set as the error says and add the claim after its `end` (`<extern>.access = <extern>_access`); the language server does both |
 | `A block takes one` (`access`/`recipients`) | two claims of the same kind on one block | merge the sets into one; several blocks may share a set, a block takes one |
+| `` `removed page "…"`: the page is not empty `` | the page still holds blocks of the source or objects drawn in Loxone Config; the error lists them | `removed <name>` for the blocks, or move them to another page's file; delete or move the drawn ones in Loxone Config |
 | `which the base config does not have` (page) | no page has the title | fix the title, or create the page: `page "…" (room: "…")` |
 | `needs a real room for a page` | `page … (room: "Nicht zugeordnet")` | name the room the page belongs to |
 | `page "…" (…) is titled "…" in the base config` | a page Lox Logic created was renamed in Loxone Config | write the new title in the source (without arguments the page belongs to Loxone Config), or rename it back |

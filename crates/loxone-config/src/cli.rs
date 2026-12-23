@@ -33,9 +33,10 @@ use loxone_config::logic::{
     CompileOptions, DecompileOptions, DecompileScope, Item, LintFinding, LintKind, Module,
     TestPlan, TestResult, adopt, adopt_one, adopt_pages, apply_rekeys, compile, decompile,
     decompile_pages, finish_lint, fix_implicit_zeros, fix_unit_suffixes_text, implicit_zeros,
-    lint_access, lint_circuits, lint_dead_outputs, lint_implicit_zero, lint_inputs, lint_source,
-    lint_stale_lifecycle, lint_tiles, lock_rekeys, lox_specs, plan_tests, read_results,
-    rename_slug, run_tests, slugify, trace_tests, valid_slug, validate_ports,
+    lint_access, lint_circuits, lint_dead_outputs, lint_implicit_zero, lint_inputs,
+    lint_removed_pages, lint_source, lint_stale_lifecycle, lint_tiles, lock_rekeys, lox_specs,
+    plan_tests, read_results, rename_slug, run_tests, slugify, trace_tests, valid_slug,
+    validate_ports,
 };
 use loxone_config::uuid::parse_serial;
 use loxone_config::{Lockfile, LoxoneDoc, Project};
@@ -855,7 +856,7 @@ fn cmd_check(args: &[&str]) -> Result<ExitCode, AnyError> {
                     serde_json::json!({ "ok": true, "path": path, "counts": {
                         "externs": m.externs().count(), "blocks": m.blocks().count(),
                         "wires": m.wire_pairs().len(), "sets": m.sets().count(),
-                        "lets": m.lets().count(), "removed": m.removed().count(),
+                        "lets": m.lets().count(), "removed": m.removed().count() + m.removed_pages().count(),
                         "moved": m.moved().count(),
                         "templates": templates, "instances": instances,
                         "signals": m.signals().count(),
@@ -872,7 +873,7 @@ fn cmd_check(args: &[&str]) -> Result<ExitCode, AnyError> {
                     m.wire_pairs().len(),
                     m.sets().count(),
                     m.lets().count(),
-                    m.removed().count(),
+                    m.removed().count() + m.removed_pages().count(),
                     m.moved().count()
                 );
                 if templates + instances > 0 {
@@ -1766,6 +1767,8 @@ fn cmd_lint(args: &[&str]) -> Result<ExitCode, AnyError> {
             findings.extend(lint_inputs(lock, &compiled));
             findings.extend(lint_implicit_zero(&module, lock, &compiled)?);
             findings.extend(lint_stale_lifecycle(&module, lock));
+            let base_doc = &base.as_ref().expect("a project has a base").0;
+            findings.extend(lint_removed_pages(&module, base_doc));
             findings.extend(lint_tiles(&module, &compiled));
             findings.extend(lint_access(&compiled));
             true
@@ -1802,6 +1805,7 @@ fn cmd_lint(args: &[&str]) -> Result<ExitCode, AnyError> {
                 Item::Template(t) => t.name == finding.slug,
                 Item::Signal(x) => x.slug == finding.slug,
                 Item::Defaults(d) => d.block_type == finding.slug,
+                Item::RemovedPage(p) => p.title == finding.slug,
                 _ => false,
             });
             if declares {

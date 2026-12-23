@@ -188,7 +188,7 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D53 | [DayTimer schedules from source](decisions/0053-daytimer-schedules.md) | accepted, amended by [D69](decisions/0069-operating-modes.md) |
 | D54 | [Minting virtual inputs](decisions/0054-virtual-inputs.md) | accepted, amended by [D64](decisions/0064-virtual-modbus-devices.md) and [D80](decisions/0080-v2-one-spelling.md) |
 | D55 | [Device-narrowed extern matching](decisions/0055-device-narrowed-matching.md) | accepted, amended by [D71](decisions/0071-multi-object-statements.md) |
-| D56 | [Creating pages from source](decisions/0056-creating-pages.md) | accepted |
+| D56 | [Creating pages from source](decisions/0056-creating-pages.md) | accepted, amended by [D157](decisions/0157-removed-page.md) |
 | D57 | [Automatic Designer rules from source](decisions/0057-automatic-designer-rules.md) | accepted, amended by [D60](decisions/0060-creating-rules.md), [D67](decisions/0067-deleting-rules.md), [D73](decisions/0073-rule-conditions.md) and [D76](decisions/0076-weather-date-message-rules.md) |
 | D58 | [Lighting moods from source](decisions/0058-lighting-moods.md) | accepted |
 | D59 | [The language server is a lexical layer over the pipeline](decisions/0059-language-server.md) | accepted |
@@ -272,3 +272,4 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D153 | [The compile places the ref an HTTP or Modbus input needs](decisions/0153-placed-refs.md) | accepted, amends [D152](decisions/0152-live-gaps.md) |
 | D154 | [The serial of a device is compared, and a merge takes over a new one](decisions/0154-replaced-devices.md) | accepted, extends [D21](decisions/0021-drift-baseline.md) |
 | D155 | [A merge writes what the app changed in a block into source](decisions/0155-app-settings.md) | accepted, extends [D21](decisions/0021-drift-baseline.md) and [D53](decisions/0053-daytimer-schedules.md) |
+| D157 | [Deleting an empty page from source](decisions/0157-removed-page.md) | accepted, amends [D56](decisions/0056-creating-pages.md) |

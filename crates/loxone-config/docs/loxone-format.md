@@ -39,6 +39,10 @@ under Wine ([oracle-wine.md](oracle-wine.md); the log of each run is [oracle-ses
   room. The GUI files it among the others in case-insensitive title
   order, but never re-sorts existing pages, so real lists are not sorted.
   Source: oracle session 19 (Config 17.2).
+- Deleting a page (its tab's menu, *Seite löschen*) removes its `<C>` with
+  everything on it. No other object names an empty page, so nothing else
+  changes. A program without any page opens and saves. Source: oracle
+  session 136 (Config 17.3).
 - `PaperFormat=` on the Document is the paper sheet every page is drawn
   on; pages carry no size of their own. `2` is A3 landscape, the format
   of 109 of 112 corpus configs and the largest the GUI offers. The GUI
