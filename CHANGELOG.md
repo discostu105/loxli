@@ -10,6 +10,37 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.114.0] — 2026-12-23 — the energy flow from source; permissions from source
+
+The meters of the energy flow monitor and the wallboxes of a wallbox manager are set in the source, without Loxone Config.
+
+Who sees and uses a block or a room in the app is set in the source as well.
+
+### Added
+- **`<monitor>.meters = (…)`** sets which meters an energy flow monitor shows, in which order and below which. `<manager>.wallboxes = (…)` does the same for a wallbox manager
+  - `grid`, `producer`, groups, a name for the rest (`Rest:`) and the fuses of a manager (`Fuse:`)
+  - `loxl adopt` and `loxl decompile` lift the tree a config has
+- **`loxli config push`** brings a changed energy flow or wallbox manager to the app, and lists meters and wallboxes without a room
+- **`<block>.permissions = <set>`** sets who sees and uses a block, a room or a category in the app. A `permissions` set lists users and groups, each `internal`, `external`, `denied` or with full use
+  - `loxl adopt` and `loxl decompile` lift the permissions of managed blocks
+
+### Changed
+- **`loxl diff` and `loxl drift`** compare the trees of energy flow monitors and wallbox managers. The first compile with this version rewrites the fingerprint in the lockfile
+- **`loxl diff`** and **`loxli config diff`** say what a permission allows: `UI rights 1 added ("Licht" denied)`
+
+### Fixed
+- **`loxl compile`** takes a removed meter out of the energy flow monitors that show it, and renames a renamed one there
+- **`loxli config push`** puts an energy flow monitor right whose entry in the app names states of an older program. The app showed no value for them
+- **`loxli config push`** writes the access table (`permissions.bin`) as Loxone Config does for meters in several monitors and for controls without a room
+- **`loxli config push`** removes several deleted blocks that name each other from the app
+- **`loxli config push`** keeps the rights the source gives a user whom the app changed since the last save. The upload
+  carried the user as the app had it, without these rights. The source can also name a user made in the app or with
+  `loxli user add` right away.
+- **`loxli config sync`** passes after a mere restart of the Miniserver, which moves the change time of the automatic
+  rules, as `loxli config push` does.
+- **`loxli config push`** no longer refuses right after `loxli user password set`. The Miniserver itself records two
+  edit times a second apart.
+
 ## [0.113.0] — 2026-12-23 — changes from the app go into your source
 
 You can change blocks and pair devices in the app and take both into your source with `loxli config merge`. Loxone Config is

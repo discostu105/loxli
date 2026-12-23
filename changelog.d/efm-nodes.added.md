@@ -1,4 +1,0 @@
-- **`<monitor>.meters = (…)`** sets which meters an energy flow monitor shows, in which order and below which. `<manager>.wallboxes = (…)` does the same for a wallbox manager
-  - `grid`, `producer`, groups, a name for the rest (`Rest:`) and the fuses of a manager (`Fuse:`)
-  - `loxl adopt` and `loxl decompile` lift the tree a config has
-- **`loxli config push`** brings a changed energy flow or wallbox manager to the app, and lists meters and wallboxes without a room
