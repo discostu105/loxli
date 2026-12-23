@@ -271,3 +271,4 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D152 | [Inputs that stay 0, and two values a new block gets](decisions/0152-live-gaps.md) | accepted, amends [D54](decisions/0054-virtual-inputs.md), extends [D64](decisions/0064-virtual-modbus-devices.md) |
 | D153 | [The compile places the ref an HTTP or Modbus input needs](decisions/0153-placed-refs.md) | accepted, amends [D152](decisions/0152-live-gaps.md) |
 | D154 | [The serial of a device is compared, and a merge takes over a new one](decisions/0154-replaced-devices.md) | accepted, extends [D21](decisions/0021-drift-baseline.md) |
+| D155 | [A merge writes what the app changed in a block into source](decisions/0155-app-settings.md) | accepted, extends [D21](decisions/0021-drift-baseline.md) and [D53](decisions/0053-daytimer-schedules.md) |

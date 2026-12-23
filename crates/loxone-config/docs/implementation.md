@@ -64,6 +64,7 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `schedule.rs` | DayTimer schedules from source | rewrites `Modes=`, the entries and their counts only |
 | `calendar.rs`, `calendar/date.rs` | the mode a calendar entry switches on (`switches:` → `CalType=`) and its date (`every:`, `easter:`, `from:`/`to:` → `Mode=` and the attributes of its kind), the refusal of the stored attributes, fmt and adopt | writes `CalType=` after every mode has its number; the date through `collect_params`, a date attribute an adopted entry gains in the save's order |
 | `rule.rs` | Automatic Designer rules from source | writes only when the payload differs; edits the way the app does |
+| `rule_merge.rs`, `settings_merge.rs` | what the app changed since the base, written into source: rules, device serials; titles, parameters, settings, rooms and switching times of blocks | the merged source compiles to the live program byte for byte; a value both sides changed stops it |
 | `moods.rs` | LightController2 mood claims | moods keep their identity by name |
 | `simtest.rs` | `loxl test`: plan the test bodies against the compiled config, run them in `sim`, map results back to `expect` lines | the lockfile is never written |
 

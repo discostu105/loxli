@@ -2010,6 +2010,10 @@ timers. Each line lists days, then the intervals the timer is on:
   interval.
 - **`off`** names days with no on-interval.
 
+A new `DayTimer` or room controller (`HeatIRoomController2`) without a schedule gets what Loxone Config gives it:
+holiday, vacation, day off and every weekday, on all day. Change the times in the app, or claim a `schedule` for a
+`DayTimer`.
+
 The claim replaces the timer's whole schedule (`Modes=`, `UserModes=`,
 `N=` and its `<Entry>` list); everything else on the timer — analog mode, default
 value, room, visualization — stays with Loxone Config. Like a tiles

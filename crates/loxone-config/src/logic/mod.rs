@@ -53,6 +53,7 @@ mod resolve;
 mod rule;
 mod rule_merge;
 pub(crate) mod schedule;
+mod settings_merge;
 mod simtest;
 pub(crate) mod taxonomy;
 mod template;

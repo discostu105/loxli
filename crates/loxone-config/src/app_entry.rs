@@ -40,7 +40,7 @@ fn attr(name: &str) -> Option<&'static str> {
 }
 
 /// The order a save writes the attributes of `<IoData>` in.
-const ORDER: &[&str] = &[
+pub(crate) const ORDER: &[&str] = &[
     "Visu", "VisuPwd", "Cr", "Pr", "Ugr", "Ugx", "Rating", "UseInFav", "St", "Sf", "Sm", "IconV",
 ];
 

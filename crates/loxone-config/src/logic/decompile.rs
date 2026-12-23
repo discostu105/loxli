@@ -199,6 +199,25 @@ pub fn decompile_slugs(doc: &LoxoneDoc, opts: &DecompileOptions) -> BTreeMap<Str
     Lift::build(doc, opts).slug_of
 }
 
+/// The declarations of the blocks `uuids` as `doc` has them, by UUID, with
+/// every value. One that cannot be declared is missing.
+pub(super) fn declared(doc: &LoxoneDoc, uuids: &BTreeSet<String>) -> BTreeMap<String, BlockDecl> {
+    let mut opts = DecompileOptions {
+        scope: DecompileScope::ManagedOnly,
+        ..DecompileOptions::default()
+    };
+    for o in doc.objects() {
+        if !uuids.contains(&o.uuid) && opts.managed_types.contains(&o.block_type) {
+            opts.exclude.insert(o.uuid);
+        }
+    }
+    let lift = Lift::build_blocks(doc, &opts);
+    let uuid = |i: usize| lift.objects[i].uuid.clone();
+    (lift.block_decls.iter())
+        .map(|(i, d)| (uuid(*i), d.clone()))
+        .collect()
+}
+
 /// Everything both output shapes need, computed once: which objects are
 /// lifted (and as what), their slugs, their page, and the lifted wires.
 /// `pub(super)` because `adopt` builds on the same lift.

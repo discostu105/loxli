@@ -19,7 +19,7 @@
 //! modes' `Mode=` numbers, ascending — how every observed timer lists
 //! them (a user-defined mode, `Mode="-3"`, before Monday, `Mode="3"`).
 
-use super::ast::{Day, Interval, Module, ScheduleDecl};
+use super::ast::{Day, Interval, Module, ScheduleClaim, ScheduleDecl, ScheduleLine};
 use crate::doc::LoxoneDoc;
 use crate::error::{Error, Result};
 use crate::xml::{Attr, Element, Node};
@@ -374,6 +374,195 @@ pub(crate) fn apply(
     Ok(())
 }
 
+/// Give a block that keeps switching times the days they need: a `DayTimer`
+/// in its own `Modes=`, a room controller in that of its `<Timer>`.
+///
+/// - A new block gets what Loxone Config gives it: every day from holiday to
+///   Sunday, on all day.
+/// - One an earlier compile created without days gets Monday to Sunday with no
+///   times. It stays off, as it was.
+///
+/// Without days a block is worse than off. A time names its day by the place
+/// in `Modes=`, so with none it points nowhere: a Miniserver (17.3.12.11)
+/// restarted by itself after the app set times on such a timer.
+pub(crate) fn give_days(el: &mut Element, new: bool) {
+    let all_day = Interval {
+        from: 0,
+        to: 1440,
+        value: None,
+        activate: false,
+    };
+    let (first, times) = if new {
+        (1, vec![&all_day])
+    } else {
+        (4, vec![])
+    };
+    let program = (first..=10)
+        .map(|n| {
+            let mode = ModeColumn {
+                number: i64::from(n) - 1,
+                uuid: mode_uuid(n),
+            };
+            (mode, times.clone())
+        })
+        .collect();
+    let none = |e: &Element| e.attr("Modes").is_none_or(str::is_empty);
+    match el.attr("Type") {
+        Some("DayTimer") if none(el) => write_schedule(el, &program),
+        Some("HeatIRoomController2") => {
+            if !el.child_elements().any(|c| c.name == "Timer") {
+                let mut timer = Element::new("Timer");
+                timer.set_attr("M", "5");
+                timer.set_attr("DefValue", "0");
+                el.push_child(timer);
+            }
+            for timer in el.child_elements_mut().filter(|c| c.name == "Timer") {
+                if none(timer) {
+                    write_schedule(timer, &program);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The columns of a timer: a mode's UUID and its intervals, a digital `1`
+/// spelled out.
+pub(crate) type Columns = BTreeMap<String, Vec<Interval>>;
+
+/// The columns `el` has, a DayTimer or a room controller's `<Timer>`. `None`
+/// when an entry has no column, or a number does not read.
+pub(crate) fn columns(el: &Element) -> Option<Columns> {
+    let modes: Vec<&str> = (el.attr("Modes").unwrap_or_default().split(','))
+        .filter(|m| !m.is_empty())
+        .collect();
+    let mut out: Columns = modes.iter().map(|m| (m.to_string(), Vec::new())).collect();
+    for e in el.child_elements().filter(|c| c.name == "Entry") {
+        let num = |name: &str| e.attr(name).map_or(Some(0), |v| v.parse::<u16>().ok());
+        let mode = modes.get(usize::from(num("Ix")?))?;
+        out.get_mut(*mode)?.push(Interval {
+            from: num("From")?,
+            to: num("To")?,
+            value: Some(e.attr("V").unwrap_or("0").to_string()),
+            activate: e.attr("NeedActivate") == Some("true"),
+        });
+    }
+    for ivs in out.values_mut() {
+        ivs.sort_by_key(|iv| iv.from);
+    }
+    Some(out)
+}
+
+/// The columns the source writes for a claim.
+pub(crate) fn claimed_columns(
+    doc: &LoxoneDoc,
+    module: &Module,
+    claim: &ScheduleClaim,
+    uuid_of: &BTreeMap<String, String>,
+) -> Option<Columns> {
+    let decl = module.schedules().find(|s| s.name == claim.schedule)?;
+    let program = program(decl).ok()?;
+    let resolved = resolve(program, &crate::doc::config_modes(doc), uuid_of).ok()?;
+    let spelled = |iv: &&Interval| Interval {
+        value: Some(iv.value.clone().unwrap_or_else(|| "1".into())),
+        ..(*iv).clone()
+    };
+    Some(
+        resolved
+            .into_iter()
+            .map(|(mode, ivs)| (mode.uuid, ivs.iter().map(spelled).collect()))
+            .collect(),
+    )
+}
+
+/// A day with its mode's number, which orders the columns.
+type Numbered = (i64, Day);
+
+/// The lines that say `columns` of an analog or digital timer. `slug_of` names
+/// the modes the module declares, by UUID. A weekday that is off is left out,
+/// as that is what it reads as. `None` when a mode has no name, or a digital
+/// timer another value than 1.
+pub(crate) fn lines(
+    doc: &LoxoneDoc,
+    columns: &Columns,
+    analog: bool,
+    slug_of: &BTreeMap<&str, &str>,
+) -> Option<Vec<ScheduleLine>> {
+    let modes = crate::doc::config_modes(doc);
+    // Days with the same intervals share a line, in the order of the columns.
+    let mut groups: Vec<(Vec<Interval>, Vec<Numbered>)> = Vec::new();
+    let mut named = Vec::new();
+    for (uuid, ivs) in columns {
+        let titled = modes.iter().find(|(u, _, _)| u.eq_ignore_ascii_case(uuid));
+        let day = match (builtin_day(uuid), slug_of.get(uuid.as_str())) {
+            (Some(word), _) => Day::Keyword(word.to_string()),
+            (None, Some(slug)) => Day::Slug((*slug).to_string()),
+            (None, None) => {
+                let (_, title, _) = titled?;
+                if modes.iter().filter(|(_, t, _)| t == title).count() > 1 {
+                    return None;
+                }
+                Day::Title(title.clone())
+            }
+        };
+        let number = match &day {
+            Day::Keyword(word) => builtin_number(word)?,
+            _ => titled?.2,
+        };
+        let mut ivs = ivs.clone();
+        for iv in &mut ivs {
+            if !analog && iv.value.take().is_some_and(|v| v != "1") {
+                return None;
+            }
+        }
+        named.push((number, day, ivs));
+    }
+    named.sort_by_key(|(number, _, _)| *number);
+    let weekday = |number: i64| (3..=9).contains(&number);
+    for (number, day, ivs) in named {
+        if ivs.is_empty() && weekday(number) {
+            continue;
+        }
+        match groups.iter_mut().find(|(g, _)| *g == ivs) {
+            Some((_, days)) => days.push((number, day)),
+            None => groups.push((ivs, vec![(number, day)])),
+        }
+    }
+    let mut out: Vec<ScheduleLine> = groups
+        .into_iter()
+        .map(|(intervals, days)| ScheduleLine {
+            days: grouped(days),
+            intervals,
+            comment: None,
+        })
+        .collect();
+    if out.is_empty() {
+        out.push(ScheduleLine {
+            days: vec![Day::Keyword("daily".into())],
+            intervals: Vec::new(),
+            comment: None,
+        });
+    }
+    Some(out)
+}
+
+/// `mon tue wed thu fri` as `weekdays`, and so on.
+fn grouped(days: Vec<Numbered>) -> Vec<Day> {
+    let mut left = days;
+    let mut out: Vec<Numbered> = Vec::new();
+    for word in ["daily", "weekdays", "weekend"] {
+        let (_, members) = DAYS.iter().find(|(k, _)| *k == word).expect("a day word");
+        let numbers: Vec<i64> = members.iter().map(|n| i64::from(*n) - 1).collect();
+        if numbers.iter().all(|n| left.iter().any(|(l, _)| l == n)) {
+            left.retain(|(l, _)| !numbers.contains(l));
+            out.push((numbers[0], Day::Keyword(word.to_string())));
+        }
+    }
+    out.extend(left);
+    out.sort_by_key(|(number, _)| *number);
+    out.into_iter().map(|(_, day)| day).collect()
+}
+
 /// Rewrite `Modes=`, `UserModes=`, `N=` and the `<Entry>` children. The
 /// entries take the place of the old ones (after the connectors when
 /// there were none), in the order Loxone writes them: by mode index, then
@@ -439,6 +628,7 @@ fn write_schedule(el: &mut Element, program: &BTreeMap<ModeColumn, Vec<&Interval
     });
     el.children.retain(|n| !is_entry(n));
     let at = at.min(el.children.len());
+    el.self_closing &= entries.is_empty();
     el.children.splice(at..at, entries);
 }
 

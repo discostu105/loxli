@@ -99,9 +99,10 @@ Automatic rules (autopilot) are made in the Loxone app. There is no API to run o
 - A rule or mood saved in the app lands in the Miniserver's custom changes, not in a new program file. `Download`
   in `config_push.rs` puts it into the download, so that the rest of loxli sees it as saved by Loxone Config. An upload discards
   it, so compare `loxli autopilot changed` with the time of the download the upload is based on.
-- A block setting changed in the app (an Intercom's `bpv=`, say) goes into the download the same way, if the file holds
-  the program's block with only attributes added or changed, and a compile carries each of them
-  (`loxone_config::logic::carries_attr`). Anything else stays a custom change.
+- A block changed in the app goes into the download the same way: name, settings, room, parameters and switching times
+  (`fold_settings` in `custom_changes.rs`). It takes only what it knows, and what a compile carries
+  (`loxone_config::logic::carries_attr`) or the comparison sees. A block with anything else stays a custom change.
+- `loxli config merge` then writes the change into the source (`merge_rules` in loxone-config).
 
 ## Application firewall
 

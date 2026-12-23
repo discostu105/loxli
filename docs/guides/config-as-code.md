@@ -206,7 +206,7 @@ readable in Loxone Config.
 loxli config push              # dry run: download live, drift check, compile, show the changes, stage
 loxli config push --force      # … then upload, restart the program, verify, move base forward
 loxli config sync              # read-only: source, lock and the Miniserver agree
-loxli config merge             # take over rules edited in the app first, so the push loses nothing
+loxli config merge             # take over what changed in the app first, so the push loses nothing
 git add -A && git commit -m "Beschattung: Süd fährt bei 28° auf 70%"
 ```
 
@@ -241,9 +241,9 @@ the JSON report:
 | `-o json` | A machine-readable report on stdout |
 
 {: .note }
-Automatic rules edited in the app: `loxli config merge` rewrites their `rule` declarations from the live config,
-moves `base` to the download and records the change time. It also takes over moods and paired or replaced devices.
-Commit, then push. Details:
+Something changed in the app: `loxli config merge` writes automatic rules, names, rooms, parameters, settings and
+switching times into your source, moves `base` to the download and records the change time. It also takes over moods and
+paired or replaced devices. Commit, then push. Details:
 [COMMANDS.md › config merge](https://github.com/discostu105/loxli/blob/main/COMMANDS.md#taking-over-app-edits-loxli-config-merge).
 
 {: .note }

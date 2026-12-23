@@ -566,20 +566,22 @@ pub(crate) enum ConfigCmd {
     },
     /// Take over what changed on the Miniserver, so the next push loses nothing
     ///
-    /// Downloads the live config, rewrites the `rule` declarations of rules
-    /// edited in the app (and drops the ones deleted there), takes over
-    /// devices paired or replaced in the app or with `loxli hw`, makes the
-    /// download the base and records the rules' change time. Refuses while
-    /// the Miniserver holds custom changes no download carries, and when the
-    /// live config changed what the source owns outside its rules, or a rule
-    /// changed both in the app and in the source. Other live changes (a plugin
+    /// Downloads the live config and writes what changed in the app into the
+    /// source: automatic rules (deleted ones leave it), names, rooms,
+    /// parameters, settings and switching times. Takes over devices paired or
+    /// replaced in the app or with `loxli hw`, makes the download the base and
+    /// records the rules' change time. Refuses when something changed both in
+    /// the app and in the source, when the live config changed what the source
+    /// owns and cannot say (a wire, for example), and while the Miniserver
+    /// holds custom changes no download carries. Other live changes (a plugin
     /// added in Loxone Config, say) are kept as they are. Source changes not pushed yet stay for the next push;
     /// `--dry-run` writes nothing.
     ///
     /// JSON fields: `outcome` (`in-sync`, `merged`, `planned`), `live`,
     /// `program`, `rules_updated` (`rule`, `changes`), `rules_removed`,
-    /// `devices_updated` (`device`, `from`, `to`), `rules_unmanaged`, `files`, `rebased`, `source_ahead`, `recorded`,
-    /// `commit`.
+    /// `devices_updated` (`device`, `from`, `to`), `settings_updated` (`name`,
+    /// `changes`), `rules_unmanaged`, `files`, `rebased`, `source_ahead`,
+    /// `recorded`, `commit`.
     Merge {
         /// Project directory (holds lox.toml)
         #[arg(default_value = ".")]

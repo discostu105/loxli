@@ -612,6 +612,33 @@ block, `WF=` the program's plus `0x60`. Besides the moods (`<LightscenesC>`)
 only `FROM`/`TO` of `<HCL>` differed. Source: live, firmware 17.3,
 2026-12-08, one sample. `loxli` reads it as a change of the program.
 
+## Blocks changed in the app
+
+The app's settings editor and its editor for switching times change a block. The Miniserver writes the whole block to
+`/sys/custom/<block>.LoxCC`, as a save would write it. Next to the change it differs from a program `loxl` wrote in:
+
+- `WF=` is `16384`, `16416` (`+ 0x20`, a room controller) or `16448` (`+ 0x40`) for a program's `147456`. `LtE=` is
+  there after the settings editor.
+- Attributes and children a first save adds, with their defaults: `<Display>`, `<PSD>`, `Tp="0"` on a `Memory`,
+  `Sec="0" Typ="0"` on a `PulseAt`, `On="" Off=""` on a `DayTimer`, and `ExT="3" SourceCap="3" DefFan="1" DefFanNP="1"
+  custRU="" custRI="" srcName=""` with `Def="-1000"` at `TempO` on a room controller.
+
+What a change writes:
+
+| In the app | In the block |
+|---|---|
+| name, displayed name, hint, statistics | `Title=`, `Desc=`, `NTXT=`, `StatsType=` |
+| shown, password, category, room, rating, favourite, icon | `<IoData>`: `Visu=`, `VisuPwd=`, `Cr=`, `Pr=`, `Rating=`, `UseInFav=`, `IconV=` |
+| a parameter | `Def=` of its `<Co>` |
+| switching times of a `DayTimer` | all `<Entry>` children and `N=`; `UserModes=` is absent for 0 |
+| switching times of a room controller | the same in its `<Timer>`. An entry of 0 (Eco) is not written |
+
+A block that is not shown has no `Visu=` at all. Source: live, firmware 17.3.12.11, 2026-12-23, one sample of
+`Memory`, `PulseAt`, `PushButton`, `DayTimer` and `HeatIRoomController2`.
+
+**Times need days.** An `<Entry>` names its day by the place in `Modes=`. A timer without `Modes=` has none, and times
+set on it in the app point nowhere. A Miniserver restarted by itself after that (live, 2026-12-23, once, not repeated).
+
 ## Automatic Designer rules: `<C Type="AutopilotRule" APC=…>`
 
 The app's *Automatic Designer* (German "Automatik Designer"; the feature
@@ -2274,7 +2301,8 @@ Logic mints these children itself, and the first save changes nothing.
   **`PButtonT`:** `<IoData Visu="true"/>`.
 - **`DayTimer`:** `On`/`Off`/`SpStates`, `IoData`, `Display`, and, for a timer with no entries, ten default
   `<Entry To="1440" V="1">` rows. A `Modes=` list without a weekday column gets that column as an all-day
-  entry, i.e. switched on. Every `Modes=` list in the corpus holds the seven weekdays.
+  entry, i.e. switched on. Every `Modes=` list in the corpus holds the seven weekdays. The ten are holiday, vacation,
+  day off and Monday to Sunday (`UserModes="3"`).
 - **`LightController2`:** the stock moods (see *LightController2 moods*), `<LSConfig OpM="778" ScMv="777"
   ScAc="1"/>`, `<IoData Visu="true" Rating="1"/>`, `<PSD As="-2" Ae="1380" Amin="1" Amax="4" Dmin="30"
   Dmax="180" V="20"/>`, `<HCL T="2" M="0" TMIN="2000" TMAX="6500" FROM="0" TO="0"/>`, `<COHist TRK_NE="20"

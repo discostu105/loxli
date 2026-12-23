@@ -447,7 +447,6 @@ pub(crate) fn fold_program(doc: &mut LoxoneDoc, files: &[(String, Vec<u8>)]) -> 
     let mut folded = Vec::new();
     for frag in &fragments {
         let ok = match frag.attr("Type") {
-            Some("LightController2") => fold_moods(doc, frag),
             Some("AutopilotRule") => fold_rule(doc, frag),
             Some("AutoPilot") => fold_rules(doc, frag),
             Some(t) if paired_below(t).is_some() && !same_serial(doc, frag) => {
@@ -521,40 +520,8 @@ fn same(a: &Element, b: &Element, but: &[&str], skip: &dyn Fn(&Element) -> bool)
         && x.iter().zip(&y).all(|(x, y)| same(x, y, &[], &|_| false))
 }
 
-/// Bits of `WF=` a light has in a custom change (live, 2026-12-08).
-const WF_LIGHT: i64 = 0x60;
-
 fn wf(e: &Element) -> Option<i64> {
     e.attr("WF").map_or(Some(0), |v| v.parse().ok())
-}
-
-fn fold_moods(doc: &mut LoxoneDoc, frag: &Element) -> bool {
-    const MOODS: &[&str] = &["LightscenesC", "LSConfig"];
-    // the Miniserver writes these as time goes by
-    const BUSY: &[&str] = &["HCL", "COHist"];
-    let Some(el) = counterpart(doc, frag) else {
-        return false;
-    };
-    let flags = wf(el)
-        .zip(wf(frag))
-        .is_some_and(|(p, f)| f & WF_DELETED == 0 && (p ^ f) & !(WF_CHANGED | WF_LIGHT) == 0);
-    let skip = |c: &Element| [MOODS, BUSY].concat().contains(&c.name.as_str());
-    if !flags || !same(el, frag, &["WF", "V", "LtE"], &skip) {
-        return false;
-    }
-    let one = |e: &Element, name: &str| e.child_elements().filter(|c| c.name == name).count() == 1;
-    if !MOODS.iter().all(|m| one(el, m) && one(frag, m)) {
-        return false;
-    }
-    for old in el.child_elements_mut() {
-        if MOODS.contains(&old.name.as_str())
-            && let Some(new) = frag.child_elements().find(|c| c.name == old.name)
-            && !same(old, new, &[], &|_| false)
-        {
-            *old = new.clone();
-        }
-    }
-    true
 }
 
 fn is_rule_access(c: &Element) -> bool {
@@ -816,77 +783,280 @@ fn fold_replaced(doc: &mut LoxoneDoc, frag: &Element) -> bool {
 /// Types that [`fold_app_owned`] carries into the upload instead.
 const APP_OWNED: &[&str] = &["PuDe", "LoxCaption", "User", "UserGroup", "UserCaption"];
 
-/// Settings the app changed in a block of the program: attributes, nothing
-/// else. An Intercom whose push settings were changed in the app (live,
-/// 2026-12-12, firmware 17.3) has `bpv="true"` in its file and is otherwise
-/// the program's block, written in the firmware's newer block version.
+/// What the app changed in a block of the program: its title, settings, room,
+/// category, parameters, switching times and moods. The Miniserver writes the
+/// whole block as it would save it (live, 2026-12-12 and 2026-12-23, firmware
+/// 17.3), so the file differs from the program in more than the change:
 ///
-/// - The block must be in the program, with the same `WF=` but for the app's
-///   mark, and not deleted.
-/// - Attributes the file adds or changes go in, if a compile carries them
-///   ([`carries_attr`]): one it does not carry would be lost again. One the
-///   file lacks is a change loxli cannot tell. Either way the block stays a
-///   custom change.
-/// - `V=` and `Nio=` stay as the program has them: the newer version of the
-///   block counts more connectors.
-/// - The children must be the program's. A connector the program lacks, with
-///   nothing wired to it, is the newer block version's (the Intercom's `Vol`).
-///   It stays out, as long as `Nio=` grows by exactly those connectors; the
-///   Miniserver adds it again when it loads the program.
+/// - `WF=` has other marks ([`WF_SAVED`]), `LtE=` a time, `V=` the firmware's
+///   block version. All stay as the program has them.
+/// - Attributes and children a save adds with their default ([`save_adds`],
+///   [`SAVED`]) stay out.
+/// - A connector the program lacks, with nothing wired to it, is the newer
+///   block version's (the Intercom's `Vol`). It stays out, as long as `Nio=`
+///   grows by exactly those connectors; the Miniserver adds it again when it
+///   loads the program.
+///
+/// Everything else must be a change loxli knows. A block with one it does not
+/// know stays a custom change.
 fn fold_settings(doc: &mut LoxoneDoc, frag: &Element) -> bool {
-    const OWN: &[&str] = &["V", "WF", "Nio"];
+    let title = |e: &Element| e.attr_decoded("Title").map(|t| t.into_owned());
     let Some(el) = counterpart(doc, frag) else {
         return false;
     };
-    let flags = wf(el)
-        .zip(wf(frag))
-        .is_some_and(|(p, f)| f & WF_DELETED == 0 && (p ^ f) & !WF_CHANGED == 0);
-    if !flags || el.attrs.iter().any(|a| frag.attr(&a.name).is_none()) {
+    let Some(new) = with_settings(el, frag) else {
         return false;
-    }
-    let known: Vec<(String, Option<String>)> = el
-        .child_elements()
-        .map(|c| (c.name.clone(), c.attr("K").map(str::to_string)))
-        .collect();
-    let added = |c: &Element| {
-        c.name == "Co"
-            && c.child_elements().next().is_none()
-            && !known.contains(&(c.name.clone(), c.attr("K").map(str::to_string)))
     };
-    let changed: Vec<&str> = frag
+    let (from, to) = (title(el), title(&new));
+    let uuid = new.attr("U").unwrap_or_default().to_string();
+    *el = new;
+    if let (Some(from), Some(to)) = (from, to)
+        && from != to
+    {
+        retitle_refs(doc, &uuid, &from, &to);
+    }
+    true
+}
+
+/// Marks of `WF=` that differ between a program and a custom change of it: the
+/// app's, one Loxone Config takes off, and the two of a block that runs.
+const WF_SAVED: i64 = WF_CHANGED | 0x20000 | 0x60;
+
+/// Children every save adds to a block that has none.
+const SAVED: &[&str] = &["Display", "PSD"];
+
+/// Children the Miniserver writes as time goes by.
+const BUSY: &[&str] = &["HCL", "COHist"];
+
+/// The value a save gives an attribute the program lacks (17.3, compared for
+/// one block of each type).
+fn save_adds(block_type: &str, attr: &str) -> Option<&'static str> {
+    match (block_type, attr) {
+        ("HeatIRoomController2", "DefFan" | "DefFanNP") => Some("1"),
+        ("HeatIRoomController2", "SourceCap") => Some("3"),
+        ("HeatIRoomController2", "custRI" | "custRU" | "srcName") => Some(""),
+        ("PulseAt", "Sec") => Some("0"),
+        ("AcControl", "namV") => Some("0"),
+        ("AcControl", "DefTemp") => Some("-1"),
+        ("AcControl", "TTC") => Some("true"),
+        ("AcControl", "cap") => Some("24"),
+        ("CentralGate", "T5Side") | ("Door", "T5Side") => Some("8"),
+        ("Heatmixer", "NoMsg") => Some("true"),
+        ("HvacAC", "cCap") => Some("3"),
+        ("Leaf" | "Ventilation", "cCap") => Some("1"),
+        ("Leaf", "Dir") | ("MailBox", "TE" | "SpecialStateDeviceState") => Some("0"),
+        ("Leaf", "Dev" | "Modes") | ("Ventilation", "Modes") => Some(""),
+        ("Irrigation" | "PresenceDetector", "TRK_MAX") => Some("50"),
+        ("PresenceDetector" | "Wallbox", "TRK_NE") => Some("0"),
+        ("PresenceDetector", "DEVS") => Some(""),
+        ("Wallbox", "TRK_MAX") => Some("100"),
+        ("StateV", "Analog" | "Tx") => Some("false"),
+        _ => loxone_config::connectors::attr_save_default(block_type, attr),
+    }
+}
+
+/// The program's block `el` with the settings of its custom change `frag`.
+/// `None` when something differs that is no setting.
+fn with_settings(el: &Element, frag: &Element) -> Option<Element> {
+    // the program's, whatever the file says
+    const OWN: &[&str] = &["V", "WF", "Nio", "LtE"];
+    // written only when set
+    const CLEARED: &[&str] = &["Desc", "NTXT", "StatsType", "UserModes"];
+    let marks = wf(el)? ^ wf(frag)?;
+    if wf(frag)? & WF_DELETED != 0 || marks & !WF_SAVED != 0 || el.name != frag.name {
+        return None;
+    }
+    let block_type = el.attr("Type")?;
+    let mut new = el.clone();
+    for a in el.attrs.iter().filter(|a| frag.attr(&a.name).is_none()) {
+        match a.name.as_str() {
+            n if OWN.contains(&n) => {}
+            n if CLEARED.contains(&n) => drop(new.remove_attr(n)),
+            _ => return None,
+        }
+    }
+    for a in frag
         .attrs
         .iter()
-        .map(|a| a.name.as_str())
-        .filter(|n| !OWN.contains(n) && el.attr_decoded(n) != frag.attr_decoded(n))
-        .collect();
-    let block_type = el.attr("Type").unwrap_or_default();
-    if changed.iter().any(|n| !carries_attr(block_type, n))
-        || !same(el, frag, &[OWN, &changed[..]].concat(), &added)
+        .filter(|a| !OWN.contains(&a.name.as_str()))
     {
-        return false;
+        let name = a.name.as_str();
+        let value = frag.attr_decoded(name);
+        if el.attr_decoded(name) == value
+            || el.attr(name).is_none() && save_adds(block_type, name) == value.as_deref()
+        {
+            continue;
+        }
+        // One a compile does not carry would be lost again.
+        if name != "Title"
+            && !carries_attr(block_type, name)
+            && !loxone_config::diff::compares_attr(block_type, name)
+        {
+            return None;
+        }
+        take_attr(&mut new, frag, name);
     }
+    let more = take_connectors(&mut new, frag)?;
     let count = |e: &Element| e.attr("Nio").map(|v| v.parse::<usize>().ok());
-    let more = frag.child_elements().filter(|c| added(c)).count();
     match (count(el), count(frag)) {
         (Some(Some(p)), Some(Some(f))) if p + more == f => {}
         (None, None) if more == 0 => {}
-        _ => return false,
+        _ => return None,
     }
-    for name in changed {
-        let new = frag.attrs.iter().find(|a| a.name == name).expect("has it");
-        if el.attr(name).is_some() {
-            el.set_attr_raw(name, &new.value);
+    take_children(&mut new, frag)?;
+    Some(new)
+}
+
+/// Give `el` the attribute `name` of `frag`, a new one after the attribute
+/// `frag` has before it.
+fn take_attr(el: &mut Element, frag: &Element, name: &str) {
+    let Some(at) = frag.attrs.iter().position(|a| a.name == name) else {
+        return;
+    };
+    let new = &frag.attrs[at];
+    if el.attr(name).is_some() {
+        el.set_attr_raw(name, &new.value);
+        return;
+    }
+    let after = (frag.attrs[..at].iter())
+        .filter_map(|b| el.attrs.iter().position(|a| a.name == b.name))
+        .next_back()
+        .map_or(el.attrs.len(), |i| i + 1);
+    el.attrs.insert(after, new.clone());
+}
+
+/// Give the connectors of `el` the parameters of those of `frag`, and count
+/// the connectors only `frag` has. `None` when a wire differs.
+fn take_connectors(el: &mut Element, frag: &Element) -> Option<usize> {
+    // what a room controller's unset temperature offset reads as
+    const UNSET: (&str, &str) = ("TempO", "-1000");
+    let is_co = |c: &&Element| c.name == "Co";
+    let key = |c: &Element| c.attr("K").map(str::to_string);
+    let had: Vec<Option<String>> = el.child_elements().filter(is_co).map(key).collect();
+    let has: Vec<&Element> = frag.child_elements().filter(is_co).collect();
+    for co in el.child_elements_mut().filter(|c| c.name == "Co") {
+        let mut of_key = has.iter().filter(|c| c.attr("K") == co.attr("K"));
+        let (now, None) = (of_key.next()?, of_key.next()) else {
+            return None;
+        };
+        if !same(co, now, &["Def"], &|_| false) {
+            return None;
+        }
+        let (old, value) = (co.attr("Def"), now.attr("Def"));
+        if old == value || old.is_none() && (co.attr("K")?, value?) == UNSET {
             continue;
         }
-        // after the attribute the file has before it
-        let before = frag.attrs.iter().take_while(|a| a.name != name);
-        let at = before
-            .filter_map(|b| el.attrs.iter().position(|a| a.name == b.name))
-            .last()
-            .map_or(el.attrs.len(), |i| i + 1);
-        el.attrs.insert(at, new.clone());
+        value?;
+        take_attr(co, now, "Def");
     }
-    true
+    let added = has.iter().filter(|c| !had.contains(&key(c)));
+    added
+        .map(|c| c.child_elements().next().is_none().then_some(1))
+        .sum()
+}
+
+/// Give `el` the app entry, the switching times and the moods of `frag`.
+/// `None` when any other child differs.
+fn take_children(el: &mut Element, frag: &Element) -> Option<()> {
+    const TAKEN: &[&str] = &["IoData", "Timer", "LightscenesC", "LSConfig"];
+    let times = el.attr("Type") == Some("DayTimer");
+    let named = |e: &Element, name: &str| -> Vec<Element> {
+        e.child_elements()
+            .filter(|c| c.name == name)
+            .cloned()
+            .collect()
+    };
+    let mut names: Vec<String> = Vec::new();
+    for c in el.child_elements().chain(frag.child_elements()) {
+        if c.name != "Co" && !BUSY.contains(&c.name.as_str()) && !names.contains(&c.name) {
+            names.push(c.name.clone());
+        }
+    }
+    for name in names {
+        let (old, new) = (named(el, &name), named(frag, &name));
+        let same = |a: &Element, b: &Element| same(a, b, &[], &|_| false);
+        if old.len() == new.len() && old.iter().zip(&new).all(|(a, b)| same(a, b)) {
+            continue;
+        }
+        match (name.as_str(), old.len(), new.len()) {
+            (n, 0, _) if SAVED.contains(&n) => {}
+            ("Entry", ..) if times && days_fit(frag) => put_children(el, &name, new),
+            (n, 0 | 1, 1) if TAKEN.contains(&n) => {
+                let fits = match n {
+                    "IoData" => known_entry(&new[0]),
+                    "Timer" => old.len() == 1 && days_fit(&new[0]),
+                    _ => old.len() == 1,
+                };
+                if !fits {
+                    return None;
+                }
+                put_children(el, &name, new);
+            }
+            _ => return None,
+        }
+    }
+    // an entry of a day that is gone
+    (!times || days_fit(el)).then_some(())
+}
+
+/// Whether every switching time names one of the days `el` has. A Miniserver
+/// restarted after the app set times on a timer without days (live,
+/// 2026-12-23).
+fn days_fit(el: &Element) -> bool {
+    let days = el.attr("Modes").unwrap_or_default().split(',');
+    let days = days.filter(|m| !m.is_empty()).count();
+    el.child_elements().filter(|c| c.name == "Entry").all(|e| {
+        let day = e.attr("Ix").map_or(Some(0), |i| i.parse::<usize>().ok());
+        day.is_some_and(|d| d < days)
+    })
+}
+
+/// Whether an `<IoData>` has nothing but the settings Loxone Config knows.
+fn known_entry(io: &Element) -> bool {
+    io.child_elements().next().is_none()
+        && (io.attrs.iter()).all(|a| loxone_config::doc::IO_DATA_ATTRS.contains(&a.name.as_str()))
+}
+
+/// Put `new` in the place of the children `name` of `el`, or after its
+/// connectors and what follows them.
+fn put_children(el: &mut Element, name: &str, new: Vec<Element>) {
+    let is = |n: &Node, name: &str| matches!(n, Node::Element(e) if e.name == name);
+    let first = el.children.iter().position(|n| is(n, name));
+    let after = |name: &str| el.children.iter().rposition(|n| is(n, name));
+    let at = match (first, name) {
+        (Some(i), _) => i,
+        (None, "IoData") => after("Co").map_or(0, |i| i + 1),
+        (None, _) => (el.children.iter())
+            .rposition(|n| matches!(n, Node::Element(_)))
+            .map_or(0, |i| i + 1),
+    };
+    el.children.retain(|n| !is(n, name));
+    el.self_closing &= new.is_empty();
+    let at = at.min(el.children.len());
+    el.children
+        .splice(at..at, new.into_iter().map(Node::Element));
+}
+
+/// The references to `uuid` take its new title, as a save gives it to them.
+/// Not those an alarm collected itself, which keep theirs.
+fn retitle_refs(doc: &mut LoxoneDoc, uuid: &str, from: &str, to: &str) {
+    const COLLECTED: i64 = 0x1000;
+    let paths: Vec<Vec<usize>> = (doc.objects().into_iter())
+        .filter(|o| matches!(o.block_type.as_str(), "InputRef" | "OutputRef"))
+        .filter(|o| o.title.as_deref() == Some(from))
+        .filter(|o| {
+            doc.element_at(&o.path).is_some_and(|el| {
+                el.attr("Ref") == Some(uuid)
+                    && (o.block_type == "OutputRef" || wf(el).unwrap_or(0) & COLLECTED == 0)
+            })
+        })
+        .map(|o| o.path)
+        .collect();
+    for path in paths {
+        if let Some(el) = doc.element_at_mut(&path) {
+            el.set_attr("Title", to);
+        }
+    }
 }
 
 /// `/sys/custom/<UUID>.LoxCC` → `<UUID>`.
@@ -925,8 +1095,8 @@ pub(crate) fn warn_before_upload(cfg: &crate::config::Config, upload_xml: Option
                 eprintln!("     {}", c.label());
             }
             eprintln!(
-                "   To keep them, open the project in Loxone Config, load it from the \
-                 Miniserver and save it first."
+                "   To keep them, run `loxli config merge` in your project first, or load the \
+                 project from the Miniserver in Loxone Config and save it."
             );
         }
         Err(e) => eprintln!(
@@ -1035,6 +1205,13 @@ mod tests {
         assert_eq!(xml, PROGRAM.replace("Q1=\"5\"", "Q1=\"9\""));
         // the same moods
         assert_eq!(program(&[lamp(16480, "s", 5)]), (PROGRAM.into(), 1));
+        // and a new name
+        let (name, data) = lamp(16480, "s", 9);
+        let renamed = String::from_utf8(archive::decompress_loxcc(&data).unwrap()).unwrap();
+        let (xml, n) = program(&[file(LAMP, &renamed.replace("Licht", "Lampe"))]);
+        assert_eq!((n, name), (1, format!("{LAMP}.LoxCC")));
+        let new = PROGRAM.replace("Title=\"Licht\"", "Title=\"Lampe\"");
+        assert_eq!(xml, new.replace("Q1=\"5\"", "Q1=\"9\""));
         // deleted, other flags, another connector
         for bad in [
             lamp(16384 | WF_DELETED, "s", 9),
@@ -1096,6 +1273,149 @@ mod tests {
         );
         let same = with_door(&door_xml(r#"ans="Gleich da.""#, ""));
         assert_eq!(same, (WITH_DOOR.into(), 1));
+    }
+
+    /// A page with blocks as loxli writes them, and a reference to one.
+    const BLOCKS: &str = r#"<ControlList>
+<C Type="Document" V="178" U="0f000000-0000-0000-ffff000000000000">
+<C Type="Page" U="0f000000-0000-0001-ffff000000000000">
+<C Type="Memory" V="178" U="0f000000-0000-0040-ffff000000000000" Title="Merker" Nio="1" WF="147456" StatsType="3">
+<Co K="AQ" U="m1"/>
+<IoData Visu="true" Cr="c1" Pr="r1"/>
+</C>
+<C Type="InputRef" V="178" U="0f000000-0000-0041-ffff000000000000" Title="Merker" WF="16384" Ref="0f000000-0000-0040-ffff000000000000"/>
+<C Type="InputRef" V="178" U="0f000000-0000-0042-ffff000000000000" Title="Merker" WF="20480" Ref="0f000000-0000-0040-ffff000000000000"/>
+<C Type="PulseAt" V="178" U="0f000000-0000-0043-ffff000000000000" Title="Impuls" Nio="2" WF="147456">
+<Co K="Time" Def="1" U="p1"/>
+<Co K="Q" U="p2"/>
+<IoData Visu="true"/>
+</C>
+<C Type="DayTimer" V="178" U="0f000000-0000-0044-ffff000000000000" Title="Uhr" Nio="1" WF="147456" Modes="mo,di" UserModes="mo" N="2">
+<Co K="Q" U="t1"/>
+<IoData Visu="true"/>
+<Entry From="360" To="450" V="1"/>
+<Entry From="360" To="450" Ix="1" V="1"/>
+</C>
+<C Type="HeatIRoomController2" V="178" U="0f000000-0000-0045-ffff000000000000" Title="Heizung" Nio="2" WF="147456">
+<Co K="TempO" U="h1"/>
+<Co K="Tc" Def="21" U="h2"/>
+<IoData Visu="true"/>
+<Timer M="5" DefValue="0" N="1" Modes="mo,di">
+<Entry To="1440" V="1"/>
+</Timer>
+</C>
+</C>
+</C>
+</ControlList>"#;
+
+    /// [`BLOCKS`] with the custom change `xml` of the block `u`, `None` when it
+    /// stays a custom change.
+    fn blocks(u: &str, xml: &str) -> Option<String> {
+        let uuid = format!("0f000000-0000-00{u}-ffff000000000000");
+        let xml = xml.replace("UUID", &uuid);
+        let mut doc = LoxoneDoc::parse(BLOCKS.as_bytes()).unwrap();
+        let n = fold_program(&mut doc, &[file(&uuid, &xml)]).len();
+        let out = String::from_utf8(doc.to_bytes()).unwrap();
+        let out = out.replace('\t', "").trim().to_string();
+        assert!(n == 1 || out == BLOCKS, "{out}");
+        (n == 1).then_some(out)
+    }
+
+    /// Every field of the app's settings, as the Miniserver wrote them (live,
+    /// 2026-12-23, firmware 17.3).
+    #[test]
+    fn the_apps_settings_of_a_block_go_into_the_program() {
+        let xml = r#"<C Type="Memory" V="179" U="UUID" Title="Merker B" Nio="1" WF="16384" LtE="567284836" NTXT="Hinweis" Tp="0" Desc="Anzeige">
+<Co K="AQ" U="m1"/>
+<IoData Visu="true" VisuPwd="true" Cr="c2" Pr="r2" Rating="4" UseInFav="true" IconV="i"/>
+<Display Unit="&lt;v.1&gt;" StateOnly="true"/>
+</C>"#;
+        // the statistics are off, and the alarm's own reference keeps its title
+        let new = BLOCKS
+            .replace(
+                r#"Title="Merker" Nio="1" WF="147456" StatsType="3">"#,
+                r#"Title="Merker B" Nio="1" WF="147456" NTXT="Hinweis" Desc="Anzeige">"#,
+            )
+            .replace(
+                r#"<IoData Visu="true" Cr="c1" Pr="r1"/>"#,
+                r#"<IoData Visu="true" VisuPwd="true" Cr="c2" Pr="r2" Rating="4" UseInFav="true" IconV="i"/>"#,
+            )
+            .replace(
+                r#"Title="Merker" WF="16384""#,
+                r#"Title="Merker B" WF="16384""#,
+            );
+        assert_eq!(blocks("40", xml), Some(new));
+        for (what, with) in [
+            ("Tp=\"0\"", "Tp=\"0\" zz=\"1\""),
+            ("Rating", "zz"),
+            ("K=\"AQ\"", "K=\"AI\""),
+            ("U=\"m1\"", "U=\"m9\""),
+            ("<Display", "<Other"),
+            ("WF=\"16384\"", "WF=\"50348032\""),
+        ] {
+            assert!(xml.contains(what));
+            assert_eq!(blocks("40", &xml.replace(what, with)), None, "{with}");
+        }
+    }
+
+    #[test]
+    fn a_parameter_of_the_app_goes_into_the_program() {
+        let xml = r#"<C Type="PulseAt" V="179" U="UUID" Title="Impuls" Nio="2" WF="16448" LtE="1" Sec="0" Typ="0">
+<Co K="Time" Def="2.5" U="p1"/>
+<Co K="Q" U="p2"/>
+<IoData></IoData>
+</C>"#;
+        let new = blocks("43", xml).unwrap();
+        assert!(new.contains(r#"<Co K="Time" Def="2.5" U="p1"/>"#), "{new}");
+        assert!(!new.contains("Sec=") && !new.contains("LtE="), "{new}");
+        // gone from the app
+        assert!(new.contains("<IoData></IoData>"), "{new}");
+        assert_eq!(blocks("43", &xml.replace(r#" Def="2.5""#, "")), None);
+    }
+
+    #[test]
+    fn switching_times_of_the_app_go_into_the_program() {
+        let xml = r#"<C Type="DayTimer" V="179" U="UUID" Title="Uhr" Nio="1" WF="16448" Modes="mo,di" N="1" On="" Off="">
+<Co K="Q" U="t1"/>
+<IoData Visu="true"/>
+<Display Unit="&lt;v.1&gt;"/>
+<Entry From="600" To="720" Ix="1" NeedActivate="true" V="1"/>
+</C>"#;
+        let old = "<Entry From=\"360\" To=\"450\" V=\"1\"/>\n<Entry From=\"360\" To=\"450\" Ix=\"1\" V=\"1\"/>";
+        let new = BLOCKS
+            .replace(r#" UserModes="mo" N="2""#, r#" N="1""#)
+            .replace(
+                old,
+                r#"<Entry From="600" To="720" Ix="1" NeedActivate="true" V="1"/>"#,
+            );
+        assert_eq!(blocks("44", xml), Some(new));
+        // all times gone
+        let none = r#"<Entry From="600" To="720" Ix="1" NeedActivate="true" V="1"/>"#;
+        let off = blocks("44", &xml.replace(none, "").replace("N=\"1\"", "N=\"0\""));
+        assert!(!off.unwrap().contains("From=\"360\""));
+        // times of a day the timer does not have restart the Miniserver
+        assert_eq!(blocks("44", &xml.replace("Ix=\"1\"", "Ix=\"2\"")), None);
+        assert_eq!(blocks("44", &xml.replace("\"mo,di\"", "\"\"")), None);
+
+        let xml = r#"<C Type="HeatIRoomController2" V="179" U="UUID" Title="Heizung" Nio="2" WF="16416" ExT="3" SourceCap="3" custRU="" custRI="" srcName="" DefFan="1" DefFanNP="1">
+<Co K="TempO" Def="-1000" U="h1"/>
+<Co K="Tc" Def="21" U="h2"/>
+<IoData Visu="true"/>
+<Timer M="5" UserModes="mo" DefValue="0" N="1" Modes="mo,di">
+<Entry From="360" To="1320" Ix="1" V="1"/>
+</Timer>
+</C>"#;
+        let new = BLOCKS
+            .replace(
+                r#"<Timer M="5" DefValue"#,
+                r#"<Timer M="5" UserModes="mo" DefValue"#,
+            )
+            .replace(
+                r#"<Entry To="1440" V="1"/>"#,
+                r#"<Entry From="360" To="1320" Ix="1" V="1"/>"#,
+            );
+        assert_eq!(blocks("45", xml), Some(new));
+        assert_eq!(blocks("45", &xml.replace("Ix=\"1\"", "Ix=\"7\"")), None);
     }
 
     /// A Tree branch with one paired device, wired.
@@ -1235,7 +1555,6 @@ mod tests {
             door_xml(BPV, "<Co K=\"Lon\" U=\"d8\"><In Input=\"w2\"/></Co>"),
             door_xml(BPV, "<Co K=\"Ib\" U=\"d8\"/>"),
             door_xml(BPV, "<IoData Visu=\"false\"/>"),
-            changed.replace(r#"Visu="true""#, r#"Visu="false""#),
             // deleted, other flags
             changed.replace(r#"WF="16384""#, r#"WF="50348032""#),
             changed.replace(r#"WF="16384""#, r#"WF="16896""#),

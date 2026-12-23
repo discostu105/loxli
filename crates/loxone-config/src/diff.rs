@@ -25,6 +25,11 @@ fn diff_attrs(block_type: &str) -> impl Iterator<Item = &'static str> {
     diff_attrs_v(block_type, FINGERPRINT_VERSION)
 }
 
+/// Whether the comparison sees the attribute `name` of a `block_type`.
+pub fn compares_attr(block_type: &str, name: &str) -> bool {
+    diff_attrs(block_type).any(|a| a == name)
+}
+
 /// The attribute set of fingerprint `version`: from v8 on, the settings
 /// of virtual and Modbus devices and of physical inputs and
 /// outputs (`Unit` is `<Display Unit=…>`, see [`setting_value`]).

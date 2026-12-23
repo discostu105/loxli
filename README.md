@@ -301,7 +301,8 @@ extern jal_sued = AutoJalousie(title: "Beschattung Süd", AutoShade: temp_hoch a
   changes the upload would discard, byte-exact upload, restart, and a download that confirms the Miniserver
   runs the compiled file. It refuses when the rules changed in the app since the last push.
 - `loxli config sync` checks that source, lock and the live config agree.
-- `loxli config merge` takes over automatic rules edited in the app into the source, so the next push keeps them.
+- `loxli config merge` writes what you changed in the app into the source, so the next push keeps it: automatic rules,
+  names, rooms, parameters, settings and switching times.
 - `loxli logic lsp` is a language server for your editor.
 - `loxli logic templates` ships tested templates for common automations, and `loxli logic types --search` says what
   each block type is for.

@@ -842,6 +842,14 @@ pub(crate) struct DeviceUpdate {
     pub to: String,
 }
 
+/// A block or an extern of the source with what the app changed in it.
+#[derive(Debug, Serialize)]
+pub(crate) struct SettingsUpdate {
+    /// The name in the source
+    pub name: String,
+    pub changes: Vec<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub(crate) struct MergeReport {
     /// `in-sync` (nothing to take over), `merged`, or `planned` (dry run)
@@ -858,6 +866,9 @@ pub(crate) struct MergeReport {
     pub rules_removed: Vec<String>,
     /// Replaced devices, with the new serial in the source
     pub devices_updated: Vec<DeviceUpdate>,
+    /// Titles, parameters, settings, rooms and switching times the app
+    /// changed, now in the source
+    pub settings_updated: Vec<SettingsUpdate>,
     /// Live rules that no declaration owns, by name; a push keeps them
     pub rules_unmanaged: Vec<String>,
     /// Other live changes since the base that the source doesn't own (a
@@ -876,12 +887,13 @@ pub(crate) struct MergeReport {
 }
 
 /// Take over what changed on the Miniserver since the base, so that the next
-/// push loses nothing: rules edited in the app become source, the download
-/// becomes the base, and the rules' change time is recorded.
+/// push loses nothing: rules and settings edited in the app become source, the
+/// download becomes the base, and the rules' change time is recorded.
 ///
 /// - Refuses while `/sys/custom` holds changes no download carries (other than
 ///   the app-owned ones a push keeps anyway).
-/// - Refuses when base and live differ in more than rules, users and access.
+/// - Refuses when live changed something the source owns that it cannot write
+///   there, a wire for example, or that the source changed too.
 /// - Writes only once the module compiles to the live config byte for byte.
 pub(crate) fn merge(ms: &dyn Miniserver, opts: &MergeOptions, quiet: bool) -> Result<MergeReport> {
     let say = |msg: &str| {
@@ -987,6 +999,12 @@ pub(crate) fn merge(ms: &dyn Miniserver, opts: &MergeOptions, quiet: bool) -> Re
                 to: d.to.clone(),
             })
             .collect(),
+        settings_updated: (plan.settings.iter())
+            .map(|(name, changes)| SettingsUpdate {
+                name: name.clone(),
+                changes: changes.clone(),
+            })
+            .collect(),
         rules_unmanaged: plan.unmanaged.clone(),
         live_kept: plan.kept.clone(),
         files: plan.files.iter().map(|(p, _)| p.clone()).collect(),
@@ -1010,6 +1028,12 @@ pub(crate) fn merge(ms: &dyn Miniserver, opts: &MergeOptions, quiet: bool) -> Re
             "{}: serial {} → {} in the source, the device was replaced",
             d.device, d.from, d.to
         ));
+    }
+    for u in &report.settings_updated {
+        say(&format!("{}:", u.name));
+        for line in &u.changes {
+            say(&format!("  {line}"));
+        }
     }
     if !report.rules_unmanaged.is_empty() {
         say(&format!(
@@ -3129,6 +3153,53 @@ mod tests {
             source.replace("FFFE000001", "FFFE000002")
         );
         assert!(running.contains(new_ip) && !running.contains(old_ip));
+    }
+
+    #[test]
+    fn what_the_app_changed_in_a_block_gets_into_the_source() {
+        let dir = project();
+        let page = dir.path().join("pages/uhr.loxl");
+        let source = "page \"Pool\"\n\nschedule abend\n\tdaily 18:00-22:00\nend\n\n\
+                      uhr = DayTimer(\"Pumpenzeit\")\n\nuhr.schedule = abend\n";
+        fs::write(&page, source).unwrap();
+        let mut ms = FakeMiniserver::new(config_zip(&base(dir.path())));
+        push(&ms, &options(dir.path(), true), true).unwrap();
+        ms.uploaded.take();
+        ms.restarts.take();
+
+        // The app sends other times for all days and a new name. The
+        // Miniserver writes the block as a save would.
+        let running = archive::extract_and_decompress(&ms.current.borrow()).unwrap();
+        let lock = Lockfile::load(&dir.path().join("pool.lock.json")).unwrap();
+        let uuid = lock.objects["uhr"].uuid.clone();
+        let changed = element(&running, &uuid)
+            .replace(
+                "Title=\"Pumpenzeit\"",
+                "Title=\"Filterzeit\" On=\"\" Off=\"\"",
+            )
+            .replace("To=\"1320\"", "To=\"1260\"");
+        ms.custom = Some(vec![lcc(&uuid, &changed)]);
+        let said = refused(dir.path(), &ms);
+        assert!(said[1].contains("`loxli config merge`"), "{said:?}");
+
+        let (merged, running) = merged_and_pushed(dir.path(), &mut ms);
+        let u = &merged.settings_updated[0];
+        assert_eq!(u.name, "uhr");
+        assert_eq!(
+            u.changes,
+            [
+                "title \"Pumpenzeit\" → \"Filterzeit\"",
+                "- daily 18:00-22:00",
+                "+ daily 18:00-21:00"
+            ]
+        );
+        let new = source.replace("Pumpenzeit", "Filterzeit");
+        assert_eq!(
+            fs::read_to_string(&page).unwrap(),
+            new.replace("22:00", "21:00")
+        );
+        assert!(running.contains("Title=\"Filterzeit\""));
+        assert!(!running.contains("To=\"1320\""));
     }
 
     #[test]

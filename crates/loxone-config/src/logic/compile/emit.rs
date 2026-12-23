@@ -581,6 +581,7 @@ fn push_children(
             el.push_child(row);
         }
     }
+    crate::logic::schedule::give_days(el, res.is_none());
     if res.is_none()
         && let Some(d) = save_defaults(&block.block_type, &fresh.block_version)
     {

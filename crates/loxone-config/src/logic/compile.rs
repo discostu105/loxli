@@ -2119,8 +2119,8 @@ fn taxonomy_uuid(doc: &LoxoneDoc, ty: &str, what: &str, title: &str) -> Result<S
             known.sort_unstable();
             let hint = suggest(title, known.iter().copied());
             Err(Error::Compile(format!(
-                "no {what} titled {title:?} in the base config{hint}. Create it in \
-                 Loxone Config first (known: {}).",
+                "no {what} titled {title:?} in the base config{hint}. To create it, declare \
+                 `x = {ty}({title:?})` (known: {}).",
                 known.join(", ")
             )))
         }

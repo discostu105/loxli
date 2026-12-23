@@ -543,7 +543,7 @@ loxli config push --discard-custom-changes --force  # push although the Miniserv
 loxli config push --allow-app-changes --force  # push although the rules changed since the last push
 loxli config push --force --commit       # … and commit what it changed in the project's git repository
 loxli config sync                        # read-only: project, lock and Miniserver agree (exit 1 if not)
-loxli config merge                       # take over rules and devices from the app, then push loses nothing
+loxli config merge                       # take over what changed in the app, then push loses nothing
 ```
 
 Each step stops the push when it fails:
@@ -579,7 +579,7 @@ A new backup directory gets a `.gitignore` (`*`), because real configs carry per
 #### Custom changes
 
 Custom changes are what the app, the web UI or the API changed and Loxone Config has not saved yet. Examples are
-light moods, timer schedules, automatic rules, users, groups, NFC tags and access codes. The download doesn't
+light moods, switching times, automatic rules, users, groups, NFC tags and access codes. The download doesn't
 contain them, and loading the upload deletes them.
 
 - With custom changes present, `--force` refuses and names them. A staging run only warns.
@@ -594,8 +594,9 @@ contain them, and loading the upload deletes them.
 - New and changed users and changed groups are carried into the upload too. Deleted users and new groups still
   refuse.
 
-To keep the changes, open the project from the Miniserver in Loxone Config, save it, then bring the project up to
-date. To delete them on purpose, pass `--discard-custom-changes`.
+To keep the changes, run `loxli config merge` (below). For what it cannot take over, open the project from the
+Miniserver in Loxone Config, save it, then bring the project up to date. To delete the changes on purpose, pass
+`--discard-custom-changes`.
 
 #### Rules changed in the app
 
@@ -625,7 +626,12 @@ what changed in the app since the base:
 - A rule deleted in the app loses its declaration and its lock entry.
 - A rule you also changed in the source since the base is a conflict: the merge stops and names it.
 - Live rules that no declaration owns are listed. A push keeps them as they are.
-- Moods and rules changed in the app count as changes of the live config, also when no download has them yet.
+- Names, parameters, settings, rooms and categories changed in the app go into the source: into the block's
+  declaration, or the statement that sets them (`x.room = "…"`, `x.Port = …`). Switching times go into the `schedule` of
+  the timer. A timer without one keeps the times of the app, and so does a room controller.
+- A value you also changed in the source since the base is a conflict: the merge stops and names it. It also stops at
+  a value that comes from a constant or a template, and at a `schedule` that several timers use. Change those by hand.
+- Moods, rules and settings changed in the app count as changes of the live config, also when no download has them yet.
 - So do devices paired or replaced in the app or with `loxli hw`. The device goes below its Tree branch or Air base,
   as Loxone Config puts it there. For a replaced device the merge writes the new serial into the source.
 - Other changes since the base that the source doesn't own, a plugin or device added in Loxone Config for
@@ -638,15 +644,15 @@ source has changes the Miniserver doesn't run yet, they stay, and the next push 
 
 The merge refuses, and writes nothing, when:
 
-- The live config changed what the source owns outside its rules: a managed block, its wires, an extern the
-  source removed, titles, rooms or ports it claims. Review it with `loxli logic diff`.
+- The live config changed something the source owns that it cannot write there: a wire, a block or an extern that was
+  deleted, a room taken away. Review it with `loxli logic diff`.
 - The live config was saved by another Loxone Config release than the lockfile expects. Accept it with
   `--accept-version <version>`, for example `17031112`.
-- The Miniserver holds other custom changes the download lacks (timer schedules, for example).
+- The Miniserver holds other custom changes the download lacks (a deleted user, for example).
   Load the project from the Miniserver in Loxone Config, save it, and run the merge again.
 
 `-o json` prints `{outcome, live, program, rules_updated: [{rule, changes}], rules_removed,
-devices_updated: [{device, from, to}], rules_unmanaged, live_kept, files, rebased, source_ahead, recorded, commit}`;
+devices_updated: [{device, from, to}], settings_updated: [{name, changes}], rules_unmanaged, live_kept, files, rebased, source_ahead, recorded, commit}`;
 `outcome` is `in-sync`, `merged` or `planned` (dry run).
 
 #### Checking the project: `loxli config sync`

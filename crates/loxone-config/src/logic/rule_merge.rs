@@ -9,16 +9,20 @@
 //! them (a plugin added in Loxone Config, say); a change to what the source
 //! owns stops the merge.
 //!
+//! A title, a parameter, a setting, a room, a category or a switching time the
+//! app changed goes into the source too: see [`super::settings_merge`].
+//!
 //! A replaced device has a new serial and is otherwise the old one. The source
 //! finds its devices by serial, so the merge writes the new one into it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use super::ast::{
     ArgItem, BindingKind, Item, MatchSpec, Module, RULE_BLOCK_TYPE, RuleDecl, RuleItem, Value,
 };
 use super::compile::{CompileOptions, compile};
+use super::settings_merge::{TIMES, Written, claimed_timers, write_settings};
 use crate::diff::DocDiff;
 use crate::doc::LoxoneDoc;
 use crate::error::{Error, Result};
@@ -41,6 +45,9 @@ pub struct RuleMerge {
     pub devices: Vec<NewSerial>,
     /// The module changes the live config (source changes not pushed yet)
     pub source_ahead: bool,
+    /// Settings of blocks and switching times the app changed, written into
+    /// the source: the slug, then what changed
+    pub settings: Vec<(String, Vec<String>)>,
     /// Rules of the live config that no declaration owns, by name (new in the
     /// app, say). The push keeps them as they are live.
     pub unmanaged: Vec<String>,
@@ -78,19 +85,7 @@ pub fn merge_rules(
     lock: &Lockfile,
     opts: &CompileOptions,
 ) -> Result<RuleMerge> {
-    let changes = crate::diff::diff(base, live);
-    let (kept, mut owned) = live_changes(&changes, base, lock);
-    if !owned.is_empty() {
-        let n = owned.len();
-        owned.truncate(5);
-        return Err(Error::Compile(format!(
-            "the live config changed what the source owns since the base ({n} change(s), first: \
-             {}). Review them with `loxli logic diff`, update the module, and run the merge again",
-            owned.join("; ")
-        )));
-    }
-    let serials = new_serials(&changes);
-    merge(sources, base, live, lock, opts, kept, &serials, false)
+    merge(sources, base, live, lock, opts, false)
 }
 
 /// [`merge_rules`], but where live changed what the source owns, the source
@@ -102,10 +97,14 @@ pub fn merge_rules_keeping_source(
     lock: &Lockfile,
     opts: &CompileOptions,
 ) -> Result<RuleMerge> {
-    let changes = crate::diff::diff(base, live);
-    let (kept, _) = live_changes(&changes, base, lock);
-    let serials = new_serials(&changes);
-    merge(sources, base, live, lock, opts, kept, &serials, true)
+    merge(sources, base, live, lock, opts, true)
+}
+
+/// Whether the live config changed `key` of the object `uuid`.
+fn changes_key(d: &DocDiff, uuid: &str, key: &str) -> bool {
+    (d.param_changes.iter()).any(|p| p.object_uuid == uuid && p.port_key == key)
+        || (d.placements.iter()).any(|p| p.object_uuid == uuid && p.attr == key)
+        || key == "title" && d.renamed.iter().any(|r| r.uuid == uuid)
 }
 
 /// Devices whose serial changed since the base: the old one, the new one.
@@ -176,15 +175,12 @@ fn write_serials(items: &mut [Item], new: &[(String, String)], out: &mut Vec<New
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn merge(
     sources: &[(PathBuf, String)],
     base: &LoxoneDoc,
     live: &LoxoneDoc,
     lock: &Lockfile,
     opts: &CompileOptions,
-    kept: Vec<String>,
-    serials: &[(String, String)],
     source_wins: bool,
 ) -> Result<RuleMerge> {
     let mut fragments = Vec::new();
@@ -193,6 +189,25 @@ fn merge(
             .map_err(|e| Error::Compile(format!("{}: {e}", path.display())))?;
         fragments.push((path.clone(), src.clone(), m));
     }
+
+    let changes = crate::diff::diff(base, live);
+    let whole = Module::from_fragments(fragments.iter().map(|(_, _, m)| m.clone()));
+    let timers = claimed_timers(&whole, lock);
+    let written = match source_wins {
+        true => Written::default(),
+        false => write_settings(&mut fragments, base, live, lock, &changes)?,
+    };
+    let (kept_live, mut owned) = live_changes(&changes, base, lock, &timers, &written);
+    if !owned.is_empty() && !source_wins {
+        let n = owned.len();
+        owned.truncate(5);
+        return Err(Error::Compile(format!(
+            "the live config changed what the source owns since the base ({n} change(s), first: \
+             {}). Review them with `loxli logic diff`, update the module, and run the merge again",
+            owned.join("; ")
+        )));
+    }
+    let serials = new_serials(&changes);
 
     let objects = live.objects();
     let rules: BTreeMap<&str, _> = objects
@@ -219,7 +234,6 @@ fn merge(
         }
     };
 
-    let whole = Module::from_fragments(fragments.iter().map(|(_, _, m)| m.clone()));
     let lift = |doc: &LoxoneDoc, uuid: &str, decl: &RuleDecl| -> Option<Result<RuleDecl>> {
         let o = doc
             .objects()
@@ -270,7 +284,7 @@ fn merge(
     let mut devices = Vec::new();
     for (_, _, module) in &mut fragments {
         if !serials.is_empty() {
-            write_serials(&mut module.items, serials, &mut devices);
+            write_serials(&mut module.items, &serials, &mut devices);
         }
         let mut kept = Vec::with_capacity(module.items.len());
         for item in std::mem::take(&mut module.items) {
@@ -405,6 +419,21 @@ fn merge(
         }
     }
 
+    if source_ahead && !written.lines.is_empty() {
+        let d = crate::diff::diff(live, &doc);
+        let left = (d.param_changes.iter())
+            .map(|p| (p.object_uuid.as_str(), p.port_key.as_str()))
+            .chain((d.placements.iter()).map(|p| (p.object_uuid.as_str(), p.attr)))
+            .chain(d.renamed.iter().map(|r| (r.uuid.as_str(), "title")))
+            .find(|(u, key)| written.covers(u, key) && changes_key(&changes, u, key));
+        if let Some((uuid, key)) = left {
+            return Err(Error::Compile(format!(
+                "after the merge `{key}` of {uuid} does not compile to the live value; nothing \
+                 written"
+            )));
+        }
+    }
+
     let files = fragments
         .iter()
         .filter_map(|(path, src, m)| {
@@ -421,8 +450,18 @@ fn merge(
         devices,
         source_ahead,
         unmanaged,
-        kept,
+        kept: kept_live,
+        settings: written.lines,
     })
+}
+
+/// A connector a newer block version brought, on a managed block whose lock
+/// entry does not know it yet: the compile takes it over. Any other value of a
+/// managed block is the source's.
+pub(super) fn new_connector(lock: &Lockfile, object: &str, block_type: &str, key: &str) -> bool {
+    crate::connectors::builtin(block_type)
+        .is_some_and(|specs| specs.iter().any(|s| s.key == key && s.since != 0))
+        && (lock.objects.values()).any(|o| o.uuid == object && !o.ports.contains_key(key))
 }
 
 /// What changed between base and live outside the rules. Changes to objects
@@ -431,8 +470,13 @@ fn merge(
 /// the changes the source owns: a managed block, its ports and wires, an
 /// extern's claimed title, room, category or assigned port, an owned hardware
 /// declaration, an extern removed, a page the compiler made.
-fn live_changes(d: &DocDiff, base: &LoxoneDoc, lock: &Lockfile) -> (Vec<String>, Vec<String>) {
-    use std::collections::BTreeSet;
+fn live_changes(
+    d: &DocDiff,
+    base: &LoxoneDoc,
+    lock: &Lockfile,
+    timers: &BTreeSet<String>,
+    written: &Written,
+) -> (Vec<String>, Vec<String>) {
     let is_rule = |t: &str| t == RULE_BLOCK_TYPE;
     // Managed blocks and every port they own.
     let mut managed: BTreeSet<&str> = BTreeSet::new();
@@ -490,6 +534,9 @@ fn live_changes(d: &DocDiff, base: &LoxoneDoc, lock: &Lockfile) -> (Vec<String>,
     }
     for r in d.renamed.iter().filter(|r| !is_rule(&r.block_type)) {
         let u = r.uuid.as_str();
+        if written.covers(u, "title") {
+            continue;
+        }
         sort(
             managed.contains(u) || owned(u) || claimed(u) || pages.contains(u),
             format!(
@@ -500,17 +547,6 @@ fn live_changes(d: &DocDiff, base: &LoxoneDoc, lock: &Lockfile) -> (Vec<String>,
             ),
         );
     }
-    // A connector a newer block version brought, on a managed block whose
-    // lock entry does not know it yet: the compile takes it over. Any other
-    // value of a managed block is the source's.
-    let new_connector = |object: &str, block_type: &str, key: &str| {
-        crate::connectors::builtin(block_type)
-            .is_some_and(|specs| specs.iter().any(|s| s.key == key && s.since != 0))
-            && lock
-                .objects
-                .values()
-                .any(|o| o.uuid == object && !o.ports.contains_key(key))
-    };
     for p in d.param_changes.iter().filter(|p| !is_rule(&p.block_type)) {
         let u = p.object_uuid.as_str();
         if p.port_key == crate::diff::SERIAL {
@@ -530,8 +566,15 @@ fn live_changes(d: &DocDiff, base: &LoxoneDoc, lock: &Lockfile) -> (Vec<String>,
             );
             continue;
         }
+        let new = new_connector(lock, u, &p.block_type, &p.port_key);
+        if !new && written.covers(u, &p.port_key) {
+            continue;
+        }
+        // Switching times stay as they are live unless a `schedule` says them.
+        let times = p.port_key.starts_with(TIMES);
         sort(
-            (managed.contains(u) && !new_connector(u, &p.block_type, &p.port_key))
+            (times && timers.contains(u))
+                || (managed.contains(u) && !times && !new)
                 || owned(u)
                 || assigned(u, &p.port_key),
             format!(
@@ -546,6 +589,9 @@ fn live_changes(d: &DocDiff, base: &LoxoneDoc, lock: &Lockfile) -> (Vec<String>,
     }
     for p in d.placements.iter().filter(|p| !is_rule(&p.block_type)) {
         let u = p.object_uuid.as_str();
+        if written.covers(u, p.attr) {
+            continue;
+        }
         sort(
             managed.contains(u) || owned(u) || claimed(u),
             format!(
