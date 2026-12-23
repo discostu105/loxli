@@ -218,7 +218,7 @@ fn since_v21(block_type: &str, param: &str) -> bool {
     }
 }
 
-const FINGERPRINT_VERSION: u8 = 22;
+const FINGERPRINT_VERSION: u8 = 23;
 
 /// One compared attribute of an object: its own, or `Unit` on its
 /// `<Display>` for a physical input or output.
@@ -768,6 +768,18 @@ pub fn diff(a: &LoxoneDoc, b: &LoxoneDoc) -> DocDiff {
                         });
                     }
                 }
+                // The tree of an energy flow monitor or a wallbox manager.
+                if let (Some(ea), Some(eb)) = (a.element_at(&oa.path), b.element_at(&ob.path)) {
+                    for (key, from, to) in crate::trees::changes(ea, eb) {
+                        out.param_changes.push(ParamChange {
+                            object_uuid: uuid.clone(),
+                            block_type: ob.block_type.clone(),
+                            port_key: key,
+                            from,
+                            to,
+                        });
+                    }
+                }
                 // A DayTimer's switching times, by day group.
                 for (key, from, to) in
                     schedule_changes(&schedule_columns(a, oa), &schedule_columns(b, ob))
@@ -889,7 +901,11 @@ pub fn semantic_fingerprint(doc: &LoxoneDoc) -> String {
 /// comparison later. `None` when `doc` differs in every form.
 pub fn matches_older_form(doc: &LoxoneDoc, recorded: &str) -> Option<&'static str> {
     type Form = fn(&LoxoneDoc) -> String;
-    let older: [(Form, &'static str); 21] = [
+    let older: [(Form, &'static str); 22] = [
+        (
+            semantic_fingerprint_v22,
+            "the trees of energy flow monitors and wallbox managers",
+        ),
         (semantic_fingerprint_v21, "the serials of devices"),
         (
             semantic_fingerprint_v20,
@@ -936,7 +952,15 @@ pub fn matches_older_form(doc: &LoxoneDoc, recorded: &str) -> Option<&'static st
         .map(|(_, blind_to)| *blind_to)
 }
 
-/// Fingerprint version 21: the current version without the serials of devices.
+/// Fingerprint version 22: the current version without the trees of energy
+/// flow monitors and wallbox managers. Accepted by `loxl drift` like
+/// [`semantic_fingerprint_v20`].
+#[doc(hidden)] // older forms, for drift checks against old locks
+pub fn semantic_fingerprint_v22(doc: &LoxoneDoc) -> String {
+    fingerprint(doc, 22)
+}
+
+/// Fingerprint version 21: version 22 without the serials of devices.
 /// Accepted by `loxl drift` like [`semantic_fingerprint_v20`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v21(doc: &LoxoneDoc) -> String {
@@ -1218,6 +1242,13 @@ fn fingerprint(doc: &LoxoneDoc, version: u8) -> String {
             && let Some(v) = serial(doc, o)
         {
             field(&mut buf, b'h', &v);
+        }
+        if version >= 23
+            && let Some(el) = doc.element_at(&o.path)
+        {
+            for line in crate::trees::outline(el) {
+                field(&mut buf, b't', &line);
+            }
         }
         if version >= 15 {
             for (key, v) in plugin_params(doc, o) {

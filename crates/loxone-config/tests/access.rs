@@ -596,7 +596,7 @@ fn permissions_bin_generated_from_program_and_loxapp3() {
             u(SWITCH),
             vec![g(0x101)],
             vec![vec![u(ALICE), u(RESIDENTS)]],
-            true,
+            false,
         ),
         // alice by her right, the room's right group; states deduplicated.
         group(

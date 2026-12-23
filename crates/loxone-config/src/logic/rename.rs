@@ -292,6 +292,14 @@ fn rename_item(item: &mut Item, old: &str, new: &str) {
             }
             sub_comment(&mut c.comment);
         }
+        Item::TreeClaim(c) => {
+            sub(&mut c.slug);
+            let _ = c.tree.visit_blocks(&mut |b| {
+                sub(b);
+                Ok::<_, Error>(())
+            });
+            sub_comment(&mut c.comment);
+        }
         Item::Comment(text) => sub_text(text, old, new),
     }
 }

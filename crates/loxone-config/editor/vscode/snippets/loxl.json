@@ -161,6 +161,25 @@
     ],
     "description": "The lighting controllers or blinds a CentralLight or CentralShade drives, in order"
   },
+  "meters": {
+    "prefix": "meters",
+    "body": [
+      "${1:fluss}.meters = (",
+      "\tgrid ${2:netz},",
+      "\tproducer ${3:photovoltaik},",
+      "\t${4:haus} (${5:pumpe}, Rest: \"${6:Sonstiges}\"),",
+      "\tRest: on,",
+      ")"
+    ],
+    "description": "The meters an energy flow monitor (EFM) shows, and which are below which"
+  },
+  "wallboxes": {
+    "prefix": "wallboxes",
+    "body": [
+      "${1:laden}.wallboxes = (${2:wallbox}, group \"${3:Carport}\" (${4:links}, ${5:rechts}, Fuse: ${6:16}), Fuse: ${7:32})"
+    ],
+    "description": "The wallboxes of a wallbox manager (WBEM) with the limits in kW"
+  },
   "access": {
     "prefix": "access",
     "body": [

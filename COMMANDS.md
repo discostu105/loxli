@@ -694,7 +694,6 @@ catalogue. That happens once after an earlier loxli named a circuit without list
 
 These wait for a save from Loxone Config:
 
-- An energy flow monitor with a meter for the rest. Loxone Config's dialog creates that meter.
 - A custom intercom block on a Loxone Intercom or an Intercom XL, and a Code Touch Air.
 - A room the catalogue doesn't list, and the icon of a light controller, a blind or a central block.
 

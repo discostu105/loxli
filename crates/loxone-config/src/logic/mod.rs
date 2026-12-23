@@ -58,11 +58,13 @@ mod simtest;
 pub(crate) mod taxonomy;
 mod template;
 mod tiles;
+mod trees;
 mod validate;
 
 pub use crate::access::PrincipalKind;
 pub use access::lint_access;
 pub use adopt::{AdoptReport, AdoptedBlock, PageFragments, adopt, adopt_one, adopt_pages};
+pub(crate) use ast::quote;
 pub use ast::{
     ACCESS_BLOCK_TYPE, AccessClaim, AccessDecl, AccessGrant, AccessItem, ArgItem, Attr, AttrDecl,
     Binding, BindingKind, BlockDecl, ClockDecl, CmpOp, Day, DefaultsDecl, ExpectDecl, Expr,
@@ -71,8 +73,8 @@ pub use ast::{
     Operand, PageDecl, PortRef, RULE_BLOCK_TYPE, RemovedDecl, RemovedPageDecl, RightKind, RuleDecl,
     RuleItem, RuleStmt, RuleStmtKind, ScheduleClaim, ScheduleDecl, ScheduleItem, ScheduleLine,
     SetDecl, SetKind, SignalDecl, TemplateDecl, TemplateOutput, TemplateParam, TestCmp, TestDecl,
-    TestItem, TickDecl, TickKind, TileDecl, TilesClaim, TilesDecl, TilesItem, Unit, Value,
-    ValueKind, WireDecl, clock_seconds, clock_text,
+    TestItem, TickDecl, TickKind, TileDecl, TilesClaim, TilesDecl, TilesItem, TreeClaim, Unit,
+    Value, ValueKind, WireDecl, clock_seconds, clock_text,
 };
 pub use compile::{CompileOptions, carries_attr, compile, resolve_extern_uuids, unpaired_created};
 pub use decompile::{

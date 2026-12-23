@@ -27,6 +27,9 @@ struct Seen<'a> {
     schedules_claimed: BTreeSet<&'a str>,
     moods_claimed: BTreeSet<&'a str>,
     members_claimed: BTreeSet<&'a str>,
+    trees_claimed: BTreeSet<&'a str>,
+    /// The manager of each wallbox in a tree
+    managed_wallboxes: BTreeMap<&'a str, &'a str>,
     rules_declared: BTreeSet<&'a str>,
     rule_titles: BTreeSet<&'a str>,
 }
@@ -335,6 +338,7 @@ impl Module {
             Item::Moods(t) => check_moods(t)?,
             Item::MoodsClaim(c) => self.check_moods_claim(sc, c, seen)?,
             Item::MembersClaim(c) => self.check_members_claim(sc, c, seen)?,
+            Item::TreeClaim(c) => self.check_tree_claim(sc, c, seen)?,
             Item::Rule(r) => self.check_rule(sc, r, seen)?,
             Item::Page(p) if p.title.is_empty() => {
                 return compile_err("`page \"\"`: the page title must not be empty".into());
@@ -1400,6 +1404,77 @@ impl Module {
         Ok(())
     }
 
+    /// `monitor.meters = (…)` and `manager.wallboxes = (…)`: the block has
+    /// such a tree, and each node is an extern or managed block it takes.
+    fn check_tree_claim<'a>(
+        &self,
+        sc: &Scope,
+        c: &'a TreeClaim,
+        seen: &mut Seen<'a>,
+    ) -> Result<()> {
+        let fail = |m: String| compile_err(format!("`{}`: {m}", c.name()));
+        // The declared types; a template body leaves out the names it takes
+        // from its instance.
+        let mut types: BTreeMap<&str, &str> = BTreeMap::new();
+        for slug in std::iter::once(c.slug.as_str()).chain(c.tree.blocks()) {
+            match sc.names.get(slug) {
+                Some(NameKind::Extern | NameKind::Block) => {
+                    types.insert(slug, self.type_of_central(slug).unwrap_or_default());
+                }
+                None if !sc.flattened => {}
+                Some(kind) => {
+                    return fail(format!(
+                        "`{slug}` is {}, not an extern or a managed block",
+                        kind.describe()
+                    ));
+                }
+                None => {
+                    return fail(format!(
+                        "undeclared slug `{slug}`. Declare it as an extern or a block"
+                    ));
+                }
+            }
+        }
+        let owner = c.kind.block_type();
+        if let Some(ty) = types.get(c.slug.as_str())
+            && *ty != owner
+        {
+            return fail(format!(
+                "`{}` belong to a block of type `{owner}`, but `{}` is a `{ty}`",
+                c.kind.word(),
+                c.slug
+            ));
+        }
+        for m in c.tree.blocks() {
+            if let Some(ty) = types.get(m)
+                && !c.kind.takes(ty)
+            {
+                return fail(format!(
+                    "the tree of a `{owner}` holds {}, but `{m}` is a `{ty}`",
+                    c.kind.members()
+                ));
+            }
+            if c.kind == TreeKind::Wallboxes
+                && let Some(other) = seen.managed_wallboxes.insert(m, &c.slug)
+                && other != c.slug
+            {
+                return fail(format!(
+                    "`{m}` is in `{other}.wallboxes` too. A wallbox belongs to one manager"
+                ));
+            }
+        }
+        if let Err(m) = crate::logic::trees::check(&c.tree, &|slug| types.get(slug).copied()) {
+            return fail(m);
+        }
+        if !seen.trees_claimed.insert(&c.slug) {
+            return compile_err(format!(
+                "duplicate assignment `{} = …`. Write the whole tree once",
+                c.name()
+            ));
+        }
+        Ok(())
+    }
+
     /// The declared type of `slug`, extern or managed.
     fn type_of_central(&self, slug: &str) -> Option<&str> {
         self.externs()
@@ -1881,6 +1956,7 @@ fn check_template<'a>(t: &'a TemplateDecl) -> Result<()> {
             | Item::Set(_)
             | Item::MoodsClaim(_)
             | Item::MembersClaim(_)
+            | Item::TreeClaim(_)
             | Item::ScheduleClaim(_)
             | Item::TilesClaim(_)
             | Item::AccessClaim(_)

@@ -8,10 +8,13 @@
 //!
 //! For each save: the catalogue of an unchanged program stays as it is, and
 //! hiding the controls Lox Logic writes entries for, then showing them again,
-//! gives back Loxone Config's entries byte for byte.
+//! gives back Loxone Config's entries byte for byte. With the
+//! `permissions.bin` of the save next to them, the one Lox Logic writes is
+//! the same.
 
 use loxone_config::LoxoneDoc;
 use loxone_config::catalogue::{KNOWN, update};
+use loxone_config::permissions::{encode, generate, parse};
 
 #[test]
 fn hidden_and_shown_again_gives_loxone_configs_entries() {
@@ -96,6 +99,7 @@ fn hidden_and_shown_again_gives_loxone_configs_entries() {
             .collect();
         assert!(left.is_empty(), "{}: {left:?}", d.display());
         let with_icons = back.left.len();
+        let entries = |t: &str| entries(&without_rest_uuids(t));
         let (want, got) = (entries(&cat), entries(&back.text));
         if with_icons == 0 {
             assert_eq!(got, want, "{}", d.display());
@@ -113,14 +117,52 @@ fn hidden_and_shown_again_gives_loxone_configs_entries() {
         for c in &back.applied {
             let key = format!("\"U:{}\":", c.uuid);
             assert_eq!(
-                entry_text(&cat, &key),
-                entry_text(&back.text, &key),
+                without_rest_uuids(entry_text(&cat, &key)),
+                without_rest_uuids(entry_text(&back.text, &key)),
                 "{}",
                 c.name
             );
         }
     }
     eprintln!("{saves} saves");
+}
+
+/// The same saves' `permissions.bin`, where a directory holds one.
+#[test]
+fn permissions_are_loxone_configs() {
+    let Ok(dir) = std::env::var("LOXL_CATALOGUE_CORPUS") else {
+        eprintln!("LOXL_CATALOGUE_CORPUS not set — skipping");
+        return;
+    };
+    for d in std::fs::read_dir(&dir).unwrap() {
+        let d = d.unwrap().path();
+        let (Ok(xml), Ok(cat), Ok(bin)) = (
+            std::fs::read(d.join("prog.Loxone")),
+            std::fs::read_to_string(d.join("LoxAPP3.json")),
+            std::fs::read(d.join("permissions.bin")),
+        ) else {
+            continue;
+        };
+        let doc = LoxoneDoc::parse(&xml).unwrap();
+        let theirs = parse(&bin).unwrap();
+        let ours = generate(&doc, &cat).unwrap();
+        for (a, b) in ours.iter().zip(&theirs) {
+            assert_eq!(a, b, "{}", d.display());
+        }
+        assert_eq!(ours.len(), theirs.len(), "{}", d.display());
+        assert_eq!(encode(&ours), bin, "{}", d.display());
+    }
+}
+
+/// The text without the UUIDs of an energy flow monitor's nodes for the
+/// rests, which are new with every save.
+fn without_rest_uuids(text: &str) -> String {
+    let mut out = text.to_string();
+    for (end, _) in text.match_indices(r#","isRest":true"#) {
+        let at = text[..end].rfind(r#"{"uuid":""#).unwrap() + 9;
+        out.replace_range(at..at + 35, &"0".repeat(35));
+    }
+    out
 }
 
 /// The text of the entry behind `key`.

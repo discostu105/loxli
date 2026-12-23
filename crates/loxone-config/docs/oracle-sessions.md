@@ -1242,6 +1242,27 @@ climate controller, the alarms and the irrigation* and *The app entry* in [loxon
 - The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
   unknown.
 
+## Trees of the energy flow monitor and the wallbox manager (session 137, D158) — passed, five findings
+
+Ran 2026-12-23 with Loxone Config 17.3.12.11 in a network namespace without a way out, connected to a stand-in for a
+Miniserver. The base was `examples/library/energy/energy.Loxone`. The facts are in *Trees of the energy flow monitor and
+the wallbox manager* and *The access table* in [loxone-format.md](loxone-format.md).
+
+1. **By hand, three saves:** two monitors and two managers with meters of each type and wallboxes. Nodes added, given a kind,
+   moved into others, moved back and removed. Groups with icons and fuses, rests with and without a name, a new monitor.
+2. **The same steps from source**, each compiled onto the save before it. The programs are the same but for the UUIDs a save
+   makes up and the intended difference below.
+3. **From source, opened and saved:** three monitors that share meters, one inside another's distributor, and a manager with
+   groups. An empty semantic diff, and the entries and access table Lox Logic writes are Loxone Config's.
+4. **A meter deleted by hand**, and the room and the units of a monitor changed.
+
+- **Finding — a rest is a meter** of its own, nested in the monitor, with the UUID of its node.
+- **Finding — a deleted meter stays in the tree.** Lox Logic takes its node out on purpose.
+- **Finding — a node that moved deeper keeps its old state.** Lox Logic leaves the two attributes out.
+- **Finding — `FB` in `permissions.bin` is one section** for all monitors of a meter, and `FD` marks an entry without a type.
+- **Finding — no room, still listed.** Loxone Config lists meters, wallboxes, monitors and managers without a room and a
+  category. Their entries lack the two keys.
+
 ## Placed refs and deleted pages (session 136, D153, D157) — passed, two findings
 
 Ran 2026-12-23 with Loxone Config 17.3.12.11 in a network namespace without a way out. The base was

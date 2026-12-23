@@ -71,6 +71,10 @@ pub(crate) fn visit_refs(
                 f(m, RefUse::Object)?;
             }
         }
+        Item::TreeClaim(c) => {
+            f(&mut c.slug, RefUse::Object)?;
+            c.tree.visit_blocks(&mut |b| f(b, RefUse::Object))?;
+        }
         Item::AccessClaim(c) => f(&mut c.slug, RefUse::Object)?,
         Item::Extern(e) => {
             if let MatchSpec::Mirrors(target) = &mut e.match_spec {
@@ -1504,6 +1508,15 @@ impl Module {
                         .collect::<Result<_>>()?,
                     comment: c.comment.clone(),
                 })),
+                Item::TreeClaim(c) => {
+                    let mut c = c.clone();
+                    c.slug = map_slug(&c.slug)?;
+                    c.tree.visit_blocks(&mut |b| {
+                        *b = map_slug(b)?;
+                        Ok::<_, Error>(())
+                    })?;
+                    out.push(Item::TreeClaim(c));
+                }
                 Item::ScheduleClaim(c) => out.push(Item::ScheduleClaim(ScheduleClaim {
                     slug: map_slug(&c.slug)?,
                     schedule: map_set(&c.to_string(), &c.schedule, SetKind::Schedule)?,

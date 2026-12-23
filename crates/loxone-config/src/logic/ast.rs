@@ -3,6 +3,7 @@
 pub use crate::access::PrincipalKind;
 use crate::connectors::{PortUnit, central_member_type, port_unit};
 use crate::error::{Error, Result};
+use crate::trees::{Tree, TreeKind};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -94,6 +95,9 @@ pub enum Item {
     /// `<central>.members = (a, b, …)` — the blocks a CentralLight or
     /// CentralShade commands, in order.
     MembersClaim(MembersClaim),
+    /// `<monitor>.meters = (…)` or `<manager>.wallboxes = (…)` — the tree of
+    /// an energy flow monitor or a wallbox manager.
+    TreeClaim(TreeClaim),
     /// `rule <slug>` … `end` — what an extern Automatic Designer rule does:
     /// active or not, its conditions and its actions.
     Rule(RuleDecl),
@@ -2158,6 +2162,32 @@ impl fmt::Display for MembersClaim {
     }
 }
 
+/// `<monitor>.meters = (…)` — the meters and wallboxes of an energy flow
+/// monitor — or `<manager>.wallboxes = (…)`, those of a wallbox manager, as a
+/// tree: what is in the parentheses behind a name is below it. No lock state:
+/// withdrawing the claim leaves the last written tree in place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TreeClaim {
+    pub slug: String,
+    pub kind: TreeKind,
+    pub tree: Tree,
+    /// Trailing `#` comment on the statement line, verbatim.
+    pub comment: Option<String>,
+}
+
+impl TreeClaim {
+    /// The left side, which stands for the statement in a message.
+    pub fn name(&self) -> String {
+        format!("{}.{}", self.slug, self.kind.word())
+    }
+}
+
+impl fmt::Display for TreeClaim {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} = ({})", self.name(), self.tree)
+    }
+}
+
 /// `rule <slug>` … `end` — an extern Automatic Designer rule
 /// (`AutopilotRule`) as source: whether it is active, the
 /// conditions that must all hold, and the commands it then sends. The
@@ -2868,6 +2898,13 @@ impl Module {
         })
     }
 
+    pub fn tree_claims(&self) -> impl Iterator<Item = &TreeClaim> {
+        self.items.iter().filter_map(|i| match i {
+            Item::TreeClaim(c) => Some(c),
+            _ => None,
+        })
+    }
+
     pub fn schedule_claims(&self) -> impl Iterator<Item = &ScheduleClaim> {
         self.items.iter().filter_map(|i| match i {
             Item::ScheduleClaim(c) => Some(c),
@@ -3096,6 +3133,7 @@ impl Module {
                 | Item::ScheduleClaim(_)
                 | Item::MoodsClaim(_)
                 | Item::MembersClaim(_)
+                | Item::TreeClaim(_)
                 | Item::AccessClaim(_) => 3,
                 Item::Let(_) => 4,
                 Item::Removed(_) | Item::RemovedPage(_) => 5,
@@ -3409,6 +3447,17 @@ impl Module {
                 }
                 out.push('\n');
             }
+            Item::TreeClaim(c) => {
+                let line = format!("{c}{}", tail(&c.comment));
+                if tree_fits(&c.tree, depth * TAB_WIDTH + line.chars().count()) {
+                    out.push_str(&line);
+                } else {
+                    out.push_str(&format!("{} = (\n", c.name()));
+                    push_tree(out, &c.tree, depth, 1);
+                    out.push_str(&format!("){}", tail(&c.comment)));
+                }
+                out.push('\n');
+            }
             Item::Rule(r) => {
                 let title = r.title.as_deref().map(|t| format!(" {}", quote(t)));
                 out.push_str(&format!(
@@ -3432,6 +3481,36 @@ impl Module {
             }
         }
         skip
+    }
+}
+
+/// Whether a tree is written on one line of this width: no level below
+/// another one, which reads badly there.
+fn tree_fits(tree: &Tree, width: usize) -> bool {
+    width <= MAX_LINE
+        && tree
+            .nodes
+            .iter()
+            .all(|n| n.below.nodes.iter().all(|below| !below.opens()))
+        && (tree.nodes.iter().all(|n| !n.opens()) || tree.nodes.len() == 1)
+}
+
+/// The nodes and settings of a tree, one per line, `level` tabs deep.
+fn push_tree(out: &mut String, tree: &Tree, depth: usize, level: usize) {
+    let tabs = "\t".repeat(level);
+    for n in &tree.nodes {
+        let line = format!("{n},");
+        let width = (depth + level) * TAB_WIDTH + line.chars().count();
+        if !n.opens() || (width <= MAX_LINE && n.below.nodes.iter().all(|b| !b.opens())) {
+            out.push_str(&format!("{tabs}{line}\n"));
+        } else {
+            out.push_str(&format!("{tabs}{} (\n", n.head()));
+            push_tree(out, &n.below, depth, level + 1);
+            out.push_str(&format!("{tabs}),\n"));
+        }
+    }
+    for s in tree.settings() {
+        out.push_str(&format!("{tabs}{s},\n"));
     }
 }
 

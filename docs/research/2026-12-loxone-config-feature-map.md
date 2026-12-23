@@ -44,6 +44,7 @@ How it was collected:
 | Use in user interface, rating, favourite, icon | yes | `Visu:`, `Rating:`, `UseFav:`, `Icon:` |
 | **A new block shows up in the app** | yes | 68 types, with a few settings left out, see [New blocks in the app](#new-blocks-in-the-app) |
 | Hint text, UI password | yes | `Hint:`, `VisuPwd:` |
+| Meters of the energy flow monitor, wallboxes of the wallbox manager | yes | `.meters`, `.wallboxes` |
 | Permissions per object | part | NFC Code Touch access and push recipients only |
 | Statistics | part | `Statistics:` on the types Loxone Config was seen to record. The intervals of a meter and *Delete statistics* are kept as they are |
 | Logging, mail, call, track per object | part | `OutputRefLM` sends to a mailer, log file, tracker, caller or system message. The fields in an input's own pane stay as they are |
@@ -150,8 +151,6 @@ on a network without a way out.
 A few settings give no entry, because the program lacks something the entry holds or nobody has seen it. The app then
 shows the block only after Loxone Config has saved the project once, and the push names it:
 
-- An energy flow monitor with a meter for the rest. Loxone Config's dialog creates that meter. A monitor created
-  from source has none.
 - A custom intercom block on a Loxone Intercom or an Intercom XL.
 - A Code Touch Air.
 - An icon or display text of your own.

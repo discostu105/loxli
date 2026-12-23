@@ -636,7 +636,7 @@ impl Cx<'_, '_> {
             "HeatIRoomController2" => {
                 return Some(Some(self.schedule()?));
             }
-            "EFM" => return Some(Some("{}".to_string())),
+            "EFM" => return Some(Some(self.rest_controls()?)),
             "Intercom" => return Some(Some(self.buttons(true)?)),
             "Doorcontroller" => return Some(Some(self.buttons(false)?)),
             _ => return Some(None),
@@ -1304,10 +1304,6 @@ mod tests {
         assert_eq!(efm(1, rows), None);
         assert_eq!(efm(2, &rows.replace(r#"t="2""#, r#"t="9""#)), None);
         assert_eq!(efm(0, ""), None);
-        // The rest has a meter of its own: its node has a UUID that is not
-        // in the program.
-        let own = r#"<C Type="MeterAbsBi" U="d0000000-0000-0001-ffff000000000000" IName="U" Title="Rest" NOEFM="true"/>"#;
-        assert_eq!(efm(2, &format!("{rows}{own}")), None);
     }
 
     #[test]

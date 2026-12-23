@@ -236,6 +236,17 @@ pub(crate) fn write(el: &mut Element, value: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Makes a meter or a wallbox that records nothing record, which is what
+/// Loxone Config does with one added to an energy flow monitor or a wallbox
+/// manager.
+pub(crate) fn record(el: &mut Element) {
+    let wallbox = el.attr("Type") == Some("Wallbox");
+    if recorded(el).is_none() && (wallbox || records(el) == Some(Records::Groups)) {
+        set(el, TYPE, on(Records::Groups));
+        ensure_groups(el);
+    }
+}
+
 /// Sets one of the three attributes, a new one where a save writes it.
 fn set(el: &mut Element, name: &str, value: &str) {
     if el.attr(name).is_some() {

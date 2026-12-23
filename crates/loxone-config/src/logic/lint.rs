@@ -734,6 +734,11 @@ pub fn lint_source(module: &Module) -> Result<Vec<LintFinding>> {
                 object_refs.insert(&c.slug);
                 object_refs.extend(c.members.iter().map(String::as_str));
             }
+            // A monitor uses its meters, a manager its wallboxes.
+            Item::TreeClaim(c) => {
+                object_refs.insert(&c.slug);
+                object_refs.extend(c.tree.blocks());
+            }
             // A rule uses its own block, its action targets, the blocks
             // its conditions watch and the modes it names.
             Item::Rule(r) => {
@@ -1029,7 +1034,8 @@ fn lint_default_page(module: &Module, flat: &Module) -> Vec<LintFinding> {
 ///   `<Display StateOnly="true">`, an info-only control) or a block that
 ///   records a statistic (`StatsType=`). A switch or a controller in the
 ///   app is still flagged: it has to drive something;
-/// - a block an energy flow monitor reads (`<nd ctrlUuid=>`);
+/// - a block in the tree of an energy flow monitor or a wallbox manager
+///   (`<nd ctrlUuid=>`);
 /// - a block that logs, mails or notifies (a `<LoggerMailer>` child), and
 ///   whatever feeds one.
 ///
@@ -1056,7 +1062,7 @@ pub fn lint_dead_outputs(
             obj.block_type.as_str(),
             "InputRef" | "OutputRef" | "OutputRefLM"
         ) && !messages[i];
-        if obj.block_type == "EFM" {
+        if crate::trees::TreeKind::of(&obj.block_type).is_some() {
             collect_efm_nodes(el, &mut efm_reads);
         }
         for port in ports(el) {

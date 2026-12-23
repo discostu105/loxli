@@ -96,7 +96,7 @@ fn clean(el: &mut Element, gone: &BTreeSet<&str>) {
 
 /// Takes away the wires from the ports of removed objects that were drawn in
 /// Loxone Config: the teardown knows only those of the source.
-fn cut(el: &mut Element, ports: &BTreeSet<&str>) {
+pub(super) fn cut(el: &mut Element, ports: &BTreeSet<&str>) {
     let is_cut = |n: &Node| {
         matches!(n, Node::Element(e)
             if e.name == "In" && e.attr("Input").is_some_and(|u| ports.contains(u)))

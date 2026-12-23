@@ -302,6 +302,16 @@ fn carried(doc: &LoxoneDoc, lock: &Lockfile, module: Option<&Module>) -> Vec<Car
                 claims.insert((o.uuid.clone(), "rec".to_string()));
             }
         }
+        // A tree is written on the blocks in it too.
+        for c in m.tree_claims() {
+            for slug in c.tree.blocks() {
+                if let Some(o) = lock.objects.get(slug) {
+                    for a in ["Rec", "WBEM"] {
+                        claims.insert((o.uuid.clone(), a.to_string()));
+                    }
+                }
+            }
+        }
     }
     let index = doc.index();
     let mut out: BTreeMap<(String, String), CarriedAttr> = BTreeMap::new();
@@ -461,6 +471,14 @@ impl Coverage {
                         && crate::connectors::central_member_type(&c.block_type).is_some() =>
                     {
                         "  claim with `<central>.members = (…)`".to_string()
+                    }
+                    None if c.attr == "WBEM" => {
+                        "  claim with `<manager>.wallboxes = (…)`".to_string()
+                    }
+                    None if c.attr == "Rec"
+                        && crate::trees::TreeKind::Meters.takes(&c.block_type) =>
+                    {
+                        "  claim with `<monitor>.meters = (…)`".to_string()
                     }
                     None => String::new(),
                 };

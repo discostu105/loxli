@@ -1,6 +1,7 @@
 # D156: App entries for the energy flow monitor, wallbox manager, Code Touch and intercoms
 
-Status: accepted (2026-12-23), extends [D151](0151-app-entries.md) and [D58](0058-lighting-moods.md)
+Status: accepted (2026-12-23), extends [D151](0151-app-entries.md) and [D58](0058-lighting-moods.md), amended by
+[D158](0158-energy-trees.md)
 
 ## Context
 

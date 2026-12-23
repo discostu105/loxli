@@ -408,7 +408,7 @@ fn build(
 
     super::gone::apply(&mut doc, base)?;
 
-    apply_features(&mut doc, base, lock, &mut minter, &cx)?;
+    apply_features(&mut doc, base, lock, &mut minter, &cx, opts)?;
 
     place_blocks(&mut doc, lock, &cx);
     pages::remove_pages(&mut doc, module, lock)?;
@@ -673,13 +673,15 @@ fn seeded_minter(lock: &Lockfile, opts: &CompileOptions) -> Minter {
 
 /// The writes kept in their own modules, last of all: Touch Pure Flex
 /// tiles, DayTimer schedules, access rights, Automatic
-/// Designer rules, central block members and LightController2 moods.
+/// Designer rules, central block members, energy trees and LightController2
+/// moods.
 fn apply_features(
     doc: &mut LoxoneDoc,
     base: &LoxoneDoc,
     lock: &mut Lockfile,
     minter: &mut Minter,
     cx: &Rebuild,
+    opts: &CompileOptions,
 ) -> Result<()> {
     let Rebuild {
         module,
@@ -717,6 +719,10 @@ fn apply_features(
     //     it).
     // Central blocks: the claimed `rec=` member lists.
     super::members::apply(doc, module, &uuid_of)?;
+    // The trees of energy flow monitors and wallbox managers.
+    super::trees::apply(doc, base, module, &uuid_of, opts.machine)?;
+    super::trees::drop_removed(doc, base, opts.machine)?;
+    super::trees::follow(doc, base);
     let minted_moods = std::mem::take(&mut lock.moods);
     lock.moods = super::moods::apply(doc, module, &uuid_of, &minted_moods, minter)?;
     if minter.counter() != mint_mark {
@@ -1267,7 +1273,7 @@ fn resolve_port(
 }
 
 /// Find the `<C>` element with this object UUID, mutably.
-fn find_c_mut<'a>(el: &'a mut Element, uuid: &str) -> Option<&'a mut Element> {
+pub(super) fn find_c_mut<'a>(el: &'a mut Element, uuid: &str) -> Option<&'a mut Element> {
     if el.name == "C" && el.attrs.iter().any(|a| a.name == "U" && a.value == uuid) {
         return Some(el);
     }

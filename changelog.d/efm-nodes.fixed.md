@@ -1,0 +1,4 @@
+- **`loxl compile`** takes a removed meter out of the energy flow monitors that show it, and renames a renamed one there
+- **`loxli config push`** puts an energy flow monitor right whose entry in the app names states of an older program. The app showed no value for them
+- **`loxli config push`** writes the access table (`permissions.bin`) as Loxone Config does for meters in several monitors and for controls without a room
+- **`loxli config push`** removes several deleted blocks that name each other from the app

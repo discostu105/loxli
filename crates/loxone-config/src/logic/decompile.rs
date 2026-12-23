@@ -59,8 +59,9 @@ use crate::logic::ast::{
     ACCESS_BLOCK_TYPE, AccessClaim, AccessDecl, AccessGrant, AccessItem, ArgItem, Binding,
     BindingKind, BlockDecl, DefaultsDecl, ExprWireDecl, ExternDecl, Item, MatchSpec, MembersClaim,
     Module, MoodLine, MoodsClaim, MoodsDecl, MoodsItem, PageDecl, PortRef, RULE_BLOCK_TYPE,
-    RightKind, RuleDecl, SetKind, Unit, Value, WireDecl, clock_text, duration_value,
+    RightKind, RuleDecl, SetKind, TreeClaim, Unit, Value, WireDecl, clock_text, duration_value,
 };
+use crate::trees::{Tree, TreeKind};
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::{decompose_canonical, is_combining_mark};
@@ -284,6 +285,9 @@ pub(super) struct Lift {
     /// Each lifted central block with members: the member objects in
     /// order, or why the list cannot be written as a claim.
     central_members: BTreeMap<usize, std::result::Result<Vec<usize>, String>>,
+    /// Each lifted energy flow monitor and wallbox manager with a tree: the
+    /// tree with the UUIDs of its blocks, or why it cannot be written.
+    trees: BTreeMap<usize, std::result::Result<Tree, String>>,
     /// Every name the lift gave out, statement keywords included.
     names: BTreeSet<String>,
     /// The read-only view, which leaves out values at their usual default.
@@ -395,6 +399,7 @@ impl Lift {
         let liftable_rules = cx.liftable_rules(&mut lifted, &mut externs);
         let mood_lines = cx.mood_controllers(&mut lifted, &mut externs);
         let central_members = cx.central_members(&mut lifted, &mut externs);
+        let trees = cx.trees(&mut lifted, &mut externs);
         let (mut slugs, slug_of, obj_of_slug) = cx.assign_slugs(&managed, &externs, hints);
         let (mood_sets, mood_claims) = cx.mood_sets(&mut slugs, &slug_of, mood_lines);
         let (match_specs, devices) = cx.match_specs(&slug_of, &managed, &externs);
@@ -448,6 +453,7 @@ impl Lift {
             mood_sets,
             mood_claims,
             central_members,
+            trees,
             names: slugs.used,
             full_view: opts.scope == DecompileScope::Full,
             exprs: exprs::ExprLift::default(),
@@ -604,6 +610,35 @@ impl Lift {
         }
     }
 
+    /// The trees of a bucket's energy flow monitors and wallbox managers; one
+    /// that cannot be written gets a comment saying why.
+    fn push_trees(&self, b: &Bucket, items: &mut Vec<Item>) {
+        for i in b.externs.iter().chain(&b.blocks) {
+            let Some(tree) = self.trees.get(i) else {
+                continue;
+            };
+            let o = &self.objects[*i];
+            let kind = TreeKind::of(&o.block_type).expect("only those have a tree");
+            let slug = self.slug_of[&o.uuid].clone();
+            items.push(match tree {
+                Ok(tree) => {
+                    let mut tree = tree.clone();
+                    let _ = tree.visit_blocks(&mut |u| {
+                        *u = self.slug_of[u.as_str()].clone();
+                        Ok::<_, std::convert::Infallible>(())
+                    });
+                    Item::TreeClaim(TreeClaim {
+                        slug,
+                        kind,
+                        tree,
+                        comment: None,
+                    })
+                }
+                Err(why) => Item::Comment(format!(" {} {slug}: not lifted — {why}", kind.word())),
+            });
+        }
+    }
+
     /// A rule declared by its name: no `extern` line for it.
     fn named_rule(&self, i: usize) -> bool {
         self.rule_decls.get(&i).is_some_and(|d| d.title.is_some())
@@ -694,6 +729,7 @@ impl Lift {
         self.push_rules(&b.externs, &mut items);
         self.push_moods(page, b, false, &mut items);
         self.push_members(b, &mut items);
+        self.push_trees(b, &mut items);
         fold_extern_wires(&mut items);
         items
     }
@@ -813,6 +849,12 @@ impl Lift {
                             reference(&self.slug_of[&self.objects[*m].uuid]);
                         }
                     }
+                    // So may the meters of a monitor.
+                    if let Some(Ok(tree)) = self.trees.get(i) {
+                        for u in tree.blocks() {
+                            reference(&self.slug_of[u]);
+                        }
+                    }
                 }
                 // A rule's targets may live on another page.
                 for i in &b.externs {
@@ -855,6 +897,7 @@ impl Lift {
             self.push_rules(&b.externs, &mut items);
             self.push_moods(page, &b, true, &mut items);
             self.push_members(&b, &mut items);
+            self.push_trees(&b, &mut items);
             fold_extern_wires(&mut items);
 
             let module = Module { items };
@@ -1458,6 +1501,43 @@ impl Scan<'_> {
                 }
             }
             out.insert(i, Ok(members));
+        }
+        out
+    }
+
+    /// The tree of each energy flow monitor and wallbox manager in the view.
+    /// The blocks outside it join as externs. An empty tree is none.
+    fn trees(
+        &self,
+        lifted: &mut [bool],
+        externs: &mut Vec<usize>,
+    ) -> BTreeMap<usize, std::result::Result<Tree, String>> {
+        let mut out = BTreeMap::new();
+        for (i, o) in self.objects.iter().enumerate() {
+            if !lifted[i] || TreeKind::of(&o.block_type).is_none() {
+                continue;
+            }
+            let Some(el) = self.doc.element_at(&o.path) else {
+                continue;
+            };
+            let type_of = |u: &str| {
+                let at = self.obj_index.get(u)?;
+                Some(self.objects[*at].block_type.as_str())
+            };
+            let tree = crate::trees::read(el, &type_of).and_then(with_icon_names);
+            if let Ok(tree) = &tree {
+                if tree.is_empty() {
+                    continue;
+                }
+                for u in tree.blocks() {
+                    let m = self.obj_index[u];
+                    if !lifted[m] {
+                        lifted[m] = true;
+                        externs.push(m);
+                    }
+                }
+            }
+            out.insert(i, tree);
         }
         out
     }
@@ -2370,6 +2450,19 @@ pub(super) const RESERVED: &[&str] = &[
     "let", "extern", "removed", "moved", "template", "end", "use", "page", "block", "wire", "set",
     "and", "or", "not", "test", "tick", "step", "expect", "clock", "tile", "on", "off",
 ];
+
+/// The tree with the names of its icons.
+fn with_icon_names(mut tree: Tree) -> std::result::Result<Tree, String> {
+    if let Some(icon) = &tree.icon {
+        let name = crate::icons::name(icon)
+            .ok_or_else(|| format!("a group has the icon {icon}, which has no name"))?;
+        tree.icon = Some(name.to_string());
+    }
+    for n in &mut tree.nodes {
+        n.below = with_icon_names(std::mem::take(&mut n.below))?;
+    }
+    Ok(tree)
+}
 
 /// Contextual keywords: a section kind is a keyword only where its section
 /// starts (`moods <name>`, `defaults <Type>(…)`, `rule <slug>`) or after the

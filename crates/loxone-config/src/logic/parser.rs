@@ -3,6 +3,8 @@
 
 use super::ast::*;
 use crate::error::{Error, Result};
+use crate::trees::{Flow, Tree, TreeKind, TreeNode, What};
+use std::collections::BTreeSet;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Tok {
@@ -2616,6 +2618,15 @@ fn parse_ident_statement(
             items.push(parse_members(ts, rest, comment, lineno)?);
             Ok(())
         }
+        // monitor.meters = (a, b (c, d), …) — the tree of an energy flow
+        // monitor or a wallbox manager.
+        [Tok::Ident(ts), Tok::Dot, Tok::Ident(tp), Tok::Eq, rest @ ..]
+            if TreeKind::parse(tp).is_some() =>
+        {
+            let kind = TreeKind::parse(tp).expect("guarded");
+            items.push(parse_tree(ts, kind, rest, comment, lineno)?);
+            Ok(())
+        }
         // slug.<kind> = name — the claim of a named set, the same for every
         // kind (`tiles`, `schedule`, `moods`, `access`, `recipients`). Like
         // other statements on a block it may sit in a template body, where the
@@ -2731,6 +2742,11 @@ fn parse_wire(
             "`{ts}.members` takes a list of blocks (`{ts}.members = (a, b)`), never a wire"
         )));
     }
+    if TreeKind::parse(tp).is_some() {
+        return Err(err(format!(
+            "`{ts}.{tp}` takes a tree of blocks (`{ts}.{tp} = (a, b)`), never a wire"
+        )));
+    }
     let to = PortRef {
         slug: ts.to_string(),
         port: tp.to_string(),
@@ -2798,6 +2814,223 @@ fn parse_members(ts: &str, rest: &[Tok], comment: Option<String>, lineno: usize)
     }))
 }
 
+/// `monitor.meters = (a, grid b, c (d, e), Rest: on)` or
+/// `manager.wallboxes = (a, group "Title" (b, c, Fuse: 16))`: the nodes, each
+/// with what is below it in parentheses, and the settings of that level. It may
+/// span lines, and each list may end with a comma.
+fn parse_tree(
+    ts: &str,
+    kind: TreeKind,
+    rest: &[Tok],
+    comment: Option<String>,
+    lineno: usize,
+) -> Result<Item> {
+    let mut p = TreeParser {
+        toks: rest,
+        at: 0,
+        name: format!("{ts}.{}", kind.word()),
+        kind,
+        lineno,
+        seen: BTreeSet::new(),
+    };
+    let tree = p.list(Level::Root)?;
+    if p.at < rest.len() {
+        return Err(p.usage());
+    }
+    Ok(Item::TreeClaim(TreeClaim {
+        slug: check_slug(ts, lineno)?,
+        kind,
+        tree,
+        comment,
+    }))
+}
+
+/// Whose parentheses a list of a tree is in.
+#[derive(Clone, Copy, PartialEq)]
+enum Level {
+    Root,
+    Group,
+    Block,
+}
+
+struct TreeParser<'a> {
+    toks: &'a [Tok],
+    at: usize,
+    /// `<slug>.meters`, for the messages
+    name: String,
+    kind: TreeKind,
+    lineno: usize,
+    seen: BTreeSet<String>,
+}
+
+impl TreeParser<'_> {
+    fn err(&self, msg: impl std::fmt::Display) -> Error {
+        Error::Parse {
+            line: self.lineno,
+            msg: format!("`{}`: {msg}", self.name),
+        }
+    }
+
+    fn usage(&self) -> Error {
+        let name = &self.name;
+        self.err(match self.kind {
+            TreeKind::Meters => format!(
+                "expected `{name} = (<slug>, grid <slug>, producer <slug>, <slug> (<slug>, …), \
+                 group \"<title>\" (<slug>, …), Rest: on)`"
+            ),
+            TreeKind::Wallboxes => format!(
+                "expected `{name} = (<slug>, group \"<title>\" (<slug>, …, Fuse: 16), Fuse: 32)`"
+            ),
+        })
+    }
+
+    fn take(&mut self, tok: &Tok) -> bool {
+        let found = self.toks.get(self.at) == Some(tok);
+        self.at += usize::from(found);
+        found
+    }
+
+    /// `( … )` with the nodes and the settings.
+    fn list(&mut self, level: Level) -> Result<Tree> {
+        let mut tree = Tree::default();
+        if !self.take(&Tok::LParen) {
+            return Err(self.usage());
+        }
+        while !self.take(&Tok::RParen) {
+            match &self.toks[self.at..] {
+                [Tok::Ident(key), Tok::Colon, value, ..] => {
+                    self.at += 3;
+                    self.setting(&mut tree, level, key, value)?;
+                }
+                _ => {
+                    let node = self.node()?;
+                    tree.nodes.push(node);
+                }
+            }
+            if !self.take(&Tok::Comma) && self.toks.get(self.at) != Some(&Tok::RParen) {
+                return Err(self.usage());
+            }
+        }
+        Ok(tree)
+    }
+
+    fn node(&mut self) -> Result<TreeNode> {
+        let rest = &self.toks[self.at..];
+        if let [Tok::Ident(word), Tok::Str(title), ..] = rest
+            && word == "group"
+        {
+            self.at += 2;
+            let below = self.list(Level::Group)?;
+            return Ok(TreeNode {
+                what: What::Group(title.clone()),
+                below,
+            });
+        }
+        let flow = match rest {
+            [Tok::Ident(word), Tok::Ident(_), ..] => {
+                self.at += 1;
+                match Flow::parse(word) {
+                    Some(flow) if self.kind == TreeKind::Meters => flow,
+                    _ => return Err(self.usage()),
+                }
+            }
+            _ => Flow::Consumer,
+        };
+        // A slug, or `inst.block` for a block of a template instance.
+        let slug = match &self.toks[self.at..] {
+            [Tok::Ident(a), Tok::Dot, Tok::Ident(b), ..] => {
+                self.at += 3;
+                scoped(a, b, self.lineno)?
+            }
+            [Tok::Ident(s), ..] => {
+                self.at += 1;
+                check_ref(s, self.lineno)?
+            }
+            _ => return Err(self.usage()),
+        };
+        if !self.seen.insert(slug.clone()) {
+            return Err(self.err(format!("`{slug}` is in it twice")));
+        }
+        let below = match self.toks.get(self.at) {
+            Some(Tok::LParen) => self.list(Level::Block)?,
+            _ => Tree::default(),
+        };
+        if below.nodes.is_empty() {
+            if below.rest.is_some() {
+                return Err(self.err(format!(
+                    "`Rest:` is what the meters below `{slug}` leave over, and there are none"
+                )));
+            }
+        } else if self.kind == TreeKind::Wallboxes {
+            return Err(self.err(format!(
+                "`{slug}` is a wallbox, and nothing goes below one. Write a `group \"<title>\" (…)`"
+            )));
+        } else if let Some(word) = flow.word() {
+            return Err(self.err(format!(
+                "`{word} {slug}`: a meter with others below it is a distributor. Leave out \
+                 `{word}`"
+            )));
+        }
+        Ok(TreeNode {
+            what: What::Block(slug, flow),
+            below,
+        })
+    }
+
+    fn setting(&mut self, tree: &mut Tree, level: Level, key: &str, value: &Tok) -> Result<()> {
+        let takes: &[&str] = match (self.kind, level) {
+            (TreeKind::Meters, Level::Root | Level::Block) => &["Rest"],
+            (TreeKind::Meters, Level::Group) => &["Icon"],
+            (TreeKind::Wallboxes, Level::Root) => &["Fuse"],
+            (TreeKind::Wallboxes, Level::Group) => &["Fuse", "Icon"],
+            (TreeKind::Wallboxes, Level::Block) => &[],
+        };
+        if !takes.contains(&key) {
+            let place = match level {
+                Level::Root => "the tree",
+                Level::Group => "a group",
+                Level::Block => "a block",
+            };
+            let known = match takes {
+                [] => format!("{place} has no settings"),
+                _ => format!("{place} takes `{}:`", takes.join(":` and `")),
+            };
+            return Err(self.err(format!("there is no `{key}:` here; {known}")));
+        }
+        let twice = match key {
+            "Rest" => tree.rest.is_some(),
+            "Fuse" => tree.fuse.is_some(),
+            _ => tree.icon.is_some(),
+        };
+        if twice {
+            return Err(self.err(format!("`{key}:` is written twice")));
+        }
+        match (key, value) {
+            ("Rest", Tok::Ident(on)) if on == "on" => tree.rest = Some(String::new()),
+            ("Rest", Tok::Ident(off)) if off == "off" => {}
+            ("Rest", Tok::Str(name)) => tree.rest = Some(name.clone()),
+            ("Rest", _) => {
+                return Err(self.err("`Rest:` is on, off or a name in quotes"));
+            }
+            ("Fuse", Tok::Num(n)) if crate::trees::kw(n).is_some() => {
+                tree.fuse = crate::trees::kw(n);
+            }
+            ("Fuse", _) => {
+                return Err(self.err("`Fuse:` takes a power in kW without a unit, like `Fuse: 11`"));
+            }
+            (_, Tok::Str(icon)) => {
+                crate::app_entry::encode(crate::app_entry::ICON, &Value::Str(icon.clone()))
+                    .map_err(|m| self.err(format!("`Icon:` {m}")))?;
+                tree.icon = Some(icon.clone());
+            }
+            _ => {
+                return Err(self.err("`Icon:` takes the name of an icon in quotes (`loxl icons`)"));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// `slug = <expr>`: a named signal. The expression must be one —
 /// a bare port or value names no block of its own.
 fn parse_signal(slug: &str, rest: &[Tok], comment: Option<String>, lineno: usize) -> Result<Item> {
@@ -2853,7 +3086,7 @@ fn parse_bulk(
             "expected `(<slug>, <slug>, …).{tp} = <value>`"
         )));
     }
-    if matches!(tp, "tiles" | "schedule" | "moods" | "members") {
+    if matches!(tp, "tiles" | "schedule" | "moods" | "members") || TreeKind::parse(tp).is_some() {
         return Err(err(format!(
             "`.{tp}` takes one object. Write one statement per object."
         )));

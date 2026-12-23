@@ -142,7 +142,7 @@ const ENGLISH: StockNames = ["Bright", "Off"];
 
 /// Whether an English Loxone Config made the project's controllers. The off
 /// mood is read-only, so its name tells.
-fn in_english(doc: &LoxoneDoc) -> bool {
+pub(super) fn in_english(doc: &LoxoneDoc) -> bool {
     let mut names = Vec::new();
     for o in doc.objects() {
         let Some(el) = doc.element_at(&o.path) else {

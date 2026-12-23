@@ -3222,9 +3222,15 @@ pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
         }
         (
             "MeterDig" | "MeterAbsUni" | "MeterAbsBi" | "MeterAbsSt" | "MeterPUni" | "MeterPBi"
-            | "MeterPSt",
+            | "MeterPSt" | "Wallbox",
             "Rec",
-        ) => "it names the energy flow monitor the meter belongs to, set in Loxone Config",
+        ) => {
+            "it names the energy flow monitors the block is in; write them as \
+             `<monitor>.meters = (<slug>, …)`"
+        }
+        ("Wallbox", "WBEM") => {
+            "it names the wallbox manager; write it as `<manager>.wallboxes = (<slug>, …)`"
+        }
         ("Mailer", "Cloud" | "SmtpServer" | "SmtpUser" | "SmtpPwd" | "SmtpSender") => {
             "a mail server and its password are set in Loxone Config; a mailer created from \
              source is a LOXONE Cloud Mailer, which needs none"
@@ -3835,6 +3841,9 @@ pub fn mint_default(block_type: &str, attr: &str) -> Option<&'static str> {
             | "MeterPSt" | "Wallbox",
             "Un1",
         ) => Some("<v.3>kW"),
+        ("EFM", "UnSt") => Some("<v>%"),
+        ("EFM", "Un1") => Some("<v.3>kW"),
+        ("EFM", "Un2") => Some("<v.1>kWh"),
         _ => None,
     }
 }

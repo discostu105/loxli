@@ -18,7 +18,8 @@ line       = comment | let | extern | block-head | arg-line | signal
            | wire | set | attr | removed | moved | template | instance
            | bulk | page | test | tiles | tiles-claim | access | access-claim
            | recipients | recipients-claim | schedule | schedule-claim
-           | moods | moods-claim | members-claim | rule | defaults | blank ;
+           | moods | moods-claim | members-claim | tree-claim | rule | defaults
+           | blank ;
 
 comment    = "#" any-text ;                        (* whole line *)
 allow      = "#" "lint:" "allow" kind { [ "," ] kind } [ any-text ] ;
@@ -91,7 +92,7 @@ template   = "template" type "(" [ params ] ")" [ "->" "(" outputs ")" ] [ comme
                                        instance has *)
              { comment | let | block-head | arg-line | instance | signal
              | wire | set | tiles-claim | schedule-claim | moods-claim
-             | access-claim | recipients-claim | members-claim }
+             | access-claim | recipients-claim | members-claim | tree-claim }
              "end" [ comment ] ;
 outputs    = port ":" ref "." port { "," port ":" ref "." port } ;
 params     = param { "," param } ;
@@ -176,6 +177,14 @@ moods-claim = ref "." "moods" "=" slug [ comment ] ;
                                     (* LightController2, extern or managed *)
 members-claim = ref "." "members" "=" "(" [ ref { "," ref } [ "," ] ] ")" [ comment ] ;
                                     (* a central block, such as CentralLight *)
+tree-claim = ref "." ( "meters" | "wallboxes" ) "=" tree [ comment ] ;
+                                    (* EFM and WBEM, extern or managed *)
+tree       = "(" [ tree-item { "," tree-item } [ "," ] ] ")" ;
+tree-item  = [ "grid" | "producer" ] ref [ tree ]  (* what is below it *)
+           | "group" string tree
+           | "Rest" ":" ( bool | string )          (* EFM *)
+           | "Fuse" ":" number                     (* WBEM, in kW *)
+           | "Icon" ":" string ;                   (* a group *)
 rule       = "rule" slug [ comment ]               (* Automatic Designer rule *)
              { comment | rule-line }
              "end" [ comment ] ;
@@ -298,9 +307,10 @@ Notes:
 - **Contextual words** are keywords only in their place and ordinary names everywhere else. One
   rule covers them: the section kinds `tiles`, `schedule`, `moods`, `access`, `recipients`, `rule`
   and `defaults` are keywords at the start of a line in front of a name or type (`moods kueche`,
-  `defaults Monoflop(…)`) and after the dot of a claim (`x.moods = kueche`), as is `members`
-  (`zentral.members = (a, b)`); `moods = Not()` is a
-  block and `moods.Q` its output. The rule words `wait`, `mode`, `notify`, `mail` and `message` are
+  `defaults Monoflop(…)`) and after the dot of a claim (`x.moods = kueche`), as are `members`,
+  `meters` and `wallboxes` (`zentral.members = (a, b)`); `moods = Not()` is a
+  block and `moods.Q` its output. `grid`, `producer` and `group` are keywords inside a tree of meters, in front of
+  a name or a title. The rule words `wait`, `mode`, `notify`, `mail` and `message` are
   keywords after `then` in a rule body (`then wait 5s`, `then mode urlaub on`), so a block of that
   name cannot be a rule action's target; the error names `loxl rename`. Conditions carry a dot
   (`when mode.Q == 1`) and take a block of any name. `decompile` and `adopt` never pick a
@@ -638,11 +648,13 @@ ueberschuss = EnergyManager2("Überschuss", GridPower: netz.Pf, ProductionPower:
   the display and sound parameters of an `AlarmClock` only when it has a Touch Nightlight. A value is fine.
 - Some attributes stay with Loxone Config and are refused by name: the
   member lists of alarms (`Objects=`, `CentralOut=`), a
-  meter's energy flow monitor (`Rec=`), a virtual input's hidden `MinChange=`, `MinTime=`,
+  virtual input's hidden `MinChange=`, `MinTime=`,
   `ValOT=` and `Idx=`, the heating and cooling sources of a room controller
   and the settings of a `TpfController` that no document or real config explains, and a
   program's `Task="1"`, which every save writes. A central block's
-  members (`rec=`) are a claim: [`.members`](#members--the-blocks-a-central-block-drives).
+  members (`rec=`) are a claim: [`.members`](#members--the-blocks-a-central-block-drives). So is what the monitors
+  and managers write on their meters (`Rec=`, `WBEM=`):
+  [`.meters` and `.wallboxes`](#meters-and-wallboxes--the-tree-of-an-energy-flow-monitor-or-a-wallbox-manager).
 - `loxl types <Type>` lists the settings a type takes and their values.
 
 #### App settings
@@ -678,9 +690,8 @@ urlaub = Memory("Urlaub", Visu: on, In: schalter.Q)
   from before comes back when the statement leaves the source. An object Loxone Config never gave app
   settings refuses them: save the project there once.
 - A new block that is shown and has a room and a category is in the app after `loxli config push`. The push names
-  the ones that are not: an object with an icon or a display text the push does not know, an `EFM` with a meter for
-  the rest, or a block in a project saved before Loxone Config 17.3. Those appear when the project is saved in Loxone
-  Config once.
+  the ones that are not: an object with an icon or a display text the push does not know, or a block in a project saved
+  before Loxone Config 17.3. Those appear when the project is saved in Loxone Config once.
 - `loxl icons [<text>]` lists the names `Icon:` takes: the icons Loxone Config installs. Its icon dialog shows
   the pictures without the names. `Icon: "none"` removes the icon. A picture of your own stays with Loxone Config:
   leave the setting out, and it is kept.
@@ -1277,8 +1288,8 @@ extensions. Its name is a `.title` claim.
 The statement is the assignment on each listed object, in that order —
 a port, a setting or `title`/`room`/`category`. A block of a template instance is listed as
 `inst.block` (`(sued.hoch, nord).room = "Garten"`). `fmt` keeps it as one
-line. A name may be listed once; `.tiles`, `.schedule`, `.moods` and `.members` take
-one object.
+line. A name may be listed once; `.tiles`, `.schedule`, `.moods`, `.members`,
+`.meters` and `.wallboxes` take one object.
 
 ### `.title` / `.room` / `.category` — assign an extern object
 
@@ -2396,6 +2407,57 @@ type, a block twice) stays there, with a `# members <slug>: not lifted — …` 
 
 The member lists of an `Alarm` or `SmokeAlarm` (`Objects=`) stay with Loxone Config: they name hidden
 refs, wired to the alarm, that the list does not own ([loxone-format.md](loxone-format.md)).
+
+### `.meters` and `.wallboxes` — the tree of an energy flow monitor or a wallbox manager
+
+```text
+fluss = EFM("Energiefluss", Visu: on)
+fluss.meters = (
+	grid netz,
+	producer photovoltaik,
+	batterie,
+	haus (
+		waermepumpe,
+		group "Licht" (licht_eg, licht_og, Icon: "lightbulb-3"),
+		Rest: "Sonstiges",
+	),
+	Rest: on,
+)
+
+laden = WBEM("Laden")
+laden.wallboxes = (garage, group "Carport" (links, rechts, Fuse: 16), Fuse: 32)
+```
+
+A claim `<monitor>.meters = (…)` says which meters an energy flow monitor (`EFM`) shows, in which order and below
+which. `<manager>.wallboxes = (…)` does the same for the wallboxes of a wallbox manager (`WBEM`). The list is the whole
+tree: a block that is not in it leaves the monitor.
+
+| In the list | Meaning |
+|---|---|
+| `haus` | a meter or wallbox, an extern or a managed block |
+| `grid netz`, `producer pv` | a meter of the grid or of a producer. Without a word it is a consumer |
+| `haus (pumpe, licht)` | blocks below another one, which makes it a distributor. Monitors only |
+| `group "Licht" (…)` | a group with a title of its own |
+| `Rest: on`, `Rest: "Sonstiges"` | show what the meters of this level leave over, with a name if you give one. For the monitor and for a meter with others below it |
+| `Fuse: 16` | the limit of the manager or a group in kW. 11 when it is left out |
+| `Icon: "lightbulb-3"` | the icon of a group, by the name `loxl icons` lists |
+
+- `EFM` takes `MeterAbsBi`, `MeterAbsUni`, `MeterAbsSt`, `MeterDig` and `Wallbox`. `WBEM` takes `Wallbox`.
+- A storage and a wallbox need no word, and refuse `grid` and `producer`. So does a meter with others below it.
+- A meter can be in several monitors, once in each. A wallbox belongs to one manager.
+- **A block that joins starts to record** its power and reading, as in Loxone Config. With `Statistics: off` on the block
+  it does not.
+- **Each rest is a meter** Loxone Config keeps inside the monitor. The compile creates and removes it, and gives it the
+  units, the room, the category and the statistics of the monitor. A `Rest:` whose meter is wired to a block stays until
+  you remove the wire.
+- A new monitor without a claim shows the rest, as one inserted in Loxone Config does. In a claim, no `Rest:` means no rest.
+- A block that is removed leaves the trees too, with or without a claim. What was below it moves up.
+- One claim per monitor or manager. The claim is allowed in a template body, with object parameters as blocks.
+- Removing the claim leaves the tree as last written.
+
+`loxl decompile` and `loxl adopt` lift the tree of every monitor and manager they lift, with blocks they do not lift as
+externs. A tree Loxone Config could not have written stays there, with a comment that says why. `loxl diff` compares
+the trees node by node, and `loxl drift` reports one that was changed in Loxone Config.
 
 ## Name resolution and validation
 

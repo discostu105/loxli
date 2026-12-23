@@ -29,3 +29,5 @@ pv_ueberschuss = AnalogThresholdTrigger(
 	Off: 0.5,
 	PulseTime: 0,
 )
+
+energiefluss.meters = (grid netz, producer photovoltaik, Rest: on)
