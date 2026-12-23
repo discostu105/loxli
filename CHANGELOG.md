@@ -10,6 +10,46 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.113.0] — 2026-12-23 — changes from the app go into your source
+
+You can change blocks and pair devices in the app and take both into your source with `loxli config merge`. Loxone Config is
+no longer needed in between.
+
+### Added
+- **`loxl compile`** deletes an empty page: `removed page "EG Küche"`. A page that still holds something is an error,
+  also when it was drawn in Loxone Config
+- **`loxli config push`** adds app entries for more new blocks:
+  - The energy flow monitor, the wallbox manager with its wallboxes, the Code Touch, the intercom and the custom intercom
+  - A wallbox that belongs to a manager, or records statistics
+  - A light controller without declared circuits
+- **`loxli config merge`** writes what you changed in the app into your source: names, rooms, categories, parameters,
+  settings and switching times. You no longer need Loxone Config for that. A value you changed on both sides stops the
+  merge
+
+### Changed
+- **`loxl compile`** draws the `InputRef` an HTTP command or a Modbus sensor needs before the Miniserver reads it. A plain
+  wire from such an input is now enough: `warm = GreaterEqual(In1: vorlauf.Q, In2: 45)`. A project where the input
+  stayed 0 gets the `InputRef` on the next compile. No other project changes
+- **`InputRef(mirrors: …)`** also takes a digital Modbus sensor (`ModbusSensor`)
+- **`loxli config merge`** takes over devices you paired or replaced in the app or with `loxli hw`. You no longer
+  need to save the project in Loxone Config first. For a replaced device it writes the new serial into your source.
+- **`loxli hw pair` and `loxli hw replace`** are tested on a Miniserver with a Tree device. Air devices are still
+  untested.
+- **`loxl compile`** gives every new light controller the stock moods "Viel Licht" and "Aus", as Loxone Config does on its
+  first save. They are "Bright" and "Off" in a project with English mood names.
+
+### Fixed
+- **`loxli send <block> all`** lists every output with its value. A program block (PicoC) that stopped says why at `Etxt`
+- **`loxli`** also accepts raw line breaks in the structure file and in the user and device lists
+- **`loxli logic diff`**, `loxli config diff` and the drift checks see a changed device serial. Until your next
+  compile, `loxli config sync` says that an older loxli recorded the lockfile.
+- **`loxl compile`** gives a new `DayTimer` and a new room controller their days, on all day, as Loxone Config does. Until
+  now they had none, and setting times in the app may have restarted the Miniserver. A timer from an earlier version gets
+  the days with your next push and stays off until you set times
+- **`loxli config push`** drops loxli's cached list of controls, so `loxli get` and `loxli ls` see new blocks at once
+- **`loxli config push`** keeps names, rooms and ratings from the app in the app's list of controls. The app showed the
+  old ones again after a merge and a push
+
 ## [0.112.0] — 2026-12-22
 
 ### Added
