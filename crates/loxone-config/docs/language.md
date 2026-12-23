@@ -17,7 +17,8 @@ module     = { line } ;
 line       = comment | let | extern | block-head | arg-line | signal
            | wire | set | attr | removed | moved | template | instance
            | bulk | page | test | tiles | tiles-claim | access | access-claim
-           | recipients | recipients-claim | schedule | schedule-claim
+           | recipients | recipients-claim | permissions | permissions-claim
+           | schedule | schedule-claim
            | moods | moods-claim | members-claim | tree-claim | rule | defaults
            | blank ;
 
@@ -92,7 +93,8 @@ template   = "template" type "(" [ params ] ")" [ "->" "(" outputs ")" ] [ comme
                                        instance has *)
              { comment | let | block-head | arg-line | instance | signal
              | wire | set | tiles-claim | schedule-claim | moods-claim
-             | access-claim | recipients-claim | members-claim | tree-claim }
+             | access-claim | recipients-claim | permissions-claim
+             | members-claim | tree-claim }
              "end" [ comment ] ;
 outputs    = port ":" ref "." port { "," port ":" ref "." port } ;
 params     = param { "," param } ;
@@ -102,7 +104,8 @@ param      = slug ":" ( type | "any" )             (* object parameter *)
                                                    (* value parameter, default *)
            | slug ":" "input" ;                    (* a source the instance feeds *)
 value-kind = "number" | "duration" | "string" | "bool" ;
-set-kind   = "moods" | "schedule" | "tiles" | "access" | "recipients" ;
+set-kind   = "moods" | "schedule" | "tiles" | "access" | "recipients"
+           | "permissions" ;
 instance   = block-head ;                          (* the callee is a template:
                                                       `sued = Fassade("Süd", …)` *)
 ref        = slug                                  (* a name *)
@@ -151,6 +154,13 @@ recipients = "recipients" slug [ comment ]         (* a named set of recipients 
 recipient  = ( "user" | "group" ) string [ comment ] ;
 recipients-claim = slug "." "recipients" "=" slug [ comment ] ;
                                     (* Notification, extern *)
+permissions = "permissions" slug [ comment ]       (* a named set of permissions *)
+             { comment | permission }
+             "end" [ comment ] ;
+permission = ( "user" | "group" ) string
+             [ ":" ( "internal" | "external" | "denied" ) ] [ comment ] ;
+permissions-claim = slug "." "permissions" "=" slug [ comment ] ;
+                                    (* a block of the app, a room, a category *)
 schedule   = "schedule" slug [ comment ]           (* DayTimer schedule *)
              { comment | sched-line }
              "end" [ comment ] ;
@@ -305,12 +315,12 @@ Notes:
   literals `on` and `off`, the expression operators `and`, `or`, `not`, and v0's `block`, `wire`,
   `set` and `use` (migration errors). `tick = Not()` is an error saying so.
 - **Contextual words** are keywords only in their place and ordinary names everywhere else. One
-  rule covers them: the section kinds `tiles`, `schedule`, `moods`, `access`, `recipients`, `rule`
-  and `defaults` are keywords at the start of a line in front of a name or type (`moods kueche`,
+  rule covers them: the section kinds `tiles`, `schedule`, `moods`, `access`, `recipients`, `permissions`,
+  `rule` and `defaults` are keywords at the start of a line in front of a name or type (`moods kueche`,
   `defaults Monoflop(…)`) and after the dot of a claim (`x.moods = kueche`), as are `members`,
   `meters` and `wallboxes` (`zentral.members = (a, b)`); `moods = Not()` is a
   block and `moods.Q` its output. `grid`, `producer` and `group` are keywords inside a tree of meters, in front of
-  a name or a title. The rule words `wait`, `mode`, `notify`, `mail` and `message` are
+  a name or a title, and `internal`, `external` and `denied` after the colon of a permission. The rule words `wait`, `mode`, `notify`, `mail` and `message` are
   keywords after `then` in a rule body (`then wait 5s`, `then mode urlaub on`), so a block of that
   name cannot be a rule action's target; the error names `loxl rename`. Conditions carry a dot
   (`when mode.Q == 1`) and take a block of any name. `decompile` and `adopt` never pick a
@@ -1288,8 +1298,8 @@ extensions. Its name is a `.title` claim.
 The statement is the assignment on each listed object, in that order —
 a port, a setting or `title`/`room`/`category`. A block of a template instance is listed as
 `inst.block` (`(sued.hoch, nord).room = "Garten"`). `fmt` keeps it as one
-line. A name may be listed once; `.tiles`, `.schedule`, `.moods`, `.members`,
-`.meters` and `.wallboxes` take one object.
+line. A name may be listed once; `.tiles`, `.schedule`, `.moods`, `.access`,
+`.recipients`, `.permissions`, `.members`, `.meters` and `.wallboxes` take one object.
 
 ### `.title` / `.room` / `.category` — assign an extern object
 
@@ -1528,7 +1538,7 @@ take the name of a block type.
   argument is a literal of that kind or a `let` constant holding one; a number for a duration is an
   error naming the unit. `number` also takes `%`, `K` and `°` values.
 - A **set parameter** (`stimmungen: moods = standard`) passes a `moods`, `schedule`, `tiles`,
-  `access` or `recipients` set by its bare name (`stimmungen: kueche`) to a claim in the body
+  `access`, `recipients` or `permissions` set by its bare name (`stimmungen: kueche`) to a claim in the body
   (`lc.moods = stimmungen`). The set must be declared and of that kind. Without a default, the set
   must be given.
 
@@ -1977,7 +1987,7 @@ Rules:
   validation error.
 - **Access, not operation.** A right's `ACT=` (operating the block in
   the app) is not an access right; compiling keeps it, and revoking
-  access leaves it.
+  access leaves it. [`permissions`](#permissions--who-sees-and-uses-a-block-in-the-app) sets it.
 - **No restore.** Like `tiles` a claim keeps no lockfile state:
   removing it leaves the last written rights in place.
 - **Top-level sets.** The set is declared at the top level; a template
@@ -1997,6 +2007,58 @@ right would revoke it.
 NFC tag or access code but no access right on any Code Touch, neither
 directly nor through a group: the tag opens nothing. Membership of the
 *Full access* group does not count, since it grants no access right.
+
+### `permissions` — who sees and uses a block in the app
+
+```text
+extern garten = Place(title: "Garten")
+extern sauna = Switch(title: "Sauna")
+
+permissions familie_garten
+	group "Familie"                              # at home and away
+	group "Gäste": internal                      # at home only
+end
+
+permissions familie_sauna
+	user "alice"
+	group "Familie": external                    # away only
+	group "Gäste": denied
+end
+
+garten.permissions = familie_garten
+sauna.permissions = familie_sauna
+```
+
+A `permissions` set names users and groups and what each may do in the app (*Berechtigte Benutzer / Gruppen* in
+Loxone Config). A claim `<object>.permissions = <set>` gives these rights to a block, a room or a category.
+
+| In the set | Loxone Config calls it |
+|---|---|
+| no word | *Interner & Externer Zugriff* |
+| `internal` | *Interner Zugriff* |
+| `external` | *Externer Zugriff* |
+| `denied` | *Verweigert* |
+
+Compiling a claim grants what the set lists, changes a right that differs, and removes the rights of users and groups it
+leaves out. An empty set removes them all. Objects without a claim keep their rights.
+
+Rules:
+
+- **A block of the app, a room (`Place`) or a category (`Category`)**, an extern or a managed one, one claim each. The
+  rights of a room or category are stored on its permission group, as Loxone Config stores them. A block type the
+  app never shows is an error.
+- **Not a `Notification`**: who gets a push notification is a [`recipients`](#messages-notification-mailer-logger-tracker-csysm-outputreflm-and-recipients) set.
+- **The groups *Full access* and *Nobody* are errors.** Loxone Config does not offer them either: the first sees
+  everything, the second nothing.
+- **Operation, not access.** On an NFC Code Touch, `permissions` is who sees it in the app and `access` who may open the
+  door. A block may have both claims, and neither touches the other.
+- **An entry without any right stays.** *Kein Zugriff* in Loxone Config leaves one, and it allows nothing.
+- The rest is as for `access`: each user or group once in a set, titles that name exactly one, no lock state, sets
+  declared at the top level, and a set parameter in a template (`wer: permissions`).
+
+`loxl decompile` and `loxl adopt` lift the permissions of every managed block that has any into a set
+`<slug>_permissions` and a claim. Blocks with the same permissions share one set. The permissions of externs, rooms and
+categories stay with Loxone Config until you write a claim.
 
 ### `schedule` — the switching times of a DayTimer
 
@@ -2462,7 +2524,7 @@ the trees node by node, and `loxl drift` reports one that was changed in Loxone 
 ## Name resolution and validation
 
 - Externs, blocks, named signals, `let` constants, templates and
-  `tiles`, `schedule`, `moods`, `access` and `recipients` sets share one
+  `tiles`, `schedule`, `moods`, `access`, `recipients` and `permissions` sets share one
   namespace per module; duplicates are an error. A claim
   (`x.access = bewohner`) declares nothing: it names an object and a set
   of the claim's kind.
@@ -2615,7 +2677,7 @@ comment.
   comma, and the `)` on its own line;
 - a `tile` the same way one level deeper (`tile 2(click: "…", to: licht)` on one line, or a
   two-tab-indented list with the `)` on its own tab-indented line);
-- each grant of an `access` or `recipients` set on its own tab-indented line.
+- each grant of an `access`, `recipients` or `permissions` set on its own tab-indented line.
 - a whole-line comment directly above the statement it was written above, with no blank line
   between them. A blank line the source has below a comment stays (one, however many there were).
 

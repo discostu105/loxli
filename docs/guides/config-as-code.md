@@ -128,6 +128,23 @@ frost.recipients = familie
 `recipients` works like `access`: whoever it leaves out stops getting the notification. Members of *Full access*
 always get it.
 
+### Permissions in the app
+
+A `permissions` set says who sees and uses a block, a room or a category in the app:
+
+```text
+extern garten = Place(title: "Garten")
+
+permissions familie_garten
+	group "Familie"
+	group "Gäste": internal                  # at home only; also: external, denied
+end
+
+garten.permissions = familie_garten
+```
+
+Users and groups come from Loxone Config or the app. Whoever the set leaves out loses the right on that room.
+
 The full language: [language.md](https://github.com/discostu105/loxli/blob/main/crates/loxone-config/docs/language.md).
 Worked examples: [crates/loxone-config/examples](https://github.com/discostu105/loxli/tree/main/crates/loxone-config/examples).
 

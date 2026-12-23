@@ -57,7 +57,7 @@ pub struct Span {
 pub struct Decl {
     pub slug: String,
     /// `extern`, `block`, `instance`, `let`, `template`, `schedule`,
-    /// `access`, `recipients`, `tiles`, `rule` or `moods`
+    /// `access`, `recipients`, `permissions`, `tiles`, `rule` or `moods`
     pub kind: &'static str,
     /// The block type (`extern`/`block`) or template (`instance`)
     pub ty: Option<String>,
@@ -2019,6 +2019,7 @@ const KEYWORDS: &[(&str, &str)] = &[
         "Another name for a block, which stays the same block",
     ),
     ("page", "The page this file's blocks are on"),
+    ("permissions", "Who sees something in the app"),
     ("recipients", "Who gets a notification"),
     (
         "removed",
@@ -2038,6 +2039,7 @@ const KEYWORD_DECLS: &[&str] = &[
     "schedule",
     "access",
     "recipients",
+    "permissions",
     "tiles",
     "rule",
     "moods",

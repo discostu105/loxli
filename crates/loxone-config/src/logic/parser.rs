@@ -2,6 +2,7 @@
 //! declaration's `( … )` argument list spans lines.
 
 use super::ast::*;
+use crate::access::UiLevel;
 use crate::error::{Error, Result};
 use crate::trees::{Flow, Tree, TreeKind, TreeNode, What};
 use std::collections::BTreeSet;
@@ -469,10 +470,11 @@ const STATEMENTS: &str = "expected a statement: `let <name> = <value>`, \
      `<slug> = <template>(…)` (an instance), `<slug> = <expression>` (a named \
      signal), `<slug>.<Port> <- <source>`, \
      `<slug>.<Port> = <value>`, `<slug>.title|room|category = <value>`, \
-     `(<slug>, …).<Port> = <value>`, `<slug>.tiles|schedule|moods|access|recipients = <name>`, \
+     `(<slug>, …).<Port> = <value>`, \
+     `<slug>.tiles|schedule|moods|access|recipients|permissions = <name>`, \
      `page \"<title>\"`, `template <name>(…)`, `test \"<name>\"`, `tiles <name>`, \
      `schedule <name>`, `moods <name>`, `rule <slug>`, `access <name>`, \
-     `recipients <name>`, `defaults <Type>(…)`, `removed <slug>`, or \
+     `recipients <name>`, `permissions <name>`, `defaults <Type>(…)`, `removed <slug>`, or \
      `moved <old> -> <new>`";
 
 /// Parse a whole file. A line that fails is reported and skipped, and
@@ -697,13 +699,15 @@ impl OpenSet {
                 comment,
                 end_comment: None,
             }),
-            SetKind::Access | SetKind::Recipients => OpenSet::Access(AccessDecl {
-                right: kind.right().expect("a rights kind"),
-                name,
-                body: Vec::new(),
-                comment,
-                end_comment: None,
-            }),
+            SetKind::Access | SetKind::Recipients | SetKind::Permissions => {
+                OpenSet::Access(AccessDecl {
+                    right: kind.right().expect("a rights kind"),
+                    name,
+                    body: Vec::new(),
+                    comment,
+                    end_comment: None,
+                })
+            }
         }
     }
 
@@ -956,7 +960,13 @@ impl Parser {
             OpenSet::Access(a) => match toks {
                 [Tok::Ident(kw), Tok::Str(principal), rest @ ..]
                     if (kw == "user" || kw == "group")
-                        && matches!(rest, [] | [Tok::Colon, Tok::Str(_)]) =>
+                        && match rest {
+                            [] | [Tok::Colon, Tok::Str(_)] => true,
+                            [Tok::Colon, Tok::Ident(w)] => {
+                                a.right == RightKind::Permissions && UiLevel::parse(w).is_some()
+                            }
+                            _ => false,
+                        } =>
                 {
                     a.body.push(AccessItem::Grant(AccessGrant {
                         kind: if kw == "user" {
@@ -968,6 +978,10 @@ impl Parser {
                         schedule: match rest {
                             [_, Tok::Str(schedule)] => Some(schedule.clone()),
                             _ => None,
+                        },
+                        level: match rest {
+                            [_, Tok::Ident(w)] => UiLevel::parse(w).expect("guarded"),
+                            _ => UiLevel::Both,
                         },
                         comment,
                     }));
@@ -982,6 +996,12 @@ impl Parser {
                         RightKind::Recipients => format!(
                             "expected `user \"<title>\"`, `group \"<title>\"` or `end` in \
                                  `recipients {}`",
+                            a.name
+                        ),
+                        RightKind::Permissions => format!(
+                            "expected `user \"<title>\"`, `group \"<title>\"`, either with \
+                                 `: internal`, `: external` or `: denied`, or `end` in \
+                                 `permissions {}`",
                             a.name
                         ),
                     }));
@@ -2515,12 +2535,14 @@ fn claim(kind: SetKind, slug: String, set: String, comment: Option<String>) -> I
             moods: set,
             comment,
         }),
-        SetKind::Access | SetKind::Recipients => Item::AccessClaim(AccessClaim {
-            slug,
-            right: kind.right().expect("a rights kind"),
-            set,
-            comment,
-        }),
+        SetKind::Access | SetKind::Recipients | SetKind::Permissions => {
+            Item::AccessClaim(AccessClaim {
+                slug,
+                right: kind.right().expect("a rights kind"),
+                set,
+                comment,
+            })
+        }
     }
 }
 
@@ -2628,7 +2650,7 @@ fn parse_ident_statement(
             Ok(())
         }
         // slug.<kind> = name — the claim of a named set, the same for every
-        // kind (`tiles`, `schedule`, `moods`, `access`, `recipients`). Like
+        // kind (`tiles`, `schedule`, `moods`, `access`, `recipients`, `permissions`). Like
         // other statements on a block it may sit in a template body, where the
         // set is usually a set parameter.
         [Tok::Ident(ts), Tok::Dot, Tok::Ident(tp), Tok::Eq, rest @ ..]
@@ -3086,7 +3108,10 @@ fn parse_bulk(
             "expected `(<slug>, <slug>, …).{tp} = <value>`"
         )));
     }
-    if matches!(tp, "tiles" | "schedule" | "moods" | "members") || TreeKind::parse(tp).is_some() {
+    if SetKind::ALL.iter().any(|k| k.keyword() == tp)
+        || tp == "members"
+        || TreeKind::parse(tp).is_some()
+    {
         return Err(err(format!(
             "`.{tp}` takes one object. Write one statement per object."
         )));

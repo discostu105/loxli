@@ -231,6 +231,14 @@ pub fn companion_count(block_type: &str) -> usize {
     }
 }
 
+/// The permission group (`RGR=`) of a room or category, when the document
+/// has it.
+pub(crate) fn right_group(doc: &LoxoneDoc, uuid: &str) -> Option<String> {
+    let group = find(&doc.xml.root, &|e| is_c(e, uuid))?.attr("RGR")?;
+    find(&doc.xml.root, &|e| is_c(e, group))?;
+    Some(group.to_string())
+}
+
 /// `GT=` of a permission group: 1 a room's, 2 a category's.
 fn group_type(block_type: &str) -> &'static str {
     if block_type == "Place" { "1" } else { "2" }

@@ -1,5 +1,5 @@
-//! Access rights on NFC Code Touch blocks and the recipients of push
-//! notifications.
+//! Access rights on NFC Code Touch blocks, the recipients of push
+//! notifications, and who may see and use an object in the app.
 //!
 //! A user or group may open a Code Touch when its `<PH>` list has a
 //! `<PRM REF="<block>" TIM="<schedule>"/>`: the right is on the block,
@@ -20,7 +20,14 @@
 //! (`Notification`) does the same for `ACT=`: a user or group with `ACT=`
 //! on it gets the message. A new recipient gets `ACT="3"`, the value Loxone
 //! Config 17.2 writes. An `ACT=` already there counts whatever its value
-//! (older configs have `ACT="1"`) and stays.
+//! (older configs have `ACT="1"`) and stays, unless it denies.
+//!
+//! A `permissions <name>` set claimed by a block, room or category owns the
+//! same `ACT=` there, with its value: `3` from everywhere, `1` in the
+//! house's network, `2` from outside, `16` with `DENY="true"` denied
+//! ([`UiLevel`]). A room's or category's rights are on its permission group
+//! (`RGR=`). A `<PRM>` with neither `ACT=` nor `TIM=`, the dialog's *No
+//! Access*, gives and takes nothing and stays.
 //!
 //! The edit is the one Loxone Config makes (docs/loxone-format.md, *Users,
 //! groups and access rights*): a new right is a `<PRM REF TIM/>` appended
@@ -28,24 +35,59 @@
 //! group changes — not even `LastEdit=`. A claim that matches the config
 //! writes nothing, so compiling it reproduces the bytes.
 
-use super::ast::{ACCESS_BLOCK_TYPE, AccessDecl, Module, PrincipalKind, RightKind};
+use super::ast::{ACCESS_BLOCK_TYPE, AccessDecl, AccessGrant, Module, PrincipalKind, RightKind};
 use super::lint::{LintFinding, LintKind};
-use crate::access::AccessModel;
+use crate::access::{AccessModel, UiLevel};
 use crate::doc::LoxoneDoc;
 use crate::error::{Error, Result};
 use crate::xml::{Attr, Element, Node};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The rights one claim wants on its block: principal UUID → the
-/// value of `attr` (the schedule UUID for `TIM=`, `3` for `ACT=`).
+/// The rights one claim wants on `target`, by principal UUID.
 struct Plan {
-    block: String,
-    attr: &'static str,
-    want: BTreeMap<String, String>,
+    /// The block, or the permission group of a room or category.
+    target: String,
+    right: RightKind,
+    want: BTreeMap<String, Want>,
 }
 
-/// The `ACT=` Loxone Config 17.2 writes for a new recipient.
-const RECIPIENT_ACT: &str = "3";
+/// One right a claim wants.
+enum Want {
+    /// `TIM=`: the UUID of the access schedule.
+    Schedule(String),
+    /// `ACT=`, of any value.
+    Recipient,
+    Level(UiLevel),
+}
+
+impl Want {
+    /// Whether the entry says so already.
+    fn is_met(&self, p: &Element) -> bool {
+        match self {
+            Want::Schedule(s) => p.attr("TIM") == Some(s),
+            // A recipient is a recipient, whatever its `ACT=` says, unless
+            // that denies it.
+            Want::Recipient => p.attr("ACT").is_some_and(|a| a != UiLevel::Denied.act()),
+            Want::Level(l) => p.attr("ACT") == Some(l.act()),
+        }
+    }
+
+    fn write(&self, p: &mut Element) {
+        match self {
+            Want::Schedule(s) => set_right(p, "TIM", s),
+            Want::Recipient => set_level(p, UiLevel::Both),
+            Want::Level(l) => set_level(p, *l),
+        }
+    }
+}
+
+/// The attributes of a `<PRM>` that say a right of this kind.
+fn attrs(right: RightKind) -> &'static [&'static str] {
+    match right {
+        RightKind::Access => &["TIM"],
+        RightKind::Recipients | RightKind::Permissions => &["ACT", "DENY"],
+    }
+}
 
 pub(crate) fn apply(
     doc: &mut LoxoneDoc,
@@ -64,28 +106,38 @@ pub(crate) fn apply(
 
     // Resolve everything first: a title that does not resolve writes nothing.
     let mut plans = Vec::new();
-    let mut claimed: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut claimed: BTreeMap<(&str, RightKind), &str> = BTreeMap::new();
     for c in module.access_claims() {
         let kw = c.right.keyword();
         let block = uuid_of[&c.slug].as_str();
-        if let Some(other) = claimed.insert(block, &c.slug) {
+        if let Some(other) = claimed.insert((block, c.right), &c.slug) {
             return Err(Error::Compile(format!(
                 "`{c}` and `{other}.{kw} = …` are the same block ({block}). Keep one.",
             )));
         }
         let ty = types.get(block).map_or("", String::as_str);
-        if ty != c.right.block_type() {
+        let shown = c.right == RightKind::Permissions && in_the_app(doc, block);
+        if !c.right.takes(ty) && !shown {
             return Err(Error::Compile(format!(
-                "`{c}`: the block ({block}) is a `{ty}`, not {} (`{}`)",
-                c.right.block_noun(),
-                c.right.block_type()
+                "`{c}`: the block ({block}) is a `{ty}`, not {}",
+                c.right.owners()
             )));
         }
+        let target = match super::taxonomy::TYPES.contains(&ty) {
+            true => super::taxonomy::right_group(doc, block).ok_or_else(|| {
+                Error::Compile(format!(
+                    "`{c}`: the config has no permission group for `{}` ({block}). Save the \
+                     project once in Loxone Config.",
+                    c.slug
+                ))
+            })?,
+            false => block.to_string(),
+        };
         let set = module
             .access_decls()
             .find(|a| a.right == c.right && a.name == c.set)
             .expect("Module::validate checks the claimed set");
-        plans.push(resolve(set, block, &model)?);
+        plans.push(resolve(set, target, &model)?);
     }
 
     let principals: Vec<(String, Vec<usize>)> = model
@@ -108,7 +160,19 @@ pub(crate) fn apply(
     Ok(())
 }
 
-fn resolve(a: &AccessDecl, block: &str, model: &AccessModel) -> Result<Plan> {
+/// Whether the app shows the object: *Use in User Interface* is on.
+fn in_the_app(doc: &LoxoneDoc, uuid: &str) -> bool {
+    doc.objects()
+        .into_iter()
+        .find(|o| o.uuid == uuid)
+        .and_then(|o| doc.element_at(&o.path))
+        .is_some_and(|el| {
+            el.child_elements()
+                .any(|c| c.name == "IoData" && c.attr("Visu") == Some("true"))
+        })
+}
+
+fn resolve(a: &AccessDecl, target: String, model: &AccessModel) -> Result<Plan> {
     let ctx = format!("`{} {}`", a.right.keyword(), a.name);
     let mut want = BTreeMap::new();
     for g in a.grants() {
@@ -131,6 +195,9 @@ fn resolve(a: &AccessDecl, block: &str, model: &AccessModel) -> Result<Plan> {
             ),
         };
         let principal = by_title(&ctx, what, &g.principal, &candidates)?;
+        if a.right == RightKind::Permissions {
+            check_built_in(&ctx, g, principal, model)?;
+        }
         let value = match (&a.right, &g.schedule) {
             (RightKind::Access, Some(schedule)) => {
                 let schedules: Vec<(&str, Option<&str>)> = model
@@ -138,21 +205,32 @@ fn resolve(a: &AccessDecl, block: &str, model: &AccessModel) -> Result<Plan> {
                     .iter()
                     .map(|s| (s.uuid.as_str(), s.title.as_deref()))
                     .collect();
-                by_title(&ctx, "access schedule", schedule, &schedules)?
+                Want::Schedule(by_title(&ctx, "access schedule", schedule, &schedules)?.into())
             }
-            (RightKind::Recipients, None) => RECIPIENT_ACT,
+            (RightKind::Recipients, None) => Want::Recipient,
+            (RightKind::Permissions, None) => Want::Level(g.level),
             _ => unreachable!("Module::validate checks schedules against the right"),
         };
-        want.insert(principal.to_string(), value.to_string());
+        want.insert(principal.to_string(), value);
     }
     Ok(Plan {
-        block: block.to_string(),
-        attr: match a.right {
-            RightKind::Access => "TIM",
-            RightKind::Recipients => "ACT",
-        },
+        target,
+        right: a.right,
         want,
     })
+}
+
+/// The groups with full access and with none cannot be given a right:
+/// Loxone Config does not offer them.
+fn check_built_in(ctx: &str, g: &AccessGrant, uuid: &str, model: &AccessModel) -> Result<()> {
+    let is = match model.group(uuid).and_then(|g| g.kind.as_deref()) {
+        Some("4") => "sees everything anyway",
+        Some("3") => "never sees anything",
+        _ => return Ok(()),
+    };
+    Err(Error::Compile(format!(
+        "{ctx}: `{g}`: this group {is}. Leave it out."
+    )))
 }
 
 /// The one object titled `title` among `candidates` (UUID, title).
@@ -198,7 +276,7 @@ fn rewrite(el: &mut Element, principal: &str, plans: &[Plan]) -> Result<()> {
                     .enumerate()
                     .filter(|(_, n)| {
                         matches!(n, Node::Element(p)
-                            if p.name == "PRM" && p.attr("REF") == Some(plan.block.as_str()))
+                            if p.name == "PRM" && p.attr("REF") == Some(plan.target.as_str()))
                     })
                     .map(|(i, _)| i)
                     .collect();
@@ -208,7 +286,7 @@ fn rewrite(el: &mut Element, principal: &str, plans: &[Plan]) -> Result<()> {
                         el.attr("Type").unwrap_or("object"),
                         el.attr_decoded("Title").unwrap_or_default(),
                         hits.len(),
-                        plan.block
+                        plan.target
                     )));
                 }
                 hits.first().copied()
@@ -219,19 +297,20 @@ fn rewrite(el: &mut Element, principal: &str, plans: &[Plan]) -> Result<()> {
             (Some(i), want) => {
                 let ph = element(&mut el.children[ph.unwrap()]);
                 let p = element(&mut ph.children[i]);
-                match (p.attr(plan.attr), want) {
-                    (Some(have), Some(want)) if have == want => continue,
-                    // A recipient is a recipient, whatever its `ACT=` says.
-                    (Some(_), Some(_)) if plan.attr == "ACT" => continue,
-                    (_, Some(want)) => set_right(p, plan.attr, want),
-                    (Some(_), None) => {
-                        p.remove_attr(plan.attr);
+                let owned = attrs(plan.right);
+                match want {
+                    Some(want) if want.is_met(p) => continue,
+                    Some(want) => want.write(p),
+                    None if owned.iter().all(|a| p.attr(a).is_none()) => continue,
+                    None => {
+                        for a in owned {
+                            p.remove_attr(a);
+                        }
                         // Nothing but the reference left: the right is gone.
                         if p.attrs.iter().all(|a| a.name == "REF") {
                             ph.children.remove(i);
                         }
                     }
-                    (None, None) => continue,
                 }
                 changed = true;
             }
@@ -245,8 +324,8 @@ fn rewrite(el: &mut Element, principal: &str, plans: &[Plan]) -> Result<()> {
                 };
                 let ph = element(&mut el.children[ph]);
                 let mut p = Element::new("PRM");
-                p.set_attr("REF", &plan.block);
-                p.set_attr(plan.attr, want);
+                p.set_attr("REF", &plan.target);
+                want.write(&mut p);
                 ph.push_child(p);
                 changed = true;
             }
@@ -292,8 +371,17 @@ fn element(n: &mut Node) -> &mut Element {
     }
 }
 
-/// `attr` in the order Loxone Config writes (`REF TIM ACT`): `TIM=`
-/// right after `REF=`, `ACT=` last.
+/// `ACT=`, and the `DENY=` that goes with a denial.
+fn set_level(p: &mut Element, level: UiLevel) {
+    p.remove_attr("DENY");
+    set_right(p, "ACT", level.act());
+    if level == UiLevel::Denied {
+        p.set_attr("DENY", "true");
+    }
+}
+
+/// `attr` in the order Loxone Config writes (`REF TIM ACT DENY`): `TIM=`
+/// right after `REF=`, the others last.
 fn set_right(p: &mut Element, attr: &str, value: &str) {
     if p.attr(attr).is_some() || attr == "ACT" {
         p.set_attr(attr, value);

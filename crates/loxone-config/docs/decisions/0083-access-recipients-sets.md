@@ -1,7 +1,7 @@
 # D83: Access rights and recipients are named sets
 
 Status: accepted (2026-11-01), amends [D49](0049-nfc-access-rights.md) and
-[D51](0051-push-notifications.md)
+[D51](0051-push-notifications.md), extended by [D159](0159-permissions.md)
 
 ## Context
 

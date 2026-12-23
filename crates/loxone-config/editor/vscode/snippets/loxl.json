@@ -202,6 +202,17 @@
     ],
     "description": "A named set of recipients and a claim on a push notification; nobody else gets it"
   },
+  "permissions": {
+    "prefix": "permissions",
+    "body": [
+      "permissions ${1:name}",
+      "\t${2|group,user|} \"${3:Familie}\"${4|,: internal,: external,: denied|}",
+      "end",
+      "",
+      "${5:garten}.permissions = ${1:name}"
+    ],
+    "description": "A named set of permissions and a claim on a block, room or category; users not listed lose their right on it"
+  },
   "rule": {
     "prefix": "rule",
     "body": [

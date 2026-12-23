@@ -1054,3 +1054,334 @@ fn decompile_lifts_access_rights() {
             .contains("# access front_door: not lifted — 2 users are titled \"alice\"\n")
     );
 }
+
+// ── permissions ─────────────────────────────────────────────────────────────
+
+const TEMP: &str = "30000001-0000-0010-ffff504f94112233";
+const PV: &str = "30000002-0000-0020-ffff504f94112233";
+const OBJECTS: &str = "extern temp = VirtualIn(uuid: \"30000001-0000-0010-ffff504f94112233\")\n\
+                       extern garten = Place(title: \"Garten\")\n";
+
+/// [`fixture_with_right_group`] with rights on the water temperature: alice
+/// is denied, the residents see it in the house only. A right on another
+/// block comes after them, and one that allows nothing.
+fn fixture_with_permissions() -> String {
+    let xml = edit(
+        &fixture_with_right_group(),
+        &format!(
+            "<PH NUM=\"2\">\r\n\t\t\t\t\t\t<PRM REF=\"{FRONT_DOOR}\" TIM=\"{ALWAYS}\" ACT=\"3\"/>"
+        ),
+        &format!(
+            "<PH NUM=\"4\">\r\n\t\t\t\t\t\t<PRM REF=\"{TEMP}\" ACT=\"16\" DENY=\"true\"/>\r\n\
+             \t\t\t\t\t\t<PRM REF=\"{PV}\"/>\r\n\
+             \t\t\t\t\t\t<PRM REF=\"{FRONT_DOOR}\" TIM=\"{ALWAYS}\" ACT=\"3\"/>"
+        ),
+    );
+    edit(
+        &xml,
+        &format!("<PH NUM=\"1\">\r\n\t\t\t\t\t\t<PRM REF=\"{SWITCH}\" ACT=\"3\"/>"),
+        &format!(
+            "<PH NUM=\"2\">\r\n\t\t\t\t\t\t<PRM REF=\"{TEMP}\" ACT=\"1\"/>\r\n\
+             \t\t\t\t\t\t<PRM REF=\"{SWITCH}\" ACT=\"3\"/>"
+        ),
+    )
+}
+
+/// `body` as the permissions `claims` name, compiled against `base`.
+fn compile_permissions(base: &str, body: &str, claims: &str) -> loxone_config::Result<String> {
+    let m = Module::parse(&format!(
+        "{OBJECTS}{DOOR}\npermissions familie\n{body}end\n\n{claims}"
+    ))?;
+    let out = compile(&parse(base), &m, &mut Lockfile::new(), &opts())?;
+    Ok(String::from_utf8(out.to_bytes()).unwrap())
+}
+
+#[test]
+fn permissions_are_canonical() {
+    let src = format!(
+        "{OBJECTS}\n\
+         permissions familie # everybody here\n\
+         \t# parents first\n\
+         \tuser \"alice\"\n\
+         \tuser \"bob\": denied # not yet\n\
+         \tgroup \"Residents\": internal\n\
+         \tgroup \"Guests\": external\n\
+         end\n\n\
+         temp.permissions = familie\n\
+         garten.permissions = familie # the whole room\n"
+    );
+    let m = Module::parse(&src).unwrap();
+    assert_eq!(m.to_text(), src);
+    // It names a set only in front of a name.
+    let m = Module::parse(
+        "extern permissions = VirtualIn(title: \"Wassertemperatur\")\npermissions.Rating = 1\n",
+    )
+    .unwrap();
+    assert_eq!(m.externs().next().unwrap().slug, "permissions");
+}
+
+/// Compiling what the config already says writes nothing, for each level.
+#[test]
+fn permissions_the_config_has_reproduce_its_bytes() {
+    let base = fixture_with_permissions();
+    let out = compile_permissions(
+        &base,
+        "\tuser \"alice\": denied\n\tgroup \"Residents\": internal\n",
+        "temp.permissions = familie\n",
+    )
+    .unwrap();
+    assert_eq!(out, base);
+}
+
+#[test]
+fn permissions_grant_change_and_revoke() {
+    let base = fixture_with_permissions();
+    let out = compile_permissions(
+        &base,
+        "\tuser \"alice\": external\n\tuser \"bob\": denied\n",
+        "temp.permissions = familie\n",
+    )
+    .unwrap();
+    // alice's right changes in place and loses its denial.
+    let alice = element_of(&out, ALICE);
+    assert!(
+        alice.contains(&format!(
+            "<PH NUM=\"4\">\r\n\t\t\t\t\t\t<PRM REF=\"{TEMP}\" ACT=\"2\"/>\r\n"
+        )),
+        "{alice}"
+    );
+    // bob had no list.
+    let bob = element_of(&out, BOB);
+    assert!(
+        bob.contains(&format!(
+            "<PH NUM=\"1\">\r\n\t\t\t\t\t\t<PRM REF=\"{TEMP}\" ACT=\"16\" DENY=\"true\"/>\r\n\t\t\t\t\t</PH>"
+        )),
+        "{bob}"
+    );
+    // The group is left out: its right goes, the one on the switch stays.
+    let group = element_of(&out, RESIDENTS);
+    assert!(!group.contains(TEMP), "{group}");
+    assert!(
+        group.contains("<PH NUM=\"1\">") && group.contains(SWITCH),
+        "{group}"
+    );
+    // Nothing else changed.
+    let lines = |s: &str| {
+        s.lines()
+            .filter(|l| !l.contains("PRM") && !l.contains("PH"))
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(lines(&out), lines(&base));
+}
+
+/// A right to open a door, and an entry that allows nothing, are not a
+/// permission's: an empty set takes only what it owns.
+#[test]
+fn permissions_leave_access_rights_and_empty_entries() {
+    let base = fixture_with_permissions();
+    let out = compile_permissions(
+        &base,
+        "",
+        "temp.permissions = familie\nfront_door.permissions = familie\nextern pv = VirtualIn(title: \"PV Überschuss\")\n\
+         pv.permissions = familie\n",
+    )
+    .unwrap();
+    let alice = element_of(&out, ALICE);
+    assert!(!alice.contains(TEMP), "{alice}");
+    assert!(
+        alice.contains(&format!("<PRM REF=\"{FRONT_DOOR}\" TIM=\"{ALWAYS}\"/>")),
+        "{alice}"
+    );
+    assert!(alice.contains(&format!("<PRM REF=\"{PV}\"/>")), "{alice}");
+    assert!(alice.contains("<PH NUM=\"3\">"), "{alice}");
+}
+
+/// One Code Touch takes both claims.
+#[test]
+fn permissions_and_access_share_an_entry() {
+    let src = format!(
+        "{DOOR}access tuer\n\tuser \"bob\": \"Always\"\nend\n\
+         permissions familie\n\tuser \"bob\": internal\nend\n\
+         front_door.access = tuer\nfront_door.permissions = familie\n"
+    );
+    let m = Module::parse(&src).unwrap();
+    let out = compile(&parse(&fixture()), &m, &mut Lockfile::new(), &opts()).unwrap();
+    let out = String::from_utf8(out.to_bytes()).unwrap();
+    let bob = element_of(&out, BOB);
+    assert!(
+        bob.contains(&format!(
+            "<PRM REF=\"{FRONT_DOOR}\" TIM=\"{ALWAYS}\" ACT=\"1\"/>"
+        )),
+        "{bob}"
+    );
+    assert!(!element_of(&out, ALICE).contains(FRONT_DOOR));
+}
+
+/// A room's rights are on its permission group.
+#[test]
+fn permissions_of_a_room_are_on_its_group() {
+    let base = fixture_with_right_group();
+    let out = compile_permissions(
+        &base,
+        "\tgroup \"Residents\"\n",
+        "garten.permissions = familie\n",
+    )
+    .unwrap();
+    let group = element_of(&out, RESIDENTS);
+    assert!(
+        group.contains(&format!("<PRM REF=\"{RIGHT_GROUP}\" ACT=\"3\"/>")),
+        "{group}"
+    );
+    // The fixture's room without one cannot take any.
+    let e = compile_permissions(&fixture(), "", "garten.permissions = familie\n")
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("no permission group for `garten`"), "{e}");
+}
+
+#[test]
+fn permissions_refuse_what_they_cannot_hold() {
+    let err = |body: &str, claims: &str| {
+        compile_permissions(&fixture_with_right_group(), body, claims)
+            .unwrap_err()
+            .to_string()
+    };
+    let temp = "temp.permissions = familie\n";
+    let e = err("\tuser \"alice\": \"Always\"\n", temp);
+    assert!(e.contains("a permission takes no schedule"), "{e}");
+    let e = err("\tuser \"alice\": read\n", temp);
+    assert!(
+        e.contains("`: internal`, `: external` or `: denied`"),
+        "{e}"
+    );
+    let e = err("\tuser \"alice\"\n\tuser \"alice\": denied\n", temp);
+    assert!(e.contains("is listed twice"), "{e}");
+    let e = err("\tuser \"alise\"\n", temp);
+    assert!(e.contains("no user titled \"alise\""), "{e}");
+    let e = err("\tgroup \"Full access\"\n", temp);
+    assert!(e.contains("sees everything anyway"), "{e}");
+    let e = err("\tgroup \"Nobody\"\n", temp);
+    assert!(e.contains("never sees anything"), "{e}");
+    let e = err("", "(temp, temp).permissions = familie\n");
+    assert!(e.contains("temp"), "{e}");
+    // A gate is never in the app, and this switch is not.
+    let e = err("", "x = Not(I: temp.Q)\nx.permissions = familie\n");
+    assert!(e.contains("but `x` is a `Not`"), "{e}");
+    let e = err(
+        "",
+        "extern s = Switch(title: \"Störmeldung\")\ns.permissions = familie\n",
+    );
+    assert!(
+        e.contains("is a `Switch`, not a block the app shows"),
+        "{e}"
+    );
+    // Who gets a message is another set.
+    let e = err(
+        "",
+        "frost = Notification(\"Frost\")\nfrost.permissions = familie\n",
+    );
+    assert!(e.contains("frost.recipients = <name>"), "{e}");
+    // The kinds do not mix.
+    let e = err("", "front_door.access = familie\n");
+    assert!(e.contains("`familie` is a `permissions` set"), "{e}");
+}
+
+/// A template claims a set it is given.
+#[test]
+fn permissions_are_a_set_parameter() {
+    let src = "template Taster(wer: permissions)\n\ttaste = PushButton(\"Taste\")\n\
+               \ttaste.permissions = wer\nend\n\n\
+               permissions familie\n\tuser \"bob\"\nend\n\n\
+               a = Taster(wer: familie)\n";
+    let m = Module::parse(src).unwrap();
+    let mut lock = Lockfile::new();
+    let out = compile(&parse(&fixture()), &m, &mut lock, &opts()).unwrap();
+    let out = String::from_utf8(out.to_bytes()).unwrap();
+    let taste = &lock.objects.values().next().unwrap().uuid;
+    assert!(element_of(&out, BOB).contains(&format!("<PRM REF=\"{taste}\" ACT=\"3\"/>")));
+}
+
+/// Decompile writes the rights of the blocks it lifts, and they compile back
+/// to the same bytes.
+#[test]
+fn decompile_lifts_permissions() {
+    use loxone_config::logic::{DecompileOptions, DecompileScope, decompile};
+    let src = "taste = PushButton(\"Taste\")\nlicht = PushButton(\"Licht\")\nleer = PushButton(\"Leer\")\n\
+               permissions familie\n\tuser \"alice\": denied\n\tgroup \"Residents\"\nend\n\
+               taste.permissions = familie\nlicht.permissions = familie\n";
+    let base = compile(
+        &parse(&fixture()),
+        &Module::parse(src).unwrap(),
+        &mut Lockfile::new(),
+        &opts(),
+    )
+    .unwrap();
+    let text = decompile(
+        &base,
+        &DecompileOptions {
+            scope: DecompileScope::Full,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .0
+    .to_text();
+    assert!(
+        text.contains(
+            "permissions taste_permissions\n\tuser \"alice\": denied\n\tgroup \"Residents\"\nend\n"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("taste.permissions = taste_permissions\n")
+            && text.contains("licht.permissions = taste_permissions\n"),
+        "{text}"
+    );
+    assert!(!text.contains("leer.permissions"), "{text}");
+    // A right Loxone Config does not write is not guessed at.
+    let odd = String::from_utf8(base.to_bytes())
+        .unwrap()
+        .replace("ACT=\"16\" DENY=\"true\"", "ACT=\"7\"");
+    let text = decompile(&parse(&odd), &DecompileOptions::default())
+        .unwrap()
+        .0
+        .to_text();
+    assert!(
+        text.contains(
+            "# permissions taste: not lifted — user \"alice\" has the unknown right ACT=\"7\""
+        ),
+        "{text}"
+    );
+}
+
+/// The diff says what a right allows.
+#[test]
+fn a_permission_shows_its_level_in_the_diff() {
+    let base = fixture_with_right_group();
+    let with = |body| compile_permissions(&base, body, "temp.permissions = familie\n").unwrap();
+    let text = |a: &str, b: &str| -> Vec<String> {
+        changes_between(a, b)
+            .iter()
+            .map(ToString::to_string)
+            .collect()
+    };
+    let (none, denied, all) = (
+        with(""),
+        with("\tuser \"bob\": denied\n"),
+        with("\tuser \"bob\"\n"),
+    );
+    assert_eq!(none, base);
+    assert_eq!(
+        text(&none, &denied),
+        [r#"user "bob": UI rights 1 added ("Wassertemperatur" denied)"#]
+    );
+    assert_eq!(
+        text(&denied, &all),
+        [r#"user "bob": UI rights 1 changed ("Wassertemperatur" internal and external)"#]
+    );
+    assert_eq!(
+        text(&all, &none),
+        [r#"user "bob": UI rights 1 removed ("Wassertemperatur")"#]
+    );
+}

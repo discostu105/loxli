@@ -1242,6 +1242,24 @@ climate controller, the alarms and the irrigation* and *The app entry* in [loxon
 - The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
   unknown.
 
+## Permissions on blocks, rooms and categories (session 138, D159) — passed, three findings
+
+Ran 2026-12-23 with Loxone Config 17.3.12.11 in the sandbox of session 137, connected to the stand-in. The base was a
+compiled project with meters, three energy flow monitors and a wallbox manager. The facts are in *Users, groups and access rights* in [loxone-format.md](loxone-format.md).
+
+1. **By hand:** a user and a group given rights on four blocks in *Berechtigte Benutzer / Gruppen*, with each of the five
+   choices of the column *Visualisierung* used once or more, and one room allowed and another denied in the group's dialog.
+   Saved.
+2. **One right removed** with *Entfernen*. Saved again.
+3. **The same rights from source**, compiled onto the project before the first save: the lists of users and groups are Loxone
+   Config's, but for the entry without a right, which the language does not write. Compiled onto the saves: the first claim
+   gives the same bytes, and the second one the lists of the second save.
+4. **The access table** Lox Logic writes for the first save is Loxone Config's byte for byte.
+
+- **Finding — `DENY="true"` comes with `ACT="16"`.** Neither is in the public corpus.
+- **Finding — *Kein Zugriff* is an entry of its own**, and not the same as no entry in the file.
+- **Finding — the groups *Vollzugriff* and *Niemand* cannot be picked.**
+
 ## Trees of the energy flow monitor and the wallbox manager (session 137, D158) — passed, five findings
 
 Ran 2026-12-23 with Loxone Config 17.3.12.11 in a network namespace without a way out, connected to a stand-in for a

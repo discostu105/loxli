@@ -1,0 +1,2 @@
+- **`<block>.permissions = <set>`** sets who sees and uses a block, a room or a category in the app. A `permissions` set lists users and groups, each `internal`, `external`, `denied` or with full use
+  - `loxl adopt` and `loxl decompile` lift the permissions of managed blocks

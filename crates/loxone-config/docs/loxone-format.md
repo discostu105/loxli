@@ -1627,8 +1627,9 @@ objects (196 in the corpus, among them the built-in *Always* and
 *Never*). Loxone Config, the app and the Miniserver's user management
 API all write this tree. Lox Logic reads it (`loxone_config::access`, the users/access
 section of `loxl diff`) and writes only access rights on NFC Code
-Touches, for an `access` declaration ([D49](decisions/0049-nfc-access-rights.md)), and the recipients of push
-notifications, for a `recipients` declaration ([D51](decisions/0051-push-notifications.md)).
+Touches, for an `access` claim ([D49](decisions/0049-nfc-access-rights.md)), the recipients of push
+notifications, for a `recipients` claim ([D51](decisions/0051-push-notifications.md)), and the UI rights on blocks,
+rooms and categories, for a `permissions` claim ([D159](decisions/0159-permissions.md)).
 
 ```xml
 <C Type="User" … Title="alice" UsR="-1" LastEdit="562500000"
@@ -1680,7 +1681,7 @@ notifications, for a `recipients` declaration ([D51](decisions/0051-push-notific
   of `PRM` children in all 188 lists, and no list names the same `REF=`
   twice.
 - `REF=` is the object the right is on. `ACT=` is a UI right (`3` in
-  642 entries, `1` in 5); `TIM=` makes the entry an access right
+  642 entries, `1` in 5; *UI rights* below); `TIM=` makes the entry an access right
   (*Zutritt*) under the access schedule it names — always a
   `SwitchingTimer`. One entry may carry both. Attribute orders: `REF
   ACT` (547), `REF TIM ACT` (100), `REF TIM` (6). In Config 16 and 17
@@ -1703,6 +1704,23 @@ notifications, for a `recipients` declaration ([D51](decisions/0051-push-notific
 - **A right on no object.** A `<PRM REF=>` that names no object opens in
   Loxone Config 17.3 without a message, and a save keeps it with its
   list's `NUM=` (oracle session 100).
+- **UI rights** are what *Berechtigte Benutzer / Gruppen* of a block offers in its column *Visualisierung*
+  (oracle session 138, Loxone Config 17.3.12.11):
+
+  | Choice | `<PRM>` |
+  |---|---|
+  | *Interner & Externer Zugriff* (when added) | `REF= ACT="3"` |
+  | *Interner Zugriff* | `REF= ACT="1"` |
+  | *Externer Zugriff* | `REF= ACT="2"` |
+  | *Verweigert* | `REF= ACT="16" DENY="true"` |
+  | *Kein Zugriff* | `REF=` alone, and a save keeps it |
+
+  A new right is appended to the list, a changed one stays where it is, and *Entfernen* deletes the `<PRM>`. `NUM=`
+  follows. `LastEdit=` and `LEd=` do not change. The dialog does not offer the groups *Full access* (its members are
+  listed as inherited, greyed out) and *Nobody*.
+- **A room or category has no such field.** Its rights are set in the dialog of a user or group, on the tabs *Räume* and
+  *Kategorien*. They go on its permission group, the `RightGroup` that `RGR=` of the `Place` or `Category` names, with
+  the same `ACT=` and `DENY=`. Each room and category has one of its own.
 - **Full access is no access right.** A user in the full access group
   without a `TIM=` right on a Code Touch is refused there (live
   Miniserver, FW 17.x).
@@ -1751,6 +1769,8 @@ generator reproduces all 19 files of the evidence byte for byte
   137). Neither the schedule (`TIM=`
   value) nor the kind of right is in the file: granting a right to
   someone who had none on the object changes it, rescheduling does not.
+  A user who is denied is listed like one who is allowed, and so is an
+  entry without any right (oracle session 138).
 - **Order and content.** The file follows `LoxAPP3.json`, which the
   program alone does not determine:
   1. Six global groups, each with `FD` and no principals:

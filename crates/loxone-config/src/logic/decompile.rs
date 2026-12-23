@@ -48,6 +48,7 @@
 //! `iname` when it is unique for the type (INames are locale-stable),
 //! else `title` when unique, else the exact `uuid`.
 
+use crate::access::UiLevel;
 use crate::connectors::central_member_type;
 use crate::connectors::{
     BUILTIN_TYPES, NOTIFICATION, attr_name, attr_params, attr_save_default, carried_children,
@@ -273,6 +274,10 @@ pub(super) struct Lift {
     /// notification's claim, like the access sets.
     recipient_sets: Vec<(AccessDecl, Option<usize>)>,
     recipient_claims: BTreeMap<usize, std::result::Result<usize, String>>,
+    /// Permission sets lifted from managed blocks, and their claims, like
+    /// the access sets.
+    permission_sets: Vec<(AccessDecl, Option<usize>)>,
+    permission_claims: BTreeMap<usize, std::result::Result<usize, String>>,
     /// The `rule` declaration of each Automatic Designer rule whose
     /// payload reads as the documented shapes.
     rule_decls: BTreeMap<usize, RuleDecl>,
@@ -421,6 +426,17 @@ impl Lift {
             &notifications,
             RightKind::Recipients,
         );
+        // Only of what the source declares: the rights of an extern stay
+        // with Loxone Config until a claim says otherwise.
+        let with_permissions = cx.with_permissions(&managed, &access);
+        let (permission_sets, permission_claims) = cx.access_sets(
+            &mut slugs,
+            &slug_of,
+            &access,
+            &rights,
+            &with_permissions,
+            RightKind::Permissions,
+        );
         let rule_decls = cx.rule_decls(&slug_of, &liftable_rules);
         let (block_decls, default_params_elided) = cx.block_decls(&slug_of, &managed);
         let wires = cx.extern_wires(&slug_of, &managed, touched);
@@ -449,6 +465,8 @@ impl Lift {
             access_claims,
             recipient_sets,
             recipient_claims,
+            permission_sets,
+            permission_claims,
             rule_decls,
             mood_sets,
             mood_claims,
@@ -473,8 +491,9 @@ impl Lift {
         }
     }
 
-    /// The access sets and claims of a bucket's Code Touches and the
-    /// recipient sets of its notifications; a block whose rights cannot be
+    /// The access sets and claims of a bucket's Code Touches, the
+    /// recipient sets of its notifications and the permissions of its
+    /// blocks; a block whose rights cannot be
     /// written as a set gets a comment saying why.
     fn push_access(
         &self,
@@ -489,6 +508,11 @@ impl Lift {
                 RightKind::Recipients,
                 &self.recipient_sets,
                 &self.recipient_claims,
+            ),
+            (
+                RightKind::Permissions,
+                &self.permission_sets,
+                &self.permission_claims,
             ),
         ] {
             let sets: Vec<(&AccessDecl, Option<usize>)> =
@@ -1326,6 +1350,31 @@ impl Scan<'_> {
         with_rights
     }
 
+    /// The managed blocks somebody has a UI right on. Rooms and categories
+    /// are never among them: a bulk adopt leaves them in the config.
+    fn with_permissions(
+        &self,
+        managed: &[usize],
+        model: &crate::access::AccessModel,
+    ) -> Vec<usize> {
+        let on: BTreeSet<&str> = model
+            .users
+            .iter()
+            .flat_map(|u| &u.permissions)
+            .chain(model.groups.iter().flat_map(|g| &g.permissions))
+            .filter(|p| p.ui.is_some())
+            .map(|p| p.target.as_str())
+            .collect();
+        managed
+            .iter()
+            .copied()
+            .filter(|&i| {
+                let o = &self.objects[i];
+                RightKind::Permissions.takes(&o.block_type) && on.contains(o.uuid.as_str())
+            })
+            .collect()
+    }
+
     /// Message targets, in both scopes: the one each managed message ref
     /// mirrors, and every push notification with recipients, which the
     /// `recipients` claim needs. Lifted as externs; returns those with
@@ -1627,7 +1676,9 @@ impl Scan<'_> {
     /// The access sets of the Code Touches with rights, like the mood
     /// sets: Code Touches with the same grants share one set, named after
     /// the first (`<slug>_access`). With [`RightKind::Recipients`], the
-    /// recipient sets of push notifications (`<slug>_recipients`).
+    /// recipient sets of push notifications (`<slug>_recipients`), with
+    /// [`RightKind::Permissions`] the permissions of blocks
+    /// (`<slug>_permissions`).
     fn access_sets(
         &self,
         slugs: &mut SlugTable,
@@ -1647,7 +1698,7 @@ impl Scan<'_> {
             let page = page_of.get(uuid).copied();
             let grants = match right {
                 RightKind::Access => access_grants(model, rights, uuid),
-                RightKind::Recipients => recipient_grants(model, uuid),
+                RightKind::Recipients | RightKind::Permissions => ui_grants(model, uuid, right),
             };
             let claim = grants.map(|body| {
                 if let Some(k) = sets.iter().position(|(set, _)| set.body == body) {
@@ -2276,17 +2327,20 @@ fn access_grants(
             kind: r.kind,
             principal,
             schedule: Some(unique("access schedule", r.schedule, schedules())?),
+            level: UiLevel::Both,
             comment: None,
         }));
     }
     Ok(body)
 }
 
-/// The recipients of the push notification `target` as the body of a
-/// `recipients` set: users, then groups, each in document order.
-fn recipient_grants(
+/// The recipients of the push notification `target`, or the permissions of
+/// the object `target`, as the body of a set: users, then groups, each in
+/// document order.
+fn ui_grants(
     model: &crate::access::AccessModel,
     target: &str,
+    right: RightKind,
 ) -> std::result::Result<Vec<AccessItem>, String> {
     use crate::access::PrincipalKind;
     let unique = |what: &str, title: Option<&str>, titles: Vec<Option<&str>>| {
@@ -2299,31 +2353,47 @@ fn recipient_grants(
         }
         Ok(title.to_string())
     };
-    let gets = |perms: &[crate::access::Permission]| {
-        perms.iter().any(|p| p.target == target && p.ui.is_some())
+    let on = |perms: &[crate::access::Permission]| {
+        let p = perms.iter().find(|p| p.target == target)?;
+        Some((p.ui.clone()?, p.level()))
+    };
+    // What the set says of a right it can write back as it is.
+    let level = |(act, level): (String, Option<UiLevel>), who: &str| match (right, level) {
+        (RightKind::Recipients, Some(UiLevel::Denied)) => Err(format!("{who} is denied")),
+        (RightKind::Recipients, _) => Ok(UiLevel::Both),
+        (_, Some(level)) => Ok(level),
+        (_, None) => Err(format!("{who} has the unknown right ACT=\"{act}\"")),
     };
     let mut body = Vec::new();
-    for u in model.users.iter().filter(|u| gets(&u.permissions)) {
+    for u in &model.users {
+        let Some(have) = on(&u.permissions) else {
+            continue;
+        };
         let titles = model.users.iter().map(|u| u.title.as_deref()).collect();
-        body.push((
-            PrincipalKind::User,
-            unique("user", u.title.as_deref(), titles)?,
-        ));
+        let title = unique("user", u.title.as_deref(), titles)?;
+        let level = level(have, &format!("user \"{title}\""))?;
+        body.push((PrincipalKind::User, title, level));
     }
-    for g in model.groups.iter().filter(|g| gets(&g.permissions)) {
+    for g in &model.groups {
+        let Some(have) = on(&g.permissions) else {
+            continue;
+        };
         let titles = model.groups.iter().map(|g| g.title.as_deref()).collect();
-        body.push((
-            PrincipalKind::Group,
-            unique("group", g.title.as_deref(), titles)?,
-        ));
+        let title = unique("group", g.title.as_deref(), titles)?;
+        let level = level(have, &format!("group \"{title}\""))?;
+        if right == RightKind::Permissions && matches!(g.kind.as_deref(), Some("3" | "4")) {
+            return Err(format!("the built-in group \"{title}\" has a right"));
+        }
+        body.push((PrincipalKind::Group, title, level));
     }
     Ok(body
         .into_iter()
-        .map(|(kind, principal)| {
+        .map(|(kind, principal, level)| {
             AccessItem::Grant(AccessGrant {
                 kind,
                 principal,
                 schedule: None,
+                level,
                 comment: None,
             })
         })
@@ -2476,6 +2546,7 @@ pub(super) const CONTEXTUAL: &[&str] = &[
     "moods",
     "access",
     "recipients",
+    "permissions",
     "defaults",
     "rule",
     "wait",

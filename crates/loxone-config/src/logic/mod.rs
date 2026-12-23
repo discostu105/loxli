@@ -18,8 +18,8 @@
 //! ```
 //!
 //! Bodies closed by `end`: `template`, `test`, `tiles`, `access`,
-//! `recipients`, `schedule`, `rule` and `moods`. The full grammar is in
-//! `docs/language.md` of the crate's repository.
+//! `recipients`, `permissions`, `schedule`, `rule` and `moods`. The full
+//! grammar is in `docs/language.md` of the crate's repository.
 //!
 //! In a block's argument list, the value decides the meaning. A literal or
 //! constant binds the port's `Def=` parameter. A `slug.Port` reference wires

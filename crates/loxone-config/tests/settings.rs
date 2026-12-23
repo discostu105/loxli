@@ -288,6 +288,10 @@ fn a_bulk_statement_is_checked() {
         ),
         ("().Desc = \"x\"\n", "expected `(<slug>, <slug>, …).Desc"),
         ("(garten, taster).moods = std\n", "takes one object"),
+        (
+            "(garten, taster).permissions = familie\n",
+            "takes one object",
+        ),
     ] {
         let err = Module::parse(&format!("{EXTERNS}{src}"))
             .unwrap_err()
