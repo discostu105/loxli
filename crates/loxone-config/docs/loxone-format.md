@@ -1718,6 +1718,11 @@ rooms and categories, for a `permissions` claim ([D159](decisions/0159-permissio
   A new right is appended to the list, a changed one stays where it is, and *Entfernen* deletes the `<PRM>`. `NUM=`
   follows. `LastEdit=` and `LEd=` do not change. The dialog does not offer the groups *Full access* (its members are
   listed as inherited, greyed out) and *Nobody*.
+- **How they add up** (live Miniserver, FW 17.3.12.11, 2026-12-23, a user and their group on 20 test blocks, logged in
+  from the home network): `ACT="3"` or `ACT="1"` on the block, its room or its category lets the user see the block in
+  `LoxAPP3.json` and operate it. `ACT="2"` does not count there, and takes nothing away from the other rights.
+  `DENY="true"` on any of the three, for the user or a group, wins. Otherwise the block is missing in the user's
+  `LoxAPP3.json`, and reading or commanding it answers `403`.
 - **A room or category has no such field.** Its rights are set in the dialog of a user or group, on the tabs *Räume* and
   *Kategorien*. They go on its permission group, the `RightGroup` that `RGR=` of the `Place` or `Category` names, with
   the same `ACT=` and `DENY=`. Each room and category has one of its own.

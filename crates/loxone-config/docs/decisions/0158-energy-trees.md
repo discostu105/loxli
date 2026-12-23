@@ -48,3 +48,7 @@ values. The compile puts them right when nothing else differs.
 
 Oracle session 137 ([oracle-sessions.md](../oracle-sessions.md)), `tests/trees.rs` and `tests/app_entries.rs`. The claim for
 a real monitor with 32 meters, written from its config, compiles to the same bytes.
+
+On a Miniserver (firmware 17.3.12.11) a monitor with grid, producer, storage, a meter below another and a group gave the
+right consumption and rests, also after a push moved one meter and removed another. A wallbox manager with a group and
+fuses loaded without a message. How it shares power among cars is untested: no wallbox had one.

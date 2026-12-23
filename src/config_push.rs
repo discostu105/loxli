@@ -1383,6 +1383,14 @@ pub(crate) fn sync(ms: &dyn Miniserver, project_dir: &Path) -> Result<SyncReport
                 true,
                 format!("rules unchanged since {}", local_time(changed)),
             ),
+            Some(_) if only_restarted(ms, &project, &live_xml, changed) => check(
+                "app-changes",
+                true,
+                format!(
+                    "rules unchanged. A restart moved their change time to {}",
+                    local_time(changed)
+                ),
+            ),
             Some(rec) => check(
                 "app-changes",
                 false,
@@ -2418,6 +2426,18 @@ mod tests {
             fs::read_to_string(dir.path().join("lox.toml")).unwrap(),
             toml
         );
+    }
+
+    #[test]
+    fn sync_passes_after_a_mere_restart() {
+        let dir = project();
+        let mut ms = FakeMiniserver::new(config_zip(&base(dir.path())));
+        push(&ms, &options(dir.path(), true), true).unwrap();
+        fs::write(dir.path().join(APP_CHANGES_FILE), "900\n").unwrap();
+        assert_eq!(failed(&sync(&ms, dir.path()).unwrap()), ["app-changes"]);
+        ms.starts = vec![1_098];
+        let after = sync(&ms, dir.path()).unwrap();
+        assert!(after.in_sync, "{}", after.text());
     }
 
     /// A lock an older loxli wrote holds an older form of the fingerprint.

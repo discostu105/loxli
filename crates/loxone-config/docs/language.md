@@ -2039,6 +2039,16 @@ Loxone Config). A claim `<object>.permissions = <set>` gives these rights to a b
 | `external` | *Externer Zugriff* |
 | `denied` | *Verweigert* |
 
+Who may use a block follows from its own rights and those of its room and its category (tested on a Miniserver with
+firmware 17.3, from the home network):
+
+- One right is enough: on the block, on its room or on its category, for the user or for one of their groups.
+- `denied` on any of them wins over every right.
+- `internal` counts in the home network only, `external` outside of it only.
+- Without a right the app does not show the block, and the Miniserver refuses the user's commands.
+
+So a set on a block adds people to those of its room. To take somebody away, use `denied`.
+
 Compiling a claim grants what the set lists, changes a right that differs, and removes the rights of users and groups it
 leaves out. An empty set removes them all. Objects without a claim keep their rights.
 

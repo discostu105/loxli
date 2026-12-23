@@ -35,4 +35,6 @@ and category in the dialog of a user or group. A block from source had no permis
 
 ## Evidence
 
-Oracle session 138 ([oracle-sessions.md](../oracle-sessions.md)) and `tests/access.rs`.
+Oracle session 138 ([oracle-sessions.md](../oracle-sessions.md)) and `tests/access.rs`. On a Miniserver (firmware
+17.3.12.11), 20 blocks with rights on the block, its room, its category, a user and a group did what
+[loxone-format.md](../loxone-format.md) says under *UI rights*, also after a second push changed eight of them.
