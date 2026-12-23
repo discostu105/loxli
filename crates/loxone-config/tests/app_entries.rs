@@ -200,3 +200,109 @@ fn an_older_release_gets_only_the_states_every_release_has() {
         [0, 0, 0, 3]
     );
 }
+
+/// The app settings a source line gives each of `slugs`.
+fn placed(source: &str, slugs: &[&str]) -> String {
+    let mut out = format!("page \"Pool\"\n{source}");
+    for s in slugs {
+        out += &format!("{s}.room = \"Pool\"\n{s}.category = \"Heizung\"\n");
+    }
+    out
+}
+
+const CATALOGUE: &str = concat!(
+    r#"{"lastModified":"2026-01-01 00:00:00","controls":{},"#,
+    r#""rooms":{"30000000-0000-0003-ffff504f94112233":{"name":"Pool"}},"#,
+    r#""cats":{"30000000-0000-0007-ffff504f94112233":{"name":"Heizung"}}}"#
+);
+
+#[test]
+fn energy_blocks_and_a_bare_light_controller_from_source_reach_the_app() {
+    let base = base_of("179");
+    let source = placed(
+        "fluss = EFM(\"Fluss\", Visu: on, Un1: \"<v.3>kW\")\n\
+         manager = WBEM(\"Manager\", Visu: on)\n\
+         licht = LightController2(\"Licht\", Visu: on)\n",
+        &["fluss", "manager", "licht"],
+    );
+    let module = Module::parse(&source).unwrap();
+    let mut lock = Lockfile::default();
+    let out = compile(&base, &module, &mut lock, &opts()).unwrap();
+    let el = |slug: &str| element(&out, &lock.objects[slug].uuid);
+    let children = |slug: &str| -> Vec<&str> {
+        el(slug)
+            .child_elements()
+            .filter(|c| c.name != "Co")
+            .map(|c| c.name.as_str())
+            .collect()
+    };
+    // A monitor gets a tree without meters. Its UUID is in the lock.
+    assert_eq!(children("fluss"), ["IoData", "root"]);
+    assert_eq!(el("fluss").attr("SpStates"), Some(""));
+    let root = el("fluss")
+        .child_elements()
+        .find(|c| c.name == "root")
+        .unwrap();
+    assert_eq!(
+        root.attr("u"),
+        Some(lock.objects["fluss"].states[0].as_str())
+    );
+    assert_eq!(root.attr("ctrlUuid"), el("fluss").attr("U"));
+    assert_eq!(root.attr("rst"), Some("true"));
+    assert_eq!(
+        children("licht"),
+        ["LightscenesC", "LSConfig", "IoData", "PSD", "HCL", "COHist"]
+    );
+
+    // The same against the old base and against its own output.
+    let mut again = lock.clone();
+    let out2 = compile(&base, &module, &mut again, &opts()).unwrap();
+    assert!(out2.to_bytes() == out.to_bytes());
+    assert_eq!(again, lock);
+    let out3 = compile(&out, &module, &mut again, &opts()).unwrap();
+    assert!(out3.to_bytes() == out.to_bytes());
+
+    let u = update(CATALOGUE, &base, &out, "2026-01-02 00:00:00").unwrap();
+    assert!(u.left.is_empty(), "{:?}", u.left);
+    let v: serde_json::Value = serde_json::from_str(&u.text).unwrap();
+    let entry = |slug: &str| &v["controls"][format!("U:{}", lock.objects[slug].uuid)];
+    assert_eq!(entry("fluss")["type"], "EFM");
+    assert_eq!(
+        entry("fluss")["details"]["restMeter"],
+        root.attr("u").unwrap()
+    );
+    assert_eq!(entry("fluss")["details"]["nodes"], serde_json::json!([]));
+    assert_eq!(entry("manager")["type"], "WallboxManager");
+    assert_eq!(entry("licht")["type"], "LightControllerV2");
+    assert_eq!(entry("licht")["subControls"], serde_json::json!({}));
+}
+
+#[test]
+fn a_monitor_with_a_meter_for_the_rest_is_named_not_listed() {
+    let base = base_of("179");
+    let source = placed("fluss = EFM(\"Fluss\", Visu: on)\n", &["fluss"]);
+    let module = Module::parse(&source).unwrap();
+    let mut lock = Lockfile::default();
+    let out = compile(&base, &module, &mut lock, &opts()).unwrap();
+    let root = &lock.objects["fluss"].states[0];
+    // What the dialog of Loxone Config adds, shown in the app as well.
+    let xml = String::from_utf8(out.to_bytes()).unwrap();
+    let meter = format!(
+        "<C Type=\"MeterAbsBi\" V=\"179\" IName=\"U\" U=\"{root}\" Title=\"Rest\" NOEFM=\"true\">\
+         <IoData Visu=\"true\" Pr=\"{POOL}\" Cr=\"{HEIZUNG}\"/></C>"
+    );
+    let at = xml.find("rstName=\"\"/>").unwrap() + "rstName=\"\"/>".len();
+    let xml = format!("{}{meter}{}", &xml[..at], &xml[at..]);
+    let saved = LoxoneDoc::parse(xml.as_bytes()).unwrap();
+    let u = update(CATALOGUE, &base, &saved, "2026-01-02 00:00:00").unwrap();
+    // The meter is part of the monitor's entry, not a control of its own.
+    let left: Vec<_> = u.left.iter().map(|c| (&*c.name, &*c.what)).collect();
+    assert_eq!(
+        left,
+        [(
+            "Fluss",
+            "not added: Lox Logic does not write this kind of EFM entry"
+        )]
+    );
+    assert_eq!(u.text, CATALOGUE);
+}

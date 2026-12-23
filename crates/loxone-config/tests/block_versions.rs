@@ -189,10 +189,9 @@ fn a_merge_takes_over_the_connector_a_newer_version_brought() {
     assert_eq!(m.kept.len(), 1, "{:?}", m.kept);
     assert!(m.kept[0].contains("Vol: \"\" → \"50\""), "{:?}", m.kept);
     assert_eq!(m.lock.objects["icom"].ports["Vol"], VOL);
-    // A value the lock knows is the source's: a live change to it stops the merge.
+    // A value the lock knows is the source's: a live change to it goes there.
     let louder = at_179("80");
-    let e = merge_rules(&sources, &parse(&live), &parse(&louder), &m.lock, &opts())
-        .unwrap_err()
-        .to_string();
-    assert!(e.contains("changed what the source owns"), "{e}");
+    let m = merge_rules(&sources, &parse(&live), &parse(&louder), &m.lock, &opts()).unwrap();
+    assert_eq!(String::from_utf8(m.out).unwrap(), louder);
+    assert!(m.files[0].1.contains("Vol: 80"), "{}", m.files[0].1);
 }

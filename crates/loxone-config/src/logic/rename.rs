@@ -147,6 +147,7 @@ fn rename_item(item: &mut Item, old: &str, new: &str) {
             sub_comment(&mut t.end_comment);
         }
         Item::Page(p) => sub_comment(&mut p.comment),
+        Item::RemovedPage(p) => sub_comment(&mut p.comment),
         Item::FragmentEnd | Item::Gap => {}
         Item::Owned(o) => sub(&mut o.slug),
         Item::Test(t) => {
@@ -459,6 +460,7 @@ pub fn apply_rekeys(lock: &mut Lockfile, rekeys: &[Rekey]) -> Result<usize> {
             RekeyKind::Object => {
                 if lock.objects.contains_key(old.as_str()) {
                     lock.rename_object(old, new)?;
+                    lock.rename_placed_refs(old, new)?;
                     moved += 1;
                 }
             }
@@ -470,6 +472,7 @@ pub fn apply_rekeys(lock: &mut Lockfile, rekeys: &[Rekey]) -> Result<usize> {
                         )));
                     }
                     lock.externals.insert(new.clone(), entry);
+                    lock.rename_placed_refs(old, new)?;
                     moved += 1;
                 }
                 // A created device keeps its UUID under the new slug.

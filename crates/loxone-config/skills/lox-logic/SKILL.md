@@ -81,6 +81,7 @@ end
   existing block has 0 there: `loxl lint` reports it (`implicit-zero`), `--fix` writes `Port: 0`.
 - Deleting a block needs `removed <slug>`; renaming a slug needs `loxl rename` or
   `moved <old> -> <new>`. Without them the compile refuses, on purpose.
+  An empty page goes with `removed page "<Title>"`.
 - To take over logic drawn in Loxone Config, use `loxl adopt`, then check with
   `loxl diff --exit-code` that nothing changed. The decompile view is for reading and does not compile.
 

@@ -79,7 +79,7 @@ arith      = term { ("+" | "-") term } ;           (* a whole RHS or binding,
 term       = factor { ("*" | "/") factor } ;
 factor     = operand | "(" arith ")" ;
 operand    = source | number [ unit ] | bool | const-ref ;
-removed    = "removed" ref [ comment ] ;
+removed    = "removed" ( ref | "page" string ) [ comment ] ;
 moved      = "moved" ref "->" ref [ comment ] ;
 page       = "page" string [ "(" page_arg { "," page_arg } ")" ] [ comment ] ;
                                                   (* the file's header: once,
@@ -678,8 +678,9 @@ urlaub = Memory("Urlaub", Visu: on, In: schalter.Q)
   from before comes back when the statement leaves the source. An object Loxone Config never gave app
   settings refuses them: save the project there once.
 - A new block that is shown and has a room and a category is in the app after `loxli config push`. The push names
-  the ones that are not: an `EFM`, an object with an icon or a display text the push does not know, or a block in a
-  project saved before Loxone Config 17.3. Those appear when the project is saved in Loxone Config once.
+  the ones that are not: an object with an icon or a display text the push does not know, an `EFM` with a meter for
+  the rest, or a block in a project saved before Loxone Config 17.3. Those appear when the project is saved in Loxone
+  Config once.
 - `loxl icons [<text>]` lists the names `Icon:` takes: the icons Loxone Config installs. Its icon dialog shows
   the pictures without the names. `Icon: "none"` removes the icon. A picture of your own stays with Loxone Config:
   leave the setting out, and it is kept.
@@ -835,14 +836,20 @@ follows `page`.
   without the settings that make it work (`Address` and `Poll` for an
   HTTP input, `Check` for a command, `ModbusAddress` for a Modbus I/O).
 - **An HTTP command or a Modbus sensor needs more than a wire.** The Miniserver reads it only when it has an
-  `InputRef` on a page, `Visu: on` or `Statistics:`. Otherwise it stays 0, and the compile warns. For HTTP, one such
-  command per device is enough:
+  `InputRef` on a page, `Visu: on` or `Statistics:`. For HTTP, one such command per device is enough. Otherwise it
+  stays 0. So for a wire from an input that has none of these, the compile draws the `InputRef` itself, as Loxone Config
+  does when you drag the input to a page:
 
   ```text
-  leistung_ref = InputRef(mirrors: leistung, AI: leistung.AQ, In: leistung.Q)
-  vorlauf_ref = InputRef(mirrors: vorlauf, AI: vorlauf.Q)
-  warm = GreaterEqual(In1: vorlauf_ref.AQ, In2: 45)
+  warm = GreaterEqual(In1: vorlauf.Q, In2: 45)
   ```
+
+  - The ref goes on the page of the block that reads the input, one per input and page. Its name in the lockfile is
+    `vorlauf__ref1`. It keeps its UUID and the place it gets in Loxone Config.
+    It goes with the last wire.
+  - An input that is wired nowhere gets no ref.
+  - To name the ref yourself, declare it and wire from it: `vorlauf_ref = InputRef(mirrors: vorlauf, AI: vorlauf.Q)`,
+    then `In1: vorlauf_ref.AQ`.
 - A UDP command's receive timeout: `MaxTime: 30s` sets it (0 is off).
   When nothing arrives in that time, the value becomes `DefVal:`, or
   stays as it was with `ValOT: 1` (0 or 1, nothing else). HTTP commands
@@ -1424,7 +1431,7 @@ The lockfile keeps a created page's UUID (`pages`), so recompiles before the pus
 page. Once the page is on the Miniserver it is an ordinary page: rename it, move it or give it a room
 in Loxone Config. Renaming it there while the statement still has `room:` is an error; write the new
 title in the source, or drop the arguments to hand the page to Loxone Config. Removing the statement
-never deletes the page.
+never deletes the page; [`removed page`](#removed-page--delete-an-empty-page) does.
 
 ```text
 page "EG Büro" (was: "EG Küche")
@@ -1446,6 +1453,26 @@ blocks go on it under the new title.
 - Refused: several pages with the old title, a page that keeps the new title, two renames from one
   title, and a page renamed in Loxone Config to a third title.
 - Only the title changes. Loxone Config also records the time of the edit (`LtE=`); the compile does not.
+
+#### `removed page` — delete an empty page
+
+```text
+removed page "EG Küche"
+```
+
+Deletes the page with this title. The file of the page must be gone from the source, and the page must be
+empty.
+
+- A page that holds anything is an error, which lists what is on it. Loxone Config deletes a page with
+  everything on it; the compile never does.
+- Delete the last blocks of a page and the page itself in one compile: `removed <slug>` for each block, and
+  `removed page`.
+- Refused: a title several pages have, and the page Loxone Config makes for automatic rules.
+- You may delete the statement right after the compile that applies it. The lockfile remembers the page
+  (`removed_pages`) and deletes it from every base from before the push. If somebody draws on the page
+  before the push, the page stays.
+- A title no page has compiles and does nothing. `loxl lint` reports it as `stale-lifecycle`.
+- The statement may be in any file, but not in a `template`.
 
 `page` is not allowed inside a template body — placement belongs to the
 module. Decompile and adopt write one file per page (`--out-dir`), each headed by its `page` line;
@@ -2004,6 +2031,10 @@ timers. Each line lists days, then the intervals the timer is on:
   interval.
 - **`off`** names days with no on-interval.
 
+A new `DayTimer` or room controller (`HeatIRoomController2`) without a schedule gets what Loxone Config gives it:
+holiday, vacation, day off and every weekday, on all day. Change the times in the app, or claim a `schedule` for a
+`DayTimer`.
+
 The claim replaces the timer's whole schedule (`Modes=`, `UserModes=`,
 `N=` and its `<Entry>` list); everything else on the timer — analog mode, default
 value, room, visualization — stays with Loxone Config. Like a tiles
@@ -2175,9 +2206,9 @@ selects the mood with scene id n, which is the n-th mood made, whatever its plac
 assignment is stored only in the moods' `SID`s ([loxone-format.md](loxone-format.md),
 *LightController2 moods*).
 
-A controller created from source has no moods until Loxone Config saves it. A claim on it first
-writes what that save would (the stock "Viel Licht" and "Aus" with their defaults), then the set.
-Its circuits have no actuator either: Loxone Config writes `NameAI<n>=` only from its mood editor. On
+A controller created from source gets the stock moods "Viel Licht" and "Aus", as a save in Loxone
+Config would give it. They are "Bright" and "Off" when the project's other controllers name their off
+mood "Off". A claim always starts from the German names. Its circuits have no actuator: Loxone Config writes `NameAI<n>=` only from its mood editor. On
 the Miniserver such a circuit is a switch, and a percentage reads 1 on its output
 ([loxone-format.md](loxone-format.md)). Declare the circuits in source, or set them up in Loxone
 Config.
@@ -2211,7 +2242,6 @@ controller has 18 circuits, `Circuit1` … `Circuit18`:
   - The app shows a named circuit with its own colour picker. `loxli config push` writes that entry.
   - The Miniserver leaves an unnamed Lumitech circuit off in the movement mood, while every other
     mood sets it. `loxl lint` reports this as `unnamed-circuit`.
-- A controller without moods first gets the stock moods, as with a claim.
 - Refused:
   - a switch or dimmer `AQ<n>` that drives nothing, or something other than an actuator;
   - `AQ<n>` driving more than one object, one of them an actuator;
@@ -2384,7 +2414,8 @@ refs, wired to the alarm, that the list does not own ([loxone-format.md](loxone-
 - Duplicate parameter bindings, duplicate identical wire bindings, and a
   parameter next to a wire on the same port, in one argument list are
   errors.
-- `removed`/`moved` must not contradict declarations or each other
+- `removed`/`moved` must not contradict declarations or each other, and
+  `removed page` must not name a page of a `page` statement
   (details under the statements).
 - Statement order is free; the conventional order is `defaults`, lets, externs,
   blocks, extern wires, extern assignments (port and attribute), with
@@ -2489,12 +2520,14 @@ Loxone Config, but the block never sees it. Known are the text inputs of a progr
 the input of a `Memory`, and `Active` of a `MeterDig`. Wire a `VirtualTextIn` with a `Def:`, or a `Constant`.
 
 `not-polled` reports an HTTP command or a Modbus sensor that stays 0: it is wired, but the Miniserver never reads
-it. See [Virtual and Modbus devices](#virtual-and-modbus-devices--the-object-tree) for what makes it read one.
+it. The compile prevents this for wires in the source, so the wire is only in the config, or the config has no page. See
+[Virtual and Modbus devices](#virtual-and-modbus-devices--the-object-tree) for what makes the Miniserver read one.
 
 `empty-range` reports an analog `VirtualIn` whose range has the same number at both ends. Every other value is out of
 range, and the input reads 0. Set `MinVal:` and `MaxVal:`.
 
-`stale-lifecycle` reports a `removed` or `moved` statement the lockfile has nothing left for: a
+`stale-lifecycle` reports a `removed page` whose title no page has, and a `removed` or `moved`
+statement the lockfile has nothing left for: a
 `removed` of a slug that is no managed block, no pinned rule and no pending removal, or a `moved`
 whose old slug is no managed block. The removal has reached the deployed config, the rename is
 applied, or the name is a typo. The compile ignores the statement; delete the line.

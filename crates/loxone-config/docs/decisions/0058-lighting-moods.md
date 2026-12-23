@@ -31,6 +31,7 @@ the GUI lacks.
   on a controller with no `<LightscenesC>` writes the same: stock moods, `<LSConfig>`, `<IoData>`, `<PSD>`,
   `<HCL>` and `<COHist>`. Then it applies the set. Its circuits read as switch or dimmer circuits until Loxone
   Config assigns an actuator.
+  [D156](0156-app-entries-trees.md): a controller without a claim gets the stock moods too.
 - **Lock state for minted moods only.** A minted mood's UUID is pinned (`moods`, lock v6) until a base carries
   it, so compiles before the push are a lock fixpoint. After that the base's `UUID=` is the identity and the
   entry retires. Removing a claim leaves the moods as written, like [D41](0041-touch-pure-flex-tiles.md) and

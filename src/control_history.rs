@@ -48,7 +48,7 @@ fn parse(v: &Value) -> Vec<Entry> {
     let parsed;
     let list = match list.as_str() {
         Some(s) => {
-            parsed = serde_json::from_str::<Value>(s).unwrap_or_default();
+            parsed = loxone_client::system::parse_json(s.as_bytes()).unwrap_or_default();
             &parsed
         }
         None => list,

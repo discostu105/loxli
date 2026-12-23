@@ -56,7 +56,10 @@ mod create;
 pub use create::unpaired_created;
 mod emit;
 mod owned;
+mod pages;
 mod plan;
+mod polled;
+pub(crate) use polled::POLLED_TYPES;
 mod teardown;
 mod wires;
 #[derive(Debug, Clone)]
@@ -280,17 +283,46 @@ fn compile_expanded(
     // name what the user wrote, and again after as a self-check on the
     // generated blocks.
     module.validate()?;
-    let (module, desugar_info) = module.desugar()?;
-    let module = &module;
+    let (module, mut desugar_info) = module.desugar()?;
     module.validate()?;
-    validate_ports(module)?;
+    validate_ports(&module)?;
 
     check_config_version(base, lock, opts)?;
     // --- Identity: everything below keys on UUIDs, so a base whose UUIDs
     //     repeat would have each lookup silently pick one twin.
     base.require_unique_uuids("base")?;
 
-    apply_moved(module, &desugar_info, lock)?;
+    apply_moved(&module, &desugar_info, lock)?;
+    let none = BTreeMap::new();
+    if !polled::wires_polled_input(&module) {
+        return build(base, &module, &desugar_info, &none, lock, opts);
+    }
+    // An HTTP or Modbus input the build leaves unread gets an `InputRef`.
+    let mut built = lock.clone();
+    let doc = build(base, &module, &desugar_info, &none, &mut built, opts)?;
+    let refs = polled::needed_refs(&module, &doc, &built, lock, opts);
+    if refs.is_empty() {
+        *lock = built;
+        return Ok(doc);
+    }
+    let module = polled::add_refs(&module, &doc, &built, opts, &refs);
+    desugar_info.synthetic.extend(refs.values().cloned());
+    let ref_pages = refs.into_iter().map(|((_, page), slug)| (slug, page));
+    let ref_pages = ref_pages.collect();
+    build(base, &module, &desugar_info, &ref_pages, lock, opts)
+}
+
+/// One build of the desugared module. `ref_pages` names the page of each
+/// block no `page` statement of the source governs: the refs of
+/// [`polled`].
+fn build(
+    base: &LoxoneDoc,
+    module: &Module,
+    desugar_info: &DesugarInfo,
+    ref_pages: &BTreeMap<String, String>,
+    lock: &mut Lockfile,
+    opts: &CompileOptions,
+) -> Result<LoxoneDoc> {
     create::retire_created(base, module, lock)?;
     let src_slugs = check_removals(base, module, lock, opts)?;
 
@@ -335,8 +367,9 @@ fn compile_expanded(
         lock,
         opts,
         &mut minter,
-        &desugar_info,
+        desugar_info,
         &residue,
+        ref_pages,
     )?;
     plan::place_ios_in_devices(module, &mut managed, &extern_uuid, &snap.base_parent)?;
 
@@ -378,6 +411,7 @@ fn compile_expanded(
     apply_features(&mut doc, base, lock, &mut minter, &cx)?;
 
     place_blocks(&mut doc, lock, &cx);
+    pages::remove_pages(&mut doc, module, lock)?;
 
     create::check_hardware_kept(base, &doc, lock)?;
     finish(&mut doc, base, lock, opts)?;
@@ -500,6 +534,7 @@ fn apply_moved(module: &Module, desugar_info: &DesugarInfo, lock: &mut Lockfile)
         ) {
             (true, false) => {
                 lock.rename_object(&mv.from, &mv.to)?;
+                lock.rename_placed_refs(&mv.from, &mv.to)?;
                 // A renamed named signal (D81) takes its expression-owned
                 // sub-blocks along: `old__and1` becomes `new__and1`.
                 if desugar_info.signals.contains(&mv.to) {
@@ -1307,7 +1342,7 @@ fn order_connectors(el: &mut Element, base: &[String]) {
 /// deployment re-creates the same page, and a base where Loxone Config
 /// renamed it is an error instead of a second page. Once the base carries
 /// the page, Loxone Config owns it like any other; a vanished statement
-/// only releases the lock entry, it never deletes a page.
+/// only releases the lock entry. `removed page` deletes one ([`pages`]).
 /// `page "New" (was: "Old")`: the page titled `Old` takes the title `New`.
 /// All renames resolve against the base's titles before any is written,
 /// so one page may take the title another gives up. The lock pins each
@@ -1343,12 +1378,7 @@ fn rename_pages(doc: &mut LoxoneDoc, module: &Module, lock: &mut Lockfile) -> Re
             )));
         }
     }
-    let pages: Vec<(String, String, Vec<usize>)> = doc
-        .objects()
-        .into_iter()
-        .filter(|o| o.block_type == "Page")
-        .map(|o| (o.uuid, o.title.unwrap_or_default(), o.path))
-        .collect();
+    let pages = page_list(doc);
     // New title → the page that takes it.
     let mut targets: BTreeMap<&str, &(String, String, Vec<usize>)> = BTreeMap::new();
     for (new, was) in &wanted {
@@ -1403,6 +1433,15 @@ fn rename_pages(doc: &mut LoxoneDoc, module: &Module, lock: &mut Lockfile) -> Re
         lock.page_renames.insert(new.to_string(), uuid.clone());
     }
     Ok(())
+}
+
+/// UUID, title and path of each page, in document order.
+fn page_list(doc: &LoxoneDoc) -> Vec<(String, String, Vec<usize>)> {
+    doc.objects()
+        .into_iter()
+        .filter(|o| o.block_type == "Page")
+        .map(|o| (o.uuid, o.title.unwrap_or_default(), o.path))
+        .collect()
 }
 
 fn create_pages(
@@ -2086,8 +2125,8 @@ fn taxonomy_uuid(doc: &LoxoneDoc, ty: &str, what: &str, title: &str) -> Result<S
             known.sort_unstable();
             let hint = suggest(title, known.iter().copied());
             Err(Error::Compile(format!(
-                "no {what} titled {title:?} in the base config{hint}. Create it in \
-                 Loxone Config first (known: {}).",
+                "no {what} titled {title:?} in the base config{hint}. To create it, declare \
+                 `x = {ty}({title:?})` (known: {}).",
                 known.join(", ")
             )))
         }

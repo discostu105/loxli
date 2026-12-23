@@ -102,7 +102,7 @@ loxli firewall                               # who the Miniserver slows down or 
 loxli messages                               # open system messages: device offline, update ready, …
 loxli hw status --problems                   # devices missing, offline, replaced or not in the program
 loxli hw search air                          # find Air devices in learn mode (pairs nothing)
-loxli hw pair B0123456 --name "Touch hall"   # pair a new device (untested on a Miniserver)
+loxli hw pair B0123456 --name "Touch hall"   # pair a new device
 loxli run abend                              # run a scene
 loxli stream --room "Kitchen" -o json        # state changes as they happen
 loxli otel serve --endpoint http://…         # push metrics, logs and traces via OTLP
@@ -301,7 +301,8 @@ extern jal_sued = AutoJalousie(title: "Beschattung Süd", AutoShade: temp_hoch a
   changes the upload would discard, byte-exact upload, restart, and a download that confirms the Miniserver
   runs the compiled file. It refuses when the rules changed in the app since the last push.
 - `loxli config sync` checks that source, lock and the live config agree.
-- `loxli config merge` takes over automatic rules edited in the app into the source, so the next push keeps them.
+- `loxli config merge` writes what you changed in the app into the source, so the next push keeps it: automatic rules,
+  names, rooms, parameters, settings and switching times.
 - `loxli logic lsp` is a language server for your editor.
 - `loxli logic templates` ships tested templates for common automations, and `loxli logic types --search` says what
   each block type is for.

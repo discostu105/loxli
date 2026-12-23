@@ -543,7 +543,7 @@ loxli config push --discard-custom-changes --force  # push although the Miniserv
 loxli config push --allow-app-changes --force  # push although the rules changed since the last push
 loxli config push --force --commit       # … and commit what it changed in the project's git repository
 loxli config sync                        # read-only: project, lock and Miniserver agree (exit 1 if not)
-loxli config merge                       # take over rules edited in the app, then push loses nothing
+loxli config merge                       # take over what changed in the app, then push loses nothing
 ```
 
 Each step stops the push when it fails:
@@ -579,11 +579,12 @@ A new backup directory gets a `.gitignore` (`*`), because real configs carry per
 #### Custom changes
 
 Custom changes are what the app, the web UI or the API changed and Loxone Config has not saved yet. Examples are
-light moods, timer schedules, automatic rules, users, groups, NFC tags and access codes. The download doesn't
+light moods, switching times, automatic rules, users, groups, NFC tags and access codes. The download doesn't
 contain them, and loading the upload deletes them.
 
 - With custom changes present, `--force` refuses and names them. A staging run only warns.
-- A new device is named too, also when the change belongs to its Air base or Tree extension.
+- A new device is named too, also when the change belongs to its Air base or Tree branch. Take it over with
+  `loxli config merge`.
 - If `/sys/custom` cannot be listed, or users cannot be read, `--force` refuses too.
 - Reading users needs an admin connection (`loxli setup set --user <admin>`). The push compares each user's name,
   last edit, groups, NFC tag names and count, and number of access codes.
@@ -593,8 +594,9 @@ contain them, and loading the upload deletes them.
 - New and changed users and changed groups are carried into the upload too. Deleted users and new groups still
   refuse.
 
-To keep the changes, open the project from the Miniserver in Loxone Config, save it, then bring the project up to
-date. To delete them on purpose, pass `--discard-custom-changes`.
+To keep the changes, run `loxli config merge` (below). For what it cannot take over, open the project from the
+Miniserver in Loxone Config, save it, then bring the project up to date. To delete the changes on purpose, pass
+`--discard-custom-changes`.
 
 #### Rules changed in the app
 
@@ -618,13 +620,20 @@ loxli config merge --commit     # … and commit what it changed
 ```
 
 `loxli config merge` downloads the live config (`backups/<stamp>-merge.*`) and brings the project up to date with
-the Automatic Designer rules changed in the app since the base:
+what changed in the app since the base:
 
 - A `rule` whose live version differs from the base is rewritten from the live config. Comments above it stay.
 - A rule deleted in the app loses its declaration and its lock entry.
 - A rule you also changed in the source since the base is a conflict: the merge stops and names it.
 - Live rules that no declaration owns are listed. A push keeps them as they are.
-- Moods and rules changed in the app count as changes of the live config, also when no download has them yet.
+- Names, parameters, settings, rooms and categories changed in the app go into the source: into the block's
+  declaration, or the statement that sets them (`x.room = "…"`, `x.Port = …`). Switching times go into the `schedule` of
+  the timer. A timer without one keeps the times of the app, and so does a room controller.
+- A value you also changed in the source since the base is a conflict: the merge stops and names it. It also stops at
+  a value that comes from a constant or a template, and at a `schedule` that several timers use. Change those by hand.
+- Moods, rules and settings changed in the app count as changes of the live config, also when no download has them yet.
+- So do devices paired or replaced in the app or with `loxli hw`. The device goes below its Tree branch or Air base,
+  as Loxone Config puts it there. For a replaced device the merge writes the new serial into the source.
 - Other changes since the base that the source doesn't own, a plugin or device added in Loxone Config for
   example, are kept as they are and listed. So is a connector a newer Loxone release gave a block of the
   source, such as the Intercom's `Vol` in 17.3: the lock takes it over.
@@ -635,15 +644,16 @@ source has changes the Miniserver doesn't run yet, they stay, and the next push 
 
 The merge refuses, and writes nothing, when:
 
-- The live config changed what the source owns outside its rules: a managed block, its wires, an extern the
-  source removed, titles, rooms or ports it claims. Review it with `loxli logic diff`.
+- The live config changed something the source owns that it cannot write there: a wire, a block or an extern that was
+  deleted, a room taken away. Review it with `loxli logic diff`.
 - The live config was saved by another Loxone Config release than the lockfile expects. Accept it with
   `--accept-version <version>`, for example `17031112`.
-- The Miniserver holds other custom changes the download lacks (timer schedules, for example).
+- The Miniserver holds other custom changes the download lacks (a deleted user, for example).
   Load the project from the Miniserver in Loxone Config, save it, and run the merge again.
 
-`-o json` prints `{outcome, live, program, rules_updated: [{rule, changes}], rules_removed, rules_unmanaged,
-live_kept, files, rebased, source_ahead, recorded, commit}`; `outcome` is `in-sync`, `merged` or `planned` (dry run).
+`-o json` prints `{outcome, live, program, rules_updated: [{rule, changes}], rules_removed,
+devices_updated: [{device, from, to}], settings_updated: [{name, changes}], rules_unmanaged, live_kept, files, rebased, source_ahead, recorded, commit}`;
+`outcome` is `in-sync`, `merged` or `planned` (dry run).
 
 #### Checking the project: `loxli config sync`
 
@@ -672,7 +682,7 @@ updates it for the controls it changes:
 
 - New names, rooms, categories, stars, favourites, icons and statistics, deleted and hidden controls.
 - New entries for most function blocks the app can show, when they have a room and a category: from push buttons and
-  virtual inputs to alarms, room controllers and light controllers with declared circuits. This needs a project saved
+  virtual inputs to alarms, room controllers, light controllers, intercoms and energy flow monitors. This needs a project saved
   by Loxone Config 17.3, in German or English.
 - The circuits of a light controller that is listed already: a circuit the push names gets its switch or colour
   picker, and the controller its masters. A Lumitech circuit gets a colour picker. An entry that holds something
@@ -682,8 +692,12 @@ updates it for the controls it changes:
 When the Miniserver already runs the compiled program and only the catalogue is behind, the push uploads the
 catalogue. That happens once after an earlier loxli named a circuit without listing it.
 
-These wait for a save from Loxone Config: an energy flow monitor, an intercom, a Code Touch, a wallbox manager with
-wallboxes, a room the catalogue doesn't list, and the icon of a light controller, a blind or a central block.
+These wait for a save from Loxone Config:
+
+- An energy flow monitor with a meter for the rest. Loxone Config's dialog creates that meter.
+- A custom intercom block on a Loxone Intercom or an Intercom XL, and a Code Touch Air.
+- A room the catalogue doesn't list, and the icon of a light controller, a blind or a central block.
+
 Step 7 checks that the Miniserver serves the uploaded catalogue.
 
 `permissions.bin` lists who may use each object. The push regenerates it when loxone-config reproduces the live
@@ -952,8 +966,8 @@ loxli hw ls --tech air -o json          # one technology; JSON adds uuid, place,
 loxli hw search tree                    # search every Tree base for 60 s each, print what turns up
 loxli hw search 0C000A01 --seconds 120  # search one Air base (serial from the BASE column)
 loxli hw identify B0123456              # let a device flash for 10 s (--seconds to change)
-loxli hw pair B0123456 --name "Touch hall" --room Hall   # pair a new device (untested, see below)
-loxli hw replace B0123456 B0654321      # put a new device in the place of a paired one (untested)
+loxli hw pair B0123456 --name "Touch hall" --room Hall   # pair a new device
+loxli hw replace B0123456 B0654321      # put a new device in the place of a paired one
 ```
 
 These use the Miniserver's device search, the one the Loxone App offers in expert mode. The user loxli connects
@@ -973,8 +987,7 @@ Ctrl-C quits at once. `--dry-run` shows the commands without sending them.
 
 #### Pairing and replacing a device
 
-`hw pair` and `hw replace` are untested: they send what the Loxone App sends, but have never run against a
-Miniserver. Both search until the new serial shows up, ask for confirmation (`--yes` skips it), send the pairing
+Both commands were tested with a Tree device. An Air device has not been tried yet. Both search until the new serial shows up, ask for confirmation (`--yes` skips it), send the pairing
 once, end the search and look the device up in the list of paired devices. If the answer gets lost, that list
 decides whether it worked; the pairing is never sent twice.
 
@@ -994,9 +1007,14 @@ decides whether it worked; the pairing is never sent twice.
 - `-o json` needs `--yes` and prints `{device, found, sent, answer, warnings, next}`, plus `replaced` for
   `hw replace`.
 
-**Before the next `loxli config push`**, load the project from the Miniserver in Loxone Config and save it, then run
-`loxli config merge`. Where the Miniserver keeps the new device is not known. The push refuses, and names the
-device, when it is a custom change or when it changed the program file.
+**Before the next `loxli config push`**, run `loxli config merge` in your project. The Miniserver keeps the pairing
+as a custom change, which an upload would delete. The merge takes it over, and the push refuses until then.
+
+- To use a new device in the source, adopt it after the merge. `loxli hw ls -o json` has its `uuid`:
+  `loxli logic adopt <base> --uuid <uuid> --as <name> --module pages --lock <lock.json>`.
+- A replaced device keeps its name, room and wires. Where the source names it by `serial:`, the merge writes the
+  new one.
+- Without a project, load the program from the Miniserver in Loxone Config and save it before you upload one.
 
 ---
 
@@ -1152,7 +1170,7 @@ loxli token clear                        # delete local token file
 ```bash
 loxli send <uuid> <command>              # send raw command to a control
 loxli send <uuid> <command> --secured <hash>  # secured command
-loxli -o json send <uuid> all            # every output with its value; a program block says at `Etxt` why it stopped
+loxli send <uuid> all                    # every output with its value; a program block says at `Etxt` why it stopped
 loxli watch "Temperatur"                 # poll state and print changes (Ctrl+C to stop)
 loxli watch "Temperatur" -i 5            # custom poll interval in seconds
 ```

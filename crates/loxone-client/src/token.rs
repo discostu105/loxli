@@ -689,7 +689,7 @@ async fn ws_reply_or_close(ws: &mut WsStream, label: &str, secs: u64) -> Result<
     for _ in 0..10 {
         match tokio::time::timeout(Duration::from_secs(secs), ws.next()).await {
             Ok(Some(Ok(Message::Text(t)))) => {
-                let v: serde_json::Value = serde_json::from_str(&t).unwrap_or_default();
+                let v = crate::system::parse_json(t.as_bytes()).unwrap_or_default();
                 let code = v
                     .pointer("/LL/Code")
                     .or_else(|| v.pointer("/LL/code"))

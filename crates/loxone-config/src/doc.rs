@@ -117,6 +117,10 @@ pub const GUI_OWNED_ATTRS: &[&str] = &[
     "Task", // Code16: every save writes `Task="1"`; Loxone Config shows no field for it
 ];
 
+/// The attributes of an `<IoData>` that are known, in the order a save writes
+/// them.
+pub const IO_DATA_ATTRS: &[&str] = crate::app_entry::ORDER;
+
 /// GUI-owned child elements of block elements, with the same contract as
 /// [`GUI_OWNED_ATTRS`]. They follow the `<Co>` children in element order.
 pub const GUI_OWNED_CHILDREN: &[&str] = &[

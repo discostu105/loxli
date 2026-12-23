@@ -39,6 +39,10 @@ under Wine ([oracle-wine.md](oracle-wine.md); the log of each run is [oracle-ses
   room. The GUI files it among the others in case-insensitive title
   order, but never re-sorts existing pages, so real lists are not sorted.
   Source: oracle session 19 (Config 17.2).
+- Deleting a page (its tab's menu, *Seite löschen*) removes its `<C>` with
+  everything on it. No other object names an empty page, so nothing else
+  changes. A program without any page opens and saves. Source: oracle
+  session 136 (Config 17.3).
 - `PaperFormat=` on the Document is the paper sheet every page is drawn
   on; pages carry no size of their own. `2` is A3 landscape, the format
   of 109 of 112 corpus configs and the largest the GUI offers. The GUI
@@ -293,6 +297,7 @@ rendered inline (`<Key>2B35</Key>`).
     gets its value.
   - `VirtualUdpInCmd` and Tree sensors work with a direct wire. The device sends by itself.
   - `on="true"` on the element changes nothing.
+  - The compile places the `InputRef` for a wire from source ([D153](decisions/0153-placed-refs.md)).
 - A connector may hold several `<In>`: a wire added onto an already-wired
   extern connector survives a save next to the old one.
 - A save keeps a wire drawn in the wrong direction. A save therefore never
@@ -379,6 +384,8 @@ Evidence: the house config (all 113 uuid-pinned ref externs resolved,
   `mirrors:` matcher resolves through `Ref=` ([D32](decisions/0032-mirrors-matching.md)).
 - `LinkRefType` — a type-registry code of the mirrored object's XML type
   (`VirtualIn` 71, `Actor` 63, `Memory` 320, …; also 172, 173, 174 seen).
+  `ModbusSensor` is 152 without `Analog=` (oracle session 136). Its `Q` feeds the ref's `AI` all the same, its `Qe` the
+  ref's `I`.
   `Analog="true"` marks analog refs and follows the target type. Lox Logic
   mints refs with these from a corpus-learned table
   (`connectors::ref_link_type`) and refuses a type it does not know ([D33](decisions/0033-minted-mirrors.md)).
@@ -608,6 +615,33 @@ A light's custom change is `/sys/custom/<LightController2>.LoxCC`: the whole
 block, `WF=` the program's plus `0x60`. Besides the moods (`<LightscenesC>`)
 only `FROM`/`TO` of `<HCL>` differed. Source: live, firmware 17.3,
 2026-12-08, one sample. `loxli` reads it as a change of the program.
+
+## Blocks changed in the app
+
+The app's settings editor and its editor for switching times change a block. The Miniserver writes the whole block to
+`/sys/custom/<block>.LoxCC`, as a save would write it. Next to the change it differs from a program `loxl` wrote in:
+
+- `WF=` is `16384`, `16416` (`+ 0x20`, a room controller) or `16448` (`+ 0x40`) for a program's `147456`. `LtE=` is
+  there after the settings editor.
+- Attributes and children a first save adds, with their defaults: `<Display>`, `<PSD>`, `Tp="0"` on a `Memory`,
+  `Sec="0" Typ="0"` on a `PulseAt`, `On="" Off=""` on a `DayTimer`, and `ExT="3" SourceCap="3" DefFan="1" DefFanNP="1"
+  custRU="" custRI="" srcName=""` with `Def="-1000"` at `TempO` on a room controller.
+
+What a change writes:
+
+| In the app | In the block |
+|---|---|
+| name, displayed name, hint, statistics | `Title=`, `Desc=`, `NTXT=`, `StatsType=` |
+| shown, password, category, room, rating, favourite, icon | `<IoData>`: `Visu=`, `VisuPwd=`, `Cr=`, `Pr=`, `Rating=`, `UseInFav=`, `IconV=` |
+| a parameter | `Def=` of its `<Co>` |
+| switching times of a `DayTimer` | all `<Entry>` children and `N=`; `UserModes=` is absent for 0 |
+| switching times of a room controller | the same in its `<Timer>`. An entry of 0 (Eco) is not written |
+
+A block that is not shown has no `Visu=` at all. Source: live, firmware 17.3.12.11, 2026-12-23, one sample of
+`Memory`, `PulseAt`, `PushButton`, `DayTimer` and `HeatIRoomController2`.
+
+**Times need days.** An `<Entry>` names its day by the place in `Modes=`. A timer without `Modes=` has none, and times
+set on it in the app point nowhere. A Miniserver restarted by itself after that (live, 2026-12-23, once, not repeated).
 
 ## Automatic Designer rules: `<C Type="AutopilotRule" APC=…>`
 
@@ -1495,10 +1529,12 @@ A value on an input is the `Def=` of its `<Co>`. The Miniserver ignores it on so
 |---|---|
 | Text in `Def=` on a program's text input (`TI1`) | an empty text |
 | Text in `Def=` on a text `Memory`, wired to `TI1` | an empty text |
-| `VirtualTextIn` wired to `TI1`, set over the API | the text, also after a restart of the program |
+| `VirtualTextIn` wired to `TI1`, set over the API | the text, with bit `0x1` in the program's input events. It is still there after a restart of the program |
 | `VirtualTextIn` with `Def=`, wired to `TI1` | the text, from the first read on |
 | The same after a push that changes that `Def=` | still the old text: `Def=` sets the first value only |
-| Number in `Def=` on a program's analog input (`I7`) | the number, from the first read on, and after a push the new one |
+| Number in `Def=` on a program's analog input (`I7`) | the number, from the first read on |
+| The same after a push that changes that `Def=` | the new number |
+| The same after a push that removes that `Def=` | 0 |
 | `Def="1"` on `A` of a `MeterDig` | off: the meter does not run. With `A` wired to a block that is on, it does |
 
 No config of the corpus has a `Def=` on a digital input of a logic block. Loxone Config users wire a `Constant` there.
@@ -1941,17 +1977,21 @@ combinations, four of the projects in German and in English.
     | `CentralGate` | `CentralGate` | 1 | `jLocked=~InputStop events=#0` |
     | `CentralPresence` | `CentralPresence` | 0 | `jLocked=~InputReset` |
     | `CentralRoofwindow` | `CentralWindow` | 1 | `jLocked=~Reset events=#0` |
+    | `Doorcontroller` | `Intercom` | 3 | `jLocked=~Reset bell=Qb lastBellEvents=#0 lastBellTimestamp=#2` |
     | `Door` | `Gate` | 2 | `jLocked=~InputStop position=OutputPos active=OutputActive preventOpen=#0 preventClose=#1` |
+    | `EFM` | `EFM` | 1 per node | `jLocked=~R Ppwr=OPpwr Gpwr=OGpwr Spwr=OSpwr selfConsumption=OScpwr storageChargeFromProduction=OScfppwr Pre=Pre Pri=Pri CO2=CO2 totalSelfConsumption=OSc totalStorageChargeFromProduction=OScfp`, then `actual<n>` per node |
     | `EnergyManager2` | `EnergyManager2` | 1 | `jLocked=~Reset Gpwr=Gpwr Spwr=Spwr Ppwr=Ppwr Ssoc=Soc MinSoc=MinSoc MaxSpwr=MaxSpwr loads=#0` |
     | `HeatIRoomController2` | `IRoomControllerV2` | 21 | `jLocked=~Reset tempActual=Temp tempTarget=AQt comfortTemperature=TComfort comfortTemperatureCool=TComfortC comfortTolerance=TDiff absentMinOffset=TSaveL absentMaxOffset=TSaveU frostProtectTemperature=TDeepSleep heatProtectTemperature=TMax shadingCoolTemp=TShadeCool shadingHeatTemp=TShadeHeat co2=InCo2 humidityActual=InHumid actualOutdoorTemp=TempO currentMode=AQs shadingOut=Qs active=AQhc activeMode=#4 comfortTemperatureOffset=#0 overrideEntries=#1 prepareState=#2 useOutdoor=#3 operatingMode=#5 overrideReason=#7 excessEnergyTempOffset=#8 averageOutdoorTemp=#9 temperatureBoundaryInfo=#10 capabilities=#12 fan=#14 ventMode=#15 co2Target=#16 airDeviceState=#17 openWindow=Window` |
     | `Heatmixer` | `Heatmixer` | 0 | `jLocked=~Stop tempActual=Temp tempTarget=Input` |
     | `HourCounter` | `Hourcounter` | 2 | `total=AQ remaining=AQr lastActivation=AQl overdue=Q maintenanceInterval=Maintenance stateUnit=Unit totalTime=AQs active=#0 overdueSince=#1` |
     | `HvacAC` | `ClimateControllerUS` | 15 | `jLocked=~Stop controls=#0 currentStatus=#1 demandCool=#4 demandHeat=#5 mode=Mode maximumTempHeating=TempLimitC minimumTempCooling=TempLimitH actualOutdoorTemp=Temp modeTimerUntil=#6 emergencyTimerUntil=#8 fanTimerUntil=#7 fan=#10 emergencyOverride=#11 humidity=#12 threshold=#13 stage=#9 outdoorTempInfo=#14 outdoorTempMode=TOm` |
+    | `Intercom` | `IntercomV2` | 8 | `jLocked=~Reset muted=Mute bell=#1 version=#0 address=#2 answers=#3 deviceState=#4 videoSettingsIntern=#5 videoSettingsExtern=#6 bellPreviewMode=#7` |
     | `Irrigation` | `Irrigation` | 3 | `jLocked=~Reset expectedPrecipitation=Rf rainActive=Ra maxExpectedPrecipitation=MaxP active=Qp currentZone=AQv zones=#1 rainTime=#2` |
     | `Leaf`, `Ventilation` | `Ventilation` | 12 | `jLocked=~IN_S ventReason=OUT_R speed=OUT_V absenceMax=IN_V_MAX absenceMin=IN_V_MIN presenceMax=IN_V_P_MAX presenceMin=IN_V_P_MIN humidityIndoor=IN_H_I humidityMax=IN_H_MAX airQualityMax=IN_A_MAX airQualityIndoor=IN_A_I stoppedBy=#0 controlInfo=#1 activeTimerProfile=#2 presence=#5 overwriteUntil=#3 mode=#4 temperatureIndoor=#6 temperatureOutdoor=#7 temperatureTarget=#8 temperatureSupport=#9 frostTemp=#10 activeMode=#11 heatExchanger=OUT_HE` |
     | `LoadShed` | `LoadManager` | 5 | `jLocked=~Reset currentPower=#2 peakOverloadPower=#3 maxPower=maxP maxTp=maxTp maxPowerExceeded=maxPe availablePower=aP availablePowerPeak=aPPeak lockedLoads=#0 statusLoads=#1 reducedLoads=#4` |
     | `MailBox` | `MailBox` | 3 | `notificationsDisabledInput=IDisNot packetReceived=Qp mailReceived=Qm disableEndTime=#1` |
     | `MultiFuncSW` | `TimedSwitch` | 2 | `jLocked=~Reset deactivationDelay=@ deactivationDelayTotal=TimeHigh` |
+    | `NfcCodeTouch` | `NfcCodeTouch` | 10 | `jLocked=~Disable historyDate=#0 codeDate=#1 deviceState=#2 nfcLearnResult=#3 events=#4 lastid=#5 lastuser=#6 lasttag=#7 lastcode=#8 keyPadAuthType=#9` |
     | `StairwayLS` | `TimedSwitch` | 2 | `jLocked=~Reset deactivationDelay=@ deactivationDelayTotal=TimeHigh` |
     | `PVProductionForecast` | `PvProductionForecast` | 5 | `jLocked=~Off inputperiod=Period period=Pp today=Ptd tomorrow=Pnd ready=Ready timestamp=#0 cycleFrom=#1 cycleUntil=#2 after=#3 errorInfo=#4` |
     | `Ping` | `InfoOnlyDigital` | 0 | `jLocked=~InputDisable active=@` |
@@ -1969,7 +2009,7 @@ combinations, four of the projects in German and in English.
     | `State` | `TextState` | 0 | `textAndIcon=@ iconAndColor=I1` |
     | `StateV` | `InfoOnlyDigital` | 0 | `active=@` |
     | `StatusMonitor` | `StatusMonitor` | 1 | `numState0=Cs1 numState1=Cs2 numState2=Cs3 numState3=Cs4 numState4=Cs5 numState5=Cs6 numState6=Cs7 numState7=Cs8 numState8=Cs9 numState9=Cs10 numDef=Csr inputStates=#0` |
-    | `WBEM` | `WallboxManager` | 1 | `jLocked=~Off priceEco=PrEco pricePrio=PrPrio priceHour=PrHour Peco=Peco Pmax=Pmax Cp=Cp Ap=Ap limitedBy=#0` |
+    | `WBEM` | `WallboxManager` | 1, and 2 per node | `jLocked=~Off priceEco=PrEco pricePrio=PrPrio priceHour=PrHour Peco=Peco Pmax=Pmax Cp=Cp Ap=Ap limitedBy=#0`, then `actual<n>` and `limitedBy<n>` per node |
     | `Wallbox` | `Wallbox2` | 15 | `jLocked=~off actual=outPower total=outMeterReading totalDay=outConsDay totalWeek=outConsWeek totalMonth=outConsMonth totalYear=outConsYear connected=outConnected enabled=outAllow loadshed=#12 active=outActive stateOfCharge=outStateOfCharge mode=outMode limit=outLimit modeUnplug=modeUnplug priority=prio pricePerHour=priceHour session=#1 modes=#2 phaseSwitching=#3 temporaryLimitation=#6 pricePerkWh=#4 vehicleLearnResult=#11 vehicleLearned=#13` |
     | `WindowsMonitor` | `WindowMonitor` | 2 | `numOpen=AQo numClosed=AQc numTilted=AQt numOffline=AQof numLocked=AQl numUnlocked=AQu windowStates=#0` |
 
@@ -1992,15 +2032,25 @@ combinations, four of the projects in German and in English.
     - `CentralAlarm`, `CentralGate`, `CentralPresence`, `CentralRoofwindow`: `controls` as a central light's, and
       `parameterConnections` (1 when `ParamTAbsence` is wired).
     - `Door`: `animation`, the value of `Type`.
+    - `Doorcontroller` (the custom intercom): `deviceType` 0 with a device (`Ref=`), `lastBellEventImages` (the
+      device has an `IntAlertImage=`), empty `videoInfo` and `audioInfo`, `showBellImage` (`sBI=`), and `outputs`:
+      `OutName<n>=`, or *Ausgang 1* to *3*. After `details` comes `"securedDetails":true`.
+    - `EFM`: `actualFormat` (`Un1=`), `totalFormat` (`Un2=`), `storageFormat` (`UnSt=`), and `nodes` (see *Trees of
+      the energy flow monitor and the wallbox manager*).
     - `EnergyManager2`: whether `MinSoc`, `MaxSpwr`, `Spwr` and `Soc` are wired.
     - `HeatIRoomController2`: `timerModes`, `format`, the mask `connectedInputs`, `possibleCapabilities` 3,
       `singleComfortTemperature` (`ComfHC=`), and empty `sources` and `linkedAcControls`. Its schedule is a
       sub-control of type `IRCV2Daytimer` under the UUID in `UUIDTimer=`.
     - `HvacAC`: `type` 0, `ctype` 536, `capabilities` 3, and masks of the inputs, parameters and outputs.
+    - `Intercom`: `deviceType` 1, `serialNr` (`MAC=` in capitals), `deviceUuid` and `deviceName` (`Title=`) of its
+      device, the frame rates 5, 10, 15 and 20 and the resolutions 240, 360, 480 and 720. Without a device the type
+      is 0, the texts and lists are empty.
     - `Leaf`, `Ventilation`: which inputs are wired, `modes` and `timerProfiles` (two more of each with
       `Exh="true"`), `type` `Leaf` or `Generic`, `hasHeatExchanger`.
     - `LoadShed`: `loads` from the `<Load>` rows that have a name, and `mode` (`opMode=`).
     - `MultiFuncSW`, `StairwayLS`: `isStairwayLs`. `RoofWindow`: `type` 0.
+    - `NfcCodeTouch` with its Tree device: `accessOutputs`, `q<n>` per name in `OStr=`, `place` when the device has an
+      `Installation=`, and `keyPadAuthType` 1. Without a device nothing more. An Air device was not tried.
     - `PVProductionForecast`: `periodByLogic`, four automations that are `false`, `maxPower` (`Pwr=`).
     - `PresenceDetector`: `parameterConnections`, 1 for `ParamTOn` and 2 for `ParamTWarn`.
     - `PushButtonSel`, `PushButton2Sel`: `increaseOnly` (`true` for the first) and `format` from the display.
@@ -2012,10 +2062,13 @@ combinations, four of the projects in German and in English.
     - `StatusMonitor`: `inputs`, the wired objects in their order, and `status`, the `<State>` rows with a value and
       always row 10.
     - `WindowsMonitor`: `windows`, the wired objects.
-    - `WBEM`: `actualFormat` `%.3fkW` and `nodes`, empty without wallboxes. With wallboxes the entry is not
-      known.
+    - `WBEM`: `actualFormat` `%.3fkW` and `nodes` (see *Trees of the energy flow monitor and the wallbox manager*).
     - `Wallbox`: like a meter, with `min`/`max` (`P1=`, `P2=`), five `modes` and mode 99, and the mask
-      `connectedInputs`.
+      `connectedInputs`. One under a manager (`WBEM=`) has `manager` before `modes`, only mode 1, and one more
+      state at the end, `limitedBy=#5`. One that records (`StatsType="8"`) has the `statisticV2` of a meter.
+    - **No icon:** `Doorcontroller`, `Intercom` and `NfcCodeTouch` have no `defaultIcon`, even with an `IconV=`.
+    - **An intercom's outputs** with a name are sub-controls of type `Pushbutton`: `<uuid>/<n>`, state `active` `Q<n>`,
+      `isSecured` as the block. An `Intercom` has the icon in `OutIcon<n>=`, a `Doorcontroller` none.
     - **Lists of events** are a sub-control of type `Tracker` with `maxEntries`: `sensors` of an `Alarm` and a
       `SmokeAlarm` (`Entries=`, 40 without) and of a `PresenceDetector`, `events` of a `MailBox` (`TE=`),
       `activities` of an `Irrigation`, `history` of a `Wallbox` (`<COHist TRK_NE=>`).
@@ -2051,7 +2104,7 @@ combinations, four of the projects in German and in English.
   block its special states on the first save (see *What a first save
   adds*), and the entry names them. Lox Logic mints them with the block,
   and the save keeps them ([D66](decisions/0066-app-blocks.md), oracle
-  session 134). An `AutoJalousie`, `Alarm`, `DayTimer`, `PulseAt`,
+  sessions 134 and 135). An `AutoJalousie`, `Alarm`, `DayTimer`, `PulseAt`,
   `PushButton`, `CentralLight` and `CentralShade` get them at every block
   version Lox Logic writes, the others from 179 on, because the number
   differs between releases (a smoke alarm has 8 in 16.1 and 9 in 17.3). A light controller also gets `uuidSeqencing=`
@@ -2059,12 +2112,16 @@ combinations, four of the projects in German and in English.
   block pushed by an older loxli has none: save the project once in Loxone
   Config to get it into the app.
 - **Unknown:**
-  - the entries of the other block types, taken over as they are: the
-    energy flow monitor, the intercom, the Code Touch, a wallbox manager
-    with wallboxes;
-  - a light controller without moods and named circuits: a block minted
-    from source has none until it declares one (`Circuit1:`) or its mood
-    editor is confirmed (see *LightController2 moods*);
+  - an energy flow monitor with a meter of its own for the rest (see
+    *Trees of the energy flow monitor and the wallbox manager*);
+  - a `Doorcontroller` on a Loxone Intercom (`Lx="true"` on the device).
+    The saves have `deviceType` 1 and one more state, `version=#1`. Loxone's
+    Structure File document (`structure-file-1700`) also has 2 for an Intercom XL, which no save
+    showed. How the program tells the two apart is not known;
+  - an `NfcCodeTouch` on an Air device;
+  - what the app does with a control without a room or category. Loxone
+    Config lists a shown meter or wallbox without one, and leaves `room`
+    and `cat` out. Lox Logic does not list it;
   - display texts and colours of an object's own, and the `StatsType`
     values 1 to 6 and an analog `7`;
   - whether Loxone Config drops an entry when the room is removed, and
@@ -2208,17 +2265,67 @@ Mirrors of one target share that key, so all of them got the same `AQ`/`Q`
 UUID. Lox Logic refuses a base with repeats (`compile`, `adopt`) and
 checks its own output ([D38](decisions/0038-unique-uuids.md)); `diff` warns, `drift` notes them.
 
-## Energy flow monitor: `<root>`
+## Trees of the energy flow monitor and the wallbox manager
 
-An `EFM`'s meters come from its *Monitor konfigurieren* dialog. It writes `<root t="5" rst="true">` with one
-`<nd t="2|4" tit= ctrlUuid=<meter> liveState= efmState=>` per meter:
+An `EFM` and a `WBEM` hold a tree of meters or wallboxes, set in their dialogs (*Monitor konfigurieren* for the `EFM`):
+one `<root>`, a `<nd>` per meter, wallbox or group, and groups with `<nd>` of their own.
 
-- `t` is 2 for the grid and 4 for a producer; the type picker also offers consumer.
-- `liveState`/`efmState` are the monitor's `SpStates` in order.
-- A nested `MeterAbsBi` *Rest* holds the unmetered consumption. Its `IName=` is its own UUID, which is also the
-  root's `u=`, and it carries `NOEFM="true"`.
+| Attribute | Meaning |
+|---|---|
+| `u` | the node's own UUID |
+| `t` | the kind, absent for a group |
+| `tit`, `ico` | title and icon |
+| `ctrlUuid` | the meter or wallbox. On an `EFM`'s `<root>`, the block |
+| `liveState`, `efmState` | the special state (`SpStates=`) of a node right below the `<root>` |
+| `rst`, `rstName` | on `<root>` or a group: show the unmetered rest, and its name |
+| `fuse` | `WBEM` only: the limit of a group in kW |
 
-Source: oracle session 33.
+The app's entry lists the same tree in `details.nodes`:
+
+- **Title:** the name the app shows for the meter, or the meter's title. A group, and a node whose meter is gone, has its
+  `tit=`. A push that only renames a meter does not change the node's title in an entry that is listed already.
+- **Icon:** `ico=`, or the meter's `IconV=`, or empty.
+- A node without children has no `nodes`.
+
+**`EFM`.** The kinds by `t=`:
+
+| `t` | `nodeType` | In the dialog |
+|---|---|---|
+| absent, 0 | `Group` | |
+| 1 | `Load` | *Verbraucher* |
+| 2 | `Grid` | grid |
+| 3 | `Storage` | storage |
+| 4 | `Production` | producer |
+| 5 | `Load` | *Verteiler* |
+| 6 | `Wallbox` | wallbox |
+| 7, 8 | `Load` | never written by the dialog |
+
+- `SpStates=` has one state per node right below the `<root>`, `actualEfmState` in the entry.
+- `rst="true"` gives `"rest":true` and `"restMeter"`, the `u=` of the same element, and `restName` when it has a name.
+- **The dialog makes a meter for the rest:** a nested `MeterAbsBi` *Rest* with `NOEFM="true"`. Its `U=` is the `u=` of
+  the `<root>`, and so is its `IName=`. A *Verteiler* gets one as well. The entry then has a node with `"isRest":true`
+  instead of the keys above. That node's `uuid` is new in every save and nowhere in the program. Lox Logic leaves such a
+  monitor to Loxone Config.
+- A save gives a new `EFM` an empty `SpStates=` and
+  `<root u= t="5" ctrlUuid=<the block> rst="true" rstName=""/>`.
+- **Statistics** (`StatsType="8"`) are groups like a meter's. A save adds group 4 when it is missing. `<statGrp>` rows
+  without `StatsType=` record nothing.
+
+| `<statGrp id=>` | Title | Outputs |
+|---|---|---|
+| 3 | *Leistung oder Durchfluss* | `selfConsumption`, `storageChargeFromProduction` |
+| 1 | *Zählerstand* | `totalSelfConsumption` |
+| 2 | *Ertrag gesamt*, in the document's `Currency=` | `OYt` |
+| 4 | *Zählerstand* | `totalStorageChargeFromProduction` |
+
+**`WBEM`.** A node is a group (no `t=`) or a wallbox (`t="1"`).
+
+- `SpStates=` starts with the block's `limitedBy`. A pair per node right below the `<root>` follows, `actualState` and
+  `limitedByState` in the entry.
+- A group has its `fuse`, with three decimals.
+- A save gives a new `WBEM` `<root u= ctrlUuid=<the block> fuse="11"/>`.
+
+Source: oracle sessions 33 and 135.
 
 ## What a save changes
 
@@ -2269,11 +2376,13 @@ Logic mints these children itself, and the first save changes nothing.
   **`PButtonT`:** `<IoData Visu="true"/>`.
 - **`DayTimer`:** `On`/`Off`/`SpStates`, `IoData`, `Display`, and, for a timer with no entries, ten default
   `<Entry To="1440" V="1">` rows. A `Modes=` list without a weekday column gets that column as an all-day
-  entry, i.e. switched on. Every `Modes=` list in the corpus holds the seven weekdays.
+  entry, i.e. switched on. Every `Modes=` list in the corpus holds the seven weekdays. The ten are holiday, vacation,
+  day off and Monday to Sunday (`UserModes="3"`).
 - **`LightController2`:** the stock moods (see *LightController2 moods*), `<LSConfig OpM="778" ScMv="777"
   ScAc="1"/>`, `<IoData Visu="true" Rating="1"/>`, `<PSD As="-2" Ae="1380" Amin="1" Amax="4" Dmin="30"
   Dmax="180" V="20"/>`, `<HCL T="2" M="0" TMIN="2000" TMAX="6500" FROM="0" TO="0"/>`, `<COHist TRK_NE="20"
-  TRK_MAX="100"/>`, the `uuidSeqencing`/`uuidSeqenceIx` lists and fourteen special states.
+  TRK_MAX="100"/>`, the `uuidSeqencing`/`uuidSeqenceIx` lists and the special states. The children come in the order
+  `LightscenesC`, `LSConfig`, `IoData`, `PSD`, `HCL`, `COHist`. Lox Logic writes them itself.
 - **`AutoJalousie`:** `<COHist>`, `IoData` and seven special states.
 - **`State`:** `IoData`, `Display` and `<StateTexts>`. **`StairwayLS`:** `IoData`, `PSD`, `SpStates`, and its
   connectors in the type's order (see *UUID anatomy*).
@@ -2403,7 +2512,7 @@ its own evidence; these are leads, marked by how far they hold.
     stock moods: `<LightscenesC FC="0040FFFF,008080FF,00FFFF80,0040FF40"
     Outputs="18" Num="2">` with "Viel Licht" (`Move="true"`, `SID` 777,
     `CID` 22, every `Q` 1) and "Aus" (`ReadOnly="true"`, `SID` 778, `CID`
-    11, every `Q` 0). The rest of that save is in *What a first save
+    11, every `Q` 0). In English they are "Bright" and "Off". The rest of that save is in *What a first save
     adds*. A mood minted onto an existing controller comes back
     byte-identical. Source: oracle sessions 21 and 22.
   - **Circuits come from the mood editor.** A plain save writes no

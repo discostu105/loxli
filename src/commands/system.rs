@@ -747,10 +747,8 @@ pub(crate) enum HwCmd {
     },
     /// Pair a new Tree or Air device
     ///
-    /// Untested: this follows the Loxone App and has never run against a
-    /// Miniserver.
-    ///
-    /// Put the device into learn mode first. The command searches until the
+    /// Put the device into learn mode first. Tested with a Tree device; an Air
+    /// device has not been tried yet. The command searches until the
     /// serial shows up, asks, pairs the device, ends the search and checks
     /// the list of paired devices. It sends the pairing once and never
     /// repeats it.
@@ -759,23 +757,22 @@ pub(crate) enum HwCmd {
     /// capabilities; the others are refused. --name and --description always
     /// work.
     ///
-    /// Before the next `loxli config push`, load the project from the
-    /// Miniserver in Loxone Config and save it, then run `loxli config merge`.
+    /// Then run `loxli config merge` in your project: it takes the device over,
+    /// and the next `loxli config push` keeps it. `loxli logic adopt --uuid`
+    /// adds it to the source.
     ///
     /// JSON fields: `device` (as in `loxli hw ls`), `found` (as in `loxli hw
     /// search`), `sent`, `answer`, `warnings`, `next`.
     Pair(crate::commands::hw::PairArgs),
     /// Put a new device in the place of a paired one
     ///
-    /// Untested: this follows the Loxone App and has never run against a
-    /// Miniserver.
+    /// The same steps as `loxli hw pair`. The new device takes over the name,
+    /// room and wiring of the old one. The command warns when the two types do
+    /// not match; with --yes it goes on after the warning. Tested with a Tree
+    /// device; an Air device has not been tried yet.
     ///
-    /// The same steps as `loxli hw pair`. The new device is meant to take over
-    /// the name, room and wiring of the old one. The command warns when the
-    /// two types do not match; with --yes it goes on after the warning.
-    ///
-    /// Before the next `loxli config push`, load the project from the
-    /// Miniserver in Loxone Config and save it, then run `loxli config merge`.
+    /// Then run `loxli config merge` in your project: it writes the new serial
+    /// into the source, and the next `loxli config push` keeps the device.
     ///
     /// JSON fields: as for `loxli hw pair`, and `replaced`.
     Replace {

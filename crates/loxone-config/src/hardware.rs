@@ -4,7 +4,8 @@
 //! declaration takes over an existing element. It is matched by its
 //! serial (a device) or its designation inside its device (an I/O), and
 //! the source owns its title, room, category and settings
-//! ([`crate::settings`]). Pairing stays in Loxone Config.
+//! ([`crate::settings`]). Pairing happens on the Miniserver (`loxli hw pair`,
+//! the app or Loxone Config).
 
 /// The device types a declaration can take over, with the I/O types that
 /// hang below each.

@@ -474,11 +474,22 @@
       }
     },
     "removed": {
-      "match": "^\\s*(removed)\\s+([a-z][a-z0-9_]*)",
-      "captures": {
-        "1": { "name": "keyword.control.removed.loxl" },
-        "2": { "name": "variable.other.loxl" }
-      }
+      "patterns": [
+        {
+          "match": "^\\s*(removed)\\s+(page)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.removed.loxl" },
+            "2": { "name": "keyword.control.page.loxl" }
+          }
+        },
+        {
+          "match": "^\\s*(removed)\\s+([a-z][a-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.control.removed.loxl" },
+            "2": { "name": "variable.other.loxl" }
+          }
+        }
+      ]
     },
     "moved": {
       "match": "^\\s*(moved)\\s+([a-z][a-z0-9_]*)\\s*(->)\\s*([a-z][a-z0-9_]*)",

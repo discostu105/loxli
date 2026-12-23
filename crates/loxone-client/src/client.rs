@@ -426,8 +426,8 @@ impl LoxClient {
                 .duration_since(modified)
                 .unwrap_or_default();
             if age.as_secs() < CACHE_TTL_SECS
-                && let Ok(data) = fs::read_to_string(cache)
-                && let Ok(v) = serde_json::from_str::<Value>(&data)
+                && let Ok(data) = fs::read(cache)
+                && let Ok(v) = parse_json(&data)
             {
                 if verbose() >= 1 {
                     eprintln!(
@@ -458,7 +458,7 @@ impl LoxClient {
         if verbose() >= 2 {
             eprintln!("  body: <{} bytes>", resp.len());
         }
-        let v: Value = serde_json::from_slice(&resp)?;
+        let v = parse_json(&resp)?;
         if let Some(cache) = &conn.structure_cache {
             // The structure names every room, control and user of the house.
             if let Some(parent) = cache.parent() {
@@ -1598,6 +1598,26 @@ mod tests {
         mock.assert_calls(1);
         assert!(client.send_secured_cmd("../x", UUID, "open").is_err());
         assert!(client.send_secured_cmd("", UUID, "open").is_err());
+    }
+
+    #[test]
+    fn a_raw_line_break_in_the_structure_is_read_from_the_wire_and_the_cache() {
+        let server = MockServer::start();
+        let fetched = server.mock(|when, then| {
+            when.method(GET).path("/data/LoxApp3.json");
+            then.status(200).body(
+                "{\"controls\": {\"u1\": {\"name\": \"Hall\nLight\", \"type\": \"Switch\"}}}",
+            );
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = mock_config(&server);
+        conn.structure_cache = Some(dir.path().join("structure.json"));
+        for _ in 0..2 {
+            let mut lox = LoxClient::new(conn.clone()).unwrap();
+            let name = lox.get_structure().unwrap()["controls"]["u1"]["name"].clone();
+            assert_eq!(name, "Hall\nLight");
+        }
+        fetched.assert_calls(1);
     }
 
     #[test]

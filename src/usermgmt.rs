@@ -172,7 +172,8 @@ impl std::error::Error for LlCodeError {}
 /// checking `Code` is 200. User-management calls put JSON into `value` as a
 /// string; it is parsed when it is JSON, else returned as a string.
 pub fn ll_value(body: &str) -> Result<Value> {
-    let v: Value = serde_json::from_str(body.trim()).context("the answer is not JSON")?;
+    let v = loxone_client::system::parse_json(body.trim().as_bytes())
+        .context("the answer is not JSON")?;
     let ll = v.get("LL").context("the answer has no LL envelope")?;
     let code = loxone_client::system::code_of(&v);
     if code != Some(200) {
@@ -187,9 +188,8 @@ pub fn ll_value(body: &str) -> Result<Value> {
         .into());
     }
     Ok(match ll.get("value") {
-        Some(Value::String(s)) => {
-            serde_json::from_str(s).unwrap_or_else(|_| Value::String(s.clone()))
-        }
+        Some(Value::String(s)) => loxone_client::system::parse_json(s.as_bytes())
+            .unwrap_or_else(|_| Value::String(s.clone())),
         Some(v) => v.clone(),
         None => Value::Null,
     })
@@ -333,7 +333,7 @@ pub fn parse_group_list(value: &Value) -> Result<Vec<Group>> {
 /// or a plain list is accepted too.
 pub fn parse_control_permissions(body: &str) -> Result<Vec<Principal>> {
     let body = body.trim();
-    let list: Value = match serde_json::from_str::<Value>(body) {
+    let list: Value = match loxone_client::system::parse_json(body.as_bytes()) {
         Ok(v) if v.get("LL").is_some() => match ll_value(body)? {
             Value::String(s) => unwrap_braced_list(&s)?,
             v => v,
@@ -360,7 +360,8 @@ fn unwrap_braced_list(s: &str) -> Result<Value> {
         .map(str::trim)
         .filter(|s| s.starts_with('['))
         .context("unexpected getcontrolpermissions answer")?;
-    serde_json::from_str(inner).context("unexpected getcontrolpermissions answer")
+    loxone_client::system::parse_json(inner.as_bytes())
+        .context("unexpected getcontrolpermissions answer")
 }
 
 /// The Code Touch access log: JSON objects, each followed by `/`. Names may
@@ -682,7 +683,7 @@ pub fn answer_code(status: u16, body: &str) -> u16 {
     if !(200..300).contains(&status) {
         return status;
     }
-    serde_json::from_str::<Value>(body.trim())
+    loxone_client::system::parse_json(body.trim().as_bytes())
         .ok()
         .and_then(|v| loxone_client::system::code_of(&v))
         .unwrap_or(status)
@@ -1455,6 +1456,11 @@ mod tests {
         let e = ll_value(refused).unwrap_err();
         assert_eq!(e.downcast_ref::<LlCodeError>().unwrap().code, "403");
         assert!(ll_value("<html/>").is_err());
+        // raw line breaks: in the answer, and in the JSON text inside it
+        let raw = "{\"LL\":{\"value\":\"a\nb\",\"Code\":\"200\"}}";
+        assert_eq!(ll_value(raw).unwrap(), Value::from("a\nb"));
+        let inner = r#"{"LL":{"value":"[{\"name\":\"a\nb\"}]","Code":"200"}}"#;
+        assert_eq!(ll_value(inner).unwrap()[0]["name"], "a\nb");
     }
 
     #[test]

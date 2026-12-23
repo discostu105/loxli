@@ -1242,6 +1242,51 @@ climate controller, the alarms and the irrigation* and *The app entry* in [loxon
 - The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
   unknown.
 
+## Placed refs and deleted pages (session 136, D153, D157) — passed, two findings
+
+Ran 2026-12-23 with Loxone Config 17.3.12.11 in a network namespace without a way out. The base was
+`examples/library/energy/energy.Loxone`, saved once by this release. The facts are in *Refs* in
+[loxone-format.md](loxone-format.md).
+
+1. **From source:** two HTTP commands, a `ModbusASensor` and a `ModbusSensor`, each wired straight to a block. The compile
+   placed four `InputRef`. The save kept them: an empty semantic diff. A compile onto the saved file gave the same bytes.
+2. **By hand:** the `ModbusSensor` dragged from the periphery tree to a page, before the compile could place its ref.
+3. **A page deleted by hand:** an empty page made with *Neue Seite*, saved, deleted from its tab's menu, saved again.
+4. **A page deleted from source:** `removed page` onto the first of these two files. The result has an empty semantic diff
+   to the second one, and so has a save of it.
+5. **No page at all:** the base with its two pages cut out opened and saved.
+
+- **Finding — the code of a `ModbusSensor` is 152**, without `Analog=`. Loxone Config wires `Q` to the ref's `AI` and `Qe` to
+  its `I`, as for a `ModbusASensor`.
+- **Finding — nothing else names a page.** Deleting it removes its `<C Type="Page">` with the `<IoData>`. No page UUID
+  occurs a second time in the base or in the six other configs of the library.
+
+## App entries of trees and door devices (session 135, D156) — passed, five findings
+
+Ran 2026-12-23 with Loxone Config 17.3.12.11 in the sandbox of session 134, connected to the stand-in. Question: what
+does it write into `LoxAPP3.json` for an `EFM`, a `WBEM` with wallboxes, an `Intercom`, a `Doorcontroller`, an
+`NfcCodeTouch` and a new `LightController2`? The facts are in *The app catalogue* and in *Trees of the energy flow monitor
+and the wallbox manager* in [loxone-format.md](loxone-format.md).
+
+1. **By hand:** monitors and managers put together in Loxone Config's own dialogs.
+2. **By program:** trees with every kind of node, groups in groups, a meter that is gone, icons, and the settings of the
+   door blocks with and without their device, one or a few per block.
+3. **From source:** a compiled project with an `EFM`, a `WBEM`, a `Wallbox` and four controllers. Its entries were
+   compared with those of the save.
+4. **Two languages:** ten of the projects saved in German and in English.
+
+- 29 saves: every entry Lox Logic writes is Loxone Config's byte for byte. The same comparison over 26 saves of session
+  134 also shows no difference.
+- A save keeps the `<root>` and the moods the compile writes.
+- **Finding — the rest node of an `EFM`** gets a new UUID in every save. The program does not hold it, so such a monitor
+  stays with Loxone Config.
+- **Finding — a new wallbox records** from the start (`StatsType="8"`).
+- **Finding — the stock moods follow the language** of Loxone Config: "Bright" and "Off" in English.
+- **Finding — `Lx="true"`** on the device of a `Doorcontroller` gives `deviceType` 1 and the state `version`. Loxone's
+  Structure File document has 2 for an Intercom XL. None was tried, so such a block stays with Loxone Config.
+- **Finding — a meter and a wallbox without a room** are in the catalogue, without `room` and `cat`.
+- **Open — the app.** Nobody has seen these entries in the app or on a Miniserver. An Air Code Touch was not tried.
+
 ## App entries from a stand-in Miniserver (session 134, D151) — passed, four findings
 
 Ran 2026-12-22 with Loxone Config 17.3.12.11 in a network namespace without a way out, connected to a stand-in for the

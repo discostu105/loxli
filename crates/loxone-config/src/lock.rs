@@ -35,11 +35,10 @@ use std::path::Path;
 ///
 /// Older lockfiles load, with the newer maps empty. Saving writes this
 /// version, so an older binary refuses the file instead of silently
-/// dropping state it does not know. A lock without `gui_defaults` or
-/// `companions` on any object is written as v8, which every binary since
-/// v8 reads in full.
+/// dropping state it does not know. A lock that uses none of the newer
+/// fields is written as an older version ([`Lockfile::written_version`]).
 /// The versions are listed in the crate's `docs/lockfile-spec.md`.
-pub const LOCKFILE_VERSION: u32 = 11;
+pub const LOCKFILE_VERSION: u32 = 12;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lockfile {
@@ -106,6 +105,11 @@ pub struct Lockfile {
     /// An entry lives as long as its `was:`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub page_renames: BTreeMap<String, String>,
+    /// Pages the source deleted (`removed page "T"`), page UUID → title. An
+    /// entry lives until a base without the page shows up; until then every
+    /// compile deletes the page again, unless something is on it by now.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub removed_pages: BTreeMap<String, String>,
     /// Light moods the compiler minted, controller UUID → mood name
     /// → mood UUID: a recompile against a base from before the
     /// deployment mints the same moods again. An entry lives until a base
@@ -306,11 +310,13 @@ impl Lockfile {
     }
 
     /// The version [`Lockfile::save`] writes: the oldest that holds what
-    /// the lock carries (v11 for `page_renames`, v10 for `companions`, v9
-    /// for `gui_defaults`, v8 otherwise), so a lock without them stays
-    /// readable by older binaries.
+    /// the lock carries (v12 for `removed_pages`, v11 for `page_renames`,
+    /// v10 for `companions`, v9 for `gui_defaults`, v8 otherwise), so a
+    /// lock without them stays readable by older binaries.
     pub fn written_version(&self) -> u32 {
-        if !self.page_renames.is_empty() {
+        if !self.removed_pages.is_empty() {
+            12
+        } else if !self.page_renames.is_empty() {
             11
         } else if self.objects.values().any(|o| !o.companions.is_empty()) {
             10
@@ -350,6 +356,32 @@ impl Lockfile {
         Ok(())
     }
 
+    /// The refs the compile placed on its own for the input `input`.
+    pub(crate) fn placed_refs(&self, input: &str) -> Vec<String> {
+        let first = format!("{input}{PLACED_REF}");
+        self.objects
+            .range(first.clone()..)
+            .take_while(|(slug, _)| slug.starts_with(&first))
+            .filter(|(slug, o)| {
+                o.expr_owned
+                    && o.block_type == "InputRef"
+                    && slug[first.len()..].parse::<u32>().is_ok()
+            })
+            .map(|(slug, _)| slug.clone())
+            .collect()
+    }
+
+    /// After the input `old` became `new`: its placed refs follow.
+    pub(crate) fn rename_placed_refs(&mut self, old: &str, new: &str) -> Result<()> {
+        for slug in self.placed_refs(old) {
+            let to = format!("{new}{}", &slug[old.len()..]);
+            if !self.objects.contains_key(&to) {
+                self.rename_object(&slug, &to)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Raise lock counters to at least the document's (never decrease).
     pub fn absorb_counters(&mut self, doc: crate::doc::Counters) {
         let c = &mut self.counters;
@@ -358,6 +390,14 @@ impl Lockfile {
         c.next_note = c.next_note.max(doc.next_note);
         c.next_mem = c.next_mem.max(doc.next_mem);
     }
+}
+
+/// Between an input's slug and the number of a ref the compile placed for it.
+const PLACED_REF: &str = "__ref";
+
+/// The slug of the `n`th ref the compile places for the input `input`.
+pub(crate) fn placed_ref_slug(input: &str, n: u32) -> String {
+    format!("{input}{PLACED_REF}{n}")
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
@@ -483,6 +523,13 @@ mod tests {
         lock.page_renames.insert("Neu".into(), "p".into());
         let json = lock.to_json();
         assert!(json.contains("\"lockfile_version\": 11"), "{json}");
+        let back: Lockfile = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.page_renames, lock.page_renames);
+
+        // A deleted page needs v12.
+        lock.removed_pages.insert("q".into(), "Alt".into());
+        let json = lock.to_json();
+        assert!(json.contains("\"lockfile_version\": 12"), "{json}");
         let back: Lockfile = serde_json::from_str(&json).unwrap();
         assert_eq!(back, lock);
     }

@@ -53,6 +53,7 @@ mod resolve;
 mod rule;
 mod rule_merge;
 pub(crate) mod schedule;
+mod settings_merge;
 mod simtest;
 pub(crate) mod taxonomy;
 mod template;
@@ -67,11 +68,11 @@ pub use ast::{
     Binding, BindingKind, BlockDecl, ClockDecl, CmpOp, Day, DefaultsDecl, ExpectDecl, Expr,
     ExprWireDecl, ExternDecl, Interval, Item, LetDecl, MatchSpec, MembersClaim, ModeName,
     ModeSpellings, Module, MoodLine, MoodSetting, MoodsClaim, MoodsDecl, MoodsItem, MovedDecl,
-    Operand, PageDecl, PortRef, RULE_BLOCK_TYPE, RemovedDecl, RightKind, RuleDecl, RuleItem,
-    RuleStmt, RuleStmtKind, ScheduleClaim, ScheduleDecl, ScheduleItem, ScheduleLine, SetDecl,
-    SetKind, SignalDecl, TemplateDecl, TemplateOutput, TemplateParam, TestCmp, TestDecl, TestItem,
-    TickDecl, TickKind, TileDecl, TilesClaim, TilesDecl, TilesItem, Unit, Value, ValueKind,
-    WireDecl, clock_seconds, clock_text,
+    Operand, PageDecl, PortRef, RULE_BLOCK_TYPE, RemovedDecl, RemovedPageDecl, RightKind, RuleDecl,
+    RuleItem, RuleStmt, RuleStmtKind, ScheduleClaim, ScheduleDecl, ScheduleItem, ScheduleLine,
+    SetDecl, SetKind, SignalDecl, TemplateDecl, TemplateOutput, TemplateParam, TestCmp, TestDecl,
+    TestItem, TickDecl, TickKind, TileDecl, TilesClaim, TilesDecl, TilesItem, Unit, Value,
+    ValueKind, WireDecl, clock_seconds, clock_text,
 };
 pub use compile::{CompileOptions, carries_attr, compile, resolve_extern_uuids, unpaired_created};
 pub use decompile::{
@@ -85,12 +86,13 @@ pub(crate) use lint::is_allow_comment;
 pub use lint::{
     ImplicitZero, LintFinding, LintKind, finish_lint, fix_implicit_zeros, fix_unit_suffixes,
     fix_unit_suffixes_in, fix_unit_suffixes_text, implicit_zeros, lint_circuits, lint_dead_outputs,
-    lint_implicit_zero, lint_inputs, lint_source, lint_stale_lifecycle, slugs_of, unpolled_inputs,
+    lint_implicit_zero, lint_inputs, lint_removed_pages, lint_source, lint_stale_lifecycle,
+    slugs_of, unpolled_inputs,
 };
 pub use migrate::{migrate_port_names, migrate_templates, migrate_test_steps, type_name};
 pub use rename::{Rekey, RekeyKind, apply_rekeys, lock_rekeys, rename_slug, valid_slug};
 pub use rule::{RuleTarget, read_rule, rule_targets};
-pub use rule_merge::{RuleMerge, merge_rules, merge_rules_keeping_source};
+pub use rule_merge::{NewSerial, RuleMerge, merge_rules, merge_rules_keeping_source};
 pub use simtest::{
     LoxSpecs, PlannedExpect, PlannedStep, Signal, TestPlan, TestResult, TestRun, lox_specs,
     plan_tests, read_results, run_tests, trace_tests,

@@ -238,3 +238,91 @@ fn fmt_writes_the_one_spelling() {
          rule r\n\tactive\n\twhen mode party\n\tthen mode \"Tiefschlaf\" on\nend\n"
     );
 }
+
+/// Loxone Config gives a new timer and a new room controller the days holiday
+/// to Sunday, on all day.
+#[test]
+fn a_new_timer_has_days() {
+    let doc =
+        build("uhr = DayTimer(\"Uhr\")\nheizung = HeatIRoomController2(\"Heizung\")\n").unwrap();
+    let uhr = element(&doc, "DayTimer", "Uhr");
+    let heizung = element(&doc, "HeatIRoomController2", "Heizung");
+    let timer = heizung
+        .child_elements()
+        .find(|c| c.name == "Timer")
+        .unwrap();
+    assert_eq!(timer.attr("M"), Some("5"));
+    for el in [uhr, timer] {
+        let modes: Vec<&str> = el.attr("Modes").unwrap().split(',').collect();
+        assert_eq!(modes.len(), 10);
+        assert_eq!(modes[0], "00000000-0000-0001-1500000000000000");
+        assert_eq!(modes[9], "00000000-0000-000a-1500000000000000");
+        assert_eq!(
+            (el.attr("UserModes"), el.attr("N")),
+            (Some("3"), Some("10"))
+        );
+        let entries: Vec<_> = el.child_elements().filter(|c| c.name == "Entry").collect();
+        assert_eq!(entries.len(), 10);
+        assert!(entries.iter().all(|e| e.attr("To") == Some("1440")));
+        assert_eq!(entries[9].attr("Ix"), Some("9"));
+    }
+}
+
+/// A timer an earlier loxl made without days was off. It stays off, and gets
+/// the weekdays, which times set in the app name.
+#[test]
+fn a_timer_without_days_gets_the_weekdays_and_stays_off() {
+    let source = "uhr = DayTimer(\"Uhr\")\nheizung = HeatIRoomController2(\"Heizung\")\n";
+    let module = Module::parse(source).unwrap();
+    let opts = CompileOptions {
+        machine: parse_serial("504F94112233").unwrap(),
+        mint_time_unix: 1_767_225_600,
+        page_title: Some("Logik".into()),
+        allow_removals: false,
+        accept_version: None,
+        relayout: Vec::new(),
+    };
+    let mut lock = Lockfile::new();
+    let new = compile(&base(), &module, &mut lock, &opts).unwrap();
+    let text = String::from_utf8(new.to_bytes()).unwrap();
+    // as it was made before: no days in the timer, no `<Timer>` in the other
+    let mut old = String::new();
+    let mut skip = false;
+    for line in text.split_inclusive('\n') {
+        let el = line.trim();
+        if el.starts_with("<Timer") {
+            skip = true;
+        }
+        if el.starts_with("<C Type=\"DayTimer\"") {
+            let at = line
+                .find(" UserModes=")
+                .into_iter()
+                .chain(line.find(" N="))
+                .min();
+            let at = at.into_iter().chain(line.find(" Modes=")).min().unwrap();
+            old.push_str(&format!("{}>\r\n", &line[..at]));
+        } else if !skip && !el.starts_with("<Entry") {
+            old.push_str(line);
+        }
+        if el == "</Timer>" {
+            skip = false;
+        }
+    }
+    let old = LoxoneDoc::parse(old.as_bytes()).unwrap();
+    assert_eq!(element(&old, "DayTimer", "Uhr").attr("Modes"), None);
+
+    let doc = compile(&old, &module, &mut lock, &opts).unwrap();
+    let uhr = element(&doc, "DayTimer", "Uhr");
+    let heizung = element(&doc, "HeatIRoomController2", "Heizung");
+    let timer = heizung
+        .child_elements()
+        .find(|c| c.name == "Timer")
+        .unwrap();
+    for el in [uhr, timer] {
+        assert_eq!(el.attr("Modes").unwrap().split(',').count(), 7);
+        assert!(el.child_elements().all(|c| c.name != "Entry"));
+    }
+    // and nothing more the next time
+    let again = compile(&doc, &module, &mut lock, &opts).unwrap();
+    assert_eq!(again.to_bytes(), doc.to_bytes());
+}

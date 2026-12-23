@@ -99,9 +99,10 @@ Automatic rules (autopilot) are made in the Loxone app. There is no API to run o
 - A rule or mood saved in the app lands in the Miniserver's custom changes, not in a new program file. `Download`
   in `config_push.rs` puts it into the download, so that the rest of loxli sees it as saved by Loxone Config. An upload discards
   it, so compare `loxli autopilot changed` with the time of the download the upload is based on.
-- A block setting changed in the app (an Intercom's `bpv=`, say) goes into the download the same way, if the file holds
-  the program's block with only attributes added or changed, and a compile carries each of them
-  (`loxone_config::logic::carries_attr`). Anything else stays a custom change.
+- A block changed in the app goes into the download the same way: name, settings, room, parameters and switching times
+  (`fold_settings` in `custom_changes.rs`). It takes only what it knows, and what a compile carries
+  (`loxone_config::logic::carries_attr`) or the comparison sees. A block with anything else stays a custom change.
+- `loxli config merge` then writes the change into the source (`merge_rules` in loxone-config).
 
 ## Application firewall
 
@@ -219,8 +220,8 @@ GET /jdev/sys/updatetolatestrelease → firmware update
 GET /jdev/sps/livelearn/listtree/techs/{-1|ms/tech[/devs]} → device search: technologies, bases, paired devices
 GET /jdev/sps/livelearn/search/{base}/{id}, keepalive, results, stop → device search (keepalive every 10 s)
 GET /jdev/sps/livelearn/identify/{base}/{serial|0}, identifystop    → let a device flash
-GET /jdev/sps/livelearn/create/{ms}|{base}/{serial}/{json}          → pair a found device (untested, sent once)
-GET /jdev/sps/livelearn/replace/{new serial}/{uuid of the old one}  → replace a paired device (untested, sent once)
+GET /jdev/sps/livelearn/create/{ms}|{base}/{serial}/{json}          → pair a found device (tested with Tree, sent once)
+GET /jdev/sps/livelearn/replace/{new serial}/{uuid of the old one}  → replace a paired device (tested with Tree, sent once)
 GET /jdev/sps/livelearn/getoptions/lightgroup                       → light groups to pair into (untested)
 WSS /ws/rfc6455                     → WebSocket: token auth key exchange, state streaming
 WSS jdev/sys/checktoken, refreshjwt, killtoken → token management (encrypted, after authwithtoken)

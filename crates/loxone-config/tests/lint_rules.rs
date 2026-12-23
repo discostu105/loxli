@@ -224,9 +224,9 @@ warnung = OutputRefLM(mirrors: frost, AI: kalt.Q, On: \"kalt\")
     );
 }
 
-/// A wire alone does not make the Miniserver ask an HTTP device (live,
-/// 2026-12-22). A ref, an app entry of its own or a statistic does, and one
-/// such command has the whole device read.
+/// The compile places the ref that has the Miniserver read an HTTP device
+/// (`tests/polled_refs.rs`). A config that lost it reads 0 there. One command
+/// with a ref, an app entry of its own or a statistic has the whole device read.
 #[test]
 fn an_http_command_with_only_a_wire_is_never_read() {
     const HTTP: &str = "http = VirtualHttpIn(\"Zähler\", Address: \"http://192.0.2.10\", Poll: 60)\n\
@@ -235,7 +235,15 @@ fn an_http_command_with_only_a_wire_is_never_read() {
          udp = VirtualUdpIn(\"Kamera\", Port: 45999)\n\
          u = VirtualUdpInCmd(\"U\", device: udp, Check: \"u:\\\\v\")\n\
          summe = Or(In1: a.Q, In2: u.Q)\n";
-    let not_polled = |src: &str| of(&lint(src), LintKind::NotPolled);
+    assert!(of(&lint(HTTP), LintKind::NotPolled).is_empty());
+    // The refs of `a` stand for nothing.
+    let not_polled = |src: &str| {
+        let findings = lint_with(src, |lock, xml| {
+            let a = &lock.objects["a"].uuid;
+            xml.replace(&format!(" Ref=\"{a}\""), "")
+        });
+        of(&findings, LintKind::NotPolled)
+    };
     // `b` has no wire at all: `dead-outputs` covers that. UDP needs no poll.
     assert_eq!(not_polled(HTTP), ["a"]);
 
@@ -244,14 +252,15 @@ fn an_http_command_with_only_a_wire_is_never_read() {
     assert!(not_polled(&shown).is_empty());
     let recorded = HTTP.replace("Check: \"a:\\\\v\"", "Check: \"a:\\\\v\", Statistics: on");
     assert!(not_polled(&recorded).is_empty());
-    let drawn = format!("{HTTP}a_ref = InputRef(mirrors: a, AI: a.AQ, In: a.Q)\n");
-    assert!(not_polled(&drawn).is_empty());
     // The other command of the device is enough.
     let sibling = format!("{HTTP}b_ref = InputRef(mirrors: b, AI: b.AQ, In: b.Q)\n");
     assert!(not_polled(&sibling).is_empty());
 
     let allowed = HTTP.replace("a = Virtual", "# lint: allow not-polled later\na = Virtual");
-    let findings = lint(&allowed);
+    let findings = lint_with(&allowed, |lock, xml| {
+        let a = &lock.objects["a"].uuid;
+        xml.replace(&format!(" Ref=\"{a}\""), "")
+    });
     assert!(of(&findings, LintKind::NotPolled).is_empty());
     assert!(of(&findings, LintKind::UnusedAllow).is_empty());
 }
@@ -269,13 +278,23 @@ fn a_modbus_sensor_is_read_only_when_it_is_used_itself() {
                dev = ModbusDev(\"D\", device: server)\n\
                t1 = ModbusASensor(\"T1\", device: dev, ModbusAddress: 1)\n\
                t2 = ModbusASensor(\"T2\", device: dev, ModbusAddress: 2)\n\
+               d1 = ModbusSensor(\"D1\", device: dev, ModbusAddress: 3)\n\
                t2_ref = InputRef(mirrors: t2, AI: t2.Q)\n\
-               warm = GreaterEqual(In1: t1.Q, In2: t2_ref.AQ)\n";
+               warm = GreaterEqual(In1: t1.Q, In2: t2_ref.AQ)\n\
+               beides = And(In1: warm, In2: d1.Q)\n";
     let module = Module::parse(src).unwrap();
     let mut lock = Lockfile::new();
     let doc = compile(&base, &module, &mut lock, &opts()).unwrap();
     let findings = lint_inputs(&lock, &doc);
-    assert_eq!(of(&findings, LintKind::NotPolled), ["t1"], "{findings:?}");
+    assert!(of(&findings, LintKind::NotPolled).is_empty());
+    // Without the refs the compile placed, `t1` and `d1` are not read.
+    let mut xml = String::from_utf8(doc.to_bytes()).unwrap();
+    for slug in ["t1", "d1"] {
+        xml = xml.replace(&format!(" Ref=\"{}\"", lock.objects[slug].uuid), "");
+    }
+    let doc = LoxoneDoc::parse(xml.as_bytes()).unwrap();
+    let findings = lint_inputs(&lock, &doc);
+    assert_eq!(of(&findings, LintKind::NotPolled), ["t1", "d1"]);
 }
 
 #[test]

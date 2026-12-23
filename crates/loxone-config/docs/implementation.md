@@ -36,6 +36,7 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `src/archive.rs` | feature `archive`: backup ZIPs, the LoxCC codec, `stage_upload_zip` | bytes only, no transport; other entries copied raw |
 | `src/catalogue.rs` | `LoxAPP3.json`: carries a compile's renames, rooms, categories, deletions, light controller circuits and new entries into the app catalogue | new entries only for types in `KNOWN` |
 | `src/catalogue/blocks.rs` | the entries of the function blocks: a table of states per type, and the details | a setting whose entry was not seen gives no entry |
+| `src/catalogue/blocks/energy.rs`, `entrance.rs` | the trees of the energy flow monitor and the wallbox manager; the Code Touch and the intercoms | |
 | `src/catalogue/texts.rs` | the texts Loxone Config puts into an entry, in German and English | |
 | `src/permissions.rs` | `permissions.bin`: which principals may see and use which object | |
 | `src/layout.rs` | page geometry as Loxone Config draws it (`PageGeometry`) and `place`: layered clusters, ref tags beside their port, on the paper sheet | deterministic; moves only the objects it is handed |
@@ -54,7 +55,7 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `template.rs` | template expansion into plain statements | the lockfile and compiler only see the expanded form |
 | `defaults.rs` | `defaults <Type>(…)`: applied during expansion; factoring for decompile and adopt; fitting a block `adopt --uuid` brings in | compiles like the values written on each block |
 | `desugar.rs` | expressions into gate and comparator blocks; arithmetic into one `Formula` | runs after expansion, before port validation |
-| `compile.rs`, `compile/` | the compiler ([design.md](design.md)): `plan.rs` (identity, page, container, values), `teardown.rs` (remove the previous output), `emit.rs` (managed `<C>` elements), `wires.rs`, `claims.rs` (extern assignments, settings, attribute claims), `owned.rs` (what hardware declarations own), `create.rs` (Tree devices the source creates, the guard against deleting hardware) | teardown and rebuild converge; deterministic |
+| `compile.rs`, `compile/` | the compiler ([design.md](design.md)): `plan.rs` (identity, page, container, values), `teardown.rs` (remove the previous output), `emit.rs` (managed `<C>` elements), `wires.rs`, `polled.rs` (the refs of HTTP and Modbus inputs), `pages.rs` (deleting empty pages), `claims.rs` (extern assignments, settings, attribute claims), `owned.rs` (what hardware declarations own), `create.rs` (Tree devices the source creates, the guard against deleting hardware) | teardown and rebuild converge; deterministic |
 | `decompile.rs` | config → Lox Logic view (`decompile`, `decompile_pages`), `slugify`, the shared `Lift` | full view by default; `ManagedOnly` lifts only wires touching managed blocks |
 | `adopt.rs`, `adopt_tree.rs`, `adopt_hardware.rs` | `adopt`: a managed module and a lockfile that pins existing identities; a virtual or Modbus device with all its I/Os; a Tree or Air device with its I/Os | adopt then compile changes nothing; refused blocks stay untouched |
 | `rename.rs` | `loxl rename`: slug rename across module and lockfile, synthetic slugs included | output unchanged except titles the slug feeds |
@@ -64,6 +65,7 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `schedule.rs` | DayTimer schedules from source | rewrites `Modes=`, the entries and their counts only |
 | `calendar.rs`, `calendar/date.rs` | the mode a calendar entry switches on (`switches:` → `CalType=`) and its date (`every:`, `easter:`, `from:`/`to:` → `Mode=` and the attributes of its kind), the refusal of the stored attributes, fmt and adopt | writes `CalType=` after every mode has its number; the date through `collect_params`, a date attribute an adopted entry gains in the save's order |
 | `rule.rs` | Automatic Designer rules from source | writes only when the payload differs; edits the way the app does |
+| `rule_merge.rs`, `settings_merge.rs` | what the app changed since the base, written into source: rules, device serials; titles, parameters, settings, rooms and switching times of blocks | the merged source compiles to the live program byte for byte; a value both sides changed stops it |
 | `moods.rs` | LightController2 mood claims | moods keep their identity by name |
 | `simtest.rs` | `loxl test`: plan the test bodies against the compiled config, run them in `sim`, map results back to `expect` lines | the lockfile is never written |
 
