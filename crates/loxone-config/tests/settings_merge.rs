@@ -335,3 +335,46 @@ fn changes_of_the_app_merge_while_the_source_is_ahead() {
     assert!(m.source_ahead);
     assert_eq!(m.files[0].1, more.replace("5min", "90s"));
 }
+
+/// A value of the app reaches the source as a value and nothing else, also
+/// while the source has changes of its own.
+#[test]
+fn a_value_of_the_app_adds_no_statement() {
+    // an analog timer comes from Loxone Config
+    let mut p = project("uhr = DayTimer(\"Zeituhr\")\n");
+    let analog = p.app("Zeituhr", &[("Title=", "Analog=\"true\" Title=")]);
+    p.source = "schedule abend
+\tdaily 16:00-23:00 = 5
+end
+
+uhr = DayTimer(\"Zeituhr\")
+
+uhr.schedule = abend
+"
+    .into();
+    let module = Module::from_fragments([Module::parse_fragment(&p.source).unwrap()]);
+    let out = compile(&parse(&analog), &module, &mut p.lock, &opts()).unwrap();
+    p.base = String::from_utf8(out.to_bytes()).unwrap();
+    let value = |v: &str| {
+        p.app(
+            "Zeituhr",
+            &[("Ix=\"6\" V=\"5\"", &format!("Ix=\"6\" V=\"{v}\""))],
+        )
+    };
+    let (text, _) = p.merged(&value("7.5"));
+    assert!(text.contains("16:00-23:00 = 7.5\n"), "{text}");
+    for v in ["5&#10;end&#10;x = And()&#10;schedule y", "5 # x", "", "1e3"] {
+        let e = p.refused(&p.source, &value(v));
+        assert!(e.contains("schedule"), "{v}: {e}");
+        let ahead = format!("{}\nzwei = Memory(\"Zwei\")\n", p.source);
+        assert!(p.merge_source(&ahead, &value(v)).is_err(), "{v}");
+    }
+
+    let p = project("puls = PulseAt(\"Pumpe\", Visu: on)\n");
+    let live = p.app("Pumpe", &[("\"Pumpe\"", "\"P&quot;) x = And() \\ # y\"")]);
+    let (text, _) = p.merged(&live);
+    assert_eq!(
+        text,
+        "puls = PulseAt(\"P\\\") x = And() \\\\ # y\", Visu: on)\n"
+    );
+}

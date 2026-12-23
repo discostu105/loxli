@@ -19,7 +19,9 @@
 //! modes' `Mode=` numbers, ascending — how every observed timer lists
 //! them (a user-defined mode, `Mode="-3"`, before Monday, `Mode="3"`).
 
-use super::ast::{Day, Interval, Module, ScheduleClaim, ScheduleDecl, ScheduleLine};
+use super::ast::{
+    Day, Interval, Module, ScheduleClaim, ScheduleDecl, ScheduleLine, is_number_literal,
+};
 use crate::doc::LoxoneDoc;
 use crate::error::{Error, Result};
 use crate::xml::{Attr, Element, Node};
@@ -431,7 +433,7 @@ pub(crate) fn give_days(el: &mut Element, new: bool) {
 pub(crate) type Columns = BTreeMap<String, Vec<Interval>>;
 
 /// The columns `el` has, a DayTimer or a room controller's `<Timer>`. `None`
-/// when an entry has no column, or a number does not read.
+/// when an entry has no column, or something in it is no number.
 pub(crate) fn columns(el: &Element) -> Option<Columns> {
     let modes: Vec<&str> = (el.attr("Modes").unwrap_or_default().split(','))
         .filter(|m| !m.is_empty())
@@ -440,10 +442,15 @@ pub(crate) fn columns(el: &Element) -> Option<Columns> {
     for e in el.child_elements().filter(|c| c.name == "Entry") {
         let num = |name: &str| e.attr(name).map_or(Some(0), |v| v.parse::<u16>().ok());
         let mode = modes.get(usize::from(num("Ix")?))?;
+        // the source gets it as it is
+        let value = e.attr("V").unwrap_or("0");
+        if !is_number_literal(value) {
+            return None;
+        }
         out.get_mut(*mode)?.push(Interval {
             from: num("From")?,
             to: num("To")?,
-            value: Some(e.attr("V").unwrap_or("0").to_string()),
+            value: Some(value.to_string()),
             activate: e.attr("NeedActivate") == Some("true"),
         });
     }

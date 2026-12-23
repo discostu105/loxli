@@ -434,13 +434,21 @@ fn merge(
         }
     }
 
-    let files = fragments
-        .iter()
-        .filter_map(|(path, src, m)| {
-            let text = m.to_text();
-            (*src != text).then(|| (path.clone(), text))
-        })
-        .collect();
+    // The text must say what was compiled above: values of the app are in it.
+    let mut files = Vec::new();
+    for (path, src, m) in &fragments {
+        let text = m.to_text();
+        if *src == text {
+            continue;
+        }
+        if Module::parse_fragment(&text).ok().as_ref() != Some(m) {
+            return Err(Error::Compile(format!(
+                "after the merge {} does not read back as it was checked; nothing written",
+                path.display()
+            )));
+        }
+        files.push((path.clone(), text));
+    }
     Ok(RuleMerge {
         files,
         lock: new_lock,
