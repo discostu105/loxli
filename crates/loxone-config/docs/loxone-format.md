@@ -1495,10 +1495,12 @@ A value on an input is the `Def=` of its `<Co>`. The Miniserver ignores it on so
 |---|---|
 | Text in `Def=` on a program's text input (`TI1`) | an empty text |
 | Text in `Def=` on a text `Memory`, wired to `TI1` | an empty text |
-| `VirtualTextIn` wired to `TI1`, set over the API | the text, also after a restart of the program |
+| `VirtualTextIn` wired to `TI1`, set over the API | the text, with bit `0x1` in the program's input events. It is still there after a restart of the program |
 | `VirtualTextIn` with `Def=`, wired to `TI1` | the text, from the first read on |
 | The same after a push that changes that `Def=` | still the old text: `Def=` sets the first value only |
-| Number in `Def=` on a program's analog input (`I7`) | the number, from the first read on, and after a push the new one |
+| Number in `Def=` on a program's analog input (`I7`) | the number, from the first read on |
+| The same after a push that changes that `Def=` | the new number |
+| The same after a push that removes that `Def=` | 0 |
 | `Def="1"` on `A` of a `MeterDig` | off: the meter does not run. With `A` wired to a block that is on, it does |
 
 No config of the corpus has a `Def=` on a digital input of a logic block. Loxone Config users wire a `Constant` there.
