@@ -42,7 +42,7 @@ How it was collected:
 | Rooms and categories: create, rename, rating | yes | |
 | Rooms and categories: icon, colour, area, group | yes | An icon of your own still needs Loxone Config |
 | Use in user interface, rating, favourite, icon | yes | `Visu:`, `Rating:`, `UseFav:`, `Icon:` |
-| **A new block shows up in the app** | part | 13 of 58 block types, see [New blocks in the app](#new-blocks-in-the-app) |
+| **A new block shows up in the app** | yes | 68 types, with a few settings left out, see [New blocks in the app](#new-blocks-in-the-app) |
 | Hint text, UI password | yes | `Hint:`, `VisuPwd:` |
 | Permissions per object | part | NFC Code Touch access and push recipients only |
 | Statistics | part | `Statistics:` on the types Loxone Config was seen to record. The intervals of a meter and *Delete statistics* are kept as they are |
@@ -76,8 +76,8 @@ How it was collected:
 |---|---|---|
 | List users and groups | yes | `user ls`, `user show`, `user groups` |
 | NFC tags, access codes | yes | `access learn`, `user nfc`, `user code` |
-| **Create, change, disable and delete users** | no | Documented HTTP API |
-| Group membership, passwords, visualization password | no | Documented HTTP API |
+| **Create, change, disable and delete users** | yes | `user add`, `edit`, `rm`. One of ten deletions restarted the Miniserver, cause unknown |
+| Group membership, passwords, visualization password | yes | `user group`, `user password`, `user visu-password` |
 | Create groups, group rights | no | No HTTP command found, so this goes through the program file |
 | Import and export users, access controller CSV | no | |
 | Managed tablets, Trusts | skip | |
@@ -88,7 +88,7 @@ How it was collected:
 |---|---|---|
 | Find Miniservers, connect, several Miniservers | yes | `discover`, `ctx` |
 | Load and save the program | yes | `config pull`, `config push` |
-| Take over changes made in the app | part | Users, moods, rules and block settings. Timers are named and refused |
+| Take over changes made in the app | part | `config merge`: moods, rules, block settings, switching times and paired devices. New groups and deleted users are named and refused |
 | Firmware update | yes | `update install` |
 | Download statistics | yes | `stats`, `history` |
 | **System backup** ° | part | `backup create`, `verify`, `ls` and `extract` copy the SD card's files over FTP. Only the program has a tested way back (`config restore`) |
@@ -101,8 +101,8 @@ How it was collected:
 | Loxone Config | loxli | |
 |---|---|---|
 | System log, health, CPU, bus and LAN counters | yes | `log`, `health`, `status` |
-| Message Center | yes | `messages`. Confirming is not tested on a Miniserver yet |
-| Firewall ° | yes | `firewall`. Lifting a block is not tested on a Miniserver yet (#490) |
+| Message Center | yes | `messages`, `messages confirm` |
+| Firewall ° | yes | `firewall` (#490) |
 | Logins ° | no | `jdev/sys/tokenlist/…` (untested) |
 | LOXONE Health Check, Tree, Air and Link diagnostics ° | no | `dev/sps/diagnosis/start`, `result`, `stop` (untested) |
 | Protocol monitors (19: Modbus, HTTP, UDP, Tree, DALI, …) | no | |
@@ -179,9 +179,9 @@ Two different goals hide in "never open the Windows app again".
 | | Gap | Why here | Size |
 |---|---|---|---|
 | 1 | Pair and replace devices (#319, #323) | **Done** for Tree, see above. An Air device still needs a test | |
-| 2 | Show new blocks of every type in the app (#190) | A new gate or alarm clock runs, but nobody can see it | Medium: the stand-in Miniserver, then the types in batches |
+| 2 | Show new blocks of every type in the app (#190) | **Done** for 68 types, see above | |
 | 3 | A tested way back from a backup to a new Miniserver or SD card. The backup itself exists | The worst moment to need a Windows PC | Medium |
-| 4 | Create, change and delete users, group membership, passwords | Documented API, and the code for users exists | Small |
+| 4 | Create, change and delete users, group membership, passwords | **Done** | |
 | 5 | The rest of the object settings from source: permissions, icons of your own, and the logging fields in an input's own pane (#253, #335) | Some blocks need them | Medium, in parts |
 | 6 | The last block types a home uses (below) | Until then a new block of these types has to be drawn in the app | Small, one at a time |
 | 7 | Health check, logins, a protocol monitor (#490) | For finding faults. The app shows some of it | Medium |
