@@ -590,6 +590,20 @@ fn push_children(
             io.set_attr("Visu", "true");
             el.push_child(io);
         }
+        if d.root
+            && let Some(states) = lock.objects.get(&block.slug).map(|o| &o.states)
+            && states.len() == d.uuids()
+            && let Some(uuid) = states.last()
+        {
+            // The tree of an energy flow monitor without meters.
+            let mut root = Element::new("root");
+            root.set_attr("u", uuid);
+            root.set_attr("t", "5");
+            root.set_attr("ctrlUuid", el.attr("U").unwrap_or_default());
+            root.set_attr("rst", "true");
+            root.set_attr("rstName", "");
+            el.push_child(root);
+        }
         if let Some(n) = d.history {
             let mut history = Element::new("COHist");
             history.set_attr("TRK_NE", n);
@@ -683,7 +697,8 @@ fn insert_block(
 }
 
 /// The UUIDs a save gives a fresh block for its app entry, from the lock:
-/// the special states come first there, the further lists after them.
+/// the special states come first there, the further lists after them. The
+/// one of its `<root>` is the last, see [`push_children`].
 fn special_states(el: &mut Element, block_type: &str, version: &str, uuids: &[String]) {
     let mut special = uuids;
     if let Some(d) = save_defaults(block_type, version)

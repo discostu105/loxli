@@ -36,6 +36,7 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `src/archive.rs` | feature `archive`: backup ZIPs, the LoxCC codec, `stage_upload_zip` | bytes only, no transport; other entries copied raw |
 | `src/catalogue.rs` | `LoxAPP3.json`: carries a compile's renames, rooms, categories, deletions, light controller circuits and new entries into the app catalogue | new entries only for types in `KNOWN` |
 | `src/catalogue/blocks.rs` | the entries of the function blocks: a table of states per type, and the details | a setting whose entry was not seen gives no entry |
+| `src/catalogue/blocks/energy.rs`, `entrance.rs` | the trees of the energy flow monitor and the wallbox manager; the Code Touch and the intercoms | |
 | `src/catalogue/texts.rs` | the texts Loxone Config puts into an entry, in German and English | |
 | `src/permissions.rs` | `permissions.bin`: which principals may see and use which object | |
 | `src/layout.rs` | page geometry as Loxone Config draws it (`PageGeometry`) and `place`: layered clusters, ref tags beside their port, on the paper sheet | deterministic; moves only the objects it is handed |

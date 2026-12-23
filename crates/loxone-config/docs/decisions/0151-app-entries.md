@@ -1,6 +1,7 @@
 # D151: App entries for the function blocks
 
-Status: accepted (2026-12-22), extends [D61](0061-app-catalogue.md) and [D66](0066-app-blocks.md)
+Status: accepted (2026-12-22), extends [D61](0061-app-catalogue.md) and [D66](0066-app-blocks.md), extended by
+[D156](0156-app-entries-trees.md)
 
 ## Context
 
@@ -28,7 +29,7 @@ writes them for any project ([oracle-wine.md](../oracle-wine.md), *A stand-in fo
 
 - **A block that an older loxli pushed** has no special states and no entry. The compile does not add them later, because
   the block's identity is the base's by then. One save in Loxone Config adds both.
-- `EFM`, `Intercom`, `NfcCodeTouch` and a wallbox manager with wallboxes have no entry from source.
+- `EFM`, `Intercom`, `NfcCodeTouch` and a wallbox manager with wallboxes: see [D156](0156-app-entries-trees.md).
 
 ## Evidence
 

@@ -155,12 +155,14 @@ fn update_once(
         };
         let shown = now.shown(&uuid);
         if shown.is_none() {
-            let what = if now.all.contains(&uuid) {
+            let what = if now.by_uuid.contains_key(&uuid) {
                 "hidden from the app"
             } else {
                 "deleted"
             };
-            if was.shown(&uuid).is_none() && (was.all.contains(&uuid) || now.all.contains(&uuid)) {
+            if was.shown(&uuid).is_none()
+                && (was.by_uuid.contains_key(&uuid) || now.by_uuid.contains_key(&uuid))
+            {
                 // Not the compile's doing.
                 continue;
             }
@@ -427,8 +429,9 @@ fn update_once(
                 && v.room.as_ref().is_some_and(|r| rooms.contains_key(r))
                 && v.cat.as_ref().is_some_and(|c| cats.contains_key(c))
         };
-        // Loxone Config does not list a virtual input no page uses, nor an
-        // object without a room and a category.
+        // Loxone Config does not list a virtual input no page uses. An
+        // object without a room and a category is left out here. Loxone
+        // Config lists at least the meters and wallboxes without them.
         if was.shown(uuid).is_some_and(|w| eligible(&was, w)) {
             continue;
         }
@@ -959,7 +962,7 @@ fn trusted_types(
 }
 
 /// The block types `entry` knows.
-pub const KNOWN: [&str; 64] = [
+pub const KNOWN: [&str; 68] = [
     "PButtonT",
     "PushButton",
     "VirtualIn",
@@ -993,17 +996,21 @@ pub const KNOWN: [&str; 64] = [
     "CentralPresence",
     "CentralRoofwindow",
     "Door",
+    "Doorcontroller",
+    "EFM",
     "EnergyManager2",
     "HeatIRoomController2",
     "Heatmixer",
     "HourCounter",
     "HvacAC",
+    "Intercom",
     "Irrigation",
     "Leaf",
     "Ventilation",
     "LoadShed",
     "MailBox",
     "MultiFuncSW",
+    "NfcCodeTouch",
     "StairwayLS",
     "PVProductionForecast",
     "Ping",
@@ -1068,6 +1075,7 @@ fn entry(el: &Element, objs: &Objects) -> Option<String> {
     let io = el.child_elements().find(|c| c.name == "IoData")?;
     let entry = entry_any_icon(el, objs)?;
     match io.attr("IconV") {
+        Some(_) if blocks::ignores_icon(el.attr("Type")?) => Some(entry),
         Some(v) => entry.contains(&default_icon(Some(v))?).then_some(entry),
         None => Some(entry),
     }
@@ -1120,8 +1128,11 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
     let display = el.child_elements().filter(|c| c.name == "Display").last();
     let uuid = el.attr("U")?;
     // Most entries carry `"defaultIcon":null`; a jalousie's and a central
-    // block's have no such key. What follows `states`: a statistic.
+    // block's have no such key. What a block records in groups, and what
+    // follows the statistic.
     let mut icon = true;
+    let mut secured_details = "";
+    let mut recorded = None;
     let mut tail = String::new();
     let sp = || -> Vec<&str> {
         el.attr("SpStates")
@@ -1342,7 +1353,7 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
         t if t.starts_with("Meter") => {
             let (details, states, groups) = meter(el, &co, objs.lang)?;
             if el.attr("StatsType").is_some() {
-                tail = format!(r#","statisticV2":{{"groups":[{}]}}"#, groups?);
+                recorded = Some(groups?);
             }
             ("Meter", details, states)
         }
@@ -1350,6 +1361,10 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
             let block = blocks::of(t)?;
             let parts = blocks::parts(block, el, objs)?;
             icon = block.icon;
+            if parts.secured_details {
+                secured_details = r#""securedDetails":true,"#;
+            }
+            recorded = parts.groups;
             if let Some(subs) = parts.sub_controls {
                 tail = format!(r#","subControls":{subs}"#);
             }
@@ -1357,11 +1372,11 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
         }
     };
     let v = view(el);
-    // A meter's statistic is its `statisticV2`.
-    let statistic = match el.attr("StatsType") {
-        None => String::new(),
-        Some(_) if ty == "Meter" => String::new(),
-        Some(_) => format!(r#","statistic":{}"#, statistic(el, ty, objs.lang)?),
+    let statistic = match (el.attr("StatsType"), recorded) {
+        (None, _) => String::new(),
+        // A meter and an energy flow monitor record in groups.
+        (Some(_), Some(groups)) => format!(r#","statisticV2":{{"groups":[{groups}]}}"#),
+        (Some(_), None) => format!(r#","statistic":{}"#, statistic(el, ty, objs.lang)?),
     };
     // Notes on the object (`NTXT=`, not the documentation `NDOC=`).
     let notes = if v.hint {
@@ -1379,7 +1394,7 @@ fn entry_any_icon(el: &Element, objs: &Objects) -> Option<String> {
         false => format!(r#""details":{details},"#),
     };
     Some(format!(
-        r#"{{"name":{},"type":"{ty}","uuidAction":{},"room":{},"cat":{},"defaultRating":{},"isFavorite":{},"isSecured":{},{notes}{icon}"restrictions":0,{details}"states":{states}{statistic}{tail}}}"#,
+        r#"{{"name":{},"type":"{ty}","uuidAction":{},"room":{},"cat":{},"defaultRating":{},"isFavorite":{},"isSecured":{},{notes}{icon}"restrictions":0,{secured_details}{details}"states":{states}{statistic}{tail}}}"#,
         json_str(&v.name),
         json_str(uuid),
         json_str(v.room.as_deref()?),
@@ -1982,13 +1997,15 @@ fn view(el: &Element) -> AppView {
 struct Objects<'d> {
     /// The language of the texts Loxone Config adds.
     lang: Lang,
+    /// The project's currency (`Currency=`).
+    currency: Option<&'d str>,
     /// Lowercase UUID → the object shown in the app (`<IoData
     /// Visu="true">`), in document order. The first object with an
     /// `<IoData>` wins (an `InputRef` twin shares the UUID).
     shown_in_order: Vec<(String, &'d Element)>,
     shown: BTreeMap<String, usize>,
-    /// Every object UUID.
-    all: BTreeSet<String>,
+    /// Lowercase UUID → the object, for every object of the program.
+    by_uuid: BTreeMap<String, &'d Element>,
     /// The UUIDs an `InputRef` names (`Ref=`): virtual inputs a page uses.
     referenced: BTreeSet<String>,
     /// Lowercase output UUID → the colour range (`TWMIN`, `TWMAX`) of the
@@ -2007,27 +2024,29 @@ impl<'d> Objects<'d> {
     fn of(doc: &'d LoxoneDoc) -> Self {
         let mut out = Objects {
             lang: Lang::German,
+            currency: None,
             shown_in_order: Vec::new(),
             shown: BTreeMap::new(),
-            all: BTreeSet::new(),
+            by_uuid: BTreeMap::new(),
             referenced: BTreeSet::new(),
             tw: BTreeMap::new(),
             analog_sink: BTreeSet::new(),
             taken: BTreeSet::new(),
             owner: BTreeMap::new(),
         };
-        let mut by_uuid: BTreeMap<String, &'d Element> = BTreeMap::new();
         let mut output_refs: Vec<&'d Element> = Vec::new();
         let mut objects: Vec<&'d Element> = Vec::new();
         let mut seen = BTreeSet::new();
         for o in doc.objects() {
             let uuid = o.uuid.to_ascii_lowercase();
-            out.all.insert(uuid.clone());
             let Some(el) = doc.element_at(&o.path) else {
                 continue;
             };
-            by_uuid.entry(uuid.clone()).or_insert(el);
+            out.by_uuid.entry(uuid.clone()).or_insert(el);
             objects.push(el);
+            if o.block_type == "Document" {
+                out.currency = el.attr("Currency");
+            }
             if o.block_type == "OutputRef" {
                 output_refs.push(el);
             }
@@ -2042,6 +2061,12 @@ impl<'d> Objects<'d> {
             if !seen.insert(uuid.clone()) {
                 continue;
             }
+            // The meter an energy flow monitor keeps for the rest is within
+            // the monitor's entry.
+            let within = o.path.split_last().and_then(|(_, p)| doc.element_at(p));
+            if within.is_some_and(|p| p.attr("Type") == Some("EFM")) {
+                continue;
+            }
             if io.attr("Visu") == Some("true") {
                 out.shown.insert(uuid.clone(), out.shown_in_order.len());
                 out.shown_in_order.push((uuid, el));
@@ -2050,7 +2075,7 @@ impl<'d> Objects<'d> {
         for r in output_refs {
             let target = r
                 .attr("Ref")
-                .and_then(|t| by_uuid.get(&t.to_ascii_lowercase()));
+                .and_then(|t| out.by_uuid.get(&t.to_ascii_lowercase()));
             let color = target.filter(|t| t.attr("CCap").is_some());
             let range = color.and_then(|t| {
                 Some((
@@ -2079,7 +2104,7 @@ impl<'d> Objects<'d> {
             let source = match el.attr("Type") {
                 Some("InputRef") => el
                     .attr("Ref")
-                    .and_then(|r| by_uuid.get(&r.to_ascii_lowercase()))
+                    .and_then(|r| out.by_uuid.get(&r.to_ascii_lowercase()))
                     .copied(),
                 _ => Some(el),
             };
@@ -3256,8 +3281,8 @@ mod tests {
         )));
         assert!(u.text.contains(&format!("\"lastModified\":\"{NOW}\"")));
 
-        // Without a room, Loxone Config does not list it: nothing to
-        // write, and the push says why the app lacks it.
+        // Without a room nothing is written, and the push says why the
+        // app lacks it.
         let no_room = doc("Licht", ROOM, &button(NEW, r#"<IoData Visu="true"/>"#));
         let u = update(&catalogue(""), &live, &no_room, NOW).unwrap();
         assert_eq!(u.text, catalogue(""));

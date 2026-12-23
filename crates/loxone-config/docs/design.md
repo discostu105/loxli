@@ -267,9 +267,10 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D148 | [Message targets from source, and a removal that leaves no reference](decisions/0148-message-targets.md) | accepted, amends [D51](decisions/0051-push-notifications.md) |
 | D149 | [Constants from source, and the lint for values the Miniserver ignores](decisions/0149-constants.md) | accepted, extends [D101](decisions/0101-hardware-declarations.md) |
 | D150 | [Validation of virtual commands, and the login methods](decisions/0150-validation-and-login-methods.md) | accepted, extends [D64](decisions/0064-virtual-modbus-devices.md) and [D135](decisions/0135-project-and-miniserver-settings.md) |
-| D151 | [App entries for the function blocks](decisions/0151-app-entries.md) | accepted, extends [D61](decisions/0061-app-catalogue.md) and [D66](decisions/0066-app-blocks.md) |
+| D151 | [App entries for the function blocks](decisions/0151-app-entries.md) | accepted, extends [D61](decisions/0061-app-catalogue.md) and [D66](decisions/0066-app-blocks.md), extended by [D156](decisions/0156-app-entries-trees.md) |
 | D152 | [Inputs that stay 0, and two values a new block gets](decisions/0152-live-gaps.md) | accepted, amends [D54](decisions/0054-virtual-inputs.md), extends [D64](decisions/0064-virtual-modbus-devices.md) |
 | D153 | [The compile places the ref an HTTP or Modbus input needs](decisions/0153-placed-refs.md) | accepted, amends [D152](decisions/0152-live-gaps.md) |
 | D154 | [The serial of a device is compared, and a merge takes over a new one](decisions/0154-replaced-devices.md) | accepted, extends [D21](decisions/0021-drift-baseline.md) |
 | D155 | [A merge writes what the app changed in a block into source](decisions/0155-app-settings.md) | accepted, extends [D21](decisions/0021-drift-baseline.md) and [D53](decisions/0053-daytimer-schedules.md) |
+| D156 | [App entries for the energy flow monitor, wallbox manager, Code Touch and intercoms](decisions/0156-app-entries-trees.md) | accepted, extends [D151](decisions/0151-app-entries.md) and [D58](decisions/0058-lighting-moods.md) |
 | D157 | [Deleting an empty page from source](decisions/0157-removed-page.md) | accepted, amends [D56](decisions/0056-creating-pages.md) |

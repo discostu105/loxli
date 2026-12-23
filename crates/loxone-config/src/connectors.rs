@@ -3798,7 +3798,7 @@ pub fn carried_children(block_type: &str) -> &'static [&'static str] {
 }
 
 /// What a Loxone Config save gives a block minted from source, as far as its
-/// app entry names it (oracle session 134): UUIDs, minted once and pinned in
+/// app entry names it (oracle sessions 134 and 135): UUIDs, minted once and pinned in
 /// the lock, and child elements. A block the base carries keeps its own.
 #[derive(Debug, Clone, Copy)]
 pub struct SaveDefaults {
@@ -3807,6 +3807,9 @@ pub struct SaveDefaults {
     /// Further attributes of UUIDs with their number, in front of the
     /// special states
     pub lists: &'static [(&'static str, usize)],
+    /// The tree of an energy flow monitor (`<root>`), empty and with a UUID
+    /// of its own
+    pub root: bool,
     /// Shown in the app without a setting that says so (`<IoData Visu>`)
     pub shown: bool,
     /// The history the app keeps, in entries (`<COHist TRK_NE=>`, the last
@@ -3817,7 +3820,7 @@ pub struct SaveDefaults {
 impl SaveDefaults {
     /// How many UUIDs the block gets.
     pub fn uuids(&self) -> usize {
-        self.special + self.lists.iter().map(|(_, n)| n).sum::<usize>()
+        self.special + self.lists.iter().map(|(_, n)| n).sum::<usize>() + usize::from(self.root)
     }
 }
 
@@ -3859,6 +3862,8 @@ pub fn save_defaults(block_type: &str, version: &str) -> Option<SaveDefaults> {
         "CentralAlarm" | "CentralGate" | "CentralRoofwindow" => (1, Some(EMPTY)),
         "CentralPresence" => (0, Some(EMPTY)),
         "Door" => (2, Some(KEPT)),
+        // It gets a special state with each meter.
+        "EFM" => (0, None),
         "EnergyManager2" => (1, Some(KEPT)),
         "HeatIRoomController2" => (21, Some(KEPT)),
         "HourCounter" => (2, None),
@@ -3886,6 +3891,7 @@ pub fn save_defaults(block_type: &str, version: &str) -> Option<SaveDefaults> {
             "HeatIRoomController2" => &[("UUIDTimer", 1)],
             _ => &[],
         },
+        root: block_type == "EFM",
         shown: block_type == "AutoJalousie",
         history,
     })

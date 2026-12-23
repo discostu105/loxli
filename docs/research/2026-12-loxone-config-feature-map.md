@@ -141,19 +141,22 @@ block: Intercom, NFC Code Touch and Touch Flex.
 ## New blocks in the app
 
 The app reads its controls from `LoxAPP3.json`, which Loxone Config writes when it saves to a Miniserver. `config push`
-updates the file, and adds a new block of these types: push button, switch, pulse at a time, day timer, memory flag,
-digital virtual input, lighting controller, blind, central lighting and shading, and the utility meters.
-
-A new block of the other 45 types with an app entry (radio buttons, gate, alarm clock, wallbox, ventilation, room
-controller, …) runs, but the app shows it only after Loxone Config has saved the project once. The push names each
-one. Changes to a block that the app already shows arrive for every type.
+updates the file, and adds a new block of 68 types (`KNOWN` in `crates/loxone-config/src/catalogue.rs`).
 
 What an entry looks like is not documented. The public configs have none, and Loxone Config writes the file only
-while it saves to a Miniserver. Two ways to more samples (#190):
+while it saves to a Miniserver. The entries come from Loxone Config under Wine, saving to a stand-in for a Miniserver
+on a network without a way out.
 
-- A stand-in for a Miniserver, on a network without a way out, that Loxone Config under Wine can save to. It gives
-  an entry for every type and setting.
-- `LoxAPP3.json` from other houses.
+A few settings give no entry, because the program lacks something the entry holds or nobody has seen it. The app then
+shows the block only after Loxone Config has saved the project once, and the push names it:
+
+- An energy flow monitor with a meter for the rest. Loxone Config's dialog creates that meter. A monitor created
+  from source has none.
+- A custom intercom block on a Loxone Intercom or an Intercom XL.
+- A Code Touch Air.
+- An icon or display text of your own.
+
+Changes to a block that the app already shows arrive for every type.
 
 ## Pairing
 
