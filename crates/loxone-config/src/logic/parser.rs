@@ -1179,9 +1179,23 @@ impl Parser {
             }
             Tok::Ident(kw) if kw == "removed" => {
                 let slug = match toks {
+                    [_, Tok::Ident(page), rest @ ..] if page == "page" => {
+                        let [Tok::Str(title)] = rest else {
+                            return Err(err("expected `removed page \"<Title>\"`".into()));
+                        };
+                        self.items.push(Item::RemovedPage(RemovedPageDecl {
+                            title: title.clone(),
+                            comment,
+                        }));
+                        return Ok(());
+                    }
                     [_, Tok::Ident(slug)] => check_slug(slug, lineno)?,
                     [_, Tok::Ident(a), Tok::Dot, Tok::Ident(b)] => scoped(a, b, lineno)?,
-                    _ => return Err(err("expected `removed <slug>`".into())),
+                    _ => {
+                        return Err(err(
+                            "expected `removed <slug>` or `removed page \"<Title>\"`".into(),
+                        ));
+                    }
                 };
                 self.items
                     .push(Item::Removed(RemovedDecl { slug, comment }));

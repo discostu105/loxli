@@ -1,6 +1,6 @@
 # D56: Creating pages from source
 
-Status: accepted (2026-10-29)
+Status: accepted (2026-10-29), amended by [D154](0154-removed-page.md) (deleting a page)
 
 ## Context
 

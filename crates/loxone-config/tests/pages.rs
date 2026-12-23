@@ -1,8 +1,8 @@
-//! Page creation from source (D56): `page "T" (room: "…")` creates the
-//! page a base lacks, the lock keeps its identity, and a page Loxone
-//! Config owns is never touched.
+//! Pages from source: `page "T" (room: "…")` creates the page a base
+//! lacks (D56), `(was: "…")` renames one (D140) and `removed page "T"`
+//! deletes an empty one (D154).
 
-use loxone_config::logic::{CompileOptions, Module, compile};
+use loxone_config::logic::{CompileOptions, Module, compile, lint_removed_pages};
 use loxone_config::uuid::parse_serial;
 use loxone_config::{Lockfile, LoxoneDoc};
 
@@ -473,4 +473,201 @@ fn was_parses_and_prints() {
     ] {
         assert!(Module::parse(bad).is_err(), "{bad}");
     }
+}
+
+/// [`BASE`] with the page "Zentral" titled `title` and `objects` on it.
+fn zentral(title: &str, objects: &str) -> LoxoneDoc {
+    let page = "Title=\"Zentral\">\r\n\
+                \t\t\t\t<IoData Cr=\"20000000-0000-0003-ffff504f94112233\" Pr=\"20000000-0000-0007-ffff504f94112233\"/>\r\n";
+    assert!(BASE.contains(page));
+    let new = page.replace("Zentral", title) + objects;
+    LoxoneDoc::parse(BASE.replace(page, &new).as_bytes()).unwrap()
+}
+
+/// A `Not` drawn in Loxone Config.
+const DRAWN: &str = "\t\t\t\t<C Type=\"Not\" V=\"178\" U=\"20000000-0000-0010-ffff504f94112233\" Title=\"Gezeichnet\" Px=\"0\" Py=\"0\" Px2=\"1536\" Py2=\"768\" Nio=\"2\">\r\n\
+     \t\t\t\t\t<Co K=\"I\" U=\"20000000-0000-0011-00ff504f94112233\"/>\r\n\
+     \t\t\t\t\t<Co K=\"Q\" U=\"20000000-0000-0012-01ff504f94112233\"/>\r\n\
+     \t\t\t\t</C>\r\n";
+
+fn run(base: &LoxoneDoc, src: &str, lock: &mut Lockfile) -> Result<LoxoneDoc, String> {
+    let module = Module::parse(src).map_err(|e| e.to_string())?;
+    compile(base, &module, lock, &opts()).map_err(|e| e.to_string())
+}
+
+fn titles(doc: &LoxoneDoc) -> Vec<String> {
+    pages(doc).into_iter().map(|(t, _)| t).collect()
+}
+
+#[test]
+fn an_empty_page_is_deleted() {
+    let mut lock = Lockfile::new();
+    let out = run(&base(), "removed page \"Zentral\"\n", &mut lock).unwrap();
+    assert_eq!(titles(&out), ["Automatik-Regeln", "K\u{fc}che"]);
+    // The page's lines and nothing else.
+    let before = text(&base());
+    let start = before
+        .find("\t\t\t<C Type=\"Page\" V=\"178\" U=\"20000000-0000-000b")
+        .unwrap();
+    let len = before[start..].find("\t\t\t</C>\r\n").unwrap() + "\t\t\t</C>\r\n".len();
+    let expected = format!("{}{}", &before[..start], &before[start + len..]);
+    assert_eq!(text(&out), expected);
+}
+
+/// Until the base has lost the page, every compile deletes it again, also
+/// once the statement is gone. Then the lock forgets it.
+#[test]
+fn a_deleted_page_stays_deleted_until_the_push() {
+    let mut lock = Lockfile::new();
+    let src = "removed page \"Zentral\"\n";
+    let out = run(&base(), src, &mut lock).unwrap();
+    let pinned = lock.removed_pages.clone();
+    assert_eq!(pinned.values().collect::<Vec<_>>(), ["Zentral"]);
+
+    for src in [src, "", ""] {
+        let again = run(&base(), src, &mut lock).unwrap();
+        assert_eq!(text(&again), text(&out));
+        assert_eq!(lock.removed_pages, pinned);
+    }
+    let deployed = run(&out, "", &mut lock).unwrap();
+    assert_eq!(text(&deployed), text(&out));
+    assert!(lock.removed_pages.is_empty());
+    // A page of that title made later is another page.
+    let new = run(&base(), "", &mut lock).unwrap();
+    assert_eq!(titles(&new).len(), 3);
+}
+
+#[test]
+fn a_page_with_anything_on_it_is_not_deleted() {
+    let refused =
+        |base: &LoxoneDoc, src: &str, lock: &mut Lockfile| run(base, src, lock).unwrap_err();
+    // Drawn in Loxone Config.
+    let base_drawn = zentral("Zentral", DRAWN);
+    let e = refused(
+        &base_drawn,
+        "removed page \"Zentral\"\n",
+        &mut Lockfile::new(),
+    );
+    assert!(e.contains("not empty"), "{e}");
+    assert!(e.contains("Not \"Gezeichnet\""), "{e}");
+    assert!(!e.contains("of the source"), "{e}");
+
+    // Built from source: the block still pinned there.
+    let mut lock = Lockfile::new();
+    let out = run(&base(), "page \"Zentral\"\n\na = Not()\n", &mut lock).unwrap();
+    let e = refused(
+        &out,
+        "a = Not()\n\nremoved page \"Zentral\"\n",
+        &mut lock.clone(),
+    );
+    assert!(e.contains("`a` of the source"), "{e}");
+    assert!(!e.contains("does not manage"), "{e}");
+    // Without the block it goes, both in one compile.
+    let src = "removed a\nremoved page \"Zentral\"\n";
+    let gone = run(&out, src, &mut lock).unwrap();
+    assert_eq!(text(&gone), {
+        let mut fresh = Lockfile::new();
+        let page_only = run(&base(), "removed page \"Zentral\"\n", &mut fresh).unwrap();
+        text(&page_only).replace("NextObj=\"50\"", "NextObj=\"51\"")
+    });
+
+    // The list ends somewhere.
+    let many: String = (0..8)
+        .map(|i| DRAWN.replace("20000000-0000-001", &format!("2000000{i}-0000-001")))
+        .collect();
+    let e = refused(
+        &zentral("Zentral", &many),
+        "removed page \"Zentral\"\n",
+        &mut Lockfile::new(),
+    );
+    assert!(e.contains("and 3 more"), "{e}");
+}
+
+/// Drawn on after the compile, before the push: with the statement it is
+/// refused, without it the page stays.
+#[test]
+fn a_page_used_again_before_the_push_is_kept() {
+    let mut lock = Lockfile::new();
+    let src = "removed page \"Zentral\"\n";
+    run(&base(), src, &mut lock).unwrap();
+    let used = zentral("Zentral", DRAWN);
+    let e = run(&used, src, &mut lock.clone()).unwrap_err();
+    assert!(e.contains("not empty"), "{e}");
+    let mut kept = lock.clone();
+    let out = run(&used, "", &mut kept).unwrap();
+    assert_eq!(text(&out), text(&used));
+    assert!(kept.removed_pages.is_empty());
+
+    // Renamed in Loxone Config, or named in the source again.
+    let renamed = zentral("Wichtig", "");
+    let mut kept = lock.clone();
+    let out = run(&renamed, "", &mut kept).unwrap();
+    assert_eq!(text(&out), text(&renamed));
+    assert!(kept.removed_pages.is_empty());
+    let out = run(&base(), "page \"Zentral\"\n", &mut lock).unwrap();
+    assert_eq!(text(&out), text(&base()));
+    assert!(lock.removed_pages.is_empty());
+}
+
+/// A page the source made: its file goes, the statement comes.
+#[test]
+fn a_created_page_is_deleted() {
+    let mut lock = Lockfile::new();
+    let out = compile(&base(), &parse_paged(SRC), &mut lock, &opts()).unwrap();
+    let src = "page \"K\u{fc}che\"\n\na = Not()\n\nremoved b\nremoved page \"K\u{fc}che Logik\"\n";
+    let gone = run(&out, src, &mut lock).unwrap();
+    assert_eq!(titles(&gone), titles(&base()));
+    assert!(lock.pages.is_empty());
+    // Before it was ever pushed there is nothing to delete.
+    let mut lock = Lockfile::new();
+    compile(&base(), &parse_paged(SRC), &mut lock, &opts()).unwrap();
+    let gone = run(&base(), src, &mut lock).unwrap();
+    assert_eq!(titles(&gone), titles(&base()));
+    assert!(lock.removed_pages.is_empty());
+}
+
+#[test]
+fn which_page_must_be_clear() {
+    let e = |base: &LoxoneDoc, src: &str| run(base, src, &mut Lockfile::new()).unwrap_err();
+    let twice = zentral("K\u{fc}che", "");
+    let msg = e(&twice, "removed page \"K\u{fc}che\"\n");
+    assert!(msg.contains("2 pages have this title"), "{msg}");
+    let msg = e(&base(), "removed page \"Automatik-Regeln\"\n");
+    assert!(msg.contains("Only Loxone Config can delete it"), "{msg}");
+
+    for (src, want) in [
+        (
+            "page \"Zentral\"\n\nremoved page \"Zentral\"\n",
+            "contradicts",
+        ),
+        (
+            "page \"Neu\" (was: \"Zentral\")\n\nremoved page \"Zentral\"\n",
+            "which renames it",
+        ),
+        ("removed page \"A\"\nremoved page \"A\"\n", "duplicate"),
+        ("removed page\n", "removed page \"<Title>\""),
+        ("removed page Zentral\n", "removed page \"<Title>\""),
+        ("removed page \"\"\n", "must not be empty"),
+        ("removed \"Zentral\"\n", "removed page \"<Title>\""),
+    ] {
+        let msg = e(&base(), src);
+        assert!(msg.contains(want), "{src}: {msg}");
+    }
+}
+
+#[test]
+fn a_finished_page_removal_is_linted() {
+    let src = "removed page \"Zentral\"\nremoved page \"Zentrl\" # Tippfehler\n";
+    let module = Module::parse(src).unwrap();
+    assert_eq!(
+        module.to_text(),
+        "removed page \"Zentral\"\nremoved page \"Zentrl\" # Tippfehler\n"
+    );
+    let slugs = |doc: &LoxoneDoc| -> Vec<String> {
+        let findings = lint_removed_pages(&module, doc);
+        findings.into_iter().map(|f| f.slug).collect()
+    };
+    assert_eq!(slugs(&base()), ["Zentrl"]);
+    let out = compile(&base(), &module, &mut Lockfile::new(), &opts()).unwrap();
+    assert_eq!(slugs(&out), ["Zentral", "Zentrl"]);
 }

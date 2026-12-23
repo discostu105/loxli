@@ -147,6 +147,7 @@ fn rename_item(item: &mut Item, old: &str, new: &str) {
             sub_comment(&mut t.end_comment);
         }
         Item::Page(p) => sub_comment(&mut p.comment),
+        Item::RemovedPage(p) => sub_comment(&mut p.comment),
         Item::FragmentEnd | Item::Gap => {}
         Item::Owned(o) => sub(&mut o.slug),
         Item::Test(t) => {

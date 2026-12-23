@@ -1573,6 +1573,27 @@ pub fn lint_stale_lifecycle(module: &Module, lock: &Lockfile) -> Vec<LintFinding
     out
 }
 
+/// The `removed page` statements that name no page of `base`, the config the
+/// module compiles onto: the page is deleted, or the title is a typo.
+pub fn lint_removed_pages(module: &Module, base: &LoxoneDoc) -> Vec<LintFinding> {
+    let titles: BTreeSet<String> = (base.objects().into_iter())
+        .filter(|o| o.block_type == "Page")
+        .filter_map(|o| o.title)
+        .collect();
+    (module.removed_pages())
+        .filter(|p| !titles.contains(&p.title))
+        .map(|p| LintFinding {
+            kind: LintKind::StaleLifecycle,
+            slug: p.title.clone(),
+            detail: format!(
+                "`removed page {:?}`: the config has no page with this title. The page is \
+                 deleted, or the title is a typo. Delete the line",
+                p.title
+            ),
+        })
+        .collect()
+}
+
 /// Moods the source gives a lighting controller that set a percentage
 /// on a circuit without an actuator. Loxone Config assigns a circuit its
 /// actuator in the mood editor (`NameAI<n>=`); without one the Miniserver

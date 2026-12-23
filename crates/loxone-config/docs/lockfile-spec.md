@@ -164,6 +164,10 @@ edit fields by hand otherwise: a wrong port UUID silently breaks wire identity.
     "EG B\u00fcro": "1e0c3eb8-01bb-8bd0-ffffed57184a04d2"
   },                               // new title → page UUID, while the
                                    // `page … (was: …)` statement lives
+  "removed_pages": {               // pages the source deleted
+    "21879f0f-0000-0048-ffff504f94112233": "Alt"
+  },                               // page UUID → title, until a base
+                                   // lacks the page
   "moods": {                       // light moods the compiler minted
     "<controller-uuid>": {         //: name → mood UUID, until a
       "Lesen": "21883d91-0000-009d-ffff504f94112233"
@@ -212,24 +216,29 @@ byte-for-byte, so lockfile diffs in review always mean something.
    A base without that page gets it again under the same UUID; a base
    whose page so identified carries another title (renamed in Loxone
    Config) aborts the compile instead of creating a second page. The
-   entry is dropped with its statement (or its `room:`); the page itself
-   is never deleted.
+   entry is dropped with its statement (or its `room:`); that never deletes
+   the page.
 8. A `page_renames` entry is the identity of a page the source renames.
    A base whose page so identified has the old title gets the new one
    again; one with the new title is left alone; any other title (renamed
    in Loxone Config) aborts the compile. The entry is dropped with its
    `was:`; the title stays.
-9. A `moods` entry is the identity of a light mood the compiler minted
+9. A `removed_pages` entry is a page the source deleted (`removed page "…"`).
+   Until a base lacks the page, every compile deletes it again, with or
+   without the statement. Without the statement the page is kept, and the
+   entry dropped, when something is on it, it has another title, or a
+   `page` statement names it.
+10. A `moods` entry is the identity of a light mood the compiler minted
   : a recompile against a base without it mints it under the same
    UUID. The entry retires once a base carries the mood (its `UUID=` is
    then the controller's own) or the claim no longer adds it.
-10. A `rules` entry is the identity of a named rule, found by
+11. A `rules` entry is the identity of a named rule, found by
    name in the base or created by the compiler: a base without that UUID
    gets the rule again under it, one that carries it has its `Title=` and
    payload `name` set to the source's name. The entry is dropped with its
    declaration (the rule itself is never deleted) and follows the slug
    through `loxl rename`.
-11. Identity is unique: a base whose `<C>`/`<Co>` UUIDs repeat is refused,
+12. Identity is unique: a base whose `<C>`/`<Co>` UUIDs repeat is refused,
    and an output that would repeat one is never returned.
 
 ## Operations
@@ -248,10 +257,9 @@ advanced it before failing. The CLI saves the lock only after a successful compi
 
 `lockfile_version` is checked on load, and unknown versions are refused rather than reinterpreted. An
 older lock loads with the newer fields empty. Saving writes the current version, so an older binary
-refuses the lock instead of silently dropping state it does not know. The one exception: a lock
-without `page_renames`, and without `gui_defaults` or `companions` on any object, is written as v8.
-One with `gui_defaults` only is written as v9, one with `companions` as v10. They hold nothing an
-older binary drops.
+refuses the lock instead of silently dropping state it does not know. The exception: a lock that uses
+none of the fields after v8 is written as v8, and one that uses some of them as the version of the
+newest it uses. It holds nothing an older binary drops.
 
 | Version | Adds |
 |---|---|
@@ -266,3 +274,4 @@ older binary drops.
 | v9 | `gui_defaults` on objects: a block created with Loxone Config's defaults |
 | v10 | `companions` on objects: the permission group and sort node of a new room or category, the row ids of a new status monitor or energy manager |
 | v11 | `page_renames`: pages the source renames |
+| v12 | `removed_pages`: pages the source deleted |

@@ -79,7 +79,7 @@ arith      = term { ("+" | "-") term } ;           (* a whole RHS or binding,
 term       = factor { ("*" | "/") factor } ;
 factor     = operand | "(" arith ")" ;
 operand    = source | number [ unit ] | bool | const-ref ;
-removed    = "removed" ref [ comment ] ;
+removed    = "removed" ( ref | "page" string ) [ comment ] ;
 moved      = "moved" ref "->" ref [ comment ] ;
 page       = "page" string [ "(" page_arg { "," page_arg } ")" ] [ comment ] ;
                                                   (* the file's header: once,
@@ -1430,7 +1430,7 @@ The lockfile keeps a created page's UUID (`pages`), so recompiles before the pus
 page. Once the page is on the Miniserver it is an ordinary page: rename it, move it or give it a room
 in Loxone Config. Renaming it there while the statement still has `room:` is an error; write the new
 title in the source, or drop the arguments to hand the page to Loxone Config. Removing the statement
-never deletes the page.
+never deletes the page; [`removed page`](#removed-page--delete-an-empty-page) does.
 
 ```text
 page "EG Büro" (was: "EG Küche")
@@ -1452,6 +1452,26 @@ blocks go on it under the new title.
 - Refused: several pages with the old title, a page that keeps the new title, two renames from one
   title, and a page renamed in Loxone Config to a third title.
 - Only the title changes. Loxone Config also records the time of the edit (`LtE=`); the compile does not.
+
+#### `removed page` — delete an empty page
+
+```text
+removed page "EG Küche"
+```
+
+Deletes the page with this title. The file of the page must be gone from the source, and the page must be
+empty.
+
+- A page that holds anything is an error, which lists what is on it. Loxone Config deletes a page with
+  everything on it; the compile never does.
+- Delete the last blocks of a page and the page itself in one compile: `removed <slug>` for each block, and
+  `removed page`.
+- Refused: a title several pages have, and the page Loxone Config makes for automatic rules.
+- You may delete the statement right after the compile that applies it. The lockfile remembers the page
+  (`removed_pages`) and deletes it from every base from before the push. If somebody draws on the page
+  before the push, the page stays.
+- A title no page has compiles and does nothing. `loxl lint` reports it as `stale-lifecycle`.
+- The statement may be in any file, but not in a `template`.
 
 `page` is not allowed inside a template body — placement belongs to the
 module. Decompile and adopt write one file per page (`--out-dir`), each headed by its `page` line;
@@ -2390,7 +2410,8 @@ refs, wired to the alarm, that the list does not own ([loxone-format.md](loxone-
 - Duplicate parameter bindings, duplicate identical wire bindings, and a
   parameter next to a wire on the same port, in one argument list are
   errors.
-- `removed`/`moved` must not contradict declarations or each other
+- `removed`/`moved` must not contradict declarations or each other, and
+  `removed page` must not name a page of a `page` statement
   (details under the statements).
 - Statement order is free; the conventional order is `defaults`, lets, externs,
   blocks, extern wires, extern assignments (port and attribute), with
@@ -2501,7 +2522,8 @@ it. The compile prevents this for wires in the source, so the wire is only in th
 `empty-range` reports an analog `VirtualIn` whose range has the same number at both ends. Every other value is out of
 range, and the input reads 0. Set `MinVal:` and `MaxVal:`.
 
-`stale-lifecycle` reports a `removed` or `moved` statement the lockfile has nothing left for: a
+`stale-lifecycle` reports a `removed page` whose title no page has, and a `removed` or `moved`
+statement the lockfile has nothing left for: a
 `removed` of a slug that is no managed block, no pinned rule and no pending removal, or a `moved`
 whose old slug is no managed block. The removal has reached the deployed config, the rename is
 applied, or the name is a typo. The compile ignores the statement; delete the line.

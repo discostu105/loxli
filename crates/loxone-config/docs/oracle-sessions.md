@@ -1242,7 +1242,7 @@ climate controller, the alarms and the irrigation* and *The app entry* in [loxon
 - The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
   unknown.
 
-## Placed refs (session 136, D153) — passed, one finding
+## Placed refs and deleted pages (session 136, D153, D154) — passed, two findings
 
 Ran 2026-12-23 with Loxone Config 17.3.12.11 in a network namespace without a way out. The base was
 `examples/library/energy/energy.Loxone`, saved once by this release. The facts are in *Refs* in
@@ -1251,9 +1251,15 @@ Ran 2026-12-23 with Loxone Config 17.3.12.11 in a network namespace without a wa
 1. **From source:** two HTTP commands, a `ModbusASensor` and a `ModbusSensor`, each wired straight to a block. The compile
    placed four `InputRef`. The save kept them: an empty semantic diff. A compile onto the saved file gave the same bytes.
 2. **By hand:** the `ModbusSensor` dragged from the periphery tree to a page, before the compile could place its ref.
+3. **A page deleted by hand:** an empty page made with *Neue Seite*, saved, deleted from its tab's menu, saved again.
+4. **A page deleted from source:** `removed page` onto the first of these two files. The result has an empty semantic diff
+   to the second one, and so has a save of it.
+5. **No page at all:** the base with its two pages cut out opened and saved.
 
 - **Finding — the code of a `ModbusSensor` is 152**, without `Analog=`. Loxone Config wires `Q` to the ref's `AI` and `Qe` to
   its `I`, as for a `ModbusASensor`.
+- **Finding — nothing else names a page.** Deleting it removes its `<C Type="Page">` with the `<IoData>`. No page UUID
+  occurs a second time in the base or in the six other configs of the library.
 
 ## App entries from a stand-in Miniserver (session 134, D151) — passed, four findings
 
