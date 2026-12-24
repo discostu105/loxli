@@ -461,7 +461,7 @@ fn a_named_rule_finds_the_base_rule_and_owns_its_name() {
     );
     assert_eq!(out.matches("Type=\"AutopilotRule\"").count(), 2);
 
-    // `loxl rename` carries the pin to the new slug.
+    // `loxli logic rename` carries the pin to the new slug.
     let old = Module::parse(&format!("{EXTERNS}\n{renamed}")).unwrap();
     let mut new = old.clone();
     loxone_config::logic::rename_slug(&mut new, "abend", "spaet");

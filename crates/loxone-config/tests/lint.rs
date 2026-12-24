@@ -1,4 +1,4 @@
-//! End-to-end test of `loxl lint` through the real binary: source lints
+//! End-to-end test of `loxli logic lint` through the real binary: source lints
 //! plus the project-level dead-output analysis against the compiled
 //! config.
 
@@ -22,12 +22,12 @@ jal_sued.AutoShade <- beschatten.Q
 jal_sued.Safety <- wind_alarm.Q
 ";
 
-fn loxl(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_loxl"))
+fn logic(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .current_dir(dir)
         .args(args)
         .output()
-        .expect("run loxl")
+        .expect("run loxli logic")
 }
 
 fn make_project(name: &str) -> PathBuf {
@@ -58,11 +58,11 @@ fn make_project(name: &str) -> PathBuf {
 #[test]
 fn lint_reports_and_clears() {
     let dir = make_project("lint-e2e");
-    let compile = loxl(&dir, &["compile"]);
+    let compile = logic(&dir, &["compile"]);
     assert!(compile.status.success());
 
     // Everything referenced, every block consumed: clean, exit 0.
-    let out = loxl(&dir, &["lint"]);
+    let out = logic(&dir, &["lint"]);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(out.status.success(), "expected clean: {stdout}");
     assert!(stdout.contains("lint: clean"), "{stdout}");
@@ -73,9 +73,9 @@ fn lint_reports_and_clears() {
         format!("{SUED}\nverwaist = And(\n\tIn1: sonne.Q,\n\tIn2: wind_alarm.Q,\n)\n"),
     )
     .unwrap();
-    assert!(loxl(&dir, &["compile"]).status.success());
+    assert!(logic(&dir, &["compile"]).status.success());
 
-    let out = loxl(&dir, &["lint"]);
+    let out = logic(&dir, &["lint"]);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(!out.status.success(), "expected findings: {stdout}");
     assert!(stdout.contains("dead-outputs (1)\n"), "stdout: {stdout}");
@@ -90,7 +90,7 @@ fn lint_reports_and_clears() {
         format!("{PERIPHERY}extern lonely = VirtualIn(iname: \"VI4\")\n"),
     )
     .unwrap();
-    let out = loxl(&dir, &["lint", "src"]);
+    let out = logic(&dir, &["lint", "src"]);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(!out.status.success(), "expected findings: {stdout}");
@@ -139,7 +139,7 @@ fn a_file_without_its_page_in_a_paged_module_is_flagged() {
         "page \"Beschattung\"\n\nnord = Not(\n\tIn: sonne.Q,\n)\n",
     )
     .unwrap();
-    let out = loxl(&dir, &["lint", "src"]);
+    let out = logic(&dir, &["lint", "src"]);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(!out.status.success(), "expected findings: {stdout}");
     assert!(stdout.contains("default-page (1)\n"), "{stdout}");
@@ -158,7 +158,7 @@ fn a_file_without_its_page_in_a_paged_module_is_flagged() {
         format!("page \"Beschattung\"\n\n{SUED}"),
     )
     .unwrap();
-    let out = loxl(&dir, &["lint", "src"]);
+    let out = logic(&dir, &["lint", "src"]);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(!stdout.contains("default-page"), "{stdout}");
 }
@@ -174,7 +174,7 @@ fn lint_groups_by_kind_and_summarizes() {
         ),
     )
     .unwrap();
-    let out = loxl(&dir, &["lint", "src"]);
+    let out = logic(&dir, &["lint", "src"]);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(!out.status.success(), "{stdout}");
     let extern_at = stdout.find("unused-extern (2)\n").expect(&stdout);
@@ -182,7 +182,7 @@ fn lint_groups_by_kind_and_summarizes() {
     assert!(extern_at < let_at, "{stdout}");
     assert!(stdout.ends_with("lint: 3 findings\n"), "{stdout}");
 
-    let out = loxl(&dir, &["lint", "--summary", "src"]);
+    let out = logic(&dir, &["lint", "--summary", "src"]);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(!out.status.success(), "{stdout}");
     assert_eq!(
@@ -206,14 +206,14 @@ fn lint_fix_writes_unit_suffixes_and_keeps_the_compiled_config() {
     )
     .unwrap();
     assert!(
-        loxl(&dir, &["compile", "--out", "out.Loxone"])
+        logic(&dir, &["compile", "--out", "out.Loxone"])
             .status
             .success()
     );
     let before = std::fs::read(dir.join("out.Loxone")).unwrap();
     let lock = std::fs::read_to_string(dir.join("haus.lock.json")).unwrap();
 
-    let out = loxl(&dir, &["lint"]);
+    let out = logic(&dir, &["lint"]);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(stdout.contains("unit-suffix (2)\n"), "{stdout}");
     assert!(
@@ -221,11 +221,11 @@ fn lint_fix_writes_unit_suffixes_and_keeps_the_compiled_config() {
         "{stdout}"
     );
     assert!(
-        stdout.contains("(2 fixable with `loxl lint --fix`)"),
+        stdout.contains("(2 fixable with `loxli logic lint --fix`)"),
         "{stdout}"
     );
 
-    let out = loxl(&dir, &["lint", "--fix"]);
+    let out = logic(&dir, &["lint", "--fix"]);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(
@@ -241,7 +241,7 @@ fn lint_fix_writes_unit_suffixes_and_keeps_the_compiled_config() {
 
     // Same config, same lockfile.
     assert!(
-        loxl(&dir, &["compile", "--out", "out.Loxone"])
+        logic(&dir, &["compile", "--out", "out.Loxone"])
             .status
             .success()
     );
@@ -279,7 +279,7 @@ fn lint_fix_covers_extern_sets_templates_and_device_settings() {
         ),
     )
     .unwrap();
-    let out = loxl(&dir, &["compile", "--out", "out.Loxone"]);
+    let out = logic(&dir, &["compile", "--out", "out.Loxone"]);
     assert!(
         out.status.success(),
         "{}",
@@ -288,7 +288,7 @@ fn lint_fix_covers_extern_sets_templates_and_device_settings() {
     let before = std::fs::read(dir.join("out.Loxone")).unwrap();
     let lock = std::fs::read_to_string(dir.join("haus.lock.json")).unwrap();
 
-    let out = loxl(&dir, &["lint", "--fix"]);
+    let out = logic(&dir, &["lint", "--fix"]);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(
@@ -311,7 +311,7 @@ fn lint_fix_covers_extern_sets_templates_and_device_settings() {
     assert!(sued.contains("Poll: 1min"), "{sued}");
     assert!(sued.contains("Timeout: 4s"), "{sued}");
 
-    let out = loxl(&dir, &["compile", "--out", "out.Loxone"]);
+    let out = logic(&dir, &["compile", "--out", "out.Loxone"]);
     assert!(
         out.status.success(),
         "{}",
@@ -332,7 +332,7 @@ fn a_module_error_names_the_fragment_and_line() {
         format!("{SUED}\nnord = Not(In: nirgends.Q)\n"),
     )
     .unwrap();
-    let out = loxl(&dir, &["check", "src"]);
+    let out = logic(&dir, &["check", "src"]);
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(!out.status.success());
     let line = SUED.lines().count() + 2;
@@ -340,7 +340,7 @@ fn a_module_error_names_the_fragment_and_line() {
         stderr.contains(&format!("sued.loxl:{line}: compile error:")),
         "{stderr}"
     );
-    let out = loxl(&dir, &["check", "--json", "src"]);
+    let out = logic(&dir, &["check", "--json", "src"]);
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert!(v["path"].as_str().unwrap().ends_with("sued.loxl"), "{v}");
     assert_eq!(v["errors"][0]["line"], line, "{v}");

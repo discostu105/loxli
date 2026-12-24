@@ -29,8 +29,8 @@ No live Miniserver is needed for development. All unit tests use pure functions 
 The repository is a Cargo workspace: the `loxli` CLI at the root and two library crates.
 [`loxone-client`](https://github.com/discostu105/loxli/tree/main/crates/loxone-client) talks to the Miniserver, and
 the network-free [`loxone-config`](https://github.com/discostu105/loxli/tree/main/crates/loxone-config) reads and
-writes program files and runs `loxl`. Read `crates/loxone-config/AGENTS.md` before changing loxone-config: format
-facts are documented, never guessed, and real configs are never committed.
+writes program files and runs `loxli logic`. Read `crates/loxone-config/AGENTS.md` before changing
+loxone-config: format facts are documented, never guessed, and real configs are never committed.
 
 ## Build commands
 

@@ -35,7 +35,7 @@ beschatten = And(
 )
 ```
 
-`loxl compile` turns this into the XML Loxone Config would have written: UUIDs, counters, connectors
+`loxli logic compile` turns this into the XML Loxone Config would have written: UUIDs, counters, connectors
 and canvas layout. A lockfile records every UUID the compiler creates, so the next compile changes only
 what you changed.
 
@@ -96,28 +96,28 @@ See [docs/vision.md](docs/vision.md).
 
 loxone-config never talks to a Miniserver. It reads and writes `.Loxone` files and backup ZIPs; every
 command that reads a config also takes a backup ZIP. [`loxli`](https://github.com/discostu105/loxli) is
-the CLI that talks to the Miniserver, and it runs every `loxl` command as `loxli logic …`.
+the CLI. `loxli logic …` runs this crate, and `loxli config …` talks to the Miniserver.
 
 ```sh
 brew tap discostu105/loxli https://github.com/discostu105/loxli
-brew install discostu105/loxli/loxli   # or a release binary; `cargo install loxone-config` for loxl alone
+brew install discostu105/loxli/loxli   # or a release binary
 
 # 1. Download the deployed config (or use the .Loxone file Loxone Config saves locally).
 loxli config download --extract --save-as current.zip   # writes current.Loxone
 
 # 2. Look around. Decompile is a read-only view of every page.
-loxl decompile current.Loxone | less
+loxli logic decompile current.Loxone | less
 
 # 3. Adopt one existing block. This writes a module and a lockfile that pins its identity.
-loxl adopt current.Loxone --uuid <uuid> --as my_block \
+loxli logic adopt current.Loxone --uuid <uuid> --as my_block \
      --module modules/ --lock modules/haus.lock.json
 
 # 4. Edit the module, then compile it onto the current config.
-loxl compile --base current.Loxone --module modules/ \
+loxli logic compile --base current.Loxone --module modules/ \
      --lock modules/haus.lock.json --out out.Loxone --serial <serial>
 
 # 5. Read the diff. It must show exactly your change.
-loxl diff current.Loxone out.Loxone
+loxli logic diff current.Loxone out.Loxone
 
 # 6. Deploy. In a lox.toml project (base, module, lock, serial):
 loxli config push            # drift check, compile, show the changes, stage
@@ -127,42 +127,42 @@ loxli config push --force    # upload byte-exact, restart the program, verify, m
 You can also open `out.Loxone` in Loxone Config and upload it from there. Upload the file you diffed: a
 tool that rewrites the XML on the way can change it.
 
-After a push, keep the downloaded config as the new base; `loxli config push` does both. `loxl drift`
+After a push, keep the downloaded config as the new base; `loxli config push` does both. `loxli logic drift`
 tells you when Loxone Config, the app or the Miniserver changed the config since, before you compile
-over that change. `loxl coverage --lock modules/haus.lock.json current.Loxone` shows how much of the
+over that change. `loxli logic coverage --lock modules/haus.lock.json current.Loxone` shows how much of the
 config the source owns and lists the blocks left to adopt.
 
 ## Quickstart (CLI)
 
 ```sh
-loxl help                            # or `loxli logic help`
-loxl check modules/beschattung.loxl  # parse and validate: every error, with line numbers
-loxl fmt --write modules/beschattung.loxl
-loxl compile                         # in a lox.toml project: no flags needed
-loxl compile --base current.Loxone --module modules/beschattung.loxl \
-             --lock modules/beschattung.lock.json --out out.Loxone \
-             --serial 504F94112233
-loxl rename alter_name neuer_name    # rename in sources and lockfile, identities kept
-loxl lint                            # findings by kind: unused names, dead outputs, bare durations, …; `# lint: allow <kind>` keeps one out
-loxl lint --fix                      # write unit suffixes (`Delay: 3h`); compile output unchanged
-loxl diff current.Loxone out.Loxone  # semantic diff; --summary for a commit message, --json
-loxl render out.Loxone --page Beschattung --out page.svg   # a page as SVG
-loxl compile --relayout Beschattung  # place a page's managed blocks afresh
-loxl decompile --out-dir view/ current.Loxone              # one module per page
-loxl adopt current.Loxone --out-module modules/haus.loxl \
+loxli logic help                            # one line per command
+loxli logic check modules/beschattung.loxl  # parse and validate: every error, with line numbers
+loxli logic fmt --write modules/beschattung.loxl
+loxli logic compile                         # in a lox.toml project: no flags needed
+loxli logic compile --base current.Loxone --module modules/beschattung.loxl \
+     --lock modules/beschattung.lock.json --out out.Loxone \
+     --serial 504F94112233
+loxli logic rename alter_name neuer_name    # rename in sources and lockfile, identities kept
+loxli logic lint                            # findings by kind; `# lint: allow <kind>` keeps one out
+loxli logic lint --fix                      # write unit suffixes (`Delay: 3h`); compile output unchanged
+loxli logic diff current.Loxone out.Loxone  # semantic diff; --summary for a commit message, --json
+loxli logic render out.Loxone --page Beschattung --out page.svg   # a page as SVG
+loxli logic compile --relayout Beschattung  # place a page's managed blocks afresh
+loxli logic decompile --out-dir view/ current.Loxone              # one module per page
+loxli logic adopt current.Loxone --out-module modules/haus.loxl \
      --out-lock modules/haus.lock.json                      # take over existing blocks
-loxl types [<Type>]                  # block types the compiler can create: ports, what they do, units
-loxl types --search hysteresis       # search names and descriptions
-loxl templates [<name>]              # the template library
-loxl icons [<text>]                  # icon names for `Icon:`
-loxl roundtrip current.Loxone        # byte-fidelity self-check
-loxl repair current.Loxone --out fixed.Loxone   # turn `&#xA;` text back into line breaks
-loxl scan configs/                   # find personal data in configs (exit 1 if any)
-loxl test                            # run the module's `test … end` blocks in the simulator
+loxli logic types [<Type>]                  # block types the compiler can create: ports, what they do, units
+loxli logic types --search hysteresis       # search names and descriptions
+loxli logic templates [<name>]              # the template library
+loxli logic icons [<text>]                  # icon names for `Icon:`
+loxli logic roundtrip current.Loxone        # byte-fidelity self-check
+loxli logic repair current.Loxone --out fixed.Loxone   # turn `&#xA;` text back into line breaks
+loxli logic scan configs/                   # find personal data in configs (exit 1 if any)
+loxli logic test                            # run the module's `test … end` blocks in the simulator
 ```
 
 A directory with a `lox.toml` is a **project**. Its flat `key = "value"` lines name the base config,
-module, lockfile and output, and optionally the serial and page. Inside it, `loxl compile` needs no
+module, lockfile and output, and optionally the serial and page. Inside it, `loxli logic compile` needs no
 flags and `check`, `fmt` and `drift` use its module and lockfile. The module directory may have
 subdirectories (`rooms/`, `systems/`). All fragments share one namespace, so there is no `import`.
 
@@ -218,7 +218,7 @@ test "Frostwächter schlägt an und beruhigt sich"
 end
 ```
 
-`loxl test` compiles in memory, runs each scenario in the Lox Logic simulator and shows the actual value
+`loxli logic test` compiles in memory, runs each scenario in the Lox Logic simulator and shows the actual value
 of each failed `expect`.
 
 - Comparators: `== != > >= < <= ~=` (`~=` is approximately equal).
@@ -236,7 +236,7 @@ depends on another block reports an error that names it.
 | `xml` | Lossless parser and writer for `.Loxone` XML, including Loxone's deviations from XML (attribute names starting with a digit, raw newlines in attribute values). |
 | `uuid` | Loxone UUIDs: creation time, counters, machine id, connector index; a deterministic generator. |
 | `doc` | Read layer: objects, ports, wires, counters, pages. |
-| `connectors` | Port directions: the verified builtin table (`loxl types` lists it, see [docs/connector-db.md](docs/connector-db.md)) and inference from real configs. |
+| `connectors` | Port directions: the verified builtin table (`loxli logic types` lists it, see [docs/connector-db.md](docs/connector-db.md)) and inference from real configs. |
 | `logic` | Lox Logic: parser, formatter, `compile`, `decompile`, `adopt`, lint, `test`. |
 | `lock` | The lockfile: per-object and per-port UUIDs, counters, layout, claims. |
 | `diff` | Semantic diff between two configs. |
@@ -266,9 +266,9 @@ Miniserver) and credentials are out of scope; they live in [`loxli`](https://git
 
 ## Editor support
 
-`loxl lsp` is a language server on stdin/stdout. It offers:
+`loxli logic lsp` is a language server on stdin/stdout. It offers:
 
-- diagnostics as you type (`loxl check` and the lints), and on save in a `lox.toml` project, a compile
+- diagnostics as you type (`loxli logic check` and the lints), and on save in a `lox.toml` project, a compile
   against the base config that writes nothing
 - go to definition across a module's fragments
 - hover: the object an extern resolves to, a type's ports, the template body block behind
@@ -276,20 +276,20 @@ Miniserver) and credentials are out of scope; they live in [`loxli`](https://git
 - completion of ports after `name.` (and `inst.block.`), of block types after `name =`, of argument
   keys inside a call or `defaults`, of signal names, keywords, rooms and categories
 - formatting and the outline
-- find references and rename of module-level names (in a project, rename runs `loxl rename`, which
+- find references and rename of module-level names (in a project, rename runs `loxli logic rename`, which
   also updates the lockfile)
 - quick fixes for "did you mean `X`?", old spellings, bare durations (`unit-suffix`) and a fragment
   without its `page` line (`default-page`); `# lint: allow <kind>` above a finding's declaration,
   and removing an allow that covers nothing
 
 `editor/vscode/` is the VS Code extension: highlighting, snippets and the client that starts the server
-(see [editor/vscode/README.md](editor/vscode/README.md)). Other editors run `loxl lsp` (or
-`loxli logic lsp`) for the file type `loxl`. Neovim:
+(see [editor/vscode/README.md](editor/vscode/README.md)). Other editors run `loxli logic lsp` for the
+file type `loxl`. Neovim:
 
 ```lua
 vim.filetype.add({ extension = { loxl = "loxl" } })
 vim.api.nvim_create_autocmd("FileType", { pattern = "loxl", callback = function(ev)
-  vim.lsp.start({ name = "loxl", cmd = { "loxl", "lsp" },
+  vim.lsp.start({ name = "loxl", cmd = { "loxli", "logic", "lsp" },
     root_dir = vim.fs.root(ev.buf, "lox.toml") })
 end })
 ```

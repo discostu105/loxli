@@ -10,7 +10,7 @@ fn skill_example_passes_check() {
     let (snippet, _) = rest.split_once("```").unwrap();
     let path = std::env::temp_dir().join(format!("loxl-skill-{}.loxl", std::process::id()));
     std::fs::write(&path, snippet).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_loxl"))
+    let out = Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .arg("check")
         .arg(&path)
         .output()

@@ -268,7 +268,7 @@ fn a_new_timer_has_days() {
     }
 }
 
-/// A timer an earlier loxl made without days was off. It stays off, and gets
+/// A timer an earlier version made without days was off. It stays off, and gets
 /// the weekdays, which times set in the app name.
 #[test]
 fn a_timer_without_days_gets_the_weekdays_and_stays_off() {

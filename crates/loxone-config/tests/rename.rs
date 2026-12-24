@@ -1,4 +1,4 @@
-//! End-to-end tests of `loxl rename` through the real binary: source and
+//! End-to-end tests of `loxli logic rename` through the real binary: source and
 //! lockfile move together, identities survive, and the verification gate
 //! distinguishes byte-identical renames from Title-label changes.
 
@@ -36,12 +36,12 @@ jal_sued.Safety <- wind_alarm.Q
 jal_sued.TargetPos = 70
 ";
 
-fn loxl(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_loxl"))
+fn logic(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .current_dir(dir)
         .args(args)
         .output()
-        .expect("run loxl")
+        .expect("run loxli logic")
 }
 
 fn assert_ok(out: &Output, what: &str) -> String {
@@ -88,14 +88,14 @@ fn make_project(name: &str) -> PathBuf {
 #[test]
 fn rename_moves_source_lock_and_output_together() {
     let dir = make_project("rename-e2e");
-    assert_ok(&loxl(&dir, &["compile"]), "baseline compile");
+    assert_ok(&logic(&dir, &["compile"]), "baseline compile");
     let out_before = std::fs::read(dir.join("out.Loxone")).unwrap();
     let lock_before = std::fs::read_to_string(dir.join("haus.lock.json")).unwrap();
     assert!(lock_before.contains("\"sonne\""));
 
     // Extern rename: nothing in the output derives from the slug.
     let stdout = assert_ok(
-        &loxl(&dir, &["rename", "sonne", "sonnenschein"]),
+        &logic(&dir, &["rename", "sonne", "sonnenschein"]),
         "rename extern",
     );
     assert!(stdout.contains("byte-identical"), "stdout: {stdout}");
@@ -114,7 +114,7 @@ fn rename_moves_source_lock_and_output_together() {
 
     // Labeled block rename: the explicit Title stays, bytes stay.
     let stdout = assert_ok(
-        &loxl(&dir, &["rename", "temp_hoch", "temp_ueber_schwelle"]),
+        &logic(&dir, &["rename", "temp_hoch", "temp_ueber_schwelle"]),
         "rename labeled block",
     );
     assert!(stdout.contains("byte-identical"), "stdout: {stdout}");
@@ -124,7 +124,7 @@ fn rename_moves_source_lock_and_output_together() {
 
     // Auto-labeled block rename: Title = slug, so exactly that changes.
     let stdout = assert_ok(
-        &loxl(&dir, &["rename", "beschatten", "beschattung_an"]),
+        &logic(&dir, &["rename", "beschatten", "beschattung_an"]),
         "rename auto-labeled block",
     );
     assert!(stdout.contains("1 Title label"), "stdout: {stdout}");
@@ -136,19 +136,19 @@ fn rename_moves_source_lock_and_output_together() {
     // After every rename the pair is current: a recompile is a no-op on
     // lock and output alike.
     let lock_after = std::fs::read(dir.join("haus.lock.json")).unwrap();
-    assert_ok(&loxl(&dir, &["compile"]), "recompile after renames");
+    assert_ok(&logic(&dir, &["compile"]), "recompile after renames");
     assert_eq!(
         lock_after,
         std::fs::read(dir.join("haus.lock.json")).unwrap()
     );
     assert_eq!(out_after, std::fs::read(dir.join("out.Loxone")).unwrap());
-    assert_ok(&loxl(&dir, &["check"]), "check after renames");
+    assert_ok(&logic(&dir, &["check"]), "check after renames");
 }
 
 #[test]
 fn rename_refusals_leave_everything_untouched() {
     let dir = make_project("rename-refusals");
-    assert_ok(&loxl(&dir, &["compile"]), "baseline compile");
+    assert_ok(&logic(&dir, &["compile"]), "baseline compile");
     let snapshot = |d: &Path| {
         (
             std::fs::read_to_string(d.join("src/_periphery.loxl")).unwrap(),
@@ -159,22 +159,22 @@ fn rename_refusals_leave_everything_untouched() {
     let before = snapshot(&dir);
 
     assert_err(
-        &loxl(&dir, &["rename", "nixda", "doch"]),
+        &logic(&dir, &["rename", "nixda", "doch"]),
         "not declared",
         "unknown old slug",
     );
     assert_err(
-        &loxl(&dir, &["rename", "sonne", "wind_alarm"]),
+        &logic(&dir, &["rename", "sonne", "wind_alarm"]),
         "already declared",
         "collision",
     );
     assert_err(
-        &loxl(&dir, &["rename", "sonne", "and"]),
+        &logic(&dir, &["rename", "sonne", "and"]),
         "reserved",
         "reserved word",
     );
     assert_err(
-        &loxl(&dir, &["rename", "sonne", "Sonne"]),
+        &logic(&dir, &["rename", "sonne", "Sonne"]),
         "invalid slug",
         "uppercase",
     );
@@ -188,7 +188,7 @@ fn rename_refusals_leave_everything_untouched() {
     )
     .unwrap();
     assert_err(
-        &loxl(&dir, &["rename", "sonne", "sonnenschein"]),
+        &logic(&dir, &["rename", "sonne", "sonnenschein"]),
         "not current",
         "stale lock",
     );
@@ -212,21 +212,21 @@ fn rename_keeps_settings_on_instance_blocks() {
         "heiss = Rechnen(eingang: aussentemp.Q)\n\nheiss.f.Formula = \"I1 * 2\"\n",
     )
     .unwrap();
-    assert_ok(&loxl(&dir, &["compile"]), "baseline compile");
+    assert_ok(&logic(&dir, &["compile"]), "baseline compile");
     let out_before = std::fs::read(dir.join("out.Loxone")).unwrap();
 
     let stdout = assert_ok(
-        &loxl(&dir, &["rename", "sonne", "sonnenschein"]),
+        &logic(&dir, &["rename", "sonne", "sonnenschein"]),
         "rename next to an instance setting",
     );
     assert!(stdout.contains("byte-identical"), "stdout: {stdout}");
     assert_eq!(out_before, std::fs::read(dir.join("out.Loxone")).unwrap());
 
     assert_ok(
-        &loxl(&dir, &["rename", "heiss", "doppelt"]),
+        &logic(&dir, &["rename", "heiss", "doppelt"]),
         "rename the instance itself",
     );
     let src = std::fs::read_to_string(dir.join("src/rechnen.loxl")).unwrap();
     assert!(src.contains("doppelt.f.Formula = \"I1 * 2\""), "{src}");
-    assert_ok(&loxl(&dir, &["check"]), "check after renames");
+    assert_ok(&logic(&dir, &["check"]), "check after renames");
 }

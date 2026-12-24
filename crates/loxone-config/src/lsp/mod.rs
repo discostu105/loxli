@@ -1,7 +1,7 @@
-//! `loxl lsp`: a language server for `.loxl` modules over stdio
+//! `loxli logic lsp`: a language server for `.loxl` modules over stdio
 //! (JSON-RPC with `Content-Length` framing, LSP 3.17).
 //!
-//! - Diagnostics: what `loxl check` reports, plus the lints. In a
+//! - Diagnostics: what `loxli logic check` reports, plus the lints. In a
 //!   `lox.toml` project, opening or saving a file also compiles the module
 //!   against the base config in memory (extern resolution, lockfile, dead
 //!   outputs); nothing is written.
@@ -9,10 +9,10 @@
 //!   resolves to; hover on a port shows its direction and documented
 //!   range.
 //! - Completion of ports after `name.`, of block types after `name =`.
-//! - Formatting (`loxl fmt`) and the outline of declarations.
+//! - Formatting (`loxli logic fmt`) and the outline of declarations.
 //! - References and rename of module-level names (constants, externs,
 //!   blocks, templates, instances) across the module's files; in a
-//!   project, rename is `loxl rename`'s verified plan and also rewrites
+//!   project, rename is `loxli logic rename`'s verified plan and also rewrites
 //!   the lockfile. Quick fixes for "did you mean `X`?" diagnostics,
 //!   and `# lint: allow <kind>` comments added or removed.
 //!
@@ -235,7 +235,7 @@ impl<W: Write> Server<'_, W> {
                 "renameProvider": { "prepareProvider": true },
                 "codeActionProvider": { "codeActionKinds": ["quickfix"] },
             },
-            "serverInfo": { "name": "loxl", "version": env!("CARGO_PKG_VERSION") },
+            "serverInfo": { "name": "loxli", "version": env!("CARGO_PKG_VERSION") },
         })
     }
 

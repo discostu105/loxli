@@ -1092,7 +1092,7 @@ fn run(cli: Cli) -> Result<()> {
             // Lox Logic exits 1 on findings (check errors, a diff, drift) and 2 on
             // usage errors; scripts rely on both.
             use std::process::ExitCode;
-            let code = loxone_config::cli::main_with("loxli logic", &args);
+            let code = loxone_config::cli::main(&args);
             if code != ExitCode::SUCCESS {
                 use std::io::Write;
                 let _ = std::io::stdout().flush();

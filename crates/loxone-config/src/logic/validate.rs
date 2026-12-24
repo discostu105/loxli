@@ -1,7 +1,7 @@
 //! Static semantic validation against the verified builtin table.
 //!
 //! Everything here needs only the module and the compiled-in connector
-//! table — no base config, no lockfile — so `loxl check` can catch the
+//! table — no base config, no lockfile — so `loxli logic check` can catch the
 //! whole class of wrong-type / wrong-port / wrong-direction mistakes before
 //! a compile is ever attempted. `compile` runs the same checks first, so the
 //! two entry points cannot drift apart.

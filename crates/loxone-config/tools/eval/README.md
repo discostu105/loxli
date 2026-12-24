@@ -17,7 +17,7 @@ their case only by id.
 ```sh
 git clone https://github.com/eisber/lox-cli ~/repos/lox-cli
 (cd ~/repos/lox-cli && cargo build --release)      # the `lox` simulator
-cargo build --release                               # loxl
+cargo build --release                               # loxli
 E=~/repos/lox-cli/tests/eval
 export LOX=~/repos/lox-cli/target/release/lox
 ```
@@ -27,14 +27,14 @@ export LOX=~/repos/lox-cli/target/release/lox
 ```sh
 tools/eval/loxl-eval.py cases --evals $E --feasible     # tasks Lox Logic can mint
 tools/eval/loxl-eval.py fixture --evals $E --out /tmp/fx.Loxone
-loxl decompile /tmp/fx.Loxone                           # what exists to reference
+loxli logic decompile /tmp/fx.Loxone                    # what exists to reference
 tools/eval/loxl-eval.py prompt --evals $E <case-id>     # the task + what is graded
 $EDITOR tools/eval/solutions/<case-id>.loxl
 tools/eval/loxl-eval.py run --evals $E --solutions tools/eval/solutions [--case <id>]
 ```
 
 `cases --feasible` keeps the tasks whose every expected block type is in
-Lox Logic's verified table (`loxl types`); a `+` marks them in the full list.
+Lox Logic's verified table (`loxli logic types`); a `+` marks them in the full list.
 
 `run` compiles each solution against a working copy of the fixture and
 reports per case:

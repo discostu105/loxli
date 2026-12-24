@@ -167,7 +167,7 @@ pub fn fix_unit_suffixes_in(module: &mut Module, whole: &Module) -> Vec<LintFind
 /// [`fix_unit_suffixes_in`] on the text of one file: the findings and the
 /// file with each value respelled in place, the rest of it as written. A
 /// file the in-place edit cannot reproduce (a quoted number, say) comes
-/// back in canonical form, as `loxl fmt` writes it.
+/// back in canonical form, as `loxli logic fmt` writes it.
 pub fn fix_unit_suffixes_text(src: &str, whole: &Module) -> Result<(Vec<LintFinding>, String)> {
     // A call of a template declared in another file is an instance.
     let templates = whole.template_names();
@@ -1306,7 +1306,7 @@ pub fn lint_implicit_zero(
                     names(&|(_, v)| v.to_string()),
                     names(&|(k, _)| format!("{k}: 0")),
                     if z.fixable {
-                        " (`loxl lint --fix` does)"
+                        " (`loxli logic lint --fix` does)"
                     } else {
                         " in the template that creates the block"
                     },
@@ -1432,7 +1432,7 @@ fn parse_allow(comment: &str) -> Option<Vec<LintKind>> {
 }
 
 /// Whether a whole-line comment (text after the `#`) is a `# lint: allow`
-/// comment; `loxl fmt` keeps one right above its statement.
+/// comment; `loxli logic fmt` keeps one right above its statement.
 pub(crate) fn is_allow_comment(comment: &str) -> bool {
     parse_allow(comment).is_some()
 }

@@ -184,7 +184,7 @@ pub(crate) fn encode(name: &str, value: &Value) -> Result<String, String> {
         };
         return crate::icons::value(icon).ok_or_else(|| {
             let near = crate::logic::suggest(icon, crate::icons::search(""));
-            format!("takes an icon from the list of `loxl icons`, or \"none\", not `{icon}`{near}")
+            format!("takes an icon from the list of `loxli logic icons`, or \"none\", not `{icon}`{near}")
         });
     }
     match value {

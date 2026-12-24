@@ -220,12 +220,14 @@ fn an_io_adopts_alone_below_its_declared_device_or_the_miniserver() {
     let empty = Module::parse("").unwrap();
     let e = adopt_one(&doc, MS_I1, "i1", &empty, &mut Lockfile::default()).unwrap_err();
     assert!(
-        e.to_string().contains(&format!("loxl adopt --uuid {MS}")),
+        e.to_string()
+            .contains(&format!("loxli logic adopt --uuid {MS}")),
         "{e}"
     );
     let e = adopt_one(&doc, ICOM_I1, "k", &empty, &mut Lockfile::default()).unwrap_err();
     assert!(
-        e.to_string().contains(&format!("loxl adopt --uuid {ICOM}")),
+        e.to_string()
+            .contains(&format!("loxli logic adopt --uuid {ICOM}")),
         "{e}"
     );
 }

@@ -18,8 +18,8 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `src/gui_defaults.rs` | the defaults Loxone Config places a block with, read off a save (oracle session 92) | a new block gets them (`gui_defaults` in the lock); `implicit-zero` and decompile's `Port: 0` use them |
 | `src/port_meta.rs` | GENERATED: documented port facts (unit, canvas label, range, default) from lox-cli's TechDoc scrape (`tools/extract-port-meta.py`, read from a path, never vendored) | units scale suffixes and refuse mismatches; labels only feed error hints; ranges only feed lint |
 | `src/canvas_labels.rs` | canvas labels of input keys that `port_meta` lacks, read off Loxone Config's canvas | hand-written; only entries checked in Loxone Config |
-| `src/blockdoc.rs` | one line per builtin type on what it is for (`loxl types`, LSP hover) | written for Lox Logic, not copied from Loxone |
-| `src/port_doc.rs` | one line per port from the type's knowledge-base page, with the abbreviation it maps to (`loxl types`, LSP hover and completion) | hand-written; `tools/check-port-docs.py` checks each abbreviation against the page |
+| `src/blockdoc.rs` | one line per builtin type on what it is for (`loxli logic types`, LSP hover) | written for Lox Logic, not copied from Loxone |
+| `src/port_doc.rs` | one line per port from the type's knowledge-base page, with the abbreviation it maps to (`loxli logic types`, LSP hover and completion) | hand-written; `tools/check-port-docs.py` checks each abbreviation against the page |
 | `src/lock.rs` | `Lockfile` ([lockfile-spec.md](lockfile-spec.md)): load, save, `remove_object`/`rename_object`/`absorb_counters` | serialization is deterministic (BTreeMaps) |
 | `src/diff.rs` | UUID-keyed semantic diff with the `locale_suspect` heuristic; compares attribute parameters (`Formula=`) and canonical `APC=` rule payloads | `diff(a, a).is_empty()` |
 | `src/access.rs` | users, groups and access rights as a read model, for the users/access section of the diff | read only |
@@ -40,9 +40,9 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `src/catalogue/texts.rs` | the texts Loxone Config puts into an entry, in German and English | |
 | `src/permissions.rs` | `permissions.bin`: which principals may see and use which object | |
 | `src/layout.rs` | page geometry as Loxone Config draws it (`PageGeometry`) and `place`: layered clusters, ref tags beside their port, on the paper sheet | deterministic; moves only the objects it is handed |
-| `src/render.rs` | `loxl render`: one page as SVG, and `PageMetrics` (overlaps, backward and long wires, crossings) | read only |
-| `src/scan.rs` | `loxl scan`: personal data in a config by rule | reports element, attribute and length, never a value; CI runs it over every committed `.Loxone` |
-| `src/coverage.rs` | `loxl coverage`: every object by type against the lockfile (managed, extern, rule, untouched), and the attributes still carried from the base | read only |
+| `src/render.rs` | `loxli logic render`: one page as SVG, and `PageMetrics` (overlaps, backward and long wires, crossings) | read only |
+| `src/scan.rs` | `loxli logic scan`: personal data in a config by rule | reports element, attribute and length, never a value; CI runs it over every committed `.Loxone` |
+| `src/coverage.rs` | `loxli logic coverage`: every object by type against the lockfile (managed, extern, rule, untouched), and the attributes still carried from the base | read only |
 
 ### Lox Logic (`src/logic/`)
 
@@ -58,7 +58,7 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `compile.rs`, `compile/` | the compiler ([design.md](design.md)): `plan.rs` (identity, page, container, values), `teardown.rs` (remove the previous output), `emit.rs` (managed `<C>` elements), `wires.rs`, `polled.rs` (the refs of HTTP and Modbus inputs), `pages.rs` (deleting empty pages), `claims.rs` (extern assignments, settings, attribute claims), `owned.rs` (what hardware declarations own), `create.rs` (Tree devices the source creates, the guard against deleting hardware) | teardown and rebuild converge; deterministic |
 | `decompile.rs` | config → Lox Logic view (`decompile`, `decompile_pages`), `slugify`, the shared `Lift` | full view by default; `ManagedOnly` lifts only wires touching managed blocks |
 | `adopt.rs`, `adopt_tree.rs`, `adopt_hardware.rs` | `adopt`: a managed module and a lockfile that pins existing identities; a virtual or Modbus device with all its I/Os; a Tree or Air device with its I/Os | adopt then compile changes nothing; refused blocks stay untouched |
-| `rename.rs` | `loxl rename`: slug rename across module and lockfile, synthetic slugs included | output unchanged except titles the slug feeds |
+| `rename.rs` | `loxli logic rename`: slug rename across module and lockfile, synthetic slugs included | output unchanged except titles the slug feeds |
 | `lint.rs` | advisory lints: unused names, values out of range, bare durations (`unit-suffix`, fixable), blocks whose outputs feed nothing in the compiled config, existing blocks with a port at 0 where a new one gets a default (`implicit-zero`, fixable), `# lint: allow` comments | never part of compile; `lint --fix` keeps the compile output byte-identical |
 | `tiles.rs` | Touch Pure Flex tiles: tile arguments → functions, rewrite of claimed `<btns>`, tile lints | unlisted tiles and layout kept byte for byte |
 | `access.rs` | access rights on NFC Code Touch blocks, push notification recipients, and permissions on blocks, rooms and categories | an `access` claim owns every `TIM=` on its block, a `permissions` claim every `ACT=` and `DENY=` |
@@ -67,7 +67,7 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 | `rule.rs` | Automatic Designer rules from source | writes only when the payload differs; edits the way the app does |
 | `rule_merge.rs`, `settings_merge.rs` | what the app changed since the base, written into source: rules, device serials; titles, parameters, settings, rooms and switching times of blocks | the merged source compiles to the live program byte for byte; a value both sides changed stops it |
 | `moods.rs` | LightController2 mood claims | moods keep their identity by name |
-| `simtest.rs` | `loxl test`: plan the test bodies against the compiled config, run them in `sim`, map results back to `expect` lines | the lockfile is never written |
+| `simtest.rs` | `loxli logic test`: plan the test bodies against the compiled config, run them in `sim`, map results back to `expect` lines | the lockfile is never written |
 
 ### Simulator (`src/sim/`)
 
@@ -82,10 +82,10 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
 
 | Path | Contents |
 |---|---|
-| `src/lsp/` | `loxl lsp`: JSON-RPC framing and handlers (`mod.rs`), diagnostics, hover, completion, references and rename (`analysis.rs`), UTF-16 columns and URIs (`text.rs`). Writes nothing; the deep check compiles on a copy of the lock |
+| `src/lsp/` | `loxli logic lsp`: JSON-RPC framing and handlers (`mod.rs`), diagnostics, hover, completion, references and rename (`analysis.rs`), UTF-16 columns and URIs (`text.rs`). Writes nothing; the deep check compiles on a copy of the lock |
 | `src/project.rs` | `Project`: `lox.toml` (a strict flat TOML subset) and path resolution; anything outside the subset is refused |
-| `src/library.rs` | the template library (`templates/`, `loxl templates`) |
-| `src/cli.rs` | the CLI, run by `loxl` (`src/main.rs`) and `loxli logic`; thin wrappers over the public API |
+| `src/library.rs` | the template library (`templates/`, `loxli logic templates`) |
+| `src/cli.rs` | the CLI, run by `loxli logic`; thin wrappers over the public API |
 | `src/error.rs` | the crate's error type |
 
 ## Tests
@@ -105,8 +105,8 @@ the `archive` feature `zip`, `lz4_flex` and `crc32fast`.
   ```
 
 Real configs contain personal data (addresses, key hashes). **Never commit them.** `.gitignore` blocks
-`/corpus`, and CI fails on any `loxl scan` finding in a committed `.Loxone`; run it before adding a
-fixture.
+`/corpus`, and CI fails on any `loxli logic scan` finding in a committed `.Loxone`; run it before adding
+a fixture.
 
 The public corpus (about 150 configs from Loxone's KB samples, LoxWiki and GitHub) is pinned in
 [`tools/corpus-manifest.json`](../tools/corpus-manifest.json) with each file's source, sha256 and
@@ -130,8 +130,8 @@ automation tasks, and [`tools/agent/`](../tools/agent/README.md) runs Claude Cod
 
 The table (`connectors::builtin`) decides which types the compiler may create. Grow it from evidence:
 
-1. Run `loxl observe <cfg.Loxone>...` over the corpus (several configs merge). Per port key it reports
-   the connector index (from the port UUIDs) and the sink, source and default counts.
+1. Run `loxli logic observe <cfg.Loxone>...` over the corpus (several configs merge). Per port key it
+   reports the connector index (from the port UUIDs) and the sink, source and default counts.
 2. Cross-check with `--crosscheck` against the legacy databases: lox-cli's
    `docs/schemas/connector-map.json`, and lox-sim's `block_signature` via
    `tools/extract-sim-signature.py`. They contain wrong entries. A disagreement means more evidence is

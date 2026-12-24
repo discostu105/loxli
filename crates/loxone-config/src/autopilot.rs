@@ -4,7 +4,7 @@
 //! ("events"), actions, activation flags — as JSON in the element's
 //! `APC=` attribute ([loxone-format.md](../docs/loxone-format.md)). This
 //! module gives a human summary for the decompile full view and a
-//! field-path diff for `loxl diff`. It also reads a payload as a [`Rule`]
+//! field-path diff for `loxli logic diff`. It also reads a payload as a [`Rule`]
 //! (the shapes seen in real configs) and writes one back in the app's key
 //! order, for `rule` declarations (`logic::rule`).
 //!

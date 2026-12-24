@@ -86,8 +86,8 @@ breaks encoded as `&#xA;`. The GUI save of 2026-08-28 turned them into
 `&amp;#xA;`, and the program has been one comment line since. Two `APC=`
 payloads and ten Modbus `NDOC=` texts went the same way.
 
-Lox Logic reads `&#…;` as literal text, and `loxl drift` lists every
-attribute that holds one ([D40](decisions/0040-program-code.md)). `loxl repair` writes a copy with each
+Lox Logic reads `&#…;` as literal text, and `loxli logic drift` lists every
+attribute that holds one ([D40](decisions/0040-program-code.md)). `loxli logic repair` writes a copy with each
 reference replaced by the raw character it names ([D44](decisions/0044-loxl-repair.md)). Loxone Config keeps
 repaired `APC=`, `NDOC=` and `Code=` values byte-identical on open+save.
 Source: oracle session 13.
@@ -620,7 +620,7 @@ only `FROM`/`TO` of `<HCL>` differed. Source: live, firmware 17.3,
 ## Blocks changed in the app
 
 The app's settings editor and its editor for switching times change a block. The Miniserver writes the whole block to
-`/sys/custom/<block>.LoxCC`, as a save would write it. Next to the change it differs from a program `loxl` wrote in:
+`/sys/custom/<block>.LoxCC`, as a save would write it. Next to the change it differs from a program Lox Logic wrote in:
 
 - `WF=` is `16384`, `16416` (`+ 0x20`, a room controller) or `16448` (`+ 0x40`) for a program's `147456`. `LtE=` is
   there after the settings editor.
@@ -756,7 +756,7 @@ configs (V172–V175).
   parsed value is unaffected), the other eight are single-line. Any
   comparison of `APC=` must therefore be structural, not textual.
 - **Lox Logic's stance.** A rule the source does not declare is carried
-  verbatim, compared by `loxl diff`/`drift` (`APC=` as parsed JSON, per
+  verbatim, compared by `loxli logic diff`/`drift` (`APC=` as parsed JSON, per
   the point above), and shown as comment lines in the decompile full view
   ([D37](decisions/0037-automatic-designer-read-only.md)). A `rule` declaration edits rules of the documented shapes: time,
   weekday, control states, operating modes, weather, dates, OR groups,
@@ -1421,7 +1421,7 @@ lists `IP="FE80000000000000524F94FFFEBA1F0E"` as
 `Serial="50:4F:94:FF:FE:BA:1F:0E"`: the universal/local bit of the first
 byte flipped back, `52` → `50` (house, 38 of 38). Lox Logic reads
 `Serial=`, and an Air device's serial from its `IP=`, for `device:`
-extern matching ([D55](decisions/0055-device-narrowed-matching.md), [D71](decisions/0071-multi-object-statements.md)); `loxl scan` reports both as personal data.
+extern matching ([D55](decisions/0055-device-narrowed-matching.md), [D71](decisions/0071-multi-object-statements.md)); `loxli logic scan` reports both as personal data.
 
 `/data/status` names the other identities the same way (house, every
 element matched):
@@ -1626,7 +1626,7 @@ the user groups (`UserGroup`, under a `UserGroupCaption`) and, in a
 objects (196 in the corpus, among them the built-in *Always* and
 *Never*). Loxone Config, the app and the Miniserver's user management
 API all write this tree. Lox Logic reads it (`loxone_config::access`, the users/access
-section of `loxl diff`) and writes only access rights on NFC Code
+section of `loxli logic diff`) and writes only access rights on NFC Code
 Touches, for an `access` claim ([D49](decisions/0049-nfc-access-rights.md)), the recipients of push
 notifications, for a `recipients` claim ([D51](decisions/0051-push-notifications.md)), and the UI rights on blocks,
 rooms and categories, for a `permissions` claim ([D159](decisions/0159-permissions.md)).

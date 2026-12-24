@@ -103,7 +103,7 @@ filterpumpe.On <- takt.Q
 	and (anforderung.Q or aussentemp.Q <= 0) # Frostschutz zählt als Anforderung
 
 # --- test (D36, D80): clock, Dauer, dt-Schritte, ~=, != ----------------
-# `loxl test` kompiliert im Speicher und spielt jedes Szenario im
+# `loxli logic test` kompiliert im Speicher und spielt jedes Szenario im
 # eingebauten Simulator durch; Referenzen zeigen auf das flache Modul
 # (Templates expandiert, Ausdrücke desugart). Injizierte Signale tragen
 # hier eindeutige Titel — so laufen die Szenarien auch in lox-cli

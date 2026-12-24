@@ -67,7 +67,7 @@ pub enum Item {
     /// right above it stays attached. Means nothing to the compile.
     Gap,
     /// `test "Name"` … `end` — a simulator-backed scenario.
-    /// `compile` ignores it entirely; `loxl test` compiles the module in
+    /// `compile` ignores it entirely; `loxli logic test` compiles the module in
     /// memory and replays the body in the simulator.
     Test(TestDecl),
     /// `tiles <name>` … `end` — a named set of Touch Pure Flex tile
@@ -1152,7 +1152,7 @@ pub struct LetDecl {
 /// `removed` block). The statement may be deleted right after the compile
 /// that applies it (the tombstone carries the intent from there). Once
 /// the removal has reached the deployed config, the compile ignores it
-/// and `loxl lint` reports it (`stale-lifecycle`).
+/// and `loxli logic lint` reports it (`stale-lifecycle`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemovedDecl {
     pub slug: String,
@@ -1474,7 +1474,7 @@ impl fmt::Display for TemplateOutput {
 /// `test "<name>"` … `end` — an imperative simulator scenario. The
 /// body reads top to bottom: port assignments inject signals, `tick`
 /// advances simulated time, `expect` asserts a port's value, `clock` sets
-/// the simulated wall-clock. `loxl test` groups the statements into
+/// the simulated wall-clock. `loxli logic test` groups the statements into
 /// steps at the `tick` boundaries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TestDecl {
@@ -2471,7 +2471,7 @@ impl ModeSpellings {
     }
 
     /// Rewrite every mode reference of `module` in its one spelling.
-    /// `loxl fmt` runs it with the spellings of the whole module. A
+    /// `loxli logic fmt` runs it with the spellings of the whole module. A
     /// calendar entry's built-in mode number (`CalType: 10`) becomes its
     /// day word (`switches: heating`), and its stored date (`Mode: 4,
     /// Month: 10, …`) its date (`from: 10-01, to: 04-30`).

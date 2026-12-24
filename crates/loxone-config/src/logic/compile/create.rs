@@ -131,7 +131,7 @@ fn create_plugins(
         {
             return fail(format!(
                 "`{slug}`: the config holds {} {} plugin(s) ({}), and a Miniserver takes at \
-                 most {max}. Declare the one it has with `uuid: \"{}\"` (`loxl adopt --uuid \
+                 most {max}. Declare the one it has with `uuid: \"{}\"` (`loxli logic adopt --uuid \
                  {} --as {slug}`) instead of `gid:`.",
                 held.len(),
                 k.name,

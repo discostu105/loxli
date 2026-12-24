@@ -11,7 +11,7 @@ block's `.members`, the trees `.meters` and `.wallboxes`, `rule`, `test`,
 unit-suffixed values (`30min`, `2700K`) and the expression operators
 (`and`/`or`/`not`, comparisons, arithmetic).
 
-It also starts the language server (`loxl lsp`) for `.loxl` files:
+It also starts the language server (`loxli logic lsp`) for `.loxl` files:
 diagnostics as you type and on save, go to definition (template instance
 blocks too: `inst.block`), hover with the base object an extern resolves to,
 completion of ports, types, argument keys and signal names, formatting
@@ -26,7 +26,7 @@ the language client once (without it the extension still highlights, and
 says how to enable the server):
 
 ```sh
-ln -s "$(pwd)/editor/vscode" ~/.vscode/extensions/loxl.loxl-0.3.0
+ln -s "$(pwd)/editor/vscode" ~/.vscode/extensions/loxl.loxl-0.4.0
 cd editor/vscode && npm install --omit=dev
 ```
 
@@ -34,7 +34,7 @@ cd editor/vscode && npm install --omit=dev
 [`vsce`](https://github.com/microsoft/vscode-vsce):
 
 ```sh
-cd editor/vscode && npm install && npx @vscode/vsce package && code --install-extension loxl-0.3.0.vsix
+cd editor/vscode && npm install && npx @vscode/vsce package && code --install-extension loxl-0.4.0.vsix
 ```
 
 Settings:
@@ -44,5 +44,5 @@ Settings `loxl.server.path` and `loxl.server.args` are read from the user settin
 | Setting | Default | |
 |---|---|---|
 | `loxl.server.enable` | `true` | start the language server |
-| `loxl.server.path` | `loxl` | the program: `loxl`, or `loxli` |
-| `loxl.server.args` | `["lsp"]` | `["logic", "lsp"]` for `loxli` |
+| `loxl.server.path` | `loxli` | the program |
+| `loxl.server.args` | `["logic", "lsp"]` | its arguments |

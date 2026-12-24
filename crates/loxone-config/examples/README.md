@@ -48,14 +48,14 @@ Every module is pinned by the test suite (`tests/ir.rs`:
 canonical formatting, compile assertions down to `Def=` values and wire
 targets, and byte-identical recompiles. The committed artifacts are
 regenerated when compiler output changes: `cargo run --example compile`
-for `out/`, and `loxl compile --time 1767225600` inside
+for `out/`, and `loxli logic compile --time 1767225600` inside
 `examples/project/` for the project's lock and output. [ci.sh](ci.sh)
 re-checks all invariants in CI
 ([workflow](../../../.github/workflows/ci.yml)).
 
 ## Simulated tests
 
-`loxl test` runs the `test … end` scenarios in the Lox Logic simulator
+`loxli logic test` runs the `test … end` scenarios in the Lox Logic simulator
 ([docs/simulator.md](../docs/simulator.md)); `tests/simulate.rs` runs the
 examples' scenarios in `cargo test`, and `ci.sh` runs a module's tests on
 every check. With `LOX=` / `--lox` they run in

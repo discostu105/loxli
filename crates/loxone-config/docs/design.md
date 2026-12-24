@@ -119,8 +119,9 @@ Anything unverified is an error, not a heuristic:
 
 - Only block types in the verified builtin table (`connectors::builtin`) can be created. The two older
   connector databases (lox-cli's map and lox-sim's signatures) contradict each other for many types, so the
-  table admits only entries confirmed against real configs. To grow it, `loxl observe` gathers evidence, the
-  evidence is cross-checked, and the entry is verified live ([connector-db.md](connector-db.md)).
+  table admits only entries confirmed against real configs. To grow it, `loxli logic observe` gathers
+  evidence, the evidence is cross-checked, and the entry is verified live
+  ([connector-db.md](connector-db.md)).
 - Wiring or setting an extern port whose `<Co>` is missing from the base is an error. The compiler does not
   invent port UUIDs for types whose connector indexes it cannot verify. The error lists the ports that do
   exist.
@@ -177,7 +178,7 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D41 | [Touch Pure Flex tiles from source](decisions/0041-touch-pure-flex-tiles.md) | accepted |
 | D42 | [Placement in the GUI's geometry, shared with the GUI](decisions/0042-placement-gui-geometry.md) | accepted, amended by [D50](decisions/0050-placement-paper-sheet.md) |
 | D43 | [A title claim carries the refs that copy the title](decisions/0043-title-claim-carries-refs.md) | accepted |
-| D44 | [`loxl repair` turns numeric character references back into characters](decisions/0044-loxl-repair.md) | accepted |
+| D44 | [`loxli logic repair` turns numeric character references back into characters](decisions/0044-loxl-repair.md) | accepted |
 | D45 | [A rebuilt wire keeps its place among the sink's `<In>`](decisions/0045-wire-order-kept.md) | accepted |
 | D46 | [Managed blocks carry the document's block version](decisions/0046-block-version.md) | accepted |
 | D47 | [A rebuilt block keeps the base's order](decisions/0047-block-order-kept.md) | accepted |
@@ -201,7 +202,7 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D65 | [Settings of physical inputs and outputs from source](decisions/0065-physical-io-settings.md) | accepted |
 | D66 | [Blocks minted from source in the app](decisions/0066-app-blocks.md) | accepted |
 | D67 | [Deleting a rule from source](decisions/0067-deleting-rules.md) | accepted |
-| D68 | [`loxl test` runs in a simulator of its own](decisions/0068-own-simulator.md) | accepted, supersedes the simulator part of [D36](decisions/0036-tests-in-module.md), amended by [D106](decisions/0106-simulator-readings.md) |
+| D68 | [`loxli logic test` runs in a simulator of its own](decisions/0068-own-simulator.md) | accepted, supersedes the simulator part of [D36](decisions/0036-tests-in-module.md), amended by [D106](decisions/0106-simulator-readings.md) |
 | D69 | [Operating modes from source](decisions/0069-operating-modes.md) | accepted, amended by [D110](decisions/0110-mode-reference-spelling.md) |
 | D70 | [Users stay the Miniserver's](decisions/0070-users-stay-miniserver.md) | accepted |
 | D71 | [Several objects in one statement, device settings, Air serials](decisions/0071-multi-object-statements.md) | accepted |
@@ -277,3 +278,4 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D157 | [Deleting an empty page from source](decisions/0157-removed-page.md) | accepted, amends [D56](decisions/0056-creating-pages.md) |
 | D158 | [The trees of energy flow monitors and wallbox managers from source](decisions/0158-energy-trees.md) | accepted, extends [D156](decisions/0156-app-entries-trees.md) and [D39](decisions/0039-attribute-claims.md) |
 | D159 | [Permissions on blocks, rooms and categories from source](decisions/0159-permissions.md) | accepted, extends [D83](decisions/0083-access-recipients-sets.md) |
+| D160 | [One command line, `loxli logic`](decisions/0160-one-command-line.md) | accepted |

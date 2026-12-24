@@ -12,7 +12,7 @@ Lox Logic:
     loxl-eval.py prompt --evals <dir> <case-id>
     loxl-eval.py fixture --evals <dir> --out <fixture.Loxone>
     loxl-eval.py run    --evals <dir> --solutions <dir> [--case <id>]...
-                        [--loxl <bin>] [--lox <bin>] [--json <report>]
+                        [--loxli <bin>] [--lox <bin>] [--json <report>]
 
 A solution is `<solutions>/<case-id>.loxl`. `run` compiles it against a
 working copy of the eval fixture, grades the compiled config structurally
@@ -55,8 +55,8 @@ def load_cases(evals):
     return cases
 
 
-def loxl_types(loxl):
-    out = subprocess.run([loxl, "types", "--json"], capture_output=True, check=True)
+def loxl_types(loxli):
+    out = subprocess.run([loxli, "logic", "types", "--json"], capture_output=True, check=True)
     return {t["type"] for t in json.loads(out.stdout)}
 
 
@@ -244,7 +244,7 @@ def simulate(lox, config, scenarios, work):
 
 def cmd_cases(args):
     cases = load_cases(args.evals)
-    mintable = loxl_types(args.loxl)
+    mintable = loxl_types(args.loxli)
     shown = 0
     for cid, case in cases.items():
         ok = feasible(case, mintable)
@@ -289,7 +289,7 @@ def cmd_prompt(args):
 def cmd_fixture(args):
     n = normalize_fixture(os.path.join(args.evals, "fixture.Loxone"), args.out)
     print(f"wrote {args.out} ({n} repeated UUID(s) re-minted); "
-          f"`loxl decompile {args.out}` lists its objects")
+          f"`loxli logic decompile {args.out}` lists its objects")
 
 
 def cmd_run(args):
@@ -312,7 +312,7 @@ def cmd_run(args):
         os.makedirs(cw)
         out = os.path.join(cw, "out.Loxone")
         comp = subprocess.run(
-            [args.loxl, "compile", "--base", fixture, "--module", sol,
+            [args.loxli, "logic", "compile", "--base", fixture, "--module", sol,
              "--lock", os.path.join(cw, "lock.json"), "--out", out,
              "--serial", SERIAL, "--time", MINT_TIME],
             capture_output=True, text=True,
@@ -386,12 +386,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     here = os.path.dirname(os.path.abspath(__file__))
-    default_loxl = os.path.join(here, "..", "..", "target", "release", "loxl")
+    default_loxli = os.path.join(here, "..", "..", "..", "..", "target", "release", "loxli")
     for name in ("cases", "prompt", "fixture", "run"):
         p = sub.add_parser(name)
         p.add_argument("--evals", required=True, help="lox-cli tests/eval directory")
-        p.add_argument("--loxl", default=os.environ.get("LOXL") or (
-            default_loxl if os.path.exists(default_loxl) else "loxl"))
+        p.add_argument("--loxli", default=os.environ.get("LOXLI") or (
+            default_loxli if os.path.exists(default_loxli) else "loxli"))
         if name == "cases":
             p.add_argument("--feasible", action="store_true",
                            help="only cases whose blocks Lox Logic can mint")

@@ -1,6 +1,6 @@
 //! The template library (`templates/`): ready-made `.loxl` templates for
 //! common automations, each tested in the simulator (`templates/tests/`).
-//! `loxl templates` lists them and prints a file to copy into a module.
+//! `loxli logic templates` lists them and prints a file to copy into a module.
 
 use crate::logic::{Item, Module};
 

@@ -1,4 +1,4 @@
-//! Personal-data scan of a `.Loxone` config (`loxl scan`).
+//! Personal-data scan of a `.Loxone` config (`loxli logic scan`).
 //!
 //! A real config identifies a household: the installation address,
 //! coordinates, creator and phone number on the Document, the users' names, mail addresses, phone

@@ -28,9 +28,9 @@ Each directory holds:
 - `LICENSE`: the upstream license text (not for our own entries, which are
   Apache-2.0 like the crate);
 - `<name>.Loxone`: the config, with personal data replaced by placeholders
-  (`loxl scan --redact`). For reading only, never for uploading;
-- `logic/<page>.loxl`: the full decompiled view (`loxl decompile --out-dir logic`);
-- `<page>.svg`: each logic page as Loxone Config draws it (`loxl render`).
+  (`loxli logic scan --redact`). For reading only, never for uploading;
+- `logic/<page>.loxl`: the full decompiled view (`loxli logic decompile --out-dir logic`);
+- `<page>.svg`: each logic page as Loxone Config draws it (`loxli logic render`).
 
 ## Adding an entry
 
@@ -42,9 +42,9 @@ local test corpus (`tools/fetch-corpus.py`, see
 
 ```sh
 mkdir examples/library/<name> && cd examples/library/<name>
-loxl scan --redact <original.Loxone> --out <name>.Loxone   # must leave 0 findings
-loxl decompile --out-dir logic <name>.Loxone
-loxl render <name>.Loxone --page "<Page>" --out <page>.svg  # one per logic/<page>.loxl
+loxli logic scan --redact <original.Loxone> --out <name>.Loxone   # must leave 0 findings
+loxli logic decompile --out-dir logic <name>.Loxone
+loxli logic render <name>.Loxone --page "<Page>" --out <page>.svg  # one per logic/<page>.loxl
 # then write SOURCE.md and copy the upstream LICENSE
 ```
 
@@ -64,11 +64,11 @@ they carry no installation's data:
 2. The Tree devices added in Loxone Config, and whatever else only the GUI
    writes (named in each `SOURCE.md`).
 3. The logic compiled from a Lox Logic module
-   (`loxl compile --serial 504F94A00000 --time 1793404800`), the result opened
-   and saved in Loxone Config, and `loxl diff` between the two: every entry's
+   (`loxli logic compile --serial 504F94A00000 --time 1793404800`), the result opened
+   and saved in Loxone Config, and `loxli logic diff` between the two: every entry's
    last compile came back with an empty semantic diff.
 
-Like every entry they went through `loxl scan --redact`. Nothing in them was
+Like every entry they went through `loxli logic scan --redact`. Nothing in them was
 personal: the six values it replaces in each are defaults of the factory
 project (its coordinates, the user `admin`, the remote-access address
 `connect.loxonecloud.com`, the Miniserver serial `504F94A00000` and the Tree

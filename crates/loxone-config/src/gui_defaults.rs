@@ -10,7 +10,7 @@
 //!
 //! A block the compiler creates gets these values on the ports the source
 //! leaves out, as Loxone Config does. A block that already existed keeps a
-//! missing `Def=`, which is 0 (`loxl lint` reports it as `implicit-zero`).
+//! missing `Def=`, which is 0 (`loxli logic lint` reports it as `implicit-zero`).
 
 /// The GUI default of a builtin block's connector, as the exact `Def=`
 /// string, or `None` when it is 0.

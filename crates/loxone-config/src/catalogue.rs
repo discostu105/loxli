@@ -1256,7 +1256,7 @@ fn on_off(history: &str, lang: Lang) -> Option<String> {
 
 /// The catalogue entry Loxone Config writes for `el`, compact, in its key
 /// order; `None` for a type (or variant) whose entry is not known, and for
-/// an object with an icon (`IconV=`) loxl has no name for or whose entry has
+/// an object with an icon (`IconV=`) Lox Logic has no name for or whose entry has
 /// no place for one.
 fn entry(el: &Element, objs: &Objects) -> Option<String> {
     let io = el.child_elements().find(|c| c.name == "IoData")?;

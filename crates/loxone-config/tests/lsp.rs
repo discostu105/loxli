@@ -1,4 +1,4 @@
-//! `loxl lsp` end to end: JSON-RPC in, JSON-RPC out, on the example
+//! `loxli logic lsp` end to end: JSON-RPC in, JSON-RPC out, on the example
 //! project (`examples/project`, read only — the in-memory compile writes
 //! nothing).
 

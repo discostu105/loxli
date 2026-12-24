@@ -1,10 +1,10 @@
-//! `loxl scan`: the shipped configs carry no personal data, and a config
+//! `loxli logic scan`: the shipped configs carry no personal data, and a config
 //! that does is refused with the place of each value, never the value.
 
 use std::process::Command;
 
 fn scan(args: &[&str]) -> (i32, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_loxl"))
+    let out = Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .arg("scan")
         .args(args)
         .output()

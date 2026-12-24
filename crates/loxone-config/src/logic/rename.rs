@@ -1,5 +1,5 @@
 //! Slug rename across a module and its lockfile — the engine of
-//! `loxl rename`.
+//! `loxli logic rename`.
 //!
 //! A rename is a refactoring: the compiled output must not change, except
 //! for display titles the slug itself feeds — a block without an explicit

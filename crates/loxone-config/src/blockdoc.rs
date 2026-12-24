@@ -1,5 +1,5 @@
 //! What each builtin block type is for: one line per type, for agents
-//! choosing a type (`loxl types`, `loxl types --search`) and for the LSP
+//! choosing a type (`loxli logic types`, `loxli logic types --search`) and for the LSP
 //! hover. Written for Lox Logic, not copied from Loxone's documentation; the
 //! knowledge-base page is named where it is documented in this repo
 //! (docs/simulator.md), at `https://www.loxone.com/enen/kb/<page>/`.

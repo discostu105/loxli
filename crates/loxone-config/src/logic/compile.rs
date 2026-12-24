@@ -515,7 +515,7 @@ fn check_config_version(base: &LoxoneDoc, lock: &Lockfile, opts: &CompileOptions
         && base_version.as_ref() != Some(pinned)
     {
         return Err(Error::Compile(format!(
-            "Base config saved by Loxone Config {}, but the lockfile expects {pinned}. Run `loxl compile --accept-version {}`.",
+            "Base config saved by Loxone Config {}, but the lockfile expects {pinned}. Run `loxli logic compile --accept-version {}`.",
             base_version.as_deref().unwrap_or("<absent>"),
             base_version.as_deref().unwrap_or("<version>")
         )));
@@ -525,7 +525,7 @@ fn check_config_version(base: &LoxoneDoc, lock: &Lockfile, opts: &CompileOptions
 
 /// Applies `moved` statements to the lock (identity surgery, in source).
 /// Idempotent: once the old slug has left the lock, the statement is done
-/// and ignored (`loxl lint` reports it as `stale-lifecycle`).
+/// and ignored (`loxli logic lint` reports it as `stale-lifecycle`).
 fn apply_moved(module: &Module, desugar_info: &DesugarInfo, lock: &mut Lockfile) -> Result<()> {
     for mv in module.moved() {
         match (
@@ -604,7 +604,7 @@ fn check_removals(
     }
     // A `removed` that names neither a managed object nor a pending
     // tombstone is done (or a typo): the compile does nothing for it and
-    // `loxl lint` reports it as `stale-lifecycle`.
+    // `loxli logic lint` reports it as `stale-lifecycle`.
     if !opts.allow_removals
         && let Some(slug) = lock.objects.iter().find_map(|(s, o)| {
             (!src_slugs.contains(s) && !removed_slugs.contains(s.as_str()) && !o.expr_owned)

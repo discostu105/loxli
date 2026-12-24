@@ -335,7 +335,7 @@ fn pin_identity<'a>(
     if entry.uuid.is_empty() && adopt_only(&block.block_type) {
         return Err(Error::Compile(format!(
             "block `{}`: a {} is created by Loxone Config when it pairs the \
-                 device. Adopt the existing one (`loxl adopt <cfg> --uuid …`) \
+                 device. Adopt the existing one (`loxli logic adopt <cfg> --uuid …`) \
                  instead of declaring a new one.",
             block.slug, block.block_type
         )));
@@ -567,7 +567,7 @@ pub(super) fn resolve_mirrors(
         } else {
             let (code, value) = ref_link_type(&target_type).ok_or_else(|| {
                 Error::Compile(format!(
-                    "block `{}` mirrors `{target}` of type `{target_type}`, which loxl cannot mirror yet. Mirror a block of another type, or report the type as a loxl issue.",
+                    "block `{}` mirrors `{target}` of type `{target_type}`, which Lox Logic cannot mirror yet. Mirror a block of another type, or report the type as a loxli issue.",
                     block.slug
                 ))
             })?;

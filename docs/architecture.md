@@ -28,8 +28,8 @@ nav_order: 5
 - **[`loxone-config`](https://github.com/discostu105/loxli/tree/main/crates/loxone-config)** (`crates/loxone-config`):
   Loxone config as code. It holds a lossless `.Loxone` XML layer, the UUID model, the `.loxl` language and compiler,
   the lockfile and the semantic diff. It never touches the network and is published on
-  [crates.io](https://crates.io/crates/loxone-config). Its CLI runs as the `loxl` binary and as `loxli logic`. The
-  logic diffs, `loxli config show/wiring/find/lint/history` and the TUI's wiring view are built on it.
+  [crates.io](https://crates.io/crates/loxone-config). `loxli logic`, the logic diffs,
+  `loxli config show/wiring/find/lint/history` and the TUI's wiring view are built on it.
 
 TLS is rustls (no OpenSSL). Certificate verification is off unless `verify_ssl: true` is set, since Miniservers use
 self-signed certificates.

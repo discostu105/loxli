@@ -1,21 +1,24 @@
 [package]
 name = "loxone-config"
-version = "0.27.0"
+version = "0.28.0"
 edition = "2024"
 rust-version = "1.88"
 description = "The Loxone Config program file as a library — lossless .Loxone model, UUIDs, backup ZIPs, semantic diff — and Lox Logic, a text language compiled into it (compile/decompile/adopt, lockfile, simulated tests)"
 repository = "https://github.com/discostu105/loxli"
 readme = "README.md"
 keywords = ["loxone", "home-automation", "smart-home", "compiler", "config"]
-categories = ["command-line-utilities", "parser-implementations"]
+categories = ["parser-implementations"]
 license = "Apache-2.0"
 # Dev-only trees stay out of the package (the corpus is gitignored anyway).
-exclude = ["/corpus", "/docs/data", "/tools", "/scripts", "/.github", "/AGENTS.md"]
+exclude = ["/corpus", "/docs/data", "/tools", "/scripts", "/.github", "/AGENTS.md", "/tests/bin"]
 
-# The Lox Logic toolchain; `loxli logic` runs the same CLI.
+# The command line is `loxli logic`, in the loxli package. The tests here run
+# it through this binary. Cargo builds it for them because of the
+# dev-dependency below, and nowhere else.
 [[bin]]
-name = "loxl"
-path = "src/main.rs"
+name = "loxli-logic"
+path = "tests/bin/loxli-logic.rs"
+required-features = ["_test-cli"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -34,3 +37,9 @@ default = ["archive"]
 # Read and write Miniserver backup ZIPs (`sps0.LoxCC`); without it the crate
 # reads plain `.Loxone` XML only.
 archive = ["dep:zip", "dep:lz4_flex", "dep:crc32fast"]
+# Internal: builds the binary the tests run.
+_test-cli = []
+
+[dev-dependencies]
+# The crate itself, to turn on `_test-cli` for its tests.
+loxone-config = { path = ".", default-features = false, features = ["_test-cli"] }

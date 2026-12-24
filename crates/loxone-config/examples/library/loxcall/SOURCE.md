@@ -12,7 +12,7 @@ and comparators that raise "start" and "ringing". Saved by Loxone Config 12.1
 - License: BSD-3-Clause, see [LICENSE](LICENSE)
 - Changes: the line `<!-- Normalized by Smarteon Systems -->` removed (Loxone
   Config never writes comments, and the parser refuses them), then
-  placeholders for 9 values with `loxl scan --redact`: the document's creator,
+  placeholders for 9 values with `loxli logic scan --redact`: the document's creator,
   phone, mail address and coordinates, two user names, the Miniserver's serial
   and remote-access address. Nothing else.
 

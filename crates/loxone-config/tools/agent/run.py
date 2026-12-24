@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run an agent on the Lox Logic cases and grade its modules with `loxl test`.
+"""Run an agent on the Lox Logic cases and grade its modules with `loxli logic test`.
 
 Each case is a request in plain language (`cases/<id>/request.md`), hidden
 tests (`tests.loxl`) and a reference solution (`reference.loxl`). Per case
@@ -38,10 +38,10 @@ Write `solution.loxl` in this directory so that it implements this request:
 
 {request}
 
-Reference existing objects with `extern`. `loxl check`, `loxl compile` and
-`loxl test` work here without flags; write `test` blocks to check your
+Reference existing objects with `extern`. `loxli logic check`, `loxli logic compile` and
+`loxli logic test` work here without flags; write `test` blocks to check your
 logic in the simulator. Work on your own: there is nobody to answer
-questions. When you are done, `loxl compile` must succeed.
+questions. When you are done, `loxli logic compile` must succeed.
 """
 
 TOML = """\
@@ -54,17 +54,17 @@ page = "Logik"
 """
 
 
-def loxl(binary, *args, cwd=None):
+def logic(binary, *args, cwd=None):
     return subprocess.run(
-        [binary, *args], cwd=cwd, capture_output=True, text=True, check=False
+        [binary, "logic", *args], cwd=cwd, capture_output=True, text=True, check=False
     )
 
 
 def build_fixture(binary, work):
     out = work / "fixture.Loxone"
-    r = loxl(binary, "compile", "--base", CRATE / "examples" / "configs" / "rohbau.Loxone",
-             "--module", HERE / "fixture.loxl", "--lock", work / "fixture.lock.json",
-             "--serial", SERIAL, "--out", out)
+    r = logic(binary, "compile", "--base", CRATE / "examples" / "configs" / "rohbau.Loxone",
+              "--module", HERE / "fixture.loxl", "--lock", work / "fixture.lock.json",
+              "--serial", SERIAL, "--out", out)
     if r.returncode != 0:
         sys.exit(f"fixture: {r.stderr.strip()}")
     return out
@@ -96,8 +96,8 @@ def grade(binary, fixture, case, solution, work):
     # clash with a hidden one.
     (module / "a.loxl").write_text(strip_tests(solution.read_text()))
     (module / "z.loxl").write_text(tests)
-    r = loxl(binary, "test", "--base", fixture, "--module", module,
-             "--lock", work / "graded.lock.json", "--serial", SERIAL)
+    r = logic(binary, "test", "--base", fixture, "--module", module,
+              "--lock", work / "graded.lock.json", "--serial", SERIAL)
     results = dict(re.findall(r'^test "([^"]*)" \.\.\. (\w+)', r.stdout, re.M))
     hidden = test_names(tests)
     if not results:
@@ -116,12 +116,12 @@ def run_agent(args, case, work):
     prompt = PROMPT.format(docs=CRATE / "docs",
                            request=(case / "request.md").read_text().strip())
     env = dict(os.environ)
-    env["PATH"] = f"{Path(args.loxl).resolve().parent}{os.pathsep}{env['PATH']}"
+    env["PATH"] = f"{Path(args.loxli).resolve().parent}{os.pathsep}{env['PATH']}"
     cmd = [args.claude, "-p", prompt, "--output-format", "json",
            "--no-session-persistence", "--strict-mcp-config",
            "--setting-sources", "project",
            "--add-dir", str(CRATE / "docs"),
-           "--allowedTools", "Bash(loxl *)", "Read", "Write", "Edit", "Glob",
+           "--allowedTools", "Bash(loxli logic *)", "Read", "Write", "Edit", "Glob",
            "Grep", "Skill",
            "--max-budget-usd", str(args.budget)]
     if args.model:
@@ -147,7 +147,7 @@ def run_agent(args, case, work):
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--loxl", default=str(CRATE.parent.parent / "target" / "release" / "loxl"))
+    p.add_argument("--loxli", default=str(CRATE.parent.parent / "target" / "release" / "loxli"))
     p.add_argument("--claude", default="claude")
     p.add_argument("--model")
     p.add_argument("--case", action="append", default=[],
@@ -162,7 +162,7 @@ def main():
 
     work = Path(args.work or tempfile.mkdtemp(prefix="loxl-agent-"))
     work.mkdir(parents=True, exist_ok=True)
-    fixture = build_fixture(args.loxl, work)
+    fixture = build_fixture(args.loxli, work)
     cases = sorted(d for d in (HERE / "cases").iterdir()
                    if not args.case or any(d.name.startswith(c) for c in args.case))
     rows = []
@@ -177,7 +177,7 @@ def main():
             meta = run_agent(args, case, cw)
         solution = cw / "solution.loxl"
         if solution.exists():
-            ok, detail = grade(args.loxl, fixture, case, solution, cw)
+            ok, detail = grade(args.loxli, fixture, case, solution, cw)
         else:
             ok, detail = False, ["no solution.loxl"]
         rows.append({"case": case.name, "pass": ok, "detail": detail, **meta})

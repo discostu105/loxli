@@ -8,15 +8,15 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn loxl(dir: &Path, args: &[&str]) {
-    let out = Command::new(env!("CARGO_BIN_EXE_loxl"))
+fn logic(dir: &Path, args: &[&str]) {
+    let out = Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .current_dir(dir)
         .args(args)
         .output()
         .unwrap();
     assert!(
         out.status.success(),
-        "loxl {args:?} in {}: {}",
+        "loxli logic {args:?} in {}: {}",
         dir.display(),
         String::from_utf8_lossy(&out.stderr)
     );
@@ -86,7 +86,7 @@ fn decompiled_views_are_current() {
         let out = tmp.join(&name);
         let _ = std::fs::remove_dir_all(&out);
         let out_s = out.to_string_lossy().into_owned();
-        loxl(&entry, &["decompile", "--out-dir", &out_s, &config(&entry)]);
+        logic(&entry, &["decompile", "--out-dir", &out_s, &config(&entry)]);
 
         let committed = files(&entry.join("logic"), "loxl");
         let fresh = files(&out, "loxl");
@@ -127,7 +127,7 @@ fn page_renderings_are_current() {
                 entry.file_name().unwrap().to_string_lossy()
             ));
             let fresh_s = fresh.to_string_lossy().into_owned();
-            loxl(
+            logic(
                 &entry,
                 &["render", &config(&entry), "--page", page, "--out", &fresh_s],
             );
@@ -143,7 +143,7 @@ fn page_renderings_are_current() {
 
 #[test]
 fn views_check_and_adoptions_rebuild_byte_identical() {
-    // The views are what people copy from: each must pass `loxl check`
+    // The views are what people copy from: each must pass `loxli logic check`
     // (#226: a stale constant under a wire once printed as a duplicate
     // argument). Adopting the config and compiling the pair must give the
     // config back byte for byte — the stale constant included (D77) —
@@ -153,7 +153,7 @@ fn views_check_and_adoptions_rebuild_byte_identical() {
     for entry in entries() {
         for module in files(&entry.join("logic"), "loxl") {
             let m = module.to_string_lossy().into_owned();
-            loxl(&entry, &["check", &m]);
+            logic(&entry, &["check", &m]);
         }
         let path = entry.join(config(&entry));
         let bytes = std::fs::read(&path).unwrap();

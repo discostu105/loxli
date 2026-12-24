@@ -370,7 +370,7 @@ fn an_entry_whose_mode_is_gone_is_adopted_without_switches() {
     }
 }
 
-/// The error a module gets from `loxl check`.
+/// The error a module gets from `loxli logic check`.
 fn check_err(src: &str) -> String {
     Module::parse(src)
         .and_then(|m| m.validate())

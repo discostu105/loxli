@@ -253,7 +253,7 @@ fn check_prefixes(module: &Module) -> Result<()> {
         match seen.get(&prefix) {
             Some((other_sink, other)) if *other_sink != sink => Err(Error::Compile(format!(
                 "{other} and {what} would both name their blocks `{prefix}<op><n>`. Rename \
-                 one of them (`loxl rename <old> <new>`)."
+                 one of them (`loxli logic rename <old> <new>`)."
             ))),
             Some(_) => Ok(()),
             None => {

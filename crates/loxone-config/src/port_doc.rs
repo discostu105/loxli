@@ -1,5 +1,5 @@
 //! What each port of a builtin block is for: one line per port, for
-//! `loxl types` (and its JSON) and the LSP hover and completion.
+//! `loxli logic types` (and its JSON) and the LSP hover and completion.
 //!
 //! Source: the type's page in Loxone's knowledge base (reference
 //! `kb-block-pages` in docs/references.json, the page `blockdoc::kb_page`

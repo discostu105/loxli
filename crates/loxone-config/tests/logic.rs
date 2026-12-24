@@ -735,7 +735,7 @@ fn project_example_is_current() {
     let lock = tmp.join("lock.json");
     let out = tmp.join("out.Loxone");
     std::fs::copy(format!("{root}/examples/project/pool.lock.json"), &lock).unwrap();
-    let status = std::process::Command::new(env!("CARGO_BIN_EXE_loxl"))
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .current_dir(format!("{root}/examples/project"))
         .arg("compile")
         .arg("--lock")
@@ -2495,7 +2495,7 @@ fn fingerprint_is_recorded_and_survives_the_rebuild() {
     );
 
     // The rebuild is a semantic no-op, so compile re-records the same
-    // baseline — `loxl drift` stays green across the whole cycle.
+    // baseline — `loxli logic drift` stays green across the whole cycle.
     let out = compile(&existing, &module, &mut lock, &opts()).unwrap();
     assert_eq!(
         lock.target.semantic_fingerprint.as_deref(),

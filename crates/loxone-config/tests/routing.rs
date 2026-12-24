@@ -5,12 +5,12 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-fn loxl(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_loxl"))
+fn logic(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .current_dir(dir)
         .args(args)
         .output()
-        .expect("run loxl")
+        .expect("run loxli logic")
 }
 
 const PAGE_BESCHATTUNG: &str =
@@ -126,7 +126,7 @@ fn base_with_mirrors(name: &str) -> PathBuf {
          aktor.Qm <- aus_spiegel.AQ\n",
         None,
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -152,7 +152,7 @@ fn wires_route_through_same_page_mirrors() {
          aktor.Qm <- anzeige.Q\n",
         Some(&base),
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -184,7 +184,7 @@ fn wires_route_through_same_page_mirrors() {
     );
     // Deterministic recompile.
     let before = std::fs::read(dir.join("out.Loxone")).unwrap();
-    assert!(loxl(&dir, &["compile"]).status.success());
+    assert!(logic(&dir, &["compile"]).status.success());
     assert_eq!(before, std::fs::read(dir.join("out.Loxone")).unwrap());
 }
 
@@ -205,7 +205,7 @@ fn twin_mirrors_route_by_the_drawn_wire_or_refuse() {
          aktor.Qm <- anzeige.Q\n";
     let base = base_with_mirrors("routing-base-twins");
     let first = make_project("routing-twins-first", "Beschattung", module, Some(&base));
-    let out = loxl(&first, &["compile"]);
+    let out = logic(&first, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -238,7 +238,7 @@ fn twin_mirrors_route_by_the_drawn_wire_or_refuse() {
 
     let again = make_project("routing-twins-again", "Beschattung", module, Some(&base2));
     std::fs::copy(first.join("haus.lock.json"), again.join("haus.lock.json")).unwrap();
-    let out = loxl(&again, &["compile"]);
+    let out = logic(&again, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -258,7 +258,7 @@ fn twin_mirrors_route_by_the_drawn_wire_or_refuse() {
     let base3 = first.join("haus-twinned-bare.Loxone");
     std::fs::write(&base3, add_twin(&std::fs::read_to_string(&base).unwrap())).unwrap();
     let fresh = make_project("routing-twins-fresh", "Beschattung", module, Some(&base3));
-    let out = loxl(&fresh, &["compile"]);
+    let out = logic(&fresh, &["compile"]);
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success());
     assert!(
@@ -284,7 +284,7 @@ fn cross_page_consumers_stay_direct() {
          senke.Qm <- anzeige.Q\n",
         Some(&base),
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -314,7 +314,7 @@ fn decompile_folds_consumer_wires_to_the_target() {
     let base = base_with_mirrors("routing-base-decompile");
     let dir = base.parent().unwrap();
     // Decompile the *output* config — it carries the minted refs.
-    let out = loxl(dir, &["decompile", "out.Loxone"]);
+    let out = logic(dir, &["decompile", "out.Loxone"]);
     assert!(
         out.status.success(),
         "{}",
@@ -352,7 +352,7 @@ fn explicit_ref_externs_still_wire_literally() {
          )\n",
         Some(&base),
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -420,7 +420,7 @@ fn deployed_routed_write(name: &str, next_module: &str) -> (PathBuf, String) {
         ROUTED_WRITE,
         Some(&base),
     );
-    let out = loxl(&first, &["compile"]);
+    let out = logic(&first, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -453,7 +453,7 @@ fn a_value_replacing_a_routed_write_withdraws_the_mirror_wire() {
          \n\
          aktor.Qm = 1\n",
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -473,7 +473,7 @@ fn a_value_replacing_a_routed_write_withdraws_the_mirror_wire() {
         "the mirror wire is tombstoned"
     );
     let before = std::fs::read(dir.join("out.Loxone")).unwrap();
-    assert!(loxl(&dir, &["compile"]).status.success());
+    assert!(logic(&dir, &["compile"]).status.success());
     assert_eq!(before, std::fs::read(dir.join("out.Loxone")).unwrap());
 }
 
@@ -485,7 +485,7 @@ fn a_removed_routed_write_withdraws_the_mirror_wire() {
          \n\
          anzeige = And()\n",
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -511,9 +511,9 @@ fn a_restored_routed_write_draws_the_mirror_wire_again() {
          \n\
          aktor.Qm = 1\n",
     );
-    assert!(loxl(&dir, &["compile"]).status.success());
+    assert!(logic(&dir, &["compile"]).status.success());
     std::fs::write(dir.join("src/main.loxl"), ROUTED_WRITE).unwrap();
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -543,7 +543,7 @@ fn a_value_on_a_port_the_gui_wired_is_refused() {
          aktor.Qm = 1\n",
         Some(&base),
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success());
     assert!(
@@ -566,7 +566,7 @@ fn a_value_on_a_physical_output_is_refused() {
             "/examples/library/lighting/lighting.Loxone"
         ))),
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success());
     assert!(
@@ -615,7 +615,7 @@ fn an_idle_mirror_on_the_page_carries_the_write() {
         {
             std::fs::copy(lock, dir.join("haus.lock.json")).unwrap();
         }
-        let out = loxl(&dir, &["compile"]);
+        let out = logic(&dir, &["compile"]);
         assert!(
             out.status.success(),
             "{}",

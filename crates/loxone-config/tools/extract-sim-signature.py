@@ -4,10 +4,10 @@
 lox-sim (in the lox-cli repo) hard-codes its connector knowledge as a Rust
 match in `lox-sim/src/parser.rs`. This script lifts it into the
 `connector-map.json` shape (`type -> {c: [keys], t: {key: "I"|"O"}}`) so
-`loxl observe --crosscheck` can compare corpus evidence against it:
+`loxli logic observe --crosscheck` can compare corpus evidence against it:
 
     tools/extract-sim-signature.py ~/repos/my/lox-cli > sim-signature.json
-    loxl observe corpus/*.Loxone --crosscheck sim-signature.json
+    loxli logic observe corpus/*.Loxone --crosscheck sim-signature.json
 
 Inputs and params both map to "I" (params are Def-settable inputs); the
 `c` order is inputs+outputs+params as the sim lists them, which is NOT the

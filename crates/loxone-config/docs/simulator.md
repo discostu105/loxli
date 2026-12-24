@@ -1,6 +1,6 @@
-# The simulator behind `loxl test`
+# The simulator behind `loxli logic test`
 
-`loxl test` runs a module's `test … end` blocks ([language.md](language.md)) against the compiled
+`loxli logic test` runs a module's `test … end` blocks ([language.md](language.md)) against the compiled
 config, cycle by cycle, with no Miniserver (`src/sim/`). Why it has its own simulator:
 [decision 0068](decisions/0068-own-simulator.md).
 
@@ -47,7 +47,7 @@ object.
   of it. A failure in a block the test does not depend on is ignored.
   A model may also refuse one output and keep computing the others: a
   lighting controller with a colour lamp still gives its mood number.
-- `loxl test --trace` prints each test as it runs: what a step sets,
+- `loxli logic test --trace` prints each test as it runs: what a step sets,
   every change of the ports an expectation depends on (the first cycle
   lists them all), named by slug, and each `expect` with its actual
   value. The trace keeps 500 cycles with changes.

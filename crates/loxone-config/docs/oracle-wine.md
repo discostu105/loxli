@@ -45,7 +45,7 @@ scripts/oracle.sh run compiled.Loxone --out saved.Loxone   # open → save → d
 4. Unmaps the news overlay and saves with Ctrl+S. Loxone Config 17.3 ignores the key under Xvfb, so after 10 s
    without a write it clicks the toolbar's save icon. A save counts as done when the file's write time or md5
    changes: a save of a file that is already this release's own save writes the same bytes.
-5. Runs `loxl diff` from the compiled file to the saved one, and tears the rig down.
+5. Runs `loxli logic diff` from the compiled file to the saved one, and tears the rig down.
 
 `--keep` leaves the rig warm. The subcommands `up`, `open`, `save`, `shot`, `status` and `down` drive the
 pieces for interactive sessions. Paths come from the environment: `ORACLE_PREFIX`, `ORACLE_EXE`,

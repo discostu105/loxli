@@ -1,4 +1,4 @@
-//! `loxl test` end to end in the built-in simulator (D68): the shipped
+//! `loxli logic test` end to end in the built-in simulator (D68): the shipped
 //! example modules compile against the example base and their `test`
 //! blocks pass — and a wrong expectation fails.
 

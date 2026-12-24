@@ -170,12 +170,12 @@ y = nix(taster: sw)
     assert!(m[0].contains("on block `k.aus`"), "{m:#?}");
 }
 
-fn loxl(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_loxl"))
+fn logic(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .current_dir(dir)
         .args(args)
         .output()
-        .expect("run loxl")
+        .expect("run loxli logic")
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -201,7 +201,7 @@ fn check_lists_every_error_by_file_and_line() {
     )
     .unwrap();
 
-    let out = loxl(&dir, &["check", "--json", "src"]);
+    let out = logic(&dir, &["check", "--json", "src"]);
     assert_eq!(out.status.code(), Some(1));
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["ok"], false);
@@ -224,7 +224,7 @@ fn check_lists_every_error_by_file_and_line() {
     assert_eq!(v["path"], errors[0]["path"]);
 
     // Text: one `error:` line each.
-    let out = loxl(&dir, &["check", "src"]);
+    let out = logic(&dir, &["check", "src"]);
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(
@@ -236,7 +236,7 @@ fn check_lists_every_error_by_file_and_line() {
     // Syntax errors in two fragments: both, and no name errors.
     std::fs::write(dir.join("src/a.loxl"), "x = Or(I1 3)\n").unwrap();
     std::fs::write(dir.join("src/b.loxl"), "z = Not(In: sw.Q)\nz2 = = 3\n").unwrap();
-    let out = loxl(&dir, &["check", "--json", "src"]);
+    let out = logic(&dir, &["check", "--json", "src"]);
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let lines: Vec<u64> = v["errors"]
         .as_array()
@@ -247,14 +247,14 @@ fn check_lists_every_error_by_file_and_line() {
     assert_eq!(lines, vec![1, 2], "{v}");
 }
 
-/// `loxl types | head -1`: a reader that went away ends loxl quietly, with
+/// `loxli logic types | head -1`: a reader that went away ends it quietly, with
 /// no panic about a broken pipe.
 #[cfg(unix)]
 #[test]
 fn closed_stdout_exits_quietly() {
     let (reader, writer) = std::io::pipe().unwrap();
     drop(reader); // every write fails from the first one
-    let out = Command::new(env!("CARGO_BIN_EXE_loxl"))
+    let out = Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .arg("types")
         .stdout(writer)
         .stderr(std::process::Stdio::piped())

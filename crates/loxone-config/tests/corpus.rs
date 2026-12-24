@@ -84,7 +84,7 @@ fn corpus_adoptions_rebuild_as_semantic_noops() {
         );
         // The drift baseline recorded at adoption must survive the
         // rebuild: fingerprint stability under our own writes is the
-        // whole point of `loxl drift`.
+        // whole point of `loxli logic drift`.
         assert_eq!(
             lock.target.semantic_fingerprint.as_deref(),
             Some(&*loxone_config::diff::semantic_fingerprint(&out)),

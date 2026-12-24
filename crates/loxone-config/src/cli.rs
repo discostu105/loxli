@@ -1,12 +1,12 @@
 //! Command-line interface over the library, so the Lox Logic pipeline is usable
-//! without writing Rust: by humans, scripts, and AI agents alike. The
-//! `loxl` binary runs it, and so does `loxli logic` inside the loxli CLI.
+//! without writing Rust: by humans, scripts, and AI agents alike. It is
+//! `loxli logic` in the loxli CLI.
 //!
 //! Every subcommand is a thin wrapper over one public library entry point;
 //! nothing here has semantics of its own.
 
 // `print!`/`println!` for this module: like std's, except that a closed
-// stdout (`loxl decompile … | head`) ends the process quietly instead of
+// stdout (`loxli logic decompile … | head`) ends the process quietly instead of
 // panicking. Tests keep std's macros so libtest still captures their output.
 #[cfg(not(test))]
 macro_rules! print {
@@ -55,7 +55,7 @@ struct Command {
 const COMMANDS: &[Command] = &[
     Command {
         name: "check",
-        usage: &["loxl check [--json] [<module.loxl | module-dir>]"],
+        usage: &["loxli logic check [--json] [<module.loxl | module-dir>]"],
         summary: "Check a module for errors",
         details: r#"Options:
   --json  Print the result as JSON. The exit code is still 1 on errors.
@@ -69,7 +69,7 @@ With no path, checks the module of the lox.toml project in the current directory
     },
     Command {
         name: "fmt",
-        usage: &["loxl fmt [--write | --check] [<module.loxl | module-dir>]"],
+        usage: &["loxli logic fmt [--write | --check] [<module.loxl | module-dir>]"],
         summary: "Format a module",
         details: r#"Options:
   --write  Rewrite the files in place
@@ -81,7 +81,7 @@ With --write or --check and no path, formats the module of the lox.toml project.
     },
     Command {
         name: "lsp",
-        usage: &["loxl lsp [--stdio]"],
+        usage: &["loxli logic lsp [--stdio]"],
         summary: "Run the language server for editors",
         details: r#"Speaks LSP on stdin and stdout. It offers check and lint diagnostics, go to definition,
 hover, completion, formatting and an outline.
@@ -90,7 +90,7 @@ In a lox.toml project, opening or saving a file also compiles the module in memo
     },
     Command {
         name: "compile",
-        usage: &["loxl compile [<project-dir>] [<options>]"],
+        usage: &["loxli logic compile [<project-dir>] [<options>]"],
         summary: "Compile a module into a config and update the lockfile",
         details: r#"Options:
   --base <cfg.Loxone>      Config to compile into
@@ -111,14 +111,14 @@ A module directory merges all .loxl files in it and its subdirectories, in path 
 Blocks keep their place between compiles. A move made in Loxone Config is kept.
 
 Examples:
-  loxl compile
-  loxl compile --relayout "Beschattung"
-  loxl compile --base haus.Loxone --module logic/ --lock logic.lock.json --out out.Loxone
+  loxli logic compile
+  loxli logic compile --relayout "Beschattung"
+  loxli logic compile --base haus.Loxone --module logic/ --lock logic.lock.json --out out.Loxone
 "#,
     },
     Command {
         name: "test",
-        usage: &["loxl test [<project-dir>] [<options>]"],
+        usage: &["loxli logic test [<project-dir>] [<options>]"],
         summary: "Run the module's test scenarios in the simulator",
         details: r#"Options:
   --filter <text>  Run only the tests whose name contains the text
@@ -135,7 +135,7 @@ Exit 1 when a test fails.
     },
     Command {
         name: "rename",
-        usage: &["loxl rename <old-slug> <new-slug> [<project-dir>]"],
+        usage: &["loxli logic rename <old-slug> <new-slug> [<project-dir>]"],
         summary: "Rename a name across the module and the lockfile",
         details: r#"Renames an extern, block, constant, template or instance in every module file, comments included.
 The lockfile keeps every identity, so the compiled config only changes in labels that show the name.
@@ -145,7 +145,7 @@ Needs a lox.toml project. Also rewrites the project's out file.
     },
     Command {
         name: "lint",
-        usage: &["loxl lint [--fix] [--summary] [<module.loxl | module-dir | project-dir>]"],
+        usage: &["loxli logic lint [--fix] [--summary] [<module.loxl | module-dir | project-dir>]"],
         summary: "Report unused and dead parts of a module",
         details: r#"On any module, reports unused externs and constants, templates nothing uses, values
 outside a port's documented range and bare time values that read better with their unit
@@ -170,7 +170,7 @@ reported (`unused-allow`).
 Options:
   --fix       write the unit suffixes the `unit-suffix` findings name, in place (the rest of
               the file stays as written), and `Port: 0` for the `implicit-zero` findings (a
-              file that gets one is written in canonical form, as `loxl fmt` writes it). The
+              file that gets one is written in canonical form, as `loxli logic fmt` writes it). The
               compile output does not change; in a project, lint compiles before and after
               and writes nothing if the two differ.
   --summary   print only the count of each kind
@@ -181,7 +181,10 @@ Exit 1 when there are findings. Some can be deliberate, so compile does not run 
     },
     Command {
         name: "decompile",
-        usage: &["loxl decompile [--managed-only] [--all-params] [--out-dir <dir>] <cfg.Loxone>"],
+        usage: &[
+            "loxli logic decompile [--managed-only] [--all-params] [--out-dir <dir>]",
+            "                      <cfg.Loxone>",
+        ],
         summary: "Print a config as Lox Logic",
         details: r#"Options:
   --managed-only   Show only the blocks Lox Logic manages and what they touch, with every parameter
@@ -189,14 +192,16 @@ Exit 1 when there are findings. Some can be deliberate, so compile does not run 
   --out-dir <dir>  Write one module file per page instead of printing
 
 The output has a `page "<Title>"` section per page. A report goes to stderr.
-The full view is for reading. To put blocks under source control, use `loxl adopt`.
+The full view is for reading. To put blocks under source control, use `loxli logic adopt`.
 "#,
     },
     Command {
         name: "adopt",
         usage: &[
-            "loxl adopt <cfg.Loxone> (--out-module <m.loxl> | --out-dir <dir>) --out-lock <lock.json>",
-            "loxl adopt <cfg.Loxone> --uuid <uuid> --as <slug> --module <m.loxl | dir> --lock <lock.json>",
+            "loxli logic adopt <cfg.Loxone> (--out-module <m.loxl> | --out-dir <dir>)",
+            "                  --out-lock <lock.json>",
+            "loxli logic adopt <cfg.Loxone> --uuid <uuid> --as <slug> --module <m.loxl | dir>",
+            "                  --lock <lock.json>",
         ],
         summary: "Put existing blocks of a config under source control",
         details: r#"The first form adopts every block in the config that Lox Logic can manage:
@@ -222,7 +227,7 @@ The error names the line to add.
     },
     Command {
         name: "diff",
-        usage: &["loxl diff [--exit-code] [--json | --summary] <old.Loxone> <new.Loxone>"],
+        usage: &["loxli logic diff [--exit-code] [--json | --summary] <old.Loxone> <new.Loxone>"],
         summary: "Show what changed between two configs",
         details: r#"Options:
   --exit-code  Exit 1 when the configs differ
@@ -235,7 +240,7 @@ Passwords and codes show as names, counts and short hashes, never as stored.
     },
     Command {
         name: "drift",
-        usage: &["loxl drift <cfg.Loxone> [--lock <lock.json>]"],
+        usage: &["loxli logic drift <cfg.Loxone> [--lock <lock.json>]"],
         summary: "Check whether a config changed since the last compile",
         details: r#"Options:
   --lock <lock.json>  Lockfile to compare against (default: the lox.toml project's)
@@ -243,12 +248,14 @@ Passwords and codes show as names, counts and short hashes, never as stored.
 Exit 0 when in sync, also for the config the last compile started from (its output is not
 pushed yet). Exit 1 when the config changed since the last adopt or compile.
 Moved blocks and the changes Loxone Config makes on every save don't count.
-Run `loxl diff` to see what changed.
+Run `loxli logic diff` to see what changed.
 "#,
     },
     Command {
         name: "coverage",
-        usage: &["loxl coverage [--json] [<project-dir> | <cfg.Loxone> [--lock <lock.json>]]"],
+        usage: &[
+            "loxli logic coverage [--json] [<project-dir> | <cfg.Loxone> [--lock <lock.json>]]",
+        ],
         summary: "Show how much of a config the module manages",
         details: r#"Options:
   --json              Print the report as JSON
@@ -256,14 +263,14 @@ Run `loxl diff` to see what changed.
 
 Counts the objects of each type, on pages and in the periphery, as managed, extern or untouched.
 For each type it says whether Lox Logic can manage it, only adopt it, or only reference it.
-It lists the blocks `loxl adopt --uuid` could take over next.
+It lists the blocks `loxli logic adopt --uuid` could take over next.
 For managed types it lists the attributes the compile copies from the base, not the source.
 The default is the lox.toml project in the current directory.
 "#,
     },
     Command {
         name: "repair",
-        usage: &["loxl repair <cfg.Loxone> --out <out.Loxone>"],
+        usage: &["loxli logic repair <cfg.Loxone> --out <out.Loxone>"],
         summary: "Restore line breaks that another tool escaped",
         details: r#"Options:
   --out <out.Loxone>  Where to write the repaired copy
@@ -277,8 +284,8 @@ Recompile against the repaired base before you push it.
     Command {
         name: "scan",
         usage: &[
-            "loxl scan [--json] <cfg.Loxone | dir>...",
-            "loxl scan --redact <cfg.Loxone> --out <copy.Loxone>",
+            "loxli logic scan [--json] <cfg.Loxone | dir>...",
+            "loxli logic scan --redact <cfg.Loxone> --out <copy.Loxone>",
         ],
         summary: "Find personal data in configs, or redact it",
         details: r#"Options:
@@ -298,7 +305,7 @@ The copy is for sharing in an issue or a test, never for uploading. Exit 1 when 
     },
     Command {
         name: "observe",
-        usage: &["loxl observe <cfg.Loxone>... [--crosscheck <file>]..."],
+        usage: &["loxli logic observe <cfg.Loxone>... [--crosscheck <file>]..."],
         summary: "Collect the port directions of each block type from configs",
         details: r#"Options:
   --crosscheck <file>  Compare against a connector database (repeatable)
@@ -311,7 +318,7 @@ Prints JSON. Several configs merge into one view.
     },
     Command {
         name: "types",
-        usage: &["loxl types [<Type> | --search <text>] [--json]"],
+        usage: &["loxli logic types [<Type> | --search <text>] [--json]"],
         summary: "List the block types Lox Logic can create",
         details: r#"Options:
   --search <text>  List the types whose name or purpose mentions the text
@@ -323,13 +330,13 @@ For each port: direction, unit, canvas label, documented range and default, and 
 Loxone Config sets. A value with a unit is converted: `2h` is `120` on a minutes port.
 
 Examples:
-  loxl types --search hysteresis
-  loxl types PulseAt
+  loxli logic types --search hysteresis
+  loxli logic types PulseAt
 "#,
     },
     Command {
         name: "templates",
-        usage: &["loxl templates [<file | template>]"],
+        usage: &["loxli logic templates [<file | template>]"],
         summary: "List the template library, or print one file of it",
         details: r#"Without a name, lists each template with its parameters and what it does.
 With a name, prints the library file to copy into the module directory.
@@ -337,24 +344,27 @@ With a name, prints the library file to copy into the module directory.
     },
     Command {
         name: "icons",
-        usage: &["loxl icons [<text>]"],
+        usage: &["loxli logic icons [<text>]"],
         summary: "List the icons a block can have in the app",
         details: r#"Prints one name per line, for `Icon: "<name>"`.
 With a text, only the names that contain it.
 
 Examples:
-  loxl icons light
+  loxli logic icons light
 "#,
     },
     Command {
         name: "roundtrip",
-        usage: &["loxl roundtrip <cfg.Loxone>"],
+        usage: &["loxli logic roundtrip <cfg.Loxone>"],
         summary: "Check that a config is written back byte for byte",
         details: "Exit 1 if the output differs from the file.\n",
     },
     Command {
         name: "render",
-        usage: &["loxl render <cfg.Loxone> --page <title> [--lock <lock.json>] [--out <page.svg>]"],
+        usage: &[
+            "loxli logic render <cfg.Loxone> --page <title> [--lock <lock.json>]",
+            "                   [--out <page.svg>]",
+        ],
         summary: "Show the layout metrics of a page, or draw it as SVG",
         details: r#"Options:
   --page <title>      The page to show (required)
@@ -378,44 +388,11 @@ The file has `key = "value"` lines and # comments. Paths are relative to the fil
   serial  Miniserver serial
   page    Default page for new blocks
 
-In a project, `loxl compile` and `loxl test` need no flags.
+In a project, `loxli logic compile` and `loxli logic test` need no flags.
 check, fmt, lint, drift, coverage and rename use the project's files by default.
 "#;
 
 type AnyError = Box<dyn std::error::Error>;
-
-/// How help and error hints spell the command: `loxl` for the standalone
-/// binary, `loxli logic` inside loxli.
-static PROG: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-
-fn prog() -> &'static str {
-    PROG.get().map_or("loxl", String::as_str)
-}
-
-/// `text` with each `loxl` command spelled as [`prog`]. A `.loxl` file
-/// name stays as it is.
-fn spell(text: &str) -> String {
-    spell_as(text, prog())
-}
-
-fn spell_as(text: &str, p: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut last = 0;
-    for (i, _) in text.match_indices("loxl ") {
-        let starts_word = text[..i]
-            .chars()
-            .next_back()
-            .is_none_or(|c| matches!(c, ' ' | '`' | '\n' | '('));
-        if starts_word {
-            out.push_str(&text[last..i]);
-            out.push_str(p);
-            out.push(' ');
-            last = i + "loxl ".len();
-        }
-    }
-    out.push_str(&text[last..]);
-    out
-}
 
 fn command(name: &str) -> Option<&'static Command> {
     COMMANDS.iter().find(|c| c.name == name)
@@ -430,32 +407,32 @@ fn usage_lines(c: &Command, prefix: &str) -> String {
         .enumerate()
         .map(|(i, u)| format!("{}{u}", if i == 0 { prefix } else { &indent }))
         .collect();
-    spell(&lines.join("\n"))
+    lines.join("\n")
 }
 
-/// `loxl help`: one line per command.
+/// `loxli logic help`: one line per command.
 fn overview() -> String {
-    let p = prog();
-    let mut s = format!(
-        "{p}: Lox Logic, Loxone config as code\n\nUsage: {p} <command> [<args>]\n\nCommands:\n"
+    let mut s = String::from(
+        "loxli logic: Lox Logic, Loxone config as code\n\n\
+         Usage: loxli logic <command> [<args>]\n\nCommands:\n",
     );
     for c in COMMANDS {
         s.push_str(&format!("  {:<11} {}\n", c.name, c.summary));
     }
-    s.push_str(&spell(
-        "\nRun `loxl <command> --help` for a command's options.\n\
-         Run `loxl help project` for the lox.toml project file.\n",
-    ));
+    s.push_str(
+        "\nRun `loxli logic <command> --help` for a command's options.\n\
+         Run `loxli logic help project` for the lox.toml project file.\n",
+    );
     s
 }
 
-/// `loxl <command> --help`.
+/// `loxli logic <command> --help`.
 fn command_help(c: &Command) -> String {
     format!(
         "{}\n\n{}.\n\n{}",
         usage_lines(c, "Usage: "),
         c.summary,
-        spell(c.details)
+        c.details
     )
 }
 
@@ -464,23 +441,20 @@ fn command_help(c: &Command) -> String {
 fn usage_error(name: &str) -> AnyError {
     let c = command(name).expect("a known command");
     format!(
-        "{}\nRun `{} {name} --help` for the options.",
-        usage_lines(c, "usage: "),
-        prog()
+        "{}\nRun `loxli logic {name} --help` for the options.",
+        usage_lines(c, "usage: ")
     )
     .into()
 }
 
 fn unknown_flag(name: &str, flag: &str) -> AnyError {
-    format!("unknown flag `{flag}`. Run `{} {name} --help`.", prog()).into()
+    format!("unknown flag `{flag}`. Run `loxli logic {name} --help`.").into()
 }
 
 /// Run one command line (without the program name) and return its exit
 /// code: 0 success, 1 a failure or finding (check errors, a diff, drift,
-/// a failed test), 2 a usage error. `prog` is the command as the user
-/// typed it, for help and hints.
-pub fn main_with(prog: &str, args: &[String]) -> ExitCode {
-    let _ = PROG.set(prog.to_string());
+/// a failed test), 2 a usage error.
+pub fn main(args: &[String]) -> ExitCode {
     let argrefs: Vec<&str> = args.iter().map(String::as_str).collect();
     match run(&argrefs) {
         Ok(code) => code,
@@ -502,12 +476,12 @@ fn run(args: &[&str]) -> Result<ExitCode, AnyError> {
             return Ok(ExitCode::SUCCESS);
         }
         ["help", "project"] => {
-            print!("{}", spell(PROJECT_HELP));
+            print!("{PROJECT_HELP}");
             return Ok(ExitCode::SUCCESS);
         }
         ["help", name] => {
             let Some(c) = command(name) else {
-                eprintln!("unknown command `{name}`. Run `{} help`.", prog());
+                eprintln!("unknown command `{name}`. Run `loxli logic help`.");
                 return Ok(ExitCode::from(2));
             };
             print!("{}", command_help(c));
@@ -552,7 +526,7 @@ fn run(args: &[&str]) -> Result<ExitCode, AnyError> {
         }
         ["lsp", ..] => Err(usage_error("lsp")),
         [cmd, ..] => {
-            eprintln!("unknown command `{cmd}`. Run `{} help`.", prog());
+            eprintln!("unknown command `{cmd}`. Run `loxli logic help`.");
             Ok(ExitCode::from(2))
         }
         [] => unreachable!("handled above"),
@@ -984,10 +958,7 @@ fn cmd_fmt(args: &[&str]) -> Result<ExitCode, AnyError> {
             }
             _check => {
                 if src != canonical {
-                    eprintln!(
-                        "{name}: not canonical (run `{} fmt --write {path}`)",
-                        prog()
-                    );
+                    eprintln!("{name}: not canonical (run `loxli logic fmt --write {path}`)");
                     dirty = true;
                 } else {
                     println!("{name}: canonical");
@@ -1063,12 +1034,11 @@ fn cmd_compile(args: &[&str]) -> Result<ExitCode, AnyError> {
             let (Some(base), Some(module), Some(lock_path), Some(out)) =
                 (base, module, lock_path, out)
             else {
-                return Err(format!(
+                return Err(
                     "compile needs --base, --module, --lock and --out, or a lox.toml project. \
-                     Run `{} compile --help`.",
-                    prog()
-                )
-                .into());
+                     Run `loxli logic compile --help`."
+                        .into(),
+                );
             };
             (base, module, lock_path, out)
         }
@@ -1146,11 +1116,10 @@ fn cmd_compile(args: &[&str]) -> Result<ExitCode, AnyError> {
         let slugs: Vec<&str> = uuids.iter().map(|u| slug_of[u.as_str()]).collect();
         eprintln!(
             "warning: page {page:?}: {} managed object(s) past the edge of the A3 sheet: {} \
-             (`{} compile --relayout {page:?}` lays the page out afresh, on the sheet where \
+             (`loxli logic compile --relayout {page:?}` lays the page out afresh, on the sheet where \
              there is room)",
             slugs.len(),
-            slugs.join(", "),
-            prog()
+            slugs.join(", ")
         );
     }
     Ok(ExitCode::SUCCESS)
@@ -1209,12 +1178,11 @@ fn cmd_test(args: &[&str]) -> Result<ExitCode, AnyError> {
         ),
         None => {
             let (Some(base), Some(module), Some(lock_path)) = (base, module, lock_path) else {
-                return Err(format!(
+                return Err(
                     "test needs --base, --module and --lock, or a lox.toml project. \
-                     Run `{} test --help`.",
-                    prog()
-                )
-                .into());
+                     Run `loxli logic test --help`."
+                        .into(),
+                );
             };
             (base, module, lock_path)
         }
@@ -1310,7 +1278,7 @@ fn cmd_test(args: &[&str]) -> Result<ExitCode, AnyError> {
 }
 
 /// Run the plan in lox-cli's `lox sim run` instead of the built-in
-/// simulator (`loxl test --lox <path>`). With `show_spec` it only prints
+/// simulator (`loxli logic test --lox <path>`). With `show_spec` it only prints
 /// the scenario JSON.
 fn run_lox_sim(
     lox: &str,
@@ -1405,7 +1373,7 @@ fn cmd_rename(args: &[&str]) -> Result<ExitCode, AnyError> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// A rename `loxl rename` verified, not yet written.
+/// A rename `loxli logic rename` verified, not yet written.
 pub struct Renamed {
     /// The fragments whose text changes, with their new text
     pub files: Vec<(PathBuf, String)>,
@@ -1424,7 +1392,7 @@ pub struct Renamed {
 /// order), with the lockfile entries to match. Verified before anything is
 /// returned: the lock must be current, and the renamed module must compile
 /// to the same output but for the `Title=` labels the slug feeds. Used by
-/// `loxl rename` and the language server.
+/// `loxli logic rename` and the language server.
 pub fn plan_rename(
     project: &Project,
     sources: &[(PathBuf, String)],
@@ -1523,12 +1491,9 @@ pub fn plan_rename(
     let out_old = compile(&base_doc, &merged_old, &mut lock_a, &opts)
         .map_err(|e| format!("baseline compile failed — fix that first: {e}"))?;
     if lock_a.to_json() != disk_lock.to_json() {
-        return Err(format!(
-            "the lockfile is not current (a compile would change it) — \
-             run `{} compile`, commit, then rename",
-            prog()
-        )
-        .into());
+        return Err("the lockfile is not current (a compile would change it) — \
+             run `loxli logic compile`, commit, then rename"
+            .into());
     }
     let mut lock_new = disk_lock.clone();
     let moved = apply_rekeys(&mut lock_new, &rekeys)?;
@@ -1854,7 +1819,7 @@ fn cmd_lint(args: &[&str]) -> Result<ExitCode, AnyError> {
         findings.len(),
         if findings.len() == 1 { "" } else { "s" },
         if fixable > 0 {
-            format!(" ({fixable} fixable with `loxl lint --fix`)")
+            format!(" ({fixable} fixable with `loxli logic lint --fix`)")
         } else {
             String::new()
         }
@@ -2062,14 +2027,13 @@ fn cmd_adopt(args: &[&str]) -> Result<ExitCode, AnyError> {
         .or(out_dir.as_ref())
         .expect("one is set");
     println!(
-        "wrote {} and {}\nnext: {p} compile --base {path} --module {} --lock {} \
-         --serial <miniserver-serial> --out <out.Loxone>, then `{p} diff {path} \
+        "wrote {} and {}\nnext: loxli logic compile --base {path} --module {} --lock {} \
+         --serial <miniserver-serial> --out <out.Loxone>, then `loxli logic diff {path} \
          <out.Loxone>` — it should be empty",
         module_arg.display(),
         out_lock.display(),
         module_arg.display(),
-        out_lock.display(),
-        p = prog()
+        out_lock.display()
     );
     Ok(ExitCode::SUCCESS)
 }
@@ -2162,7 +2126,7 @@ fn cmd_adopt_one(
         }
         .to_text(),
     );
-    // In the form `loxl fmt` writes, so the file stays canonical.
+    // In the form `loxli logic fmt` writes, so the file stays canonical.
     *text = Module::parse_fragment(text)
         .map_err(|e| format!("{}: {e}", target.display()))?
         .to_text();
@@ -2175,7 +2139,7 @@ fn cmd_adopt_one(
         fragments.push(m);
     }
     let merged = Module::from_fragments(fragments);
-    // The checks `loxl check` runs: references resolve in the expanded,
+    // The checks `loxli logic check` runs: references resolve in the expanded,
     // desugared module (template instances and expressions included).
     let (desugared, _) = merged.expand()?.desugar()?;
     desugared.validate()?;
@@ -2492,12 +2456,9 @@ fn cmd_drift(args: &[&str]) -> Result<ExitCode, AnyError> {
         [config, "--lock", lock] | ["--lock", lock, config] => (*config, lock.to_string()),
         [config] => {
             let Some(f) = Project::find(Path::new(".")) else {
-                return Err(format!(
-                    "no --lock given and no lox.toml in the current directory. \
-                     Pass --lock <lock.json>, or run `{} drift` in a project.",
-                    prog()
-                )
-                .into());
+                return Err("no --lock given and no lox.toml in the current directory. \
+                     Pass --lock <lock.json>, or run `loxli logic drift` in a project."
+                    .into());
             };
             (*config, Project::load(&f)?.lock.display().to_string())
         }
@@ -2529,15 +2490,14 @@ fn cmd_drift(args: &[&str]) -> Result<ExitCode, AnyError> {
         println!(
             "note: {config} has numeric character references as literal text in \
              {} attribute(s) ({}{}). Loxone reads them as they are, so their line \
-             breaks are lost. `{p} repair` restores them.",
+             breaks are lost. `loxli logic repair` restores them.",
             refs.len(),
             shown.join(", "),
             if more > 0 {
                 format!(", +{more} more")
             } else {
                 String::new()
-            },
-            p = prog()
+            }
         );
     }
     let current = loxone_config::diff::semantic_fingerprint(&doc);
@@ -2589,16 +2549,14 @@ fn cmd_drift(args: &[&str]) -> Result<ExitCode, AnyError> {
         if pending.is_empty() {
             println!(
                 "drift: {config} changed since the last adopt or compile ({lock_path}). \
-                 Run `{p} diff <last-compiled.Loxone> {config}` to see what changed.",
-                p = prog()
+                 Run `loxli logic diff <last-compiled.Loxone> {config}` to see what changed."
             );
         } else {
             println!(
                 "drift: {config} still has {}, removed by the last compile ({lock_path}). \
                  Push the compiled config, then download it again. \
-                 `{p} diff <last-compiled.Loxone> {config}` shows any other change.",
-                pending.join(", "),
-                p = prog()
+                 `loxli logic diff <last-compiled.Loxone> {config}` shows any other change.",
+                pending.join(", ")
             );
         }
         Ok(ExitCode::FAILURE)
@@ -2614,9 +2572,9 @@ fn in_sync_older(config: &str, lock_path: &str, blind_to: &str) -> String {
     )
 }
 
-/// `loxl types`: the builtin table with its documented port facts — the
+/// `loxli logic types`: the builtin table with its documented port facts — the
 /// reference an author (or agent) writes a block against.
-/// `loxl icons [<text>]`: the names `Icon:` takes.
+/// `loxli logic icons [<text>]`: the names `Icon:` takes.
 fn cmd_icons(text: &str) -> Result<ExitCode, AnyError> {
     let names = loxone_config::icons::search(text);
     if names.is_empty() {
@@ -2640,8 +2598,7 @@ fn cmd_templates(name: Option<&str>) -> Result<ExitCode, AnyError> {
             println!("      {}", e.description);
         }
         println!(
-            "\n`{} templates <file | template>` prints a file to copy into the module.",
-            prog()
+            "\n`loxli logic templates <file | template>` prints a file to copy into the module."
         );
         return Ok(ExitCode::SUCCESS);
     };
@@ -2657,7 +2614,7 @@ fn cmd_templates(name: Option<&str>) -> Result<ExitCode, AnyError> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// `loxl types <Template>`: a template of the project's module (when
+/// `loxli logic types <Template>`: a template of the project's module (when
 /// the working directory holds a `lox.toml`) or of the library, described
 /// like a block type: its parameters and outputs.
 fn describe_template(name: &str, json: bool) -> Result<Option<String>, AnyError> {
@@ -2864,10 +2821,8 @@ fn cmd_types(args: &[&str]) -> Result<ExitCode, AnyError> {
                     .map(|b| format!(" — did you mean `{b}`?"))
                     .unwrap_or_default();
                 return Err(format!(
-                    "`{t}` is not a builtin type or a template{hint}. `{} types` lists the \
-                     types, `{} templates` the library.",
-                    prog(),
-                    prog()
+                    "`{t}` is not a builtin type or a template{hint}. `loxli logic types` lists the \
+                     types, `loxli logic templates` the library."
                 )
                 .into());
             };
@@ -2953,8 +2908,7 @@ fn cmd_types(args: &[&str]) -> Result<ExitCode, AnyError> {
                     println!("  {shown:<18} attr   0 to 10 stars");
                 } else if connectors::is_icon(t, &a) {
                     println!(
-                        "  {shown:<18} attr   an icon's name (`{} icons` lists them), or \"none\"",
-                        prog()
+                        "  {shown:<18} attr   an icon's name (`loxli logic icons` lists them), or \"none\""
                     );
                 } else if connectors::text_params(t).contains(&a.as_str()) {
                     println!("  {shown:<18} attr   text");
@@ -2968,8 +2922,7 @@ fn cmd_types(args: &[&str]) -> Result<ExitCode, AnyError> {
                 println!(
                     "\n  A new block gets the default for each port the source leaves out, as \
                      Loxone Config places it.\n  A block that already exists has 0 there \
-                     unless it has a value (`{} lint` reports it as implicit-zero).",
-                    prog()
+                     unless it has a value (`loxli logic lint` reports it as implicit-zero)."
                 );
             }
             Ok(ExitCode::SUCCESS)
@@ -3099,7 +3052,7 @@ fn cmd_scan(args: &[&str]) -> Result<ExitCode, AnyError> {
     })
 }
 
-/// `loxl scan --redact <cfg> --out <copy>`: a shareable copy, every
+/// `loxli logic scan --redact <cfg> --out <copy>`: a shareable copy, every
 /// finding replaced by a placeholder.
 fn cmd_scan_redact(args: &[&str]) -> Result<ExitCode, AnyError> {
     let mut input = None;
@@ -3283,8 +3236,8 @@ mod tests {
             assert_eq!(run(&[c.name, "--help"]).unwrap(), ExitCode::SUCCESS);
             assert_eq!(run(&["help", c.name]).unwrap(), ExitCode::SUCCESS);
             assert!(
-                c.usage[0].starts_with(&format!("loxl {} ", c.name))
-                    || c.usage[0] == format!("loxl {}", c.name)
+                c.usage[0].starts_with(&format!("loxli logic {} ", c.name))
+                    || c.usage[0] == format!("loxli logic {}", c.name)
             );
             let help = command_help(c);
             for line in help.lines() {
@@ -3312,17 +3265,6 @@ mod tests {
             })
             .collect::<Vec<_>>();
         assert!(ids.is_empty(), "decision IDs in help: {ids:?}");
-    }
-
-    #[test]
-    fn spell_keeps_file_names() {
-        assert_eq!(
-            spell_as(
-                "loxl check m.loxl, `loxl fmt` and _periphery.loxl x",
-                "loxli logic"
-            ),
-            "loxli logic check m.loxl, `loxli logic fmt` and _periphery.loxl x"
-        );
     }
 
     #[test]

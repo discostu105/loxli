@@ -5,9 +5,8 @@ description: Author and change Loxone Miniserver logic as source code with the L
 
 # Loxone logic with Lox Logic
 
-The `.Loxone` file is a build artifact. You write `.loxl` modules, and `loxl compile` turns them into
-a new config against the current one. The lockfile pins every UUID the compiler created. `loxli logic …`
-and `loxl …` are the same CLI.
+The `.Loxone` file is a build artifact. You write `.loxl` modules, and `loxli logic compile` turns them into
+a new config against the current one. The lockfile pins every UUID the compiler created.
 
 Read the full guide before writing a module: `crates/loxone-config/docs/agents.md` in the loxli
 repository (https://github.com/discostu105/loxli/blob/main/crates/loxone-config/docs/agents.md). It has
@@ -18,28 +17,28 @@ the writing tips and the error table. The language spec is `crates/loxone-config
 - Edit a `.Loxone` file, or a `*.lock.json` beyond its documented operations. Both corrupt identity in
   ways Loxone Config will not report.
 - Upload to a Miniserver. Compiling produces a file; pushing it is the human's step.
-- Invent block types or port names. `loxl types` lists the types the compiler can create
-  (`loxl types --search delay`), `loxl types <Type>` their ports. An extern's ports are whatever the
-  base config has; the error lists them.
-- Commit a real config. `loxl scan <file|dir>` exits 1 when one carries personal data.
+- Invent block types or port names. `loxli logic types` lists the types the compiler can create
+  (`loxli logic types --search delay`), `loxli logic types <Type>` their ports. An extern's ports are whatever
+  the base config has; the error lists them.
+- Commit a real config. `loxli logic scan <file|dir>` exits 1 when one carries personal data.
 - Guess past `NoMatch` / `AmbiguousMatch`. Ask which object is meant.
 
 ## The loop
 
 ```sh
-loxl decompile current.Loxone                   # what exists, by page (read-only view)
-loxl templates                                  # ready-made, tested templates
-loxl types Monoflop                             # a type's ports before using it
-$EDITOR pages/<page>.loxl                       # declare blocks, wires, parameters
-loxl check --json pages/                        # types, ports, directions; no base needed
-loxl lint                                       # advisory findings by kind; --fix writes unit suffixes
-loxl compile                                    # in a lox.toml project; else --base --module --lock --out
-loxl diff --summary current.Loxone out.Loxone   # show this to the human
-loxl test                                       # the module's `test … end` blocks, simulated
-loxl test --filter <name> --trace               # a failing test cycle by cycle
+loxli logic decompile current.Loxone                   # what exists, by page (read-only view)
+loxli logic templates                                  # ready-made, tested templates
+loxli logic types Monoflop                             # a type's ports before using it
+$EDITOR pages/<page>.loxl                              # declare blocks, wires, parameters
+loxli logic check --json pages/                        # types, ports, directions; no base needed
+loxli logic lint                                       # advisory findings by kind; --fix writes unit suffixes
+loxli logic compile                                    # in a project; else --base --module --lock --out
+loxli logic diff --summary current.Loxone out.Loxone   # show this to the human
+loxli logic test                                       # the module's `test … end` blocks, simulated
+loxli logic test --filter <name> --trace               # a failing test cycle by cycle
 ```
 
-`loxl diff --summary` names every added block, changed parameter and wire by title and port. Its
+`loxli logic diff --summary` names every added block, changed parameter and wire by title and port. Its
 first line is a commit subject. Show it before anyone pushes.
 
 ## A module
@@ -76,15 +75,15 @@ end
   blocks may claim one set. A set owns what it lists: users missing from an `access` set lose access,
   recipients missing from a `recipients` set get no message, users missing from a `permissions` set lose their
   right on the block, room or category.
-- Write time values with their unit (`Delay: 3h`, `Time: 500ms`). `loxl lint` names bare ones
-  (`unit-suffix`), and `loxl lint --fix` writes the units without changing the compiled config.
-- A new block gets Loxone Config's defaults on the ports you leave out (`loxl types <Type>`). An
-  existing block has 0 there: `loxl lint` reports it (`implicit-zero`), `--fix` writes `Port: 0`.
-- Deleting a block needs `removed <slug>`; renaming a slug needs `loxl rename` or
+- Write time values with their unit (`Delay: 3h`, `Time: 500ms`). `loxli logic lint` names bare ones
+  (`unit-suffix`), and `loxli logic lint --fix` writes the units without changing the compiled config.
+- A new block gets Loxone Config's defaults on the ports you leave out (`loxli logic types <Type>`). An
+  existing block has 0 there: `loxli logic lint` reports it (`implicit-zero`), `--fix` writes `Port: 0`.
+- Deleting a block needs `removed <slug>`; renaming a slug needs `loxli logic rename` or
   `moved <old> -> <new>`. Without them the compile refuses, on purpose.
   An empty page goes with `removed page "<Title>"`.
-- To take over logic drawn in Loxone Config, use `loxl adopt`, then check with
-  `loxl diff --exit-code` that nothing changed. The decompile view is for reading and does not compile.
+- To take over logic drawn in Loxone Config, use `loxli logic adopt`, then check with
+  `loxli logic diff --exit-code` that nothing changed. The decompile view is for reading and does not compile.
 
 ## When the compiler refuses
 

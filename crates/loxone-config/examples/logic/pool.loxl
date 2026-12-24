@@ -57,7 +57,7 @@ pv_kw = AnalogThresholdTrigger(
 	Off: 1.2,
 )
 
-# Simulator-Szenarien (D36, D68): `loxl test` kompiliert das Modul im
+# Simulator-Szenarien (D36, D68): `loxli logic test` kompiliert das Modul im
 # Speicher und spielt jeden Ablauf im eingebauten Simulator durch.
 # Zuweisungen injizieren Signale, `tick` lässt simulierte Zeit
 # vergehen, `expect` prüft danach — auch auf den expandierten

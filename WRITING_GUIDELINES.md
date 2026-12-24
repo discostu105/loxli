@@ -42,8 +42,8 @@ binary users don't have the repo.
 
 ```
 Before: base written by Loxone Config 16.1 but the lock pins 15.3 — qualify the release first
-        (docs/design.md D22): one oracle open+save, then `loxl compile --accept-version`
-After:  Config saved by Loxone Config 16.1, but the lockfile expects 15.3. Run `loxl compile --accept-version 16.1`.
+        (docs/design.md D22): one oracle open+save, then `loxli logic compile --accept-version`
+After:  Config saved by Loxone Config 16.1, but the lockfile expects 15.3. Run `loxli logic compile --accept-version 16.1`.
 ```
 
 **Code comments.** Explain why, not what; delete a comment that repeats the next line. Put evidence next to

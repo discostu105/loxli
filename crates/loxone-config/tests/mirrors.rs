@@ -6,12 +6,12 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-fn loxl(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_loxl"))
+fn logic(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .current_dir(dir)
         .args(args)
         .output()
-        .expect("run loxl")
+        .expect("run loxli logic")
 }
 
 fn make_project(name: &str, module: &str) -> PathBuf {
@@ -74,7 +74,7 @@ fn minted_ref_carries_the_mirror_identity() {
          \n\
          senke.Qm <- anzeige.Q\n",
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -98,7 +98,7 @@ fn minted_ref_carries_the_mirror_identity() {
     );
     // Deterministic: an unchanged recompile reproduces the output.
     let before = std::fs::read(dir.join("out.Loxone")).unwrap();
-    assert!(loxl(&dir, &["compile"]).status.success());
+    assert!(logic(&dir, &["compile"]).status.success());
     assert_eq!(before, std::fs::read(dir.join("out.Loxone")).unwrap());
 }
 
@@ -125,7 +125,7 @@ fn minted_ref_of_a_text_value_carries_text() {
         base.replace(caption_end, &format!("{text_in}{caption_end}")),
     )
     .unwrap();
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -162,7 +162,7 @@ fn minted_ref_may_mirror_a_managed_block() {
          \n\
          senke.Qm <- spiegel.Q\n",
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(
         out.status.success(),
         "{}",
@@ -188,7 +188,7 @@ fn mirror_refusals() {
          spiegel = InputRef()\n\
          senke.Qm <- spiegel.Q\n",
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(err.contains("mirrors: <name>"), "{err}");
@@ -204,7 +204,7 @@ fn mirror_refusals() {
          )\n\
          senke.Qm <- g.Q\n",
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(
@@ -219,7 +219,7 @@ fn mirror_refusals() {
          spiegel = InputRef(mirrors: \"VI1\")\n\
          senke.Qm <- spiegel.Q\n",
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(err.contains("not a literal"), "{err}");
@@ -235,7 +235,7 @@ fn mirror_refusals() {
          )\n\
          senke.Qm <- spiegel.Q\n",
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(err.contains("derived from its `mirrors:` target"), "{err}");
@@ -252,8 +252,8 @@ fn mirror_refusals() {
          spiegel = InputRef(mirrors: g)\n\
          senke.Qm <- spiegel.Q\n",
     );
-    let out = loxl(&dir, &["compile"]);
+    let out = logic(&dir, &["compile"]);
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr).into_owned();
-    assert!(err.contains("which loxl cannot mirror yet"), "{err}");
+    assert!(err.contains("which Lox Logic cannot mirror yet"), "{err}");
 }

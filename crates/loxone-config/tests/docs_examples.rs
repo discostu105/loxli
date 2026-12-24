@@ -1,7 +1,7 @@
 //! The docs teach by example: every ```text block of the language spec, the
 //! agent guide and the README is Lox Logic that parses, and checks as far as
 //! a fragment can (an excerpt may name blocks it does not declare). The
-//! agent guide's sample is complete: canonical and passing `loxl check`. The
+//! agent guide's sample is complete: canonical and passing `loxli logic check`. The
 //! VS Code snippets, with their placeholders filled in, parse too.
 
 use std::path::PathBuf;
@@ -41,12 +41,12 @@ fn examples(doc: &str) -> Vec<(usize, String)> {
     out
 }
 
-fn loxl(cmd: &str, name: &str, src: &str) -> Output {
+fn logic(cmd: &str, name: &str, src: &str) -> Output {
     let dir = std::env::temp_dir().join(format!("loxl-docs-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path: PathBuf = dir.join(format!("{name}.loxl"));
     std::fs::write(&path, src).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_loxl"))
+    let out = Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .arg(cmd)
         .arg(&path)
         .output()
@@ -67,12 +67,12 @@ fn doc_examples_parse_and_check() {
         assert!(!blocks.is_empty(), "{doc} has no examples");
         for (line, src) in blocks {
             let name = format!("{}-{line}", doc.replace(['/', '.'], "_"));
-            let fmt = loxl("fmt", &name, &src);
+            let fmt = logic("fmt", &name, &src);
             if !fmt.status.success() {
                 failures.push(format!("{doc}:{line}: does not parse: {}", stderr(&fmt)));
                 continue;
             }
-            let check = loxl("check", &name, &src);
+            let check = logic("check", &name, &src);
             let err = stderr(&check);
             if !check.status.success() && !UNDECLARED.iter().any(|m| err.contains(m)) {
                 failures.push(format!("{doc}:{line}: check fails: {err}"));
@@ -90,10 +90,10 @@ fn the_agent_guide_sample_is_canonical_and_checks() {
         .into_iter()
         .find(|(line, _)| text.lines().take(*line).map(|l| l.len() + 1).sum::<usize>() > at)
         .unwrap();
-    let fmt = loxl("fmt", "agents-sample", &src);
+    let fmt = logic("fmt", "agents-sample", &src);
     assert!(fmt.status.success(), "{}", stderr(&fmt));
     assert_eq!(String::from_utf8_lossy(&fmt.stdout), src, "not canonical");
-    let check = loxl("check", "agents-sample", &src);
+    let check = logic("check", "agents-sample", &src);
     assert!(check.status.success(), "{}", stderr(&check));
 }
 
@@ -146,7 +146,7 @@ fn vscode_snippets_parse() {
             src = format!("m = Monoflop({src})");
         }
         src.push('\n');
-        let fmt = loxl("fmt", &format!("snippet-{}", name.replace(' ', "_")), &src);
+        let fmt = logic("fmt", &format!("snippet-{}", name.replace(' ', "_")), &src);
         if !fmt.status.success() {
             failures.push(format!("{name}: {}\n{src}", stderr(&fmt)));
         }

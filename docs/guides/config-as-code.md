@@ -36,7 +36,6 @@ You manage only the logic you choose. Hardware, rooms, visualization, users and 
 byte for byte. Nothing in `loxli logic` talks to the Miniserver. `loxli config push` does the transport.
 
 {: .note }
-`loxli logic …` and the standalone `loxl …` binary are the same CLI, so Lox Logic's docs apply word for word.
 `loxli logic help` lists the commands, and `loxli logic <command> --help` shows one command's flags.
 
 ## The language in one example
@@ -155,7 +154,7 @@ A directory with a `lox.toml` is a project: one Miniserver, one deployment targe
 ```bash
 mkdir haus && cd haus && git init
 loxli config download --extract --save-as base.zip     # → base.zip + base.Loxone
-loxli logic decompile base.Loxone | less                  # read-only view of every page
+loxli logic decompile base.Loxone | less               # read-only view of every page
 ```
 
 ```toml
@@ -279,7 +278,7 @@ Loxone Config, the app and the Miniserver itself also write the config. Check be
 
 ```bash
 loxli config download --extract --save-as live.zip
-loxli logic drift live.Loxone              # exit 0: in sync with the last compile; 1: someone wrote since
+loxli logic drift live.Loxone               # exit 0: in sync with the last compile; 1: someone wrote since
 loxli config diff base.Loxone live.Loxone   # what they changed
 ```
 
