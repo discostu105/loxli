@@ -1,0 +1,84 @@
+/* the energy page: now, over time, meters */
+.enp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+:root { --e-solar: #b98700; --e-bat: #1f9d8a; --e-grid: #4a86d8; }
+:root[data-theme='light'] { --e-solar: #b98200; --e-bat: #0f8f7c; --e-grid: #2f6fc4; }
+
+.ot-head { flex-wrap: wrap; }
+.ot-head .seg { margin: 0; }
+.ot-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; transition: opacity 0.15s; }
+.ot-body.old { opacity: 0.5; }
+
+/* the totals */
+.ot-sum { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-bottom: 6px; }
+.ot-split { display: grid; gap: 8px; }
+.ot-split > p:first-child b { font-size: 26px; font-weight: 640; letter-spacing: -0.01em; }
+.ot-bar { display: flex; gap: 2px; height: 8px; }
+.ot-bar i { min-width: 0; flex: 1 1 0; }
+.ot-bar i:first-child { border-radius: 4px 0 0 4px; }
+.ot-bar i:last-child { border-radius: 0 4px 4px 0; }
+.ot-parts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; font-size: 14px; color: var(--ink2); }
+.ot-parts b { color: var(--ink); font-weight: 620; }
+.ot-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ot-facts span { display: grid; gap: 1px; align-content: start; }
+.ot-facts b { font-size: 17px; font-weight: 620; }
+
+/* what a color stands for */
+.ot-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.ot-key.line { height: 2px; width: 14px; border-radius: 1px; vertical-align: middle; }
+.ot-key.solar, .ot-bar .solar, .ot-day .solar { background: var(--e-solar); }
+.ot-key.battery { background: var(--e-bat); }
+.ot-key.grid, .ot-bar .grid, .ot-day .grid { background: var(--e-grid); }
+.ot-key.house, .ot-day .house { background: var(--acc); }
+.ot-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink2); }
+.ot-legend span { display: inline-flex; align-items: center; gap: 7px; }
+
+/* the charts: the scale is left of the plot */
+.ot-scale { position: relative; margin: 18px 0 0 32px; }
+.ot-scale > small { position: absolute; right: calc(100% + 7px); bottom: calc(100% + 9px); font-size: 11.5px; line-height: 1; }
+.ot-mark { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--edge); }
+.ot-mark span { position: absolute; right: calc(100% + 7px); bottom: -8px; font-size: 11.5px; line-height: 16px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.ot-scale ~ .crx { margin-left: 32px; }
+.ot-scale ~ .crx span { padding: 0; translate: -50%; }
+.ot-chart { position: relative; height: 200px; touch-action: pan-y; border-radius: 4px; }
+.ot-chart > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ot-area { stroke: var(--card); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ot-area.solar { fill: var(--e-solar); }
+.ot-area.battery { fill: var(--e-bat); }
+.ot-area.grid { fill: var(--e-grid); }
+.ot-area.house { fill: var(--acc); }
+.ot-made { fill: none; stroke: var(--e-solar); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ot-chart .at { stroke: var(--ink2); stroke-width: 1; }
+.ot-days { position: absolute; inset: 0; display: flex; }
+.ot-day { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; border-radius: 4px; }
+.ot-day i { width: 66%; max-width: 24px; flex: none; min-height: 0; }
+.ot-day i:first-child { border-radius: 4px 4px 0 0; }
+.ot-day:hover, .ot-day:focus-visible { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.ot-names { display: flex; margin-left: 32px; height: 16px; font-size: 11.5px; }
+.ot-names span { flex: 1; min-width: 0; display: flex; justify-content: center; }
+.ot-names em { font-style: normal; white-space: nowrap; }
+.ot-names span:nth-child(n + 8):last-child { justify-content: flex-end; }
+.ot-tip { position: absolute; top: 0; left: calc(var(--x) * 100% + 12px); z-index: 2; display: grid; grid-template-columns: auto 14px auto; align-items: center; gap: 3px 8px; padding: 8px 12px 9px 11px; border-radius: 10px; border: 1px solid var(--edge2); background: var(--up); box-shadow: var(--lift); font-size: 13px; white-space: nowrap; pointer-events: none; }
+.ot-tip.left { left: auto; right: calc((1 - var(--x)) * 100% + 12px); }
+.ot-tip > :first-child { grid-column: 1 / -1; }
+.ot-tip b { text-align: right; font-weight: 620; font-variant-numeric: tabular-nums; }
+.ot-tip i { justify-self: center; }
+.ot-switch { justify-self: start; }
+
+/* the same as numbers */
+.ot-table { max-height: 340px; overflow: auto; border: 1px solid var(--edge); border-radius: 10px; }
+.ot-table table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ot-table caption { text-align: left; padding: 8px 6px; font-size: 13px; }
+.ot-table th, .ot-table td { padding: 6px; text-align: right; white-space: nowrap; border-top: 1px solid var(--edge); }
+.ot-table th:first-child { text-align: left; font-weight: 500; }
+.ot-table thead th { position: sticky; top: 0; background: var(--card); color: var(--ink2); font-weight: 560; }
+
+/* a finger covers the chart: the values go above it */
+@media (max-width: 600px) {
+  .ot-tip, .ot-tip.left { top: auto; bottom: calc(100% + 6px); left: calc(var(--x) * 100%); right: auto; translate: calc(var(--x) * -100%); }
+}
+@media (min-width: 900px) {
+  .enp { grid-template: auto 1fr / minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px 28px; align-items: start; }
+  .enp > :nth-child(2) { grid-row: 2; }
+  .enp > :nth-child(3) { grid-area: 1 / 2 / 3; }
+}
+@media (prefers-reduced-motion: reduce) { .ot-body { transition: none; } }

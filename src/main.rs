@@ -22,6 +22,8 @@ mod config_push;
 mod control_history;
 mod custom_changes;
 mod energy;
+#[cfg(feature = "web")]
+mod energy_history;
 mod gitops;
 mod hardware;
 #[cfg(any(feature = "tui", feature = "web"))]

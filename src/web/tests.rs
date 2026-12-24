@@ -1915,6 +1915,53 @@ async fn shows_the_values_of_a_day() {
 }
 
 #[tokio::test]
+async fn shows_the_energy_of_a_period() {
+    let mut st = structure();
+    let node = |t: &str, name: &str, u: &str| json!({"nodeType": t, "title": name, "ctrlUuid": u});
+    st["controls"]["0e-1"] = json!({
+        "name": "Energy", "type": "EFM", "room": "r1", "states": {},
+        "details": {"actualFormat": "%.3fkW", "nodes": [node("Load", "House", "0e-2"), node("Production", "Roof", "0e-3")]},
+    });
+    st["controls"]["0e-2"] = json!({
+        "name": "House", "type": "Meter", "room": "r1", "states": {},
+        "statisticV2": {"groups": [
+            {"id": "2", "mode": 11, "accumulated": true, "dataPoints": [{"output": "total", "title": "Reading"}]},
+        ]},
+    });
+    st["controls"]["0e-3"] = json!({
+        "name": "Roof", "type": "Meter", "room": "r1", "states": {},
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let file = project(dir.path(), SOURCE);
+    let h = house_at("127.0.0.1:0", Duration::ZERO, dir, file, Some(st), None).await;
+
+    // the Miniserver of the tests answers with 12 December 2025
+    let e = h.get("energy/history?until=2025-12-13&days=3").await;
+    assert_eq!(e["unit"], "kW");
+    let days: Vec<(&Value, bool)> = (e["days"].as_array().unwrap().iter())
+        .map(|d| (&d["day"], d["consumption"].is_number()))
+        .collect();
+    assert_eq!(
+        days,
+        [
+            (&json!("2025-12-11"), false),
+            (&json!("2025-12-12"), true),
+            (&json!("2025-12-13"), false)
+        ]
+    );
+    assert_eq!(e["total"]["own"], Value::Null, "no grid meter");
+    assert_eq!(e["missing"], json!(["Roof"]));
+    assert_eq!(e["power"], json!([]));
+
+    for wrong in ["until=tomorrow", "until=2999-01-01", "days=0", "days=367"] {
+        let (status, m) = h
+            .send("GET", &format!("energy/history?{wrong}"), None)
+            .await;
+        assert_eq!(status, 422, "{wrong}: {m}");
+    }
+}
+
+#[tokio::test]
 async fn the_pages_switch_what_is_harmless_and_ask_for_the_rest() {
     let h = build("127.0.0.1:0", Duration::ZERO, true).await;
     let act =
