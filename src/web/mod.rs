@@ -9,6 +9,7 @@ mod act;
 mod ai;
 mod blocks;
 mod changes;
+mod create;
 mod day;
 mod devices;
 mod editor;
@@ -17,6 +18,7 @@ mod guard;
 mod history;
 mod hub;
 mod journal;
+mod kind_words;
 mod live;
 mod map;
 mod moods;
@@ -35,6 +37,7 @@ mod sun;
 mod switches;
 mod system;
 mod telemetry;
+mod wiring;
 use opentelemetry::logs::Severity;
 mod tiles;
 mod trace;
@@ -62,6 +65,8 @@ mod switches_tests;
 mod tests;
 #[cfg(test)]
 mod tiles_tests;
+#[cfg(test)]
+mod wiring_tests;
 
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
@@ -319,10 +324,14 @@ fn router(app: Arc<App>) -> Router {
             "/switches/{panel}/tiles/{index}",
             axum::routing::put(put_tile),
         )
-        .route("/blocks", get(get_blocks))
+        .route("/blocks", get(get_blocks).post(post_block))
         .route("/icons", get(get_icons))
         .route("/icons/{name}", get(get_icon))
         .route("/settings/{uuid}", get(get_settings).put(put_settings))
+        .route("/connections", axum::routing::put(put_connections))
+        .route("/connections/{uuid}", get(get_connections))
+        .route("/kinds", get(get_kinds))
+        .route("/blocks/{uuid}", axum::routing::delete(delete_block))
         .route("/settings/{uuid}/rights", axum::routing::put(put_rights))
         .route("/automations", get(get_automations).post(post_rule))
         .route(
@@ -907,15 +916,19 @@ fn refused(e: anyhow::Error) -> Failure {
 
 /// The right to change the draft, which a running save has.
 fn idle(app: &App) -> std::result::Result<tokio::sync::OwnedMutexGuard<()>, Failure> {
-    app.busy.clone().try_lock_owned().map_err(|_| {
-        Failure(
-            StatusCode::CONFLICT,
-            anyhow::anyhow!(
-                "loxli or its assistant is busy with your changes. Try again in a moment."
-            ),
-        )
-    })
+    app.busy.clone().try_lock_owned().map_err(|_| busy())
 }
+
+fn busy() -> Failure {
+    Failure(
+        StatusCode::CONFLICT,
+        anyhow::anyhow!("loxli or its assistant is busy with your changes. Try again in a moment."),
+    )
+}
+
+/// How long an edit waits for its turn. Comparing with the Miniserver takes a
+/// few seconds, a save and the assistant take longer.
+const PATIENCE: Duration = Duration::from_millis(if cfg!(test) { 300 } else { 10_000 });
 
 fn set_draft(app: &App, draft: Draft) -> Result<()> {
     draft.store(&app.draft_file)?;
@@ -1151,6 +1164,33 @@ async fn get_blocks(State(app): S) -> Api {
     .await
 }
 
+async fn get_connections(State(app): S, Path(uuid): Path<String>) -> Api {
+    let names = names(&app);
+    looked(&app, move |doc, source| {
+        wiring::view(doc, source, &uuid, &names)
+    })
+    .await
+}
+
+async fn put_connections(State(app): S, Json(edit): Json<wiring::Edit>) -> Api {
+    change(&app, move |ws, c| wiring::edit(ws, c, &edit)).await
+}
+
+/// What can be created.
+async fn get_kinds(State(app): S) -> Api {
+    let names = names(&app);
+    looked(&app, move |doc, source| create::view(doc, source, &names)).await
+}
+
+async fn post_block(State(app): S, Json(new): Json<create::New>) -> Api {
+    let uuid = changed(&app, move |ws, c| create::create(ws, c, &new)).await?;
+    Ok(Json(json!({"ok": true, "uuid": uuid})))
+}
+
+async fn delete_block(State(app): S, Path(uuid): Path<String>) -> Api {
+    change(&app, move |ws, c| create::delete(ws, c, &uuid)).await
+}
+
 async fn get_automations(State(app): S) -> Api {
     let names = names(&app);
     looked(&app, move |doc, source| rules::view(doc, source, &names)).await
@@ -1161,20 +1201,30 @@ async fn change(
     app: &App,
     edit: impl FnOnce(&mut Workspace, &workspace::Compiled) -> Result<()> + Send + 'static,
 ) -> Api {
+    changed(app, edit).await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+/// The same, with what `edit` returns.
+async fn changed<T: Send + 'static>(
+    app: &App,
+    edit: impl FnOnce(&mut Workspace, &workspace::Compiled) -> Result<T> + Send + 'static,
+) -> std::result::Result<T, Failure> {
     let project = app.project().map_err(refused)?;
-    let _busy = idle(app)?;
+    let _busy = (tokio::time::timeout(PATIENCE, app.busy.clone().lock_owned()).await)
+        .map_err(|_| busy())?;
     let before = app.draft.lock().unwrap().clone();
-    let new = blocking(move || {
+    let (new, out) = blocking(move || {
         let mut ws = Workspace::open(&project, &before)?;
         let compiled = ws.compile()?;
-        edit(&mut ws, &compiled)?;
+        let out = edit(&mut ws, &compiled)?;
         // only what compiles gets into the draft
         ws.compile()?;
-        Ok(ws.draft())
+        Ok((ws.draft(), out))
     })
     .await?;
     set_draft(app, new)?;
-    Ok(Json(json!({"ok": true})))
+    Ok(out)
 }
 
 async fn put_switch(

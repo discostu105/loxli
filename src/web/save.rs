@@ -81,7 +81,7 @@ pub fn save(
     check_clean(&root)?;
     // a mistake shows before anything is written
     say("Checking the change");
-    ws.compile()?;
+    let lock = ws.lock_to_save(&*ws.compile()?)?;
 
     let uploaded = std::cell::Cell::new(false);
     let warned = std::cell::RefCell::new(None);
@@ -96,6 +96,7 @@ pub fn save(
             backup_dir: None,
             discard_custom_changes: false,
             allow_app_changes: false,
+            lock: Some(lock),
         };
         push_saying(ms, &opts, &|msg| {
             if msg.starts_with("Uploading") {

@@ -29,6 +29,8 @@ pub struct Meant {
     pub placed: BTreeSet<String>,
     /// Objects that other people may see and use
     pub access: BTreeSet<String>,
+    /// Objects that may come or go, with everything on them
+    pub free: BTreeSet<String>,
 }
 
 fn wires(doc: &LoxoneDoc) -> Result<BTreeSet<Wire>> {
@@ -62,7 +64,8 @@ pub fn only(before: &LoxoneDoc, after: &LoxoneDoc, meant: &Meant) -> Result<()> 
     let d = diff::diff(before, after);
     for o in d.added.iter().chain(&d.removed) {
         let plumbing = matches!(o.block_type.as_str(), "InputRef" | "OutputRef");
-        if !plumbing && !meant.objects.contains(&o.block_type.as_str()) {
+        let meant = meant.objects.contains(&o.block_type.as_str()) || meant.free.contains(&o.uuid);
+        if !plumbing && !meant {
             return refuse(o.title.as_deref().unwrap_or(&o.block_type));
         }
     }
@@ -91,7 +94,7 @@ pub fn only(before: &LoxoneDoc, after: &LoxoneDoc, meant: &Meant) -> Result<()> 
             removed,
             changed,
         } => ([added, removed, changed].into_iter().flatten())
-            .all(|r| meant.access.contains(&r.on.uuid)),
+            .all(|r| meant.access.contains(&r.on.uuid) || meant.free.contains(&r.on.uuid)),
         _ => false,
     };
     if d.access.iter().any(|a| !allowed(&a.change)) {
@@ -102,7 +105,10 @@ pub fn only(before: &LoxoneDoc, after: &LoxoneDoc, meant: &Meant) -> Result<()> 
         (b.difference(&a), &meant.connect),
         (a.difference(&b), &meant.disconnect),
     ] {
-        let found: BTreeSet<&Wire> = found.filter(|w| !meant.wired.contains(&w.1)).collect();
+        let found: BTreeSet<&Wire> = found
+            .filter(|w| !meant.wired.contains(&w.1))
+            .filter(|w| !meant.free.contains(&w.0) && !meant.free.contains(&w.1))
+            .collect();
         if let Some((from, to, _)) = found.iter().find(|w| !wanted.contains(**w)) {
             return refuse(&format!("what {} does to {}", title(from), title(to)));
         }

@@ -302,6 +302,13 @@ pub(super) async fn build(listen: &str, slow: Duration, full: bool) -> House {
     house_at(listen, slow, dir, file, None, None).await
 }
 
+/// The project of a house with [`EXTRA`].
+pub(super) fn full_project(dir: &FsPath) -> PathBuf {
+    let file = project(dir, SOURCE);
+    extend(file.parent().unwrap());
+    file
+}
+
 async fn full_at(
     listen: &str,
     slow: Duration,

@@ -330,6 +330,18 @@ async fn an_automation_for_a_door_needs_a_yes() {
     assert_eq!(h.store(true).await["error"], Value::Null);
 }
 
+/// The heating can go by it, and nothing in the rule says so.
+#[tokio::test]
+async fn an_automation_for_an_operating_mode_needs_a_yes() {
+    let h = start().await;
+    let v = h.get("automations").await;
+    let mut r = evening();
+    r["then"] = json!([{"kind": "mode", "mode": v["modes"][0], "on": true}]);
+    h.ok("POST", "automations", r).await;
+    h.refuses("POST", "save", json!({"confirmed": false}), "confirmation")
+        .await;
+}
+
 #[tokio::test]
 async fn a_schedule_gets_other_times() {
     let h = start().await;

@@ -408,6 +408,8 @@ pub(crate) struct PushOptions {
     pub discard_custom_changes: bool,
     /// Upload even though the rules changed since the last verified push.
     pub allow_app_changes: bool,
+    /// Compile with this lockfile instead of the project's.
+    pub lock: Option<Lockfile>,
 }
 
 #[derive(Debug, Serialize)]
@@ -587,10 +589,9 @@ pub(crate) fn push_saying(
     // 3. Compile, with a scratch lock: the project stays untouched until the
     // push is verified.
     let scratch_lock = file("push.lock.json");
-    let mut lock = if project.lock.exists() {
-        Lockfile::load(&project.lock)?
-    } else {
-        Lockfile::new()
+    let mut lock = match &opts.lock {
+        Some(lock) => lock.clone(),
+        None => load_lock(&project)?,
     };
     let compiled_doc = compile_project(&project, &compile_base, &mut lock, opts)?;
     for slug in loxone_config::logic::unpaired_created(&compiled_doc, &lock) {
@@ -1297,6 +1298,7 @@ pub(crate) fn sync(ms: &dyn Miniserver, project_dir: &Path) -> Result<SyncReport
         backup_dir: None,
         discard_custom_changes: false,
         allow_app_changes: false,
+        lock: None,
     };
     match compile_project(&project, &base_xml, &mut scratch, &opts) {
         Ok(compiled) => {
@@ -2212,6 +2214,7 @@ mod tests {
             discard_custom_changes: false,
             reboot: false,
             allow_app_changes: false,
+            lock: None,
         }
     }
 

@@ -227,6 +227,61 @@ fn visit_expr(e: &mut Expr, f: &mut dyn FnMut(&mut String, RefUse) -> Result<()>
     }
 }
 
+impl Item {
+    /// The objects the statement names, other than the one it declares: in a
+    /// connection, an expression, a list, a rule, a test. A template names
+    /// what is outside of it, a call what it passes. `removed` and `moved`
+    /// name nothing.
+    pub fn uses(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut item = self.clone();
+        let mut add = |slug: &mut String, how: RefUse| {
+            if how != RefUse::LockKey {
+                out.push(slug.clone());
+            }
+            Ok(())
+        };
+        let done = match &mut item {
+            Item::Instance(b) => {
+                let passed = (b.args.iter_mut()).filter_map(|a| match a {
+                    ArgItem::Binding(b) => Some(&mut b.kind),
+                    ArgItem::Comment(_) => None,
+                });
+                let mut done = Ok(());
+                for kind in passed {
+                    done = done.and(match kind {
+                        BindingKind::Wire(r) => add(&mut r.slug, RefUse::Port(&r.port)),
+                        BindingKind::Expr(e) => visit_expr(e, &mut add),
+                        BindingKind::Param(Value::Ref(n)) => add(n, RefUse::Object),
+                        BindingKind::Param(_) => Ok(()),
+                    });
+                }
+                done
+            }
+            Item::Template(t) => {
+                let own: Vec<String> = (t.params.iter().map(|p| p.name().to_string()))
+                    .chain(t.body.iter().filter_map(|i| match i {
+                        Item::Block(b) | Item::Instance(b) => Some(b.slug.clone()),
+                        Item::Signal(x) => Some(x.slug.clone()),
+                        Item::Let(l) => Some(l.name.clone()),
+                        _ => None,
+                    }))
+                    .collect();
+                for i in &t.body {
+                    out.extend(i.uses().into_iter().filter(|n| {
+                        let first = n.split_once('.').map_or(n.as_str(), |(a, _)| a);
+                        !own.iter().any(|o| o == first)
+                    }));
+                }
+                return out;
+            }
+            i => visit_refs(i, &mut add),
+        };
+        debug_assert!(done.is_ok(), "add never fails");
+        out
+    }
+}
+
 /// The names of a template body being expanded: its nested instances,
 /// and every name the body declares itself (blocks, signals, constants,
 /// parameters), which shadows a module name of the same spelling.
@@ -1596,4 +1651,36 @@ fn respell_text(msg: &str, scopes: &Scopes) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_statement_says_what_it_uses() {
+        let text = "template T(ein: input, wann: number) -> (Q: s.Q)
+	s = PushButton(\"T\", Toggle: ein, On: sonne.Q)
+end
+
+a = T(ein: taste.Q, wann: 5)
+b = Not(In: a.Q or taste.Q)
+c = Monoflop(Trigger: [a.Q, x], Time: 5s)
+c.Reset <- d.Q
+let y = taste.Q
+removed weg
+";
+        let m = Module::parse_fragment(text).unwrap();
+        let uses: Vec<Vec<String>> = (m.items.iter())
+            .filter(|i| !matches!(i, Item::Gap))
+            .map(Item::uses)
+            .collect();
+        assert_eq!(uses[0], ["sonne"]);
+        assert_eq!(uses[1], ["taste"]);
+        assert_eq!(uses[2], ["a", "taste"]);
+        assert_eq!(uses[3], ["a", "x"]);
+        assert_eq!(uses[4], ["c", "d"]);
+        assert_eq!(uses[5], ["taste"]);
+        assert!(uses[6].is_empty());
+    }
 }

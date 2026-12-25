@@ -21,6 +21,7 @@ import { ActivityPage, ControlPage, Home, RoomPage } from './pages'
 import { DevicePage, Devices } from './devices'
 import { SystemPage } from './system'
 import type { Outside } from './outside'
+import { NewBlock } from './newblock'
 import { back, go, useHash, usePath } from './router'
 import { Scroll, useKeyboard } from './scroll'
 import { stored } from './stored'
@@ -211,7 +212,7 @@ function placeOf(page: string, sub?: string): Place | undefined {
 }
 
 /** Where the back button leads, when there is no page to go back to. */
-function upOf(page: string, id: string | undefined, place: Place | undefined, room: string | undefined, change: boolean): string {
+function upOf(page: string, id: string | undefined, sub: string | undefined, place: Place | undefined, room: string | undefined, change: boolean): string {
   if (page === 'control') return room ? `/room/${room}` : '/house'
   if (page === 'room') return '/house'
   if (page === 'activity' && id) return `/room/${id}`
@@ -219,6 +220,7 @@ function upOf(page: string, id: string | undefined, place: Place | undefined, ro
   if (page === 'devices') return '/system'
   if (change) return '/changes'
   if (page === 'logic' && id) return '/logic'
+  if (page === 'config' && id === 'new' && sub) return '/config/new'
   if (page === 'config') return id && id !== 'controls' ? '/config/controls' : id ? '/config' : '/'
   return place === 'config' ? '/config' : '/'
 }
@@ -407,7 +409,7 @@ function App() {
   const saved = page === 'save' && !!id
   const full = comparing || (saved && sub === 'source') || page === 'source' || (page === 'logic' && !!id)
   const props = house && { house, fresh: live.activity, draft: live.draft, busy: live.saving?.running ?? false }
-  const up = upOf(page, id, place, control?.room, comparing || saved)
+  const up = upOf(page, id, sub, place, control?.room, comparing || saved)
   // the parts of Config, above its pages that scroll
   const tabs = place === 'config' && !full && (page !== 'config' || !id || id === 'controls') && page !== 'save' && page !== 'room' && !(page === 'logic' && id)
   const tabAt = page === 'config' ? (id ? '/config/controls' : '/config') : `/${page}`
@@ -433,6 +435,8 @@ function App() {
     <ConfigHome draft={draft} outside={outside} saving={live.saving} />
   ) : page === 'config' && id === 'controls' ? (
     <ConfigBlocks house={props.house} again={again} />
+  ) : page === 'config' && id === 'new' ? (
+    <NewBlock type={sub} draft={live.draft} busy={props.busy} />
   ) : page === 'config' ? (
     <BlockConfig key={id} {...props} uuid={id ?? ''} />
   ) : page === 'activity' ? (

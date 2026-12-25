@@ -86,7 +86,7 @@ pub(crate) fn builtin_value(number: i64) -> Option<Value> {
 /// How `switches:` names the mode `uuid` titled `title`: its day word if
 /// it is built in, else the slug `uuid_of` gives it (one that is no day
 /// word), else its title.
-fn spelling(uuid: &str, title: &str, uuid_of: &BTreeMap<String, String>) -> Value {
+pub fn spelling(uuid: &str, title: &str, uuid_of: &BTreeMap<String, String>) -> Value {
     if let Some(day) = builtin_day(uuid) {
         return Value::Ref(day.to_string());
     }

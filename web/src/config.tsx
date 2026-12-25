@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { useLoad } from './api'
 import { useAtlas } from './atlas'
 import { count, type Draft, type Saving } from './changes'
+import type { Wires } from './connection'
+import { Adds, Connections, Delete } from './connections'
 import { Day } from './daypic'
 import { ChangedHere } from './history'
 import { byName, fold, kindOf, type House, type Why } from './model'
@@ -19,7 +21,7 @@ import { SwitchedBy, useWays } from './why'
 const PARTS: [string, string, IconName, string][] = [
   ['/switches', 'Wall switches', 'switch', 'What each key does'],
   ['/automations', 'Automations', 'clock', 'What the house does by itself'],
-  ['/config/controls', 'Settings', 'gear', 'Every light, blind, sensor, device and room'],
+  ['/config/controls', 'Blocks', 'gear', 'Every light, blind, sensor, device and room: change, connect, create'],
   ['/logic', 'Logic', 'logic', 'The pages of Loxone Config'],
   ['/source', 'Source', 'code', 'The program as Lox Logic'],
   ['/changes', 'Changes', 'check', 'Your draft, the saves, and undo'],
@@ -124,11 +126,15 @@ export function ConfigBlocks({ house, again }: { house: House; again: string }) 
   return (
     <>
       <div>
-        <h1>Settings</h1>
-        <p className="m">Names, rooms, times and limits, and who sees what in the app. To switch something, open it in House.</p>
+        <h1>Blocks</h1>
+        <p className="m">Everything in the program: its settings, what it is connected to, and who sees it in the app. To switch something, open it in House.</p>
       </div>
       <div className="lgf">
         <input id="flt" className="field" value={query} placeholder="Filter by name, room or kind" aria-label="Filter the blocks" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} />
+        <Link to="/config/new" className="btn">
+          <Icon name="plus" />
+          New block
+        </Link>
       </div>
       <div className="chips" role="group" aria-label="Which blocks">
         {SHELVES.map(([s, title]) => (
@@ -173,6 +179,7 @@ export function ConfigBlocks({ house, again }: { house: House; again: string }) 
 export function BlockConfig({ house, uuid, draft, busy, fresh }: { house: House; uuid: string; draft: number; busy: boolean; fresh: number }) {
   const { data, error } = useLoad<BlockView>(`settings/${uuid}`, draft)
   const c = house.controls.find((c) => c.uuid === uuid)
+  const wires = useLoad<Wires>(`connections/${uuid}`, draft)
   const why = useLoad<Why>(c ? `why/${uuid}` : null, fresh)
   const edit = useWays(draft, busy)
   const atlas = useAtlas()
@@ -213,12 +220,16 @@ export function BlockConfig({ house, uuid, draft, busy, fresh }: { house: House;
       </div>
       {c?.type === 'LightControllerV2' && <Moods light={c} online={house.online && !house.restarting} draft={draft} busy={busy} />}
       {c?.type === 'Jalousie' && <Day uuid={uuid} draft={draft} busy={busy} edit={edit} />}
-      <Settings data={data} busy={busy} />
+      <Settings data={data} busy={busy}>
+        {wires.data ? <Connections data={data} wires={wires.data} draft={draft} busy={busy} /> : wires.error && <Wait error={wires.error} />}
+      </Settings>
       <div className="cols">
         {why.data?.wiring && <SwitchedBy why={why.data} uuid={uuid} house={house} edit={edit} />}
         {device?.uuid === uuid && <Parts of={uuid} parts={device.parts} />}
+        {wires.data && <Adds data={data} wires={wires.data} />}
         <ChangedHere uuid={uuid} again={`${draft} ${busy}`} />
       </div>
+      {wires.data && <Delete data={data} wires={wires.data} busy={busy} />}
       {edit.dialog}
     </>
   )

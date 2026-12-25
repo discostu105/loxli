@@ -48,8 +48,9 @@ Config has tabs:
   [what looks wrong in it](#system).
 - **Wall switches**: what each key does.
 - **Automations**: what the house does by itself.
-- **Settings**: every light, blind, sensor, device, room and logic block with [its settings](#changing-settings), the
-  moods of a light, and when a blind moves.
+- **Blocks**: every light, blind, sensor, device, room and logic block with [its settings](#changing-settings) and
+  [connections](#connecting-blocks), the moods of a light, and when a blind moves. [*New block*](#creating-a-block)
+  creates one.
 - **Logic**: the pages of Loxone Config, to look at. Tap a block to see its wires and settings. A wire lights up
   when its value is on, as far as the app shows that value. Your unsaved changes are marked.
 - **Source**: the program as Lox Logic.
@@ -153,7 +154,7 @@ opens a tile by the number the source has for it, and `/switches#<uuid of the pa
 
 ## Changing settings
 
-**Settings** lists everything that has settings: what the app shows, logic blocks, devices with their inputs and
+**Blocks** lists everything that has settings: what the app shows, logic blocks, devices with their inputs and
 outputs, operating modes, rooms and categories. Type to filter by name, room or kind. The inputs and outputs of a
 device show when you search for them, and on the page of the device.
 
@@ -184,6 +185,43 @@ loxli compiles every change and refuses it when anything else would change too.
 - A room and a category have the same, for all that is in them.
 
 Users and groups themselves change with `loxli user` and in Loxone Config.
+
+### Connecting blocks
+
+The page of a block shows its **Inputs**, which it reacts to, and its **Outputs**, which it passes on, with the block
+at the other end of each connection.
+
+- **Connect** asks for three things: the input or output, the other block, and its output or input. The usual output is
+  picked already.
+- The cross takes a connection off.
+- An input that has a value says so. A connection replaces the value.
+
+A connection without a cross is written in a template, calculated in the source, or drawn in Loxone Config. The line
+below it says which. Change it there.
+
+### Creating a block
+
+**New block** lists around 150 kinds in plain words, the ones people use most first. Search for what it should do, such
+as *mail* or *timer*. Then loxli asks for:
+
+- Its name, its room and its category.
+- What it cannot do without, such as the address of a web request.
+- The page of Loxone Config that shows it. The page where most of the room is comes first. The page makes no difference
+  to what the block does.
+- What it belongs to, for a kind that is part of something else, such as a command of a virtual output. The page of the
+  virtual output has a shorter way, **Add to it**.
+
+Then the page of the new block opens, to connect it and to change its settings. Devices are not created here: the
+Miniserver finds those that it is connected to.
+
+### Deleting a block
+
+**Delete** is at the end of the page of a block. loxli first lists what goes with it, such as the commands of a virtual
+output, and what is no longer connected. Something that a rule, a template or the assistant's logic still needs stays,
+and loxli says what needs it.
+
+All of this collects in the draft like every other change. The house keeps running the old program until you save, and
+**Changes** lists each new block, each deleted one and each connection.
 
 ### When a blind opens and closes
 

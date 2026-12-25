@@ -885,7 +885,9 @@ pub fn delicate(a: &LoxoneDoc, b: &LoxoneDoc) -> Result<Vec<String>> {
     let about = |l: &Logic, uuid: &str| {
         l.blocks.get(uuid).is_some_and(|b| {
             let place = [&b.device, &b.page, &b.room];
-            careful(&format!("{} {}", b.typ, b.title))
+            // an operating mode can switch the heating
+            matches!(b.typ.as_str(), "CalendarEntry" | "Mode")
+                || careful(&format!("{} {}", b.typ, b.title))
                 || place.into_iter().flatten().any(|p| careful(p))
         })
     };
@@ -904,6 +906,22 @@ pub fn delicate(a: &LoxoneDoc, b: &LoxoneDoc) -> Result<Vec<String>> {
         }
     }
     for l in &lines {
+        // a room comes and goes with a group for its rights
+        let group = (l.block.as_ref()).is_some_and(|u| {
+            let of = |x: &Logic| {
+                let b = x.blocks.get(u).filter(|b| b.typ == "RightGroup")?;
+                let place = |p: &&crate::logic::Block| {
+                    p.title == b.title && matches!(p.typ.as_str(), "Place" | "Category")
+                };
+                Some(x.blocks.values().find(place)?.uuid.clone())
+            };
+            let both = |p: &String| old.blocks.contains_key(p) && new.blocks.contains_key(p);
+            !(old.blocks.contains_key(u) && new.blocks.contains_key(u))
+                && of(&new).or_else(|| of(&old)).is_some_and(|p| !both(&p))
+        });
+        if group {
+            continue;
+        }
         let yes = match &l.block {
             None => !l.text.starts_with(['=', '#']) && careful(&plain(&l.text)),
             Some(uuid) => {
@@ -920,7 +938,18 @@ pub fn delicate(a: &LoxoneDoc, b: &LoxoneDoc) -> Result<Vec<String>> {
             }
         };
         if yes {
-            out.push(super::settings::in_words(a, b, l).unwrap_or_else(|| plain(&l.text)));
+            let block = l.block.as_ref().filter(|_| l.text.contains(" block  "));
+            let block = block.and_then(|u| new.blocks.get(u).or_else(|| old.blocks.get(u)));
+            out.push(match block {
+                Some(b) if !b.title.is_empty() => {
+                    let kind = super::setting_words::kind_name(&b.typ);
+                    plain(
+                        &l.text
+                            .replace(&format!("({})", b.typ), &format!("({kind})")),
+                    )
+                }
+                _ => super::settings::in_words(a, b, l).unwrap_or_else(|| plain(&l.text)),
+            });
         }
     }
     Ok(out)

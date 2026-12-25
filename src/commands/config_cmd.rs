@@ -763,6 +763,7 @@ pub fn cmd_config(ctx: &RunContext, action: ConfigCmd) -> Result<()> {
                 discard_custom_changes,
                 reboot,
                 allow_app_changes,
+                lock: None,
             };
             let ms: Box<dyn config_push::Miniserver> =
                 if opts.discard_custom_changes || opts.patched_from.is_some() {
