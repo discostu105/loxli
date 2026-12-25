@@ -1547,6 +1547,104 @@ async fn a_setting_changed_in_the_app_is_kept() {
     );
 }
 
+/// The Tree branch of the example program, and the dimmer on it.
+const BRANCH: &str = "15ea0aa7-022e-3e01-ffffed57184a04d2";
+const DIMMER: &str = "218a0c88-01fc-57c8-ffffed57184a04d2";
+/// What a device that was paired gets
+const PAIRED: &str = "0f000000-0000-0031-ffff000000000000";
+
+/// The custom change after a pairing, as the Miniserver writes it: the branch
+/// with the new device alone.
+fn paired_in(name: &str, serial: &str) -> (String, Vec<u8>) {
+    custom(&format!(
+        r#"<C Type="LoxCaption" V="179" U="{BRANCH}" Title="Tree Ast" Cl="0,0,0" WF="16793600" CaptionType="3" SubType="3" IntId="Unbekannt ">
+<C Type="TreeDevice" V="179" U="{PAIRED}" Title="{name}" WF="16793600" Serial="{serial}" Installation="Keller" HwVersion="1" SubType="32780" TreeType="32780">
+<IoData Pr="15ea0aa5-0125-3bbf-ffffed57184a04d2"/>
+<C Type="Online" V="179" U="0f000000-0000-0032-ffff000000000000" Title="Onlinestatus {name}" Nio="1" WF="16797696" Idx="-1">
+<Co K="Q" U="0f000000-0000-0034-00ff000000000000"/>
+<Display Unit="&lt;v.1&gt;" StateOnly="true"/>
+</C>
+<C Type="TreeAactor" IName="AQ1" V="179" U="0f000000-0000-0033-ffff000000000000" Title="{name}" WF="151011328" Nio="1">
+<Co K="I" U="0f000000-0000-0035-00ff000000000000"/>
+</C>
+</C>
+</C>"#
+    ))
+}
+
+/// The custom change after a replacement: the device with the new serial,
+/// without its inputs and outputs.
+fn replaced_by(serial: &str) -> (String, Vec<u8>) {
+    custom(&format!(
+        r#"<C Type="TreeDevice" V="179" U="{DIMMER}" Title="RGBW 24V Dimmer Tree" WF="16793600" Serial="{serial}" Installation="" HwVersion="1" SwitchBoard="" SubType="32780" TreeType="32780" PG="" SwitchBoardRow="1" SwitchBoardPos="1" Rgb="true">
+<IoData Pr="15ea0aa5-0125-3bbf-ffffed57184a04d2"/>
+</C>"#
+    ))
+}
+
+impl House {
+    /// Take over what `loxli` or the app paired or replaced.
+    async fn take_device(&self, change: (String, Vec<u8>), seen: &str) {
+        *self.ms.custom.lock().unwrap() = vec![change];
+        let v = self.check().await;
+        assert_eq!(v["app"], json!([]), "{v}");
+        assert_eq!(v["changes"][0], seen, "{v}");
+        let (status, v) = self.settle(json!({}), true).await;
+        assert_eq!(status, 200, "{v}");
+        assert_eq!(v["changes"], json!([]), "{v}");
+    }
+
+    /// The program the project starts from.
+    fn base(&self) -> String {
+        let base = Project::load(&self.root.join("lox.toml")).unwrap().base;
+        std::fs::read_to_string(base).unwrap()
+    }
+}
+
+#[tokio::test]
+async fn a_paired_device_is_taken_over_and_stays() {
+    let h = start().await;
+    let change = paired_in("Stiege", "B0000009");
+    h.take_device(change, "New: Stiege (TreeDevice) · Tree").await;
+    assert!(h.base().contains("Serial=\"B0000009\""));
+    h.draft("Buch").await;
+    let s = h.save().await;
+    assert_eq!(s["error"], Value::Null, "{s}");
+    assert!(h.program().contains("Serial=\"B0000009\""));
+}
+
+#[tokio::test]
+async fn a_replaced_device_is_taken_over_into_base_and_source() {
+    let h = start().await;
+    let seen = |from: &str, to: &str| {
+        format!("Changed: RGBW 24V Dimmer Tree · Serial  {from} → {to}")
+    };
+    h.take_device(replaced_by("B0000001"), &seen("00000000", "B0000001"))
+        .await;
+    assert!(h.base().contains("Serial=\"B0000001\""));
+
+    // the source names the device by its serial
+    let source = "page \"Geräte\"\n\ndimmer = TreeDevice(\"RGBW 24V Dimmer Tree\", serial: \"B0000001\")\n";
+    let page = h.root.join("pages/geraete.loxl");
+    std::fs::write(&page, source).unwrap();
+    git(&h.root, &["add", "."]);
+    git(&h.root, &["commit", "-qm", "Devices"]);
+    h.draft("Buch").await;
+    let s = h.save().await;
+    assert_eq!(s["error"], Value::Null, "{s}");
+    assert!(h.program().contains("Serial=\"B0000001\""));
+
+    h.take_device(replaced_by("B0000008"), &seen("B0000001", "B0000008"))
+        .await;
+    assert!(h.base().contains("Serial=\"B0000008\""));
+    let now = std::fs::read_to_string(&page).unwrap();
+    assert_eq!(now, source.replace("B0000001", "B0000008"));
+    h.draft("Lampe").await;
+    let s = h.save().await;
+    assert_eq!(s["error"], Value::Null, "{s}");
+    assert!(h.program().contains("Serial=\"B0000008\""));
+}
+
 #[tokio::test]
 async fn a_rule_made_in_the_app_is_kept() {
     let h = build("127.0.0.1:0", Duration::ZERO, true).await;
