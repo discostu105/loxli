@@ -259,6 +259,32 @@ async fn a_new_switch_on_a_page() {
 }
 
 #[tokio::test]
+async fn what_reaches_a_door_needs_a_confirmation() {
+    let h = start().await;
+    let asks = async |h: &House| h.get("draft").await["delicate"] != json!([]);
+    let door = h.uuids["oeffner"].clone();
+    let new = |typ: &str, name: &str| json!({"type": typ, "name": name, "page": "Rollos"});
+    let own = make(&h, new("PushButton", "Stehlampe")).await;
+    assert!(!asks(&h).await);
+    // through another block
+    let and = make(&h, new("And", "Beide")).await;
+    connect(&h, link(&own, "Q", &and, "I1")).await;
+    assert!(!asks(&h).await);
+    let to = connections(&h, &door).await["inputs"][0]["key"].clone();
+    let to_door = link(&and, "Q", &door, to.as_str().unwrap());
+    connect(&h, to_door.clone()).await;
+    assert!(asks(&h).await);
+    disconnect(&h, to_door).await;
+    assert!(!asks(&h).await);
+    h.ok("DELETE", &format!("blocks/{door}"), Value::Null).await;
+    assert!(asks(&h).await);
+    let (status, _) = h
+        .send("POST", "save", Some(json!({"confirmed": false})))
+        .await;
+    assert!(status >= 400);
+}
+
+#[tokio::test]
 async fn a_room_and_a_category_can_come_later() {
     let h = start().await;
     let new = json!({"type": "PushButton", "name": "Stehlampe", "page": "Rollos"});

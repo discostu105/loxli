@@ -885,7 +885,9 @@ pub fn delicate(a: &LoxoneDoc, b: &LoxoneDoc) -> Result<Vec<String>> {
     let about = |l: &Logic, uuid: &str| {
         l.blocks.get(uuid).is_some_and(|b| {
             let place = [&b.device, &b.page, &b.room];
-            careful(&format!("{} {}", b.typ, b.title))
+            // an operating mode can switch the heating
+            b.typ == "CalendarEntry"
+                || careful(&format!("{} {}", b.typ, b.title))
                 || place.into_iter().flatten().any(|p| careful(p))
         })
     };
