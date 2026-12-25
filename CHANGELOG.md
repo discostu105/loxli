@@ -10,6 +10,15 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.116.0] — 2026-12-25 — settings for every block
+
+The web UI changes the settings of every block, and who sees it in the app. No need to open the source.
+
+### Added
+- **Settings of every block in `loxli web serve`**: change the settings of lights, sensors, timers, devices, rooms and
+  logic blocks with a tap, each with its meaning, unit and default. Also their name, room, category, icon, statistics,
+  and who sees them in the app
+
 ## [0.115.0] — 2026-12-25 — one command line; energy over time
 
 `loxli` is the only program now. Everything the separate `loxl` program did runs as `loxli logic`.
