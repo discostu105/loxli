@@ -123,7 +123,7 @@ function Finding({ s, page, tech, restart }: { s: Search1; page: string; tech: T
         <Icon name={on ? 'find' : 'look'} />
         <div>
           <b className={on ? 'srch' : ''}>{on ? 'Searching' : job.found.length ? 'The search has ended' : 'No new device showed up'}</b>
-          {on && <span className="m">{[job.on, ends(job.left)].filter(Boolean).join('. ')}</span>}
+          {on && <span className="m">{[job.on && `On ${job.on}`, ends(job.left)].filter(Boolean).join('. ')}.</span>}
         </div>
         <button className="btn sm" onClick={on ? s.stop : restart}>
           {on ? 'Stop' : 'Search again'}
@@ -172,6 +172,7 @@ function Flash({ job, f }: { job: Job; f: Found }) {
       <button type="button" className="btn" disabled={on} onClick={flash}>
         {on ? 'Flashing…' : 'Make it flash'}
       </button>
+      <p className="m">To see which one it is.</p>
       <Problem text={failed} />
     </div>
   )
@@ -275,7 +276,9 @@ function Where({ start, error }: { start: (s: Search) => void; error: string }) 
         </div>
         {data[tech].length > 1 && (
           <details className="fold">
-            <summary>{one}</summary>
+            <summary>
+              {one} ({data[tech].length})
+            </summary>
             <div className="card">
               {data[tech].map((b) => (
                 <button className="row" key={b.serial} onClick={() => start({ tech, base: b.serial })}>
@@ -294,8 +297,8 @@ function Where({ start, error }: { start: (s: Search) => void; error: string }) 
   return (
     <>
       <Problem text={error} />
-      {part('tree', 'Search for a Tree device', 'It is connected by cable', 'Only on one Tree connection')}
-      {part('air', 'Search for an Air device', 'It is connected by radio', 'Only with one Air base')}
+      {part('tree', 'Search for a Tree device', 'It is connected by cable', 'Search on one Tree connection only')}
+      {part('air', 'Search for an Air device', 'It is connected by radio', 'Search with one Air base only')}
       {!data.tree.length && !data.air.length && <p className="note">The Miniserver has no Tree connection and no Air base.</p>}
     </>
   )

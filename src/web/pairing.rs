@@ -15,6 +15,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::Json;
 use loxone_client::client::LoxClient;
+use opentelemetry::logs::Severity;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -186,6 +187,11 @@ fn against(old: &PairedDevice, found: &Found) -> Option<String> {
     pairing::mismatches(old, found).into_iter().next()
 }
 
+/// For the log. The detail may name devices or quote the Miniserver.
+fn warn(what: &str, detail: &str) {
+    telemetry::report(Severity::Warn, what, detail);
+}
+
 /// `DownlightSpotRgbwTree` → `Downlight Spot RGBW Tree`
 fn in_words(kind: &str) -> String {
     let mut words: Vec<String> = Vec::new();
@@ -308,7 +314,7 @@ pub async fn search(State(app): S, Json(body): Json<Search>) -> Api {
             })
             .await;
         if let Err(e) = &end {
-            telemetry::log_warn!("The search for devices failed: {e:#}");
+            warn("The search for devices failed", &format!("{e:#}"));
         }
         a.pairing.with(id, |job| {
             job.on = None;
@@ -382,7 +388,7 @@ fn run_search(
             match end {
                 Ok(s) => {
                     for w in &s.warnings {
-                        telemetry::log_warn!("Searching for devices: {w}");
+                        warn("Searching for devices", w);
                     }
                 }
                 Err(e) if bases.len() == 1 => return Err(e),
@@ -592,7 +598,7 @@ pub async fn pair(
         drop(busy);
         let paired = end.is_ok();
         if let Err(e) = &end {
-            telemetry::log_warn!("Cannot pair a device: {e:#}");
+            warn("Cannot pair a device", &format!("{e:#}"));
         }
         a.pairing.with(id, |job| match end {
             Ok(d) => {
@@ -614,7 +620,7 @@ pub async fn pair(
         });
         // the pages show what is to be taken over
         if paired && let Err(e) = look(a, Choices::new()).await {
-            telemetry::log_warn!("Cannot look for the paired device: {:#}", e.1);
+            warn("Cannot look for the paired device", &format!("{:#}", e.1));
         }
     });
     Ok(Json(app.pairing.job().view()))
