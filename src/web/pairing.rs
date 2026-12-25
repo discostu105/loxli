@@ -187,6 +187,12 @@ fn against(old: &PairedDevice, found: &Found) -> Option<String> {
     pairing::mismatches(old, found).into_iter().next()
 }
 
+/// The firmware `16.2.11.8`.
+fn parse_firmware(version: &str) -> Option<[u64; 4]> {
+    let parts: Option<Vec<u64>> = version.trim().split('.').map(|n| n.parse().ok()).collect();
+    parts?.try_into().ok()
+}
+
 /// For the log. The detail may name devices or quote the Miniserver.
 fn warn(what: &str, detail: &str) {
     telemetry::report(Severity::Warn, what, detail);
@@ -360,7 +366,7 @@ fn run_search(
     let firmware = lox.value("/dev/cfg/version").ok();
     pairing.with(id, |job| {
         job.old = old;
-        job.firmware = firmware.and_then(|v| pairing::parse_firmware(&v));
+        job.firmware = firmware.and_then(|v| parse_firmware(&v));
     });
     let mut clock = LiveClock::new(over);
     let mut http = LiveHttp(lox);
@@ -656,6 +662,14 @@ mod tests {
         };
         assert!(!job.is_left_alone(now + Duration::from_secs(10)));
         assert!(job.is_left_alone(now + SILENCE + Duration::from_secs(1)));
+    }
+
+    #[test]
+    fn a_firmware_has_four_numbers() {
+        assert_eq!(parse_firmware(" 16.2.11.8\n"), Some([16, 2, 11, 8]));
+        for bad in ["", "16.2.11", "16.2.11.8.1", "16.2.x.8"] {
+            assert_eq!(parse_firmware(bad), None, "{bad}");
+        }
     }
 
     fn chosen(v: Value) -> Result<Settings> {

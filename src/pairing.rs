@@ -660,12 +660,6 @@ fn finish<C: Clock + ?Sized>(
     })
 }
 
-/// The firmware `16.2.11.8`.
-pub fn parse_firmware(version: &str) -> Option<[u64; 4]> {
-    let parts: Option<Vec<u64>> = version.trim().split('.').map(|n| n.parse().ok()).collect();
-    parts?.try_into().ok()
-}
-
 /// The firmware of the structure file's `softwareVersion`.
 pub fn firmware(structure: &Value) -> Option<[u64; 4]> {
     let parts: Vec<u64> = structure
