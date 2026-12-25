@@ -41,6 +41,7 @@ impl Unverified {
     }
 
     /// What it shows instead.
+    #[cfg(feature = "web")]
     pub fn found(&self) -> &str {
         &self.0
     }
@@ -92,6 +93,7 @@ fn grants_user_management(g: &Group) -> bool {
 }
 
 /// What a group lets its members do beyond using the house.
+#[cfg(feature = "web")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Gives {
@@ -102,6 +104,7 @@ pub enum Gives {
     Everything,
 }
 
+#[cfg(feature = "web")]
 impl Gives {
     pub fn of(g: &Group) -> Gives {
         if grants_admin(g) {
@@ -277,6 +280,7 @@ impl Target {
     }
 
     /// Whether the Miniserver deletes the user when the validity ends.
+    #[cfg(feature = "web")]
     pub fn is_deleted_at_end(&self) -> bool {
         self.user.valid_until.is_some() && self.raw["expirationAction"].as_i64() == Some(1)
     }
@@ -397,20 +401,24 @@ impl Directory {
         })
     }
 
+    #[cfg(feature = "web")]
     pub fn users(&self) -> &[UserSummary] {
         &self.users
     }
 
+    #[cfg(feature = "web")]
     pub fn groups(&self) -> &[Group] {
         &self.groups
     }
 
     /// Whether loxli connects with this name.
+    #[cfg(feature = "web")]
     pub fn is_loxlis(&self, name: &str) -> bool {
         same_name(name, &self.me)
     }
 
     /// Why nobody may disable or delete a user.
+    #[cfg(feature = "web")]
     pub fn needed(&self, user: &User) -> Option<Needed> {
         match self.is_me(user) {
             Err(_) => Some(Needed::Unknown),

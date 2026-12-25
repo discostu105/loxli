@@ -189,7 +189,7 @@ export function OutsideChanges({ outside, busy, draft, delicate }: { outside: Ou
       .finally(() => setSending(false))
   }
   return (
-    <Section title="Something changed outside loxli">
+    <Section title="Something changed outside your draft">
       <p className="m s">You can save again once this is settled.</p>
       {outside.blocked.map((b) => (
         <p className="note wrap" key={b}>
@@ -205,7 +205,7 @@ export function OutsideChanges({ outside, busy, draft, delicate }: { outside: Ou
           </p>
         </div>
       )}
-      {outside.app.length > 0 && <p className="m s">Changed in the Loxone app:</p>}
+      {outside.app.length > 0 && <p className="m s">Changed on the Miniserver, in the app or with loxli:</p>}
       {outside.app.length > 0 && (
         <div className="card">
           {outside.app.map((a) => (

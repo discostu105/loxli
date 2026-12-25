@@ -1242,6 +1242,16 @@ climate controller, the alarms and the irrigation* and *The app entry* in [loxon
 - The dialog *Configure Sources* of the climate controller shows nothing without a linked source. Its attributes stay
   unknown.
 
+## A deleted user (session 139) — passed
+
+Ran 2026-12-25 with Loxone Config 17.3.12.11, offline, on a public config of the corpus with users, groups and
+registered phones. One user was deleted in the tree and the file saved. The facts are in *What deleting an object takes
+along* in [loxone-format.md](loxone-format.md).
+
+- The `User` is gone, and so are their phones (`PuDe` with `Usr=`).
+- The groups lost the UUID in `User=` and have a new `LEd=`. The group without members left stays, with `User=""`.
+- Nothing else names the user after the save.
+
 ## Permissions on blocks, rooms and categories (session 138, D159) — passed, three findings
 
 Ran 2026-12-23 with Loxone Config 17.3.12.11 in the sandbox of session 137, connected to the stand-in. The base was a

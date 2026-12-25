@@ -272,8 +272,13 @@ impl Fake {
                 new["usergroups"] = all.collect();
             }
             if new.get("uuid").is_none() {
-                new["uuid"] = json!(NEW);
-                let mut u = self::user(NEW, "", false, &[]);
+                // each its own, the first is NEW
+                let uuid = (9..)
+                    .map(|n| NEW.replacen("0009", &format!("{n:04x}"), 1))
+                    .find(|uuid| users.iter().all(|u| u["uuid"] != *uuid))
+                    .unwrap();
+                new["uuid"] = json!(uuid);
+                let mut u = self::user(&uuid, "", false, &[]);
                 u["scorePWD"] = json!(-1);
                 users.push(u);
             }
@@ -732,6 +737,7 @@ async fn a_refusal_is_told_in_plain_words() {
     };
     refuse("addoredituser", 403);
     refuse("updateuseraccesscode", 409);
+    refuse("addusernfc", 500);
     for (change, why) in [
         (
             json!({"do": "rename", "name": "x"}),
@@ -740,6 +746,10 @@ async fn a_refusal_is_told_in_plain_words() {
         (
             json!({"do": "set-code", "code": "4711", "confirmed": true}),
             "The code is already used",
+        ),
+        (
+            json!({"do": "add-tag", "id": TAG, "name": "Key ring", "confirmed": true}),
+            "The Miniserver refused it, with code 500.",
         ),
     ] {
         let (status, v) = h.change_user(BOB, change).await;

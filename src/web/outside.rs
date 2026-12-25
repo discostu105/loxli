@@ -36,6 +36,9 @@ pub struct Outside {
     pub app: Vec<AppChange>,
     /// Changed on the Miniserver: the project can take these over as they are
     pub changes: Vec<String>,
+    /// Those of `changes` that name users and groups
+    #[serde(skip)]
+    pub people: Vec<String>,
     /// Changed on the Miniserver, where the source says something else
     pub conflicts: Vec<Conflict>,
     /// The program comes from another version of Loxone Config
@@ -740,6 +743,7 @@ fn compare(project: &Project, project_file: &Path, xml: &[u8], out: &mut Outside
         l.block.as_deref() == Some(uuid)
             || (!uuid.is_empty() && l.text.contains(&format!("→ {}.", label(uuid))))
     };
+    out.people = kinds.access.iter().map(|l| plain(l)).collect();
     out.changes = kinds
         .rules
         .iter()
@@ -747,7 +751,7 @@ fn compare(project: &Project, project_file: &Path, xml: &[u8], out: &mut Outside
             let what = if r.change == "added" { "new" } else { r.change };
             format!("Automatic rule {}: {what}", r.name)
         })
-        .chain(kinds.access.iter().map(|l| plain(l)))
+        .chain(out.people.iter().cloned())
         .chain(
             kinds
                 .other

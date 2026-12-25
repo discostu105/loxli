@@ -7,7 +7,8 @@
 //! old custom changes`). Loxone Config merges them in first ("Load from
 //! Miniserver"). loxli names them and refuses, except for the ones that belong
 //! to the app rather than the program, which [`fold_app_owned`] carries into
-//! the upload: the push settings of registered phones, users and groups.
+//! the upload: the push settings of registered phones, users (deleted ones
+//! too) and groups.
 //! Moods, automatic rules, block settings and paired devices belong to the
 //! program: [`fold_program`] puts them into the download, as if Loxone Config
 //! had saved them.

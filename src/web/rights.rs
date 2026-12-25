@@ -16,6 +16,10 @@ use super::settings::{assigned, element};
 use super::workspace::{Compiled, Workspace};
 use crate::logic::Logic;
 
+/// What comes before the block in the title of such a change. Its lines name
+/// people.
+pub const WHO_SEES: &str = "Who sees ";
+
 /// From where somebody may see and use a block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -286,8 +290,8 @@ pub fn changes(c: &Compiled, names: &HashMap<String, String>, covered: &mut Said
             .cloned()
             .unwrap_or_default();
         out.push(Group {
-            subject: format!("Who sees {title}"),
-            title: format!("Who sees {title}"),
+            subject: format!("{WHO_SEES}{title}"),
+            title: format!("{WHO_SEES}{title}"),
             to: Some(format!("/config/{}", o.uuid)),
             at: Some(o.uuid.clone()),
             lines,

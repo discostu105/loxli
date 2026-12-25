@@ -9,15 +9,19 @@ use loxone_config::{LoxoneDoc, Project};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::super::{history, save};
+use super::super::outside::Outside;
+use super::super::{history, rights, save};
 use super::tools::{Answer, Turn, answer, args, text};
 use crate::hardware::{self, HwStatus};
+use crate::logic::is_access_line;
 
 /// Lines of the log, unless the model asks for more.
 const LOG_LINES: usize = 80;
 const MAX_LOG_LINES: usize = 300;
 /// Kinds of lines that repeat, named by `log`
 const REPEATS: usize = 8;
+/// All that the model gets to know about a change of a user or a group
+const PEOPLE: &str = "A user or a group changed";
 const SAVES: usize = 15;
 const SAVES_OF_A_CONTROL: usize = 100;
 /// Lines of one save
@@ -118,33 +122,46 @@ pub fn saves(t: &mut Turn, v: Value) -> Result<Answer> {
             }
         }
     }
-    let outside = app.outside.lock().unwrap().clone();
-    if let Some(checked) = outside.checked {
-        let when = local(checked, "%a %Y-%m-%d %H:%M");
-        if !outside.app.is_empty() {
-            let _ = writeln!(out, "\nChanged in the Loxone app, as of {when}:");
-            for c in &outside.app {
-                let _ = writeln!(out, "- {}", c.title);
-                for l in c.lines.iter().take(SAVE_LINES) {
-                    let _ = writeln!(out, "  {l}");
-                }
-            }
-        }
-        if !outside.changes.is_empty() {
-            let _ = writeln!(
-                out,
-                "\nChanged on the Miniserver outside loxli (Loxone Config), as of {when}:"
-            );
-            for l in outside.changes.iter().take(SAVE_LINES) {
-                let _ = writeln!(out, "- {l}");
-            }
-        }
-    }
+    write_outside(&mut out, &app.outside.lock().unwrap().clone());
     let step = match &control {
         Some(c) => format!("Looked at the changes of {}", text(&c["name"])),
         None => "Looked at the changes".to_string(),
     };
     answer(step, t.safe(&out))
+}
+
+fn write_outside(out: &mut String, outside: &Outside) {
+    let Some(checked) = outside.checked else {
+        return;
+    };
+    let when = local(checked, "%a %Y-%m-%d %H:%M");
+    if !outside.app.is_empty() {
+        let _ = writeln!(out, "\nChanged in the Loxone app, as of {when}:");
+        for c in &outside.app {
+            if c.people {
+                let _ = writeln!(out, "- {PEOPLE}");
+                continue;
+            }
+            let _ = writeln!(out, "- {}", c.title);
+            for l in c.lines.iter().take(SAVE_LINES) {
+                let _ = writeln!(out, "  {l}");
+            }
+        }
+    }
+    if !outside.changes.is_empty() {
+        let _ = writeln!(
+            out,
+            "\nChanged on the Miniserver outside loxli (Loxone Config), as of {when}:"
+        );
+        for l in outside.changes.iter().take(SAVE_LINES) {
+            let l = if outside.people.contains(l) {
+                PEOPLE
+            } else {
+                l
+            };
+            let _ = writeln!(out, "- {l}");
+        }
+    }
 }
 
 fn write_save(out: &mut String, s: &Value) {
@@ -164,9 +181,17 @@ fn write_save(out: &mut String, s: &Value) {
         }
     }
     for g in list(&c["groups"]) {
+        // its lines name people
+        if text(&g["title"]).starts_with(rights::WHO_SEES) {
+            lines.push(format!("{}: changed", text(&g["title"])));
+            continue;
+        }
         lines.extend(list(&g["lines"]).map(|l| format!("{}: {}", text(&g["title"]), text(l))));
     }
-    lines.extend(list(&c["other"]).map(|l| text(l).to_string()));
+    lines.extend(list(&c["other"]).map(|l| match text(l) {
+        l if is_access_line(l) => PEOPLE.to_string(),
+        l => l.to_string(),
+    }));
     if c.is_null() {
         let files: Vec<&str> = list(&s["files"]).map(text).collect();
         lines.push(format!("changed {}", files.join(", ")));
@@ -448,4 +473,45 @@ fn local(ts: i64, format: &str) -> String {
     chrono::DateTime::from_timestamp(ts, 0)
         .map(|t| t.with_timezone(&chrono::Local).format(format).to_string())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_save_names_no_users() {
+        let mut out = String::new();
+        let save = json!({"ts": 1, "subject": "Who sees Hall", "changes": {
+            "groups": [
+                {"title": "Who sees Hall", "lines": ["cleo sees it: everywhere"]},
+                {"title": "Settings of Hall", "lines": ["Name: Flur → Hall"]},
+            ],
+            "other": ["~ user   dora · renamed", "~ param  Hall · Room  A → B"],
+        }});
+        write_save(&mut out, &save);
+        assert!(!out.contains("cleo") && !out.contains("dora"), "{out}");
+        for l in [
+            "Who sees Hall: changed",
+            PEOPLE,
+            "Flur → Hall",
+            "Room  A → B",
+        ] {
+            assert!(out.contains(l), "{out}");
+        }
+    }
+
+    #[test]
+    fn changes_from_outside_name_no_users() {
+        let mut o = Outside::default();
+        o.checked = Some(1);
+        o.people = vec!["Changed: user   dora · renamed".into()];
+        o.changes = vec!["Renamed: Licht → Lampe".into(), o.people[0].clone()];
+        let mut out = String::new();
+        write_outside(&mut out, &o);
+        assert!(!out.contains("dora"), "{out}");
+        assert!(out.contains(PEOPLE) && out.contains("Lampe"), "{out}");
+    }
 }

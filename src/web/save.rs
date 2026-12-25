@@ -14,6 +14,7 @@ use super::workspace::{Draft, Edit, Workspace};
 use crate::config_push::{APP_CHANGES_FILE, Miniserver, PushOptions, push_saying};
 use crate::custom_changes::CustomFiles;
 pub use crate::project_git::{commit, git, publish};
+use crate::push_users::UserChangesPending;
 
 /// Marks the commits of the web UI.
 const TRAILER: &str = "Lox-Web: save";
@@ -117,7 +118,14 @@ pub fn save(
         return Err(if uploaded.get() {
             e.context("The upload had started, so the Miniserver may already run the change")
         } else {
-            e
+            // its own words are about the command line
+            match e.downcast_ref::<UserChangesPending>() {
+                Some(u) => anyhow!(
+                    "A save would delete changes to these users: {}. Check again and take them over. A new user needs a password first.",
+                    u.names().join(", ")
+                ),
+                None => e,
+            }
         });
     }
 

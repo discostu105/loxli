@@ -1515,8 +1515,8 @@ async fn changes_in_the_app_stop_a_save() {
     assert_eq!(
         v["app"],
         json!([
-            {"title": "Light Licht Wohnzimmer", "lines": ["~ Changed"], "can_take": false},
-            {"title": "Automatic rule Abends", "lines": ["+ New"], "can_take": false},
+            {"title": "Light Licht Wohnzimmer", "lines": ["~ Changed"], "can_take": false, "people": false},
+            {"title": "Automatic rule Abends", "lines": ["+ New"], "can_take": false, "people": false},
         ])
     );
     assert_eq!(h.settle(json!({}), true).await.0, 422);

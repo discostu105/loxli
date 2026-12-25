@@ -699,23 +699,23 @@ fn change_refused(code: u16, shown: &str) -> anyhow::Error {
 
 /// Pair an NFC tag with a user.
 pub fn add_user_nfc(lox: &LoxClient, user_uuid: &str, id: &str, name: &str) -> Result<()> {
-    validate_uuid(user_uuid)?;
-    let path = add_nfc_path(user_uuid, id, name);
-    let (status, body) = lox.get_once(&path, None)?;
-    match answer_code(status, &body) {
-        200 | 201 => Ok(()),
-        code => Err(change_refused(code, &path)),
-    }
+    change_nfc(lox, user_uuid, id, add_nfc_path(user_uuid, id, name))
 }
 
 /// Unpair an NFC tag from a user.
 pub fn remove_user_nfc(lox: &LoxClient, user_uuid: &str, id: &str) -> Result<()> {
+    change_nfc(lox, user_uuid, id, remove_nfc_path(user_uuid, id))
+}
+
+/// Whoever knows the ID can copy the tag, so logs and errors show `****`.
+fn change_nfc(lox: &LoxClient, user_uuid: &str, id: &str, path: String) -> Result<()> {
     validate_uuid(user_uuid)?;
-    let path = remove_nfc_path(user_uuid, id);
-    let (status, body) = lox.get_once(&path, None)?;
+    let secret = format!("{}/{}", user_uuid, nfc_id_for_api(id));
+    let masked = format!("{}/****", user_uuid);
+    let (status, body) = lox.get_once(&path, Some((&secret, &masked)))?;
     match answer_code(status, &body) {
         200 | 201 => Ok(()),
-        code => Err(change_refused(code, &path)),
+        code => Err(change_refused(code, &path.replace(&secret, &masked))),
     }
 }
 
@@ -1966,7 +1966,9 @@ mod tests {
             then.status(500).body("");
         });
         let e = remove_user_nfc(&fake(&server), ALICE, "AA BB CC DD").unwrap_err();
-        assert!(format!("{:#}", e).contains("code 500"), "{:#}", e);
+        let e = format!("{:#}", e);
+        assert!(e.contains("/****") && e.contains("code 500"), "{}", e);
+        assert!(!e.contains("AA%20BB"), "{}", e);
         rm.assert_calls(1);
 
         let server = httpmock::MockServer::start();

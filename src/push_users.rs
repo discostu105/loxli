@@ -28,6 +28,13 @@ pub(crate) struct PendingUserChange {
 #[derive(Debug)]
 pub(crate) struct UserChangesPending(pub Vec<PendingUserChange>);
 
+impl UserChangesPending {
+    #[cfg(feature = "web")]
+    pub fn names(&self) -> Vec<&str> {
+        self.0.iter().map(|p| p.user.as_str()).collect()
+    }
+}
+
 impl fmt::Display for UserChangesPending {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let users: Vec<String> = self

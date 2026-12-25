@@ -597,6 +597,10 @@ removed block go, the ref's own wires stay. In the corpus a ref can have both at
 only `RefL=` exactly when the object is gone (125 refs). No `Ref=` names a missing object. Evidence: oracle session 133,
 the corpus.
 
+**Deleting a user** removes the `User`, every `PuDe` (registered phone) with the user in `Usr=`, and the user's UUID from
+`User=` of every `UserGroup`, which stays as `User=""` when nobody is left. These groups get a new `LEd=`. Evidence:
+oracle session 139.
+
 ## Users changed in the app
 
 A user made in the app is a set of custom changes in `/sys/custom`:
@@ -609,6 +613,9 @@ A user made in the app is a set of custom changes in `/sys/custom`:
 
 All are `V="179"` in a program saved as `V="178"`. Source: live, firmware
 17.3, 2026-12-06, one sample. `loxli config push` folds them into the upload.
+
+A deleted user has no sample yet. Other deleted objects leave their custom change with `0x2000000` in `WF=`, so loxli
+reads a `User` with that bit the same way and deletes the user as Loxone Config does.
 
 ## Moods changed in the app
 

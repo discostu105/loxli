@@ -1477,7 +1477,7 @@ fn start_save(
                 .as_ref()
                 .is_some_and(|t| t.same_app(&found) && found.app_can_go());
             if !found.settled() && !app_goes {
-                bail!("Something changed outside loxli. Look at it first, then save again.");
+                bail!("Something changed outside your draft. Look at it first, then save again.");
             }
             let only_app = draft.files.is_empty() && a.kept.lock().unwrap().is_empty();
             if only_app && !app_goes {

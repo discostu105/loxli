@@ -91,7 +91,9 @@ fn said(e: anyhow::Error) -> anyhow::Error {
         Some("504") => {
             anyhow!("The user comes from another Miniserver, which is not reachable right now.")
         }
-        _ => anyhow!(sentence(&format!("{e:#}"))),
+        // the request itself says nothing on a page, and has the tag's name
+        Some(code) => anyhow!("The Miniserver refused it, with code {code}."),
+        None => anyhow!(sentence(&format!("{e:#}"))),
     }
 }
 
