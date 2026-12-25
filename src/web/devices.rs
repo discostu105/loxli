@@ -8,6 +8,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use axum::extract::{Path, State};
 use axum::response::Json;
+use loxone_client::client::LoxClient;
 use loxone_config::LoxoneDoc;
 use serde::Serialize;
 use serde_json::json;
@@ -263,16 +264,19 @@ fn can_flash(block_type: &str) -> bool {
     matches!(block_type, "TreeDevice" | "LoxAIRDevice")
 }
 
-struct Wait;
-
-impl livelearn::Clock for Wait {
-    fn elapsed(&self) -> Duration {
-        Duration::ZERO
-    }
-    fn sleep(&mut self, d: Duration) -> bool {
-        std::thread::sleep(d);
-        true
-    }
+/// Run what makes one device flash. It goes on when the page closes, so that
+/// the device stops flashing.
+pub(super) async fn flash_one<T: Send + 'static>(
+    hub: &super::hub::Hub,
+    f: impl FnOnce(&LoxClient) -> Result<T> + Send + 'static,
+) -> Result<T> {
+    hub.with_client(move |lox| {
+        let Ok(_one) = FLASHING.try_lock() else {
+            bail!("Another device is flashing. Try again in a moment.");
+        };
+        f(lox)
+    })
+    .await
 }
 
 /// Make a device flash. Answers when it is over.
@@ -284,22 +288,17 @@ pub async fn flash(State(app): S, Path(uuid): Path<String>) -> Api {
         .and_then(|d| d.serial)
         .context("This device cannot flash.")
         .map_err(refused)?;
-    // goes on when the page closes, so that the device stops flashing
-    app.hub
-        .with_client(move |lox| {
-            let Ok(_one) = FLASHING.try_lock() else {
-                bail!("Another device is flashing. Try again in a moment.");
-            };
-            let device = livelearn::paired(lox, &livelearn::TECHS)?
-                .into_iter()
-                .find(|d| livelearn::normalize_serial(&d.serial) == serial)
-                .context("The Miniserver does not find this device.")?;
-            let mut http = livelearn::LiveHttp(lox);
-            let (base, serial) = (&device.base, &device.serial);
-            livelearn::identify(&mut http, &mut Wait, base, serial, FLASH)
-        })
-        .await
-        .map_err(refused)?;
+    flash_one(&app.hub, move |lox| {
+        let device = livelearn::paired(lox, &livelearn::TECHS)?
+            .into_iter()
+            .find(|d| livelearn::normalize_serial(&d.serial) == serial)
+            .context("The Miniserver does not find this device.")?;
+        let mut http = livelearn::LiveHttp(lox);
+        let wait = &mut livelearn::LiveClock::new(|| false);
+        livelearn::identify(&mut http, wait, &device.base, &device.serial, FLASH)
+    })
+    .await
+    .map_err(refused)?;
     Ok(Json(json!({"ok": true})))
 }
 

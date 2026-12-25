@@ -24,6 +24,7 @@ mod map;
 mod moods;
 mod outside;
 mod pages;
+mod pairing;
 mod parts;
 mod pressed;
 mod rights;
@@ -200,6 +201,7 @@ pub fn cmd_web(ctx: &RunContext, action: WebCmd) -> Result<()> {
             .transpose()?,
         trace: trace::Tracing::new(trace_content)?,
         trying: Default::default(),
+        pairing: Default::default(),
         history: history::History::open(data.join("saves.jsonl")),
     });
 
@@ -269,6 +271,8 @@ struct App {
     trace: trace::Tracing,
     /// The light somebody tries moods on
     trying: tokio::sync::Mutex<Option<tryout::Trying>>,
+    /// The search for new devices
+    pairing: pairing::Pairing,
     /// What each save changed
     history: history::History,
 }
@@ -301,6 +305,18 @@ fn router(app: Arc<App>) -> Router {
         .route("/devices", get(devices))
         .route("/devices/{uuid}", get(get_device))
         .route("/devices/{uuid}/flash", post(devices::flash))
+        .route(
+            "/pairing",
+            get(pairing::state)
+                .post(pairing::search)
+                .delete(pairing::stop),
+        )
+        .route("/pairing/places", get(pairing::places))
+        .route(
+            "/pairing/{id}/{serial}",
+            get(pairing::form).post(pairing::pair),
+        )
+        .route("/pairing/{id}/{serial}/flash", post(pairing::flash))
         .route("/act/{uuid}", post(act::act))
         .route("/map", get(get_map))
         .route("/pages", get(get_pages))
@@ -1422,6 +1438,7 @@ fn start_save(
     tokio::spawn(async move {
         let _busy = busy;
         tryout::stop(&app).await;
+        app.pairing.stop();
         let (a, s) = (app.clone(), span.clone());
         let done = tokio::task::spawn_blocking(move || {
             let ms = (a.miniserver)();
@@ -1798,6 +1815,7 @@ mod access_tests {
             ai: None,
             trace: Default::default(),
             trying: Default::default(),
+            pairing: Default::default(),
             history: history::History::open(dir.path().join("saves.jsonl")),
         });
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

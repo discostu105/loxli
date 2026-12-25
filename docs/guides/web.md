@@ -40,7 +40,7 @@ The pages to see and switch:
 - **System**: how the Miniserver is (firmware, program, CPU, memory, SD card, clock), devices that are offline, have a
   low battery or a weak radio signal, new errors on the bus and network, and the [log](#system). **Devices** is a
   tab of it: which ones work and which do not, what a device switches and what uses its sensors. *Make it flash*
-  helps to find it. That needs a user with the rights Device management and Expert mode.
+  helps to find it, and it is where you [add or replace one](#devices).
 
 Config has tabs:
 
@@ -211,8 +211,8 @@ as *mail* or *timer*. Then loxli asks for:
 - What it belongs to, for a kind that is part of something else, such as a command of a virtual output. The page of the
   virtual output has a shorter way, **Add to it**.
 
-Then the page of the new block opens, to connect it and to change its settings. Devices are not created here: the
-Miniserver finds those that it is connected to.
+Then the page of the new block opens, to connect it and to change its settings. Tree and Air devices are
+[added on the page Devices](#devices). An Extension cannot be created here.
 
 ### Deleting a block
 
@@ -416,6 +416,7 @@ open **Changes**, when you tap **Check**, and before every save. Until you settl
 | In Loxone Config, where your project says nothing | **Take over** makes it part of the project |
 | In Loxone Config, where your project says something else | Asks: **Take over** changes your source, **Keep mine** lets your next save overwrite the change |
 | In the app: new or changed users, and their groups | Shows what changed. **Take over** saves it into the program |
+| In the app or with loxli: a device was paired or replaced | Shows it. **Take over** saves it into the program |
 | In the app: anything else, such as moods and automatic rules | Lists it. Load the project in Loxone Config, save it there, and check again |
 
 **Take over** is only there when loxli can write the change as source: moods, and titles and values of blocks outside
@@ -482,6 +483,37 @@ pages, until you fix it. loxli does not check C programs, except for brackets wi
 | `Ctrl+S` | Stores the draft now |
 
 **⋯** has the same for phones, and discards the changes of one file. Bars next to the line numbers show what changed.
+
+## Devices
+
+**System › Devices** adds and replaces Tree and Air devices. It uses the Miniserver's device search, so loxli's user
+needs the rights Device management and Expert mode.
+
+**Add a device** searches, by cable (Tree) or by radio (Air), for devices that are not paired yet.
+
+1. Pick the device in the list. *Make it flash* shows which one it is.
+2. Give it a name. loxli also asks for the room, the place and the switchboard, if the device takes them.
+3. **Pair**. The Miniserver works with it at once.
+4. **Take it over** into your program. Until then nothing can be saved, because a save would undo the pairing.
+5. Connect it on its page in Config.
+
+**Replace it**, on the page of a device, puts a new device in the place of a broken one. Name, room and connections
+stay. The old one no longer works with this Miniserver. When the new one is another kind of device, loxli says so and
+asks first.
+
+When a device does not show up:
+
+- A Tree device needs its cable and power. One that is paired with another Miniserver does not show up.
+- An Air device has to be in pairing mode: its status light flashes red, green and orange. With a battery, take the
+  battery out and put it in again, and hold the pairing button for 5 seconds if it has one. Without a battery, switch
+  its power off for 10 seconds. Pairing mode starts about 2 minutes after the power is back.
+
+A search ends after 5 minutes, when you leave the page, or when somebody saves. The Miniserver runs one search at a
+time, so it also ends a search in the Loxone app.
+
+Pairing was tested with Tree devices. An Air device has not been tried yet. `loxli hw` does the same in the
+[terminal](../../COMMANDS.md#pairing-and-replacing-a-device), and has two more options: the light group, and basic
+blocks that the Miniserver creates for the device.
 
 ## System
 

@@ -58,15 +58,16 @@ pub struct Settings {
 
 impl Settings {
     /// Refuse a text the Loxone App does not let into its form. A `/` would
-    /// also split the command.
-    pub fn check_texts(&self) -> Result<()> {
-        for (option, text) in [
-            ("--name", &self.name),
-            ("--place", &self.place),
-            ("--description", &self.description),
-            ("--switchboard", &self.switchboard),
+    /// also split the command. `called` says how the user knows a setting.
+    pub fn check_texts(&self, called: impl Fn(&str) -> String) -> Result<()> {
+        for (setting, text) in [
+            ("name", &self.name),
+            ("place", &self.place),
+            ("description", &self.description),
+            ("switchboard", &self.switchboard),
         ] {
             let Some(text) = text else { continue };
+            let option = called(setting);
             if text.trim().is_empty() {
                 bail!("{option} is empty.");
             }
@@ -82,45 +83,49 @@ impl Settings {
     }
 
     /// Refuse what `found` cannot be given.
-    fn check_against(&self, found: &Found, firmware: Option<[u64; 4]>) -> Result<()> {
-        let mask = found.capabilities.unwrap_or(0);
-        let room_is_free = firmware.is_some_and(|f| f < ROOM_CAPABILITY_SINCE);
+    fn check_against(
+        &self,
+        found: &Found,
+        firmware: Option<[u64; 4]>,
+        front: &dyn Front,
+    ) -> Result<()> {
+        let mask = offers(found, firmware);
         let wanted = [
-            ("--place", self.place.is_some(), capability::PLACE),
+            ("place", self.place.is_some(), capability::PLACE),
             (
-                "--switchboard",
+                "switchboard",
                 self.switchboard.is_some(),
                 capability::SWITCHBOARD,
             ),
-            ("--row", self.row.is_some(), capability::ROW),
-            ("--column", self.column.is_some(), capability::COLUMN),
-            ("--autoconfig", self.autoconfig, capability::AUTOCONFIG),
+            ("row", self.row.is_some(), capability::ROW),
+            ("column", self.column.is_some(), capability::COLUMN),
+            ("autoconfig", self.autoconfig, capability::AUTOCONFIG),
             (
-                "--light-group",
+                "light-group",
                 self.light_group.is_some(),
                 capability::LIGHT_GROUP,
             ),
-            (
-                "--room",
-                self.room.is_some() && !room_is_free,
-                capability::ROOM,
-            ),
+            ("room", self.room.is_some(), capability::ROOM),
         ];
-        let refused: Vec<&str> = wanted
+        let refused: Vec<String> = wanted
             .iter()
             .filter(|(_, given, bit)| *given && mask & bit == 0)
-            .map(|(option, ..)| *option)
+            .map(|(setting, ..)| front.setting(setting))
             .collect();
         if refused.is_empty() {
             return Ok(());
         }
         let offers = if found.capability_names.is_empty() {
-            "only --name and --description".to_string()
+            format!(
+                "only {} and {}",
+                front.setting("name"),
+                front.setting("description")
+            )
         } else {
             found
                 .capability_names
                 .iter()
-                .map(|n| format!("--{n}"))
+                .map(|n| front.setting(n))
                 .collect::<Vec<_>>()
                 .join(", ")
         };
@@ -201,6 +206,17 @@ impl Settings {
         }
         s
     }
+}
+
+/// What `found` can be given, as [`capability`] bits. Older firmware does not
+/// say that a device takes a room, but each one does.
+pub fn offers(found: &Found, firmware: Option<[u64; 4]>) -> u64 {
+    let room = if firmware.is_some_and(|f| f < ROOM_CAPABILITY_SINCE) {
+        capability::ROOM
+    } else {
+        0
+    };
+    found.capabilities.unwrap_or(0) | room
 }
 
 /// What to do with the device once it is found.
@@ -294,7 +310,7 @@ const GENERATIONS: &[&[&str]] = &[
 
 /// Whether the app would offer a device of type `new` for one of type `old`:
 /// the same type, another version of it (`_V2`), or another generation.
-fn replaces(old: &str, new: &str) -> bool {
+pub fn replaces(old: &str, new: &str) -> bool {
     fn plain(kind: &str) -> &str {
         let kind = kind.split('-').next().unwrap_or(kind);
         match kind.rsplit_once("_V") {
@@ -310,7 +326,7 @@ fn replaces(old: &str, new: &str) -> bool {
 }
 
 /// Reasons to look twice before `found` goes in the place of `old`.
-fn mismatches(old: &PairedDevice, found: &Found) -> Vec<String> {
+pub fn mismatches(old: &PairedDevice, found: &Found) -> Vec<String> {
     let mut out = Vec::new();
     if !replaces(&old.kind, &found.kind) {
         out.push(format!(
@@ -347,6 +363,10 @@ pub trait Front {
     fn ask(&mut self, found: &Found, warnings: &[String]) -> Answer;
     /// The paired devices, read anew.
     fn paired(&mut self) -> Result<Vec<PairedDevice>>;
+    /// What the user knows a setting as, such as `--place`.
+    fn setting(&self, name: &str) -> String;
+    /// Where the user finds the paired devices.
+    fn device_list(&self) -> &'static str;
 }
 
 /// A device that was paired.
@@ -449,7 +469,7 @@ where
     livelearn::check_serial(&found.serial)?;
     let (command, warnings) = match plan.change {
         Change::Create(settings) => {
-            settings.check_against(found, plan.firmware)?;
+            settings.check_against(found, plan.firmware, &*front)?;
             let mut warnings = Vec::new();
             if let Some(name) = &settings.switchboard {
                 warnings.extend(new_switchboard(http, found, name.trim()));
@@ -493,9 +513,8 @@ where
     })
 }
 
-/// The app sends a switchboard by its name; one the Miniserver does not know
-/// is a new one. A typo should not pass silently.
-fn new_switchboard<H: Http + ?Sized>(http: &mut H, found: &Found, name: &str) -> Option<String> {
+/// The names of the switchboards `found` can be put into.
+pub fn switchboards<H: Http + ?Sized>(http: &mut H, found: &Found) -> Result<Vec<String>> {
     let kind = if found.kind.starts_with("Wallbox") {
         "wallboxswitchboard"
     } else if found.capabilities.unwrap_or(0) & capability::ROW == 0 {
@@ -503,8 +522,14 @@ fn new_switchboard<H: Http + ?Sized>(http: &mut H, found: &Found, name: &str) ->
     } else {
         "switchboard"
     };
-    match options(http, kind) {
-        Ok(known) if known.iter().any(|(_, n)| n == name) => None,
+    Ok(options(http, kind)?.into_iter().map(|(_, n)| n).collect())
+}
+
+/// The app sends a switchboard by its name; one the Miniserver does not know
+/// is a new one. A typo should not pass silently.
+fn new_switchboard<H: Http + ?Sized>(http: &mut H, found: &Found, name: &str) -> Option<String> {
+    match switchboards(http, found) {
+        Ok(known) if known.iter().any(|n| n == name) => None,
         Ok(known) => Some(format!(
             "The Miniserver knows no switchboard \"{name}\" for this device, so this may create \
              one. It knows: {}.",
@@ -512,7 +537,7 @@ fn new_switchboard<H: Http + ?Sized>(http: &mut H, found: &Found, name: &str) ->
                 [] => "none".to_string(),
                 list => list
                     .iter()
-                    .map(|(_, n)| format!("\"{n}\""))
+                    .map(|n| format!("\"{n}\""))
                     .collect::<Vec<_>>()
                     .join(", "),
             }
@@ -600,8 +625,9 @@ fn finish<C: Clock + ?Sized>(
                 (_, Some(a)) => format!("The Miniserver accepted the pairing and answered {a}"),
             };
             bail!(
-                "{happened}, but {missing}. Look for {} in `loxli hw ls` before you try again.",
-                found.serial
+                "{happened}, but {missing}. Look for {} in {} before you try again.",
+                found.serial,
+                front.device_list()
             );
         }
     };
@@ -707,6 +733,12 @@ mod tests {
                 _ => self.lists.remove(0),
             };
             next.map_err(|e| anyhow::anyhow!(e))
+        }
+        fn setting(&self, name: &str) -> String {
+            format!("--{name}")
+        }
+        fn device_list(&self) -> &'static str {
+            "the list"
         }
     }
 
@@ -850,9 +882,14 @@ mod tests {
             room: Some(("u".into(), "Hall".into())),
             ..Default::default()
         };
-        assert!(s.check_against(found, Some([16, 2, 11, 7])).is_ok());
-        assert!(s.check_against(found, None).is_err());
-        let e = s.check_against(found, Some([16, 2, 11, 8])).unwrap_err();
+        assert!(
+            s.check_against(found, Some([16, 2, 11, 7]), &FakeFront::default())
+                .is_ok()
+        );
+        assert!(s.check_against(found, None, &FakeFront::default()).is_err());
+        let e = s
+            .check_against(found, Some([16, 2, 11, 8]), &FakeFront::default())
+            .unwrap_err();
         assert!(
             e.to_string()
                 .ends_with("does not take --room. It takes: only --name and --description."),
@@ -936,7 +973,7 @@ mod tests {
         let e = go(&mut http, &mut FakeFront::default(), &hall()).unwrap_err();
         let e = e.to_string();
         assert!(e.contains("No answer to the pairing command"), "{e}");
-        assert!(e.contains("`loxli hw ls` before you try again"), "{e}");
+        assert!(e.contains("the list before you try again"), "{e}");
         assert_eq!(writes(&http).len(), 1);
         assert_ended(&http);
     }
@@ -1082,11 +1119,18 @@ mod tests {
             name: Some(n.into()),
             ..Default::default()
         };
-        assert!(named("Fenster Küche (links) + Tür 2").check_texts().is_ok());
+        assert!(
+            named("Fenster Küche (links) + Tür 2")
+                .check_texts(|s| format!("--{s}"))
+                .is_ok()
+        );
         for bad in ["a/b", "say \"hi\"", "a\nb", "a?b", " ", "50%"] {
-            assert!(named(bad).check_texts().is_err(), "{bad}");
+            assert!(
+                named(bad).check_texts(|s| format!("--{s}")).is_err(),
+                "{bad}"
+            );
         }
-        let e = named("a/b").check_texts().unwrap_err();
+        let e = named("a/b").check_texts(|s| format!("--{s}")).unwrap_err();
         assert!(e.to_string().starts_with("--name cannot contain '/'."));
     }
 

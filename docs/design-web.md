@@ -34,7 +34,7 @@ The navigation has two groups. A person always knows which one they are in.
 | | **House** | Every control, by room, category or type, with its live value. A room and a control open from here |
 | | **Activity** | What switched and what caused it |
 | | **Energy** | Where the power comes from and where it goes, now and over time |
-| | **System** | The Miniserver, its devices, bus and network, the log |
+| | **System** | The Miniserver, its devices (also adding and replacing one), bus and network, the log |
 | Change the program | **Config** | Wall switches, automations, moods, every block with its settings and connections, logic, source, the draft and the saves |
 
 The rules that keep the two apart:
@@ -45,6 +45,8 @@ The rules that keep the two apart:
   draft, not the house.
 - **Switching is not changing.** Turning a light on is instant and belongs to the first group. It never touches the
   draft.
+- **Pairing a device is not a change to the draft.** The Miniserver does it at once, so it belongs to System. Taking the
+  device over into the program happens on Changes, like everything from outside.
 - **The draft follows you.** While something is unsaved, a bar says so on every page, and leads to Config.
 - **Activity and System link, they do not edit.** A save shows in the activity. The program's mistakes show on Home.
   Both lead into Config.
@@ -98,6 +100,8 @@ something, `/` filters.
 - **Blocks** (`wiring.rs`, `create.rs`): connects, creates and deletes blocks by changing the source. A change that does
   anything else to the program is refused. What can be created comes from `loxone_config::kinds`, its words from
   `kind_words.rs`.
+- **Devices** (`pairing.rs`): one search or pairing at a time, in the background. The page asks how far it is. A search
+  that no page asks about ends, and so does one during a save. The rules for pairing are those of `loxli hw`.
 - **Save** (`save.rs`): look for changes from outside, compile, upload, restart, check, commit, push to the git server.
 - **Assistant** (`ai/`): its tools edit a copy of the draft. `redact.rs` hides secrets from the model.
 - **A simulated day** (`simulate.rs`): the program before and after a change runs through the simulator of

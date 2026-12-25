@@ -8,11 +8,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::commands::RunContext;
 use crate::config::Config;
-use crate::livelearn::{self, Base, Clock, Found, LiveHttp, PairedDevice};
+use crate::livelearn::{self, Base, Found, LiveClock, LiveHttp, PairedDevice};
 use crate::pairing::{self, Answer, Change, Plan, Settings};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -36,28 +36,6 @@ impl Tech {
 
 pub const MAX_SEARCH_SECONDS: u64 = 600;
 pub const MAX_IDENTIFY_SECONDS: u64 = 300;
-
-/// Real time; Ctrl-C cancels the wait.
-struct LiveClock {
-    start: Instant,
-    cancel: Arc<AtomicBool>,
-}
-
-impl Clock for LiveClock {
-    fn elapsed(&self) -> Duration {
-        self.start.elapsed()
-    }
-    fn sleep(&mut self, d: Duration) -> bool {
-        let until = Instant::now() + d;
-        while Instant::now() < until {
-            if self.cancel.load(Ordering::SeqCst) {
-                return false;
-            }
-            std::thread::sleep((until - Instant::now()).min(Duration::from_millis(100)));
-        }
-        !self.cancel.load(Ordering::SeqCst)
-    }
-}
 
 /// Catch Ctrl-C: the first one sets the flag (loxli then sends the stop
 /// command), a second one ends loxli at once.
@@ -108,18 +86,6 @@ fn paired_devices(lox: &mut LoxClient, techs: &[&str]) -> Result<Vec<PairedDevic
         let rooms = livelearn::room_names(st);
         for d in &mut out {
             d.room_name = d.room.as_ref().and_then(|r| rooms.get(r)).cloned();
-        }
-    }
-    Ok(out)
-}
-
-/// The bases of `tech`; `offered` are the Miniservers and their technologies.
-fn bases(lox: &LoxClient, offered: &[(String, Vec<String>)], tech: &str) -> Result<Vec<Base>> {
-    let mut out = Vec::new();
-    for (ms, techs) in offered {
-        if techs.iter().any(|t| t == tech) {
-            let v = livelearn::read_json(lox, &livelearn::listtree_cmd(ms, tech, false))?;
-            out.extend(livelearn::parse_bases(&v, tech));
         }
     }
     Ok(out)
@@ -213,7 +179,7 @@ fn search_bases(lox: &LoxClient, target: &str) -> Result<Vec<Base>> {
         }
     }
     if let Some(t) = techs.iter().find(|t| t.eq_ignore_ascii_case(target)) {
-        let b = bases(lox, &offered, t)?;
+        let b = livelearn::bases(lox, &offered, t)?;
         if b.is_empty() {
             bail!("the Miniserver has no {t} base to search on");
         }
@@ -223,7 +189,7 @@ fn search_bases(lox: &LoxClient, target: &str) -> Result<Vec<Base>> {
     let key = livelearn::normalize_serial(target);
     let mut known = Vec::new();
     for t in &techs {
-        let of_tech = bases(lox, &offered, t)?;
+        let of_tech = livelearn::bases(lox, &offered, t)?;
         if let Some(b) = of_tech.iter().find(|b| {
             b.serial.eq_ignore_ascii_case(target) || livelearn::normalize_serial(&b.serial) == key
         }) {
@@ -286,10 +252,7 @@ pub fn cmd_search(ctx: &RunContext, target: &str, seconds: u64) -> Result<()> {
     }
 
     let cancel = on_ctrl_c();
-    let mut clock = LiveClock {
-        start: Instant::now(),
-        cancel: cancel.clone(),
-    };
+    let mut clock = LiveClock::new(|| cancel.load(Ordering::SeqCst));
     let mut http = LiveHttp(&lox);
     let mut done = Vec::new();
     let header = !ctx.no_header;
@@ -307,7 +270,6 @@ pub fn cmd_search(ctx: &RunContext, target: &str, seconds: u64) -> Result<()> {
                 duration.as_secs()
             );
         }
-        clock.start = Instant::now();
         let s = livelearn::search(&mut http, &mut clock, b, duration, |f: &Found| {
             if ctx.json {
                 return;
@@ -390,10 +352,8 @@ pub fn cmd_identify(ctx: &RunContext, serial: &str, seconds: u64) -> Result<()> 
             duration.as_secs()
         );
     }
-    let mut clock = LiveClock {
-        start: Instant::now(),
-        cancel: on_ctrl_c(),
-    };
+    let cancel = on_ctrl_c();
+    let mut clock = LiveClock::new(|| cancel.load(Ordering::SeqCst));
     let i = livelearn::identify(
         &mut LiveHttp(&lox),
         &mut clock,
@@ -508,6 +468,11 @@ fn check_not_paired(devs: &[PairedDevice], serial: &str) -> Result<()> {
     }
 }
 
+/// `place` → `--place`
+fn option(setting: &str) -> String {
+    format!("--{setting}")
+}
+
 /// Asks on the terminal and reports on stderr.
 struct Terminal<'a> {
     ctx: &'a RunContext,
@@ -577,6 +542,14 @@ impl pairing::Front for Terminal<'_> {
     fn paired(&mut self) -> Result<Vec<PairedDevice>> {
         livelearn::paired(self.lox, &livelearn::TECHS)
     }
+
+    fn setting(&self, name: &str) -> String {
+        option(name)
+    }
+
+    fn device_list(&self) -> &'static str {
+        "`loxli hw ls`"
+    }
 }
 
 /// Run a planned change and report it.
@@ -607,10 +580,8 @@ fn pair(
         );
         return Ok(());
     }
-    let mut clock = LiveClock {
-        start: Instant::now(),
-        cancel: on_ctrl_c(),
-    };
+    let cancel = on_ctrl_c();
+    let mut clock = LiveClock::new(|| cancel.load(Ordering::SeqCst));
     let mut front = Terminal {
         ctx,
         lox,
@@ -660,7 +631,7 @@ pub fn cmd_pair(ctx: &RunContext, args: PairArgs) -> Result<()> {
         light_group: None,
         autoconfig: args.autoconfig,
     };
-    settings.check_texts()?;
+    settings.check_texts(option)?;
     let target = match &args.base {
         Some(b) => b.as_str(),
         None => tech_of(&args.serial)?,

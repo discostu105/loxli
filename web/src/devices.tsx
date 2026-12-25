@@ -10,12 +10,12 @@ const PROBLEM: Record<Device['status'], string> = {
   ok: '',
   offline: 'not reachable',
   missing: 'the Miniserver does not find it',
-  'not-in-program': 'not in the program',
+  'not-in-program': 'not in the program yet',
   'serial-changed': 'replaced by another device',
 }
 
 /** The Miniserver does not tell the type of every device. */
-const typeOf = (t: string) => ({ TreeDevice: 'Tree device', LoxAIRDevice: 'Air device' })[t] ?? t
+const typeOf = (t: string) => ({ TreeDevice: 'Tree device', LoxAIRDevice: 'Air device' })[t] ?? t.replace(/([a-z\d])([A-Z])/g, '$1 $2')
 
 /** All devices. */
 export function Devices() {
@@ -23,7 +23,8 @@ export function Devices() {
   const row = (d: Device, i: number) => (
     <Row
       key={i}
-      to={d.uuid && `/device/${d.uuid}`}
+      // the changes from outside take it over
+      to={d.status === 'not-in-program' ? '/changes' : d.uuid && `/device/${d.uuid}`}
       className={d.status === 'ok' ? 'dv' : 'dv off'}
       lead={<Icon name="device" />}
       title={d.name}
@@ -34,13 +35,21 @@ export function Devices() {
   const places = [...new Set(data?.filter((d) => d.status === 'ok').map((d) => d.place ?? ''))].sort((a, b) => Number(!a) - Number(!b) || a.localeCompare(b))
   return (
     <>
-      <div>
-        <h1>Devices</h1>
-        {data && (
-          <p className="m">
-            {data.length - bad.length} working{bad.length > 0 && `, ${bad.length} with problems`}
-          </p>
-        )}
+      <div className="chd2">
+        <div>
+          <h1>Devices</h1>
+          {data && (
+            <p className="m">
+              {data.length - bad.length} working{bad.length > 0 && `, ${bad.length} with problems`}
+            </p>
+          )}
+        </div>
+        <div className="acts">
+          <Link to="/devices/new" className="btn sm">
+            <Icon name="plus" />
+            Add a device
+          </Link>
+        </div>
       </div>
       {!data && <Wait error={error} />}
       {bad.length > 0 && (
@@ -191,8 +200,11 @@ export function DevicePage({ house, uuid, draft, busy }: { house: House; uuid: s
         </div>
       </div>
       {data.flash && (
-        <div>
+        <div className="acts btns">
           <Flash uuid={uuid} />
+          <Link to={`/device/${uuid}/replace`} className="btn">
+            Replace it
+          </Link>
         </div>
       )}
       <div className="cols">
