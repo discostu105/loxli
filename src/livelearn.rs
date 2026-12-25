@@ -14,7 +14,7 @@ use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::ops::ControlFlow;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The technologies `loxli hw ls` lists, as the Miniserver names them.
 pub const TECHS: [&str; 3] = ["tree", "air", "link"];
@@ -78,6 +78,40 @@ pub trait Clock {
     fn sleep(&mut self, d: Duration) -> bool;
 }
 
+/// Real time. A wait ends within a tenth of a second once `cancelled` is true.
+pub struct LiveClock<F> {
+    start: Instant,
+    cancelled: F,
+}
+
+impl<F: Fn() -> bool> LiveClock<F> {
+    pub fn new(cancelled: F) -> Self {
+        LiveClock {
+            start: Instant::now(),
+            cancelled,
+        }
+    }
+}
+
+impl<F: Fn() -> bool> Clock for LiveClock<F> {
+    fn elapsed(&self) -> Duration {
+        self.start.elapsed()
+    }
+    fn sleep(&mut self, d: Duration) -> bool {
+        let until = Instant::now() + d;
+        loop {
+            if (self.cancelled)() {
+                return false;
+            }
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return true;
+            }
+            std::thread::sleep(left.min(Duration::from_millis(100)));
+        }
+    }
+}
+
 /// The Miniserver over HTTP: one GET each, never retried.
 pub struct LiveHttp<'a>(pub &'a LoxClient);
 
@@ -116,6 +150,20 @@ pub fn miniservers(lox: &LoxClient) -> Result<Vec<(String, Vec<String>)>> {
         );
     }
     Ok(ms)
+}
+
+/// The bases of `tech`; `offered` are the Miniservers and their technologies.
+pub fn bases(lox: &LoxClient, offered: &[(String, Vec<String>)], tech: &str) -> Result<Vec<Base>> {
+    let mut out = Vec::new();
+    for (ms, techs) in offered {
+        if techs.iter().any(|t| t == tech) {
+            out.extend(parse_bases(
+                &read_json(lox, &listtree_cmd(ms, tech, false))?,
+                tech,
+            ));
+        }
+    }
+    Ok(out)
 }
 
 /// The paired devices of the given technologies, without room names.

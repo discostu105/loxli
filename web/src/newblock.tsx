@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { load, useLoad } from './api'
 import { asked, kindsFor, missing, pageOf, type Form, type Kind, type Kinds, type Need } from './connection'
 import { go, useHash } from './router'
-import { Icon, Row, Section, Wait } from './ui'
+import { Icon, Link, Row, Section, Wait } from './ui'
 
 /** Everything that can be created. */
 export function NewBlock({ type, draft, busy }: { type?: string; draft: number; busy: boolean }) {
@@ -32,7 +32,13 @@ function Pick({ kinds }: { kinds: Kind[] }) {
         found.length ? (
           <div className="card">{found.map(row)}</div>
         ) : (
-          <p className="m">Nothing matches. Devices of the Miniserver, such as an Extension or an Air sensor, cannot be created here.</p>
+          <p className="m">
+            Nothing matches. Tree and Air devices are added on{' '}
+            <Link to="/devices/new" className="lk">
+              Devices
+            </Link>
+            . An Extension cannot be created here.
+          </p>
         )
       ) : (
         <>

@@ -19,6 +19,7 @@ import { loadFiles } from './language'
 import { color, inRoom, isOn, kindOf, rooms, temperature, type House, type SourceFile } from './model'
 import { ActivityPage, ControlPage, Home, RoomPage } from './pages'
 import { DevicePage, Devices } from './devices'
+import { AddDevice, ReplaceDevice } from './pairing'
 import { SystemPage } from './system'
 import type { Outside } from './outside'
 import { NewBlock } from './newblock'
@@ -216,8 +217,8 @@ function upOf(page: string, id: string | undefined, sub: string | undefined, pla
   if (page === 'control') return room ? `/room/${room}` : '/house'
   if (page === 'room') return '/house'
   if (page === 'activity' && id) return `/room/${id}`
-  if (page === 'device') return '/devices'
-  if (page === 'devices') return '/system'
+  if (page === 'device') return id && sub ? `/device/${id}` : '/devices'
+  if (page === 'devices') return id ? '/devices' : '/system'
   if (change) return '/changes'
   if (page === 'logic' && id) return '/logic'
   if (page === 'config' && id === 'new' && sub) return '/config/new'
@@ -445,10 +446,14 @@ function App() {
     <AutomationsPage {...props} />
   ) : page === 'switches' ? (
     <SwitchesPage {...props} />
+  ) : page === 'devices' && id === 'new' ? (
+    <AddDevice />
   ) : page === 'devices' ? (
     <Devices />
   ) : page === 'system' ? (
     <SystemPage />
+  ) : page === 'device' && id && sub === 'replace' ? (
+    <ReplaceDevice key={id} uuid={id} draft={live.draft} />
   ) : page === 'device' ? (
     <DevicePage key={id} {...props} uuid={id ?? ''} />
   ) : comparing ? (
@@ -518,7 +523,7 @@ function App() {
           ) : (
             <Scroll key={path.join('/')} path={path.join('/')}>
               {tabs && <ConfigTabs at={tabAt} unsaved={count(draft)} />}
-              {(page === 'system' || page === 'devices') && (
+              {(page === 'system' || (page === 'devices' && !id)) && (
                 <nav className="ctabs" aria-label="System">
                   <Link to="/system" className={page === 'system' ? 'on' : ''} current={page === 'system'}>
                     Miniserver

@@ -8,6 +8,8 @@ use super::*;
 use loxone_config::archive;
 use std::path::Path as FsPath;
 
+use crate::livelearn::tests as livelearn;
+
 mod editor;
 
 pub(super) const LIGHT: &str = "21892800-0000-0065-ffff000000000001";
@@ -261,10 +263,84 @@ fn config_zip(xml: &[u8]) -> Vec<u8> {
     w.finish().unwrap().into_inner()
 }
 
+/// The device search of the Miniserver.
+struct Learn {
+    /// The commands, but not the ones that only read
+    sent: Mutex<Vec<String>>,
+    /// The paired Tree devices, as `listtree` has them
+    devices: Mutex<String>,
+    /// What a search finds
+    found: Mutex<Value>,
+    /// The code for `create` and `replace`
+    code: Mutex<u16>,
+}
+
+impl Learn {
+    fn new() -> Learn {
+        let found = json!([{
+            "serialNr": "B0000009", "type": "TouchTree", "name": "Touch", "extension": "13000001",
+            "msSerial": "504F94000001", "capabilities": 65,
+        }]);
+        Learn {
+            sent: Mutex::default(),
+            devices: Mutex::new(livelearn::TREE_DEVS.into()),
+            found: Mutex::new(found),
+            code: Mutex::new(200),
+        }
+    }
+
+    fn answer(&self, command: &str) -> String {
+        if let Some(list) = command.strip_prefix("listtree/techs/") {
+            return match list {
+                "-1" => livelearn::MINISERVERS.into(),
+                "504F94000001/tree" => livelearn::TREE_BASES.into(),
+                "504F94000001/tree/devs" => self.devices.lock().unwrap().clone(),
+                "504F94000001/air" | "504F94000001/air/devs" => livelearn::AIR_DEVS.into(),
+                _ => "[]".into(),
+            };
+        }
+        let (verb, rest) = command.split_once('/').unwrap_or((command, ""));
+        if verb != "results" {
+            self.sent.lock().unwrap().push(command.into());
+        }
+        let mut code = 200;
+        let mut value = String::new();
+        match verb {
+            "search" | "results" => value = self.found.lock().unwrap().to_string(),
+            "getoptions" => value = json!([{"uuid": "b1", "name": "Cellar"}]).to_string(),
+            "create" | "replace" => code = *self.code.lock().unwrap(),
+            _ => {}
+        }
+        if code == 200 {
+            let mut devices = self.devices.lock().unwrap();
+            let sensor = r#"{"name":"Room Sensor""#;
+            if verb == "create" {
+                let new = format!(
+                    r#"{{"name":"Stiege","type":"TouchTree","serialNr":"B0000009","uuid":"{PAIRED}"}},{sensor}"#
+                );
+                *devices = devices.replace(sensor, &new);
+            } else if verb == "replace" {
+                let old = if rest.ends_with("0011-ffff000000000001") {
+                    "B0000002"
+                } else {
+                    "B0000001"
+                };
+                *devices = devices.replace(old, "B0000009");
+            }
+        }
+        json!({"LL": {"Code": code.to_string(), "value": value}}).to_string()
+    }
+
+    fn sent(&self) -> Vec<String> {
+        self.sent.lock().unwrap().clone()
+    }
+}
+
 pub(super) struct House {
     url: String,
     ms: Arc<Fake>,
     hub: Arc<hub::Hub>,
+    learn: Arc<Learn>,
     pub root: PathBuf,
     /// Of the blocks in [`EXTRA`]
     pub uuids: HashMap<String, String>,
@@ -427,6 +503,8 @@ async fn house_traced(
     let io = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let host = format!("http://{}", io.local_addr().unwrap());
     let commands = ms.commands.clone();
+    let learn = Arc::new(Learn::new());
+    let learns = learn.clone();
     let ll = |v: &'static str| async move { format!(r#"<LL value="{v}" Code="200"/>"#) };
     let controls = Router::new()
         .route(
@@ -435,6 +513,10 @@ async fn house_traced(
                 commands.lock().unwrap().push(c);
                 Json(json!({"LL": {"Code": "200", "value": "1"}}))
             }),
+        )
+        .route(
+            "/jdev/sps/livelearn/{*command}",
+            get(move |Path(c): Path<String>| async move { learns.answer(&c) }),
         )
         .route("/dev/fsget/log/def.log", get(|| async { MS_LOG }))
         .route("/data/status", get(|| async { MS_STATUS }))
@@ -499,6 +581,7 @@ async fn house_traced(
         ai,
         trace,
         trying: Default::default(),
+        pairing: Default::default(),
         history: history::History::open(dir.path().join("saves.jsonl")),
     });
     let l = tokio::net::TcpListener::bind(listen).await.unwrap();
@@ -508,6 +591,7 @@ async fn house_traced(
         url,
         ms,
         hub,
+        learn,
         root,
         uuids: HashMap::new(),
         _dir: dir,
@@ -1605,7 +1689,8 @@ impl House {
 async fn a_paired_device_is_taken_over_and_stays() {
     let h = start().await;
     let change = paired_in("Stiege", "B0000009");
-    h.take_device(change, "New: Stiege (TreeDevice) · Tree").await;
+    h.take_device(change, "New: Stiege (TreeDevice) · Tree")
+        .await;
     assert!(h.base().contains("Serial=\"B0000009\""));
     h.draft("Buch").await;
     let s = h.save().await;
@@ -1616,15 +1701,15 @@ async fn a_paired_device_is_taken_over_and_stays() {
 #[tokio::test]
 async fn a_replaced_device_is_taken_over_into_base_and_source() {
     let h = start().await;
-    let seen = |from: &str, to: &str| {
-        format!("Changed: RGBW 24V Dimmer Tree · Serial  {from} → {to}")
-    };
+    let seen =
+        |from: &str, to: &str| format!("Changed: RGBW 24V Dimmer Tree · Serial  {from} → {to}");
     h.take_device(replaced_by("B0000001"), &seen("00000000", "B0000001"))
         .await;
     assert!(h.base().contains("Serial=\"B0000001\""));
 
     // the source names the device by its serial
-    let source = "page \"Geräte\"\n\ndimmer = TreeDevice(\"RGBW 24V Dimmer Tree\", serial: \"B0000001\")\n";
+    let source =
+        "page \"Geräte\"\n\ndimmer = TreeDevice(\"RGBW 24V Dimmer Tree\", serial: \"B0000001\")\n";
     let page = h.root.join("pages/geraete.loxl");
     std::fs::write(&page, source).unwrap();
     git(&h.root, &["add", "."]);
@@ -1643,6 +1728,167 @@ async fn a_replaced_device_is_taken_over_into_base_and_source() {
     let s = h.save().await;
     assert_eq!(s["error"], Value::Null, "{s}");
     assert!(h.program().contains("Serial=\"B0000008\""));
+}
+
+impl House {
+    /// Wait until the search or the pairing is where `is` wants it.
+    async fn pairing(&self, is: impl Fn(&Value) -> bool) -> Value {
+        for _ in 0..500 {
+            let v = self.get("pairing").await;
+            if is(&v) {
+                return v;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("{}", self.get("pairing").await);
+    }
+
+    /// Search until something is found. Its page, below `pairing/`.
+    async fn finds(&self, search: Value) -> (String, Value) {
+        let (status, v) = self.send("POST", "pairing", Some(search)).await;
+        assert_eq!((status, &v["step"]), (200, &json!("searching")), "{v}");
+        let v = self.pairing(|v| v["found"][0].is_object()).await;
+        let serial = v["found"][0]["serial"].as_str().unwrap();
+        (format!("pairing/{}/{serial}", v["id"]), v)
+    }
+
+    async fn ends(&self) -> Value {
+        self.pairing(|v| v["step"] == "idle" || v["step"] == "done")
+            .await
+    }
+}
+
+const ROOM: &str = "15ea0aa5-0125-3bbf-ffffed57184a04d2";
+/// A Touch Flex of the device list
+const TOUCH: &str = "10000000-0000-0011-ffff000000000001";
+
+#[tokio::test]
+async fn a_new_device_is_found_and_paired() {
+    let h = start().await;
+    let v = h.get("pairing/places").await;
+    assert_eq!(v["tree"][0]["name"], "Loxone Miniserver - Tree", "{v}");
+    assert_eq!(v["air"].as_array().unwrap().len(), 2, "{v}");
+
+    let (page, v) = h.finds(json!({"tech": "tree"})).await;
+    let found = &v["found"][0];
+    assert_eq!(found["kind"], "Touch Tree", "{v}");
+    assert_eq!(found["via"], "Loxone Miniserver - Tree", "{v}");
+    assert_eq!(found["takes"], json!(["room", "place"]), "{v}");
+    let form = h.get(&page).await;
+    let rooms = form["rooms"].as_array().unwrap();
+    assert!(rooms.iter().any(|r| r["uuid"] == ROOM), "{form}");
+
+    // what the Miniserver keeps of it, for the look afterwards
+    *h.ms.custom.lock().unwrap() = vec![paired_in("Stiege", "B0000009")];
+    let bad = json!({"name": "Stiege/Keller"});
+    let (status, e) = h.send("POST", &page, Some(bad)).await;
+    assert_eq!(status, 422, "{e}");
+    let body = json!({"name": "Stiege", "room": ROOM, "place": "Keller"});
+    let (status, v) = h.send("POST", &page, Some(body)).await;
+    assert_eq!((status, &v["step"]), (200, &json!("pairing")), "{v}");
+    let v = h.ends().await;
+    assert_eq!(v["error"], Value::Null, "{v}");
+    assert_eq!(v["done"]["uuid"], PAIRED, "{v}");
+    let sent = h.learn.sent();
+    let create: Vec<_> = sent.iter().filter(|c| c.starts_with("create/")).collect();
+    assert_eq!(
+        create,
+        [&format!(
+            r#"create/50:4F:94:00:00:01|13000001/B0000009/{{"name":"Stiege","place":"Keller","roomUuid":"{ROOM}"}}"#
+        )]
+    );
+    assert_eq!(sent.last().unwrap(), "stop", "{sent:?}");
+
+    // it waits for somebody to take it over
+    for _ in 0..200 {
+        if h.get("outside").await["changes"][0].is_string() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let v = h.get("outside").await;
+    assert_eq!(v["changes"][0], "New: Stiege (TreeDevice) · Tree", "{v}");
+}
+
+#[tokio::test]
+async fn a_device_of_another_kind_needs_a_yes_to_replace_one() {
+    let h = start().await;
+    let (page, v) = h.finds(json!({"replaces": TOUCH})).await;
+    assert_eq!(v["replaces"], TOUCH, "{v}");
+    let why = v["found"][0]["against"].as_str().unwrap();
+    assert!(why.contains("Touch Tree instead of Touch Flex Tree"), "{v}");
+    let (status, e) = h.send("POST", &page, Some(json!({}))).await;
+    assert_eq!((status, &e["error"]), (422, &json!(why)), "{e}");
+    assert!(!h.learn.sent().iter().any(|c| c.starts_with("replace")));
+
+    let yes = json!({"confirmed": true});
+    let (status, e) = h.send("POST", &page, Some(yes)).await;
+    assert_eq!(status, 200, "{e}");
+    let v = h.ends().await;
+    assert_eq!(v["done"]["uuid"], TOUCH, "{v}");
+    assert_eq!(v["done"]["replaced"], "B0000002", "{v}");
+    let sent = format!("replace/B0000009/{TOUCH}");
+    assert!(h.learn.sent().contains(&sent), "{:?}", h.learn.sent());
+}
+
+#[tokio::test]
+async fn a_device_of_the_same_kind_replaces_one_at_once() {
+    let h = start().await;
+    h.learn.found.lock().unwrap()[0]["type"] = json!("TouchFlexTree");
+    let (page, v) = h.finds(json!({"replaces": TOUCH})).await;
+    assert_eq!(v["found"][0]["against"], Value::Null, "{v}");
+    let (status, e) = h.send("POST", &page, Some(json!({}))).await;
+    assert_eq!(status, 200, "{e}");
+    assert_eq!(h.ends().await["done"]["uuid"], TOUCH);
+}
+
+#[tokio::test]
+async fn a_refused_device_can_be_tried_again() {
+    let h = start().await;
+    *h.learn.code.lock().unwrap() = 405;
+    let (page, _) = h.finds(json!({"tech": "tree"})).await;
+    h.send("POST", &page, Some(json!({"name": "Stiege"}))).await;
+    let v = h.ends().await;
+    let e = v["error"].as_str().unwrap();
+    assert!(e.contains("already in use"), "{v}");
+    assert_eq!(v["found"][0]["serial"], "B0000009", "{v}");
+
+    *h.learn.code.lock().unwrap() = 200;
+    h.send("POST", &page, Some(json!({"name": "Stiege"}))).await;
+    assert_eq!(h.ends().await["step"], "done");
+}
+
+#[tokio::test]
+async fn a_search_ends_when_it_is_stopped_or_another_starts() {
+    let h = start().await;
+    let (first, _) = h.finds(json!({"tech": "tree"})).await;
+    let (second, _) = h.finds(json!({"tech": "tree"})).await;
+    assert_ne!(first, second);
+    let (status, e) = h.send("GET", &first, None).await;
+    assert_eq!(status, 422, "{e}");
+    h.send("DELETE", "pairing", None).await;
+    let v = h.ends().await;
+    assert_eq!(v["error"], Value::Null, "{v}");
+    // what it found stays
+    assert_eq!(v["found"][0]["serial"], "B0000009", "{v}");
+    let sent = h.learn.sent();
+    let ends = |c: &&String| *c == "stop";
+    assert_eq!(sent.iter().filter(ends).count(), 2, "{sent:?}");
+    assert_eq!(sent[1], "stop", "the first ends before the second starts");
+}
+
+#[tokio::test]
+async fn nothing_is_paired_during_a_save_and_a_save_ends_the_search() {
+    let h = house("127.0.0.1:0", Duration::from_millis(400)).await;
+    let (page, _) = h.finds(json!({"tech": "tree"})).await;
+    h.draft("Buch").await;
+    let (status, e) = h.send("POST", "save", None).await;
+    assert_eq!(status, 200, "{e}");
+    let (status, e) = h.send("POST", &page, Some(json!({}))).await;
+    assert_eq!(status, 422, "{e}");
+    assert_eq!(h.ends().await["step"], "idle");
+    assert_eq!(h.saved().await["error"], Value::Null);
+    assert!(!h.learn.sent().iter().any(|c| c.starts_with("create")));
 }
 
 #[tokio::test]
