@@ -48,7 +48,8 @@ Config has tabs:
   [what looks wrong in it](#system).
 - **Wall switches**: what each key does.
 - **Automations**: what the house does by itself.
-- **Lights and blinds**: the moods of a light, when a blind moves, and their settings.
+- **Settings**: every light, blind, sensor, device, room and logic block with [its settings](#changing-settings), the
+  moods of a light, and when a blind moves.
 - **Logic**: the pages of Loxone Config, to look at. Tap a block to see its wires and settings. A wire lights up
   when its value is on, as far as the app shows that value. Your unsaved changes are marked.
 - **Source**: the program as Lox Logic.
@@ -150,15 +151,39 @@ A link opens a key or a tile, ready to change: `/switches#<uuid of the key>`. Th
 input in the program, which for a tile is its touch area. `/switches#<uuid of the panel>/<number of the tile>`
 opens a tile by the number the source has for it, and `/switches#<uuid of the panel>` shows a switch.
 
-## Changing blinds and lights
+## Changing settings
 
-The page of a blind has its sun automatic and its run times. The page of a light has how long it stays on after motion,
-and below which brightness motion counts. Tap one to change it.
+**Settings** lists everything that has settings: what the app shows, logic blocks, devices with their inputs and
+outputs, operating modes, rooms and categories. Type to filter by name, room or kind. The inputs and outputs of a
+device show when you search for them, and on the page of the device.
 
-Blinds often come from the same template. Then loxli asks whether to change all of them or only this one. For only
-this one, it adds a parameter to the template and leaves the others as they are.
+The page of a block says what it does and has its settings in groups:
 
-A value that comes from logic changes in the source.
+- **Settings**: what this kind of block has, such as run times, limits and temperatures. Those you rarely need are
+  under *More settings*. Tap one to change it. Each says what it means, its unit, and its default.
+- **Name and room**: its name, room and category. A device takes its inputs and outputs along to another room, except
+  those that are in a room of their own.
+- **In the app**: whether the app shows it, its icon, and who sees it (below).
+- **Recording**: whether the Miniserver records statistics, and how often.
+
+A setting that logic decides says so and changes in the source. What has no pen can only change in Loxone Config,
+because the source of the project does not have it.
+
+Blocks often come from the same template, such as all blinds. Then loxli asks whether to change all of them or only
+this one. For only this one, it adds a parameter to the template and leaves the others as they are.
+
+loxli compiles every change and refuses it when anything else would change too.
+
+### Who sees a block
+
+**Who sees it** gives users and groups the right to a block, everywhere, only at home, only away from home, or never.
+
+- One right is enough: on the block, its room or its category, for a user or for a group they are in.
+- *Never* is stronger than all of them.
+- Without any right, the app does not show the block. The groups with full access see everything.
+- A room and a category have the same, for all that is in them.
+
+Users and groups themselves change with `loxli user` and in Loxone Config.
 
 ### When a blind opens and closes
 

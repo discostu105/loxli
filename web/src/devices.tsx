@@ -167,13 +167,21 @@ export function DevicePage({ house, uuid, draft, busy }: { house: House; uuid: s
   ]
   return (
     <>
-      <div>
-        <h1>{data.title}</h1>
-        {room && (
-          <Link to={`/room/${room.uuid}`} className="m sub">
-            {room.name}
+      <div className="chd2">
+        <div>
+          <h1>{data.title}</h1>
+          {room && (
+            <Link to={`/room/${room.uuid}`} className="m sub">
+              {room.name}
+            </Link>
+          )}
+        </div>
+        <div className="acts">
+          <Link to={`/config/${uuid}`} className="btn sm tocfg">
+            <Icon name="pen" />
+            Change in Config
           </Link>
-        )}
+        </div>
       </div>
       <div className={live && !ok ? 'card nowc dv off' : 'card nowc'}>
         <Icon name="device" />

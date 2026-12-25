@@ -26,6 +26,7 @@ test('a control in every view', () => {
     room: 'r1',
     isRoom: false,
     control: '/control/lamp',
+    config: '/config/lamp',
     logic: '/logic/p1#lamp',
     source: '/source/a/hall.loxl#L5-9',
   })
@@ -46,6 +47,13 @@ test('a block that is not in the app leads to its room', () => {
 test('a reference stands for its block', () => {
   expect(a.at(['logic', 'p2'], '#ref')!.subject.id).toBe('key')
   expect(a.ways({ kind: 'thing', id: 'key' }).logic).toBe('/logic/p2#ref')
+})
+
+test('the settings of a room are about the room', () => {
+  expect(a.at(['config', 'r1'], '')!.subject).toEqual({ kind: 'room', id: 'r1' })
+  expect(a.at(['config', 'gate'], '')!.subject).toEqual({ kind: 'thing', id: 'gate' })
+  expect(a.at(['config', 'controls'], '')).toBeUndefined()
+  expect(a.ways({ kind: 'room', id: 'r1' }).config).toBe('/config/r1')
 })
 
 test('a page and a file', () => {

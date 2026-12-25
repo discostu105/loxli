@@ -35,7 +35,7 @@ The navigation has two groups. A person always knows which one they are in.
 | | **Activity** | What switched and what caused it |
 | | **Energy** | Where the power comes from and where it goes, now and over time |
 | | **System** | The Miniserver, its devices, bus and network, the log |
-| Change the program | **Config** | Wall switches, automations, moods, the settings of lights and blinds, logic, source, the draft and the saves |
+| Change the program | **Config** | Wall switches, automations, moods, the settings of every block, logic, source, the draft and the saves |
 
 The rules that keep the two apart:
 

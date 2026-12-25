@@ -1767,7 +1767,7 @@ dependencies = [
 
 [[package]]
 name = "loxone-config"
-version = "0.28.0"
+version = "0.28.1"
 dependencies = [
  "crc32fast",
  "loxone-config",

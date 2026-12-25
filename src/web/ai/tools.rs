@@ -211,13 +211,13 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "settings",
-        about: "The sun automatic and run times of a blind, or the motion and brightness settings of a light. With `changes`, change them.",
+        about: "The settings of a block or device: times, limits, modes, its name, room and category, how the app shows it, what is recorded. With `changes`, change them.",
         args: || {
             json!({
                 "id": {"type": "string", "description": "Id or exact name"},
                 "changes": {"type": "array", "items": {"type": "object", "properties": {
                     "key": {"type": "string"},
-                    "value": {"type": "number", "description": "In the unit of the setting; a choice by its number; 1 for yes, 0 for no"},
+                    "value": {"type": ["number", "boolean", "string"], "description": "In the unit of the setting; a choice by its value; true or false for a switch"},
                     "all": {"type": "boolean", "description": "Where several share it: change all of them, not only this one"},
                 }, "required": ["key", "value"]}},
             })
@@ -1513,21 +1513,24 @@ fn thing_settings(t: &mut Turn, v: Value) -> Result<Answer> {
     let view = t.look(|ws, c, names| settings::view(&c.doc, Some((ws, c)), &uuid, names))?;
     let mut out = String::new();
     for s in list(&view["settings"]) {
-        let _ = write!(
-            out,
-            "{} ({}) = {} {}, from {} to {}",
-            text(&s["key"]),
-            text(&s["name"]),
-            s["value"],
-            text(&s["unit"]),
-            s["min"],
-            s["max"]
-        );
-        for (n, x) in list(&s["choices"]).enumerate() {
-            let _ = write!(out, "; {n}: {}", text(x));
+        let _ = write!(out, "{} ({})", text(&s["key"]), text(&s["name"]));
+        let _ = write!(out, " = {} {}", s["value"], text(&s["unit"]));
+        for (what, key) in [("from", "min"), ("to", "max")] {
+            if !s[key].is_null() {
+                let _ = write!(out, " {what} {}", s[key]);
+            }
+        }
+        for x in list(&s["choices"]) {
+            let _ = write!(out, "; {}", x["value"]);
+            if x["value"] != x["name"] {
+                let _ = write!(out, ": {}", text(&x["name"]));
+            }
         }
         if s["connected"] == true {
             out.push_str("; fixed, logic decides it");
+        }
+        if s["fixed"] == true {
+            out.push_str("; only Loxone Config can change it");
         }
         if s["shared"].as_u64() > Some(1) {
             let _ = write!(out, "; {} share it", s["shared"]);

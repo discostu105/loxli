@@ -42,7 +42,9 @@ impl Said {
         let Some(block) = &line.block else {
             return false;
         };
-        self.lines.contains(line.text.trim())
+        // "×2": a room and the group of its rights
+        let text = (line.text.rsplit_once("  ×")).map_or(&*line.text, |(t, _)| t);
+        self.lines.contains(text.trim())
             || self.objects.contains(block)
             || (self.params.iter())
                 .any(|(b, key)| b == block && line.text.contains(&format!(" · {key}")))

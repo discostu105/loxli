@@ -7,10 +7,9 @@ import { Icon, Link, Row } from './ui'
 
 /** The same thing in Config: its settings, on its page of Loxone Config, or in the source. */
 export function Views({ ways, view }: { ways?: Ways; view: View }) {
-  // a control's settings; a room or a device has only its own page
-  const settings = ways?.control?.startsWith('/control/') ? `/config/${ways.control.slice('/control/'.length)}` : undefined
   const tabs: [View, string, string | undefined][] = [
-    ['control', ways?.isRoom ? 'Room' : ways?.isDevice ? 'Device' : 'Settings', settings ?? ways?.control],
+    // a page and a file have only their room
+    ['control', ways?.config ? 'Settings' : 'Room', ways?.config ?? ways?.control],
     ['logic', 'Logic', ways?.logic],
     ['source', 'Source', ways?.source],
   ]

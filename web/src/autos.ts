@@ -164,29 +164,7 @@ export const whenText = (r: Pick<Rule, 'groups'>, a: Automations) =>
 export const thenText = (r: Pick<Rule, 'then'>, a: Automations) => r.then.map((d) => doText(d, a)).join(', ')
 
 /** Seconds as people say them. */
-export const span = (s: number) => (s >= 120 && s % 60 === 0 ? `${s / 60} min` : `${s} s`)
-
-export interface Setting {
-  key: string
-  name: string
-  help: string
-  unit: string
-  min: number
-  max: number
-  step: number
-  flag: boolean
-  choices: string[]
-  advanced: boolean
-  value: number | null
-  shared: number
-  connected: boolean
-}
-
-export function shown(s: Setting, v = s.value): string {
-  if (v === null) return ''
-  if (s.flag) return v ? 'Yes' : 'No'
-  if (s.choices.length) return s.choices[v] ?? String(v)
-  if (s.unit === 'clock') return hm(v)
-  if (s.unit === 's') return span(v)
-  return s.unit === '°' || s.unit === '%' ? `${v}${s.unit}` : `${v} ${s.unit}`.trim()
+export const span = (s: number) => {
+  const n = Math.abs(s)
+  return n >= 7200 && n % 3600 === 0 ? `${s / 3600} h` : n >= 120 && n % 60 === 0 ? `${s / 60} min` : `${s} s`
 }

@@ -64,7 +64,6 @@ mod validate;
 pub use crate::access::PrincipalKind;
 pub use access::lint_access;
 pub use adopt::{AdoptReport, AdoptedBlock, PageFragments, adopt, adopt_one, adopt_pages};
-pub(crate) use ast::quote;
 pub use ast::{
     ACCESS_BLOCK_TYPE, AccessClaim, AccessDecl, AccessGrant, AccessItem, ArgItem, Attr, AttrDecl,
     Binding, BindingKind, BlockDecl, ClockDecl, CmpOp, Day, DefaultsDecl, ExpectDecl, Expr,
@@ -76,7 +75,9 @@ pub use ast::{
     TestItem, TickDecl, TickKind, TileDecl, TilesClaim, TilesDecl, TilesItem, TreeClaim, Unit,
     Value, ValueKind, WireDecl, clock_seconds, clock_text,
 };
+pub(crate) use ast::{duration_value, quote};
 pub use compile::{CompileOptions, carries_attr, compile, resolve_extern_uuids, unpaired_created};
+pub(crate) use decompile::attr_source;
 pub use decompile::{
     DecompileOptions, DecompileReport, DecompileScope, PageModule, decompile, decompile_pages,
     decompile_slugs, slugify,

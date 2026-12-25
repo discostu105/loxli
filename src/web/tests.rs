@@ -538,6 +538,11 @@ impl House {
         v
     }
 
+    pub(super) async fn status(&self, path: &str) -> u16 {
+        let r = reqwest::get(format!("{}{path}", self.url)).await.unwrap();
+        r.status().as_u16()
+    }
+
     /// The moods as the editor sends them back.
     async fn moods(&self) -> Vec<Value> {
         self.get(&format!("moods/{LIGHT}")).await["moods"]

@@ -6,18 +6,18 @@ async fn start() -> House {
 }
 
 impl House {
-    async fn ok(&self, method: &str, path: &str, body: Value) {
+    pub(super) async fn ok(&self, method: &str, path: &str, body: Value) {
         let (status, e) = self.send(method, path, Some(body)).await;
         assert_eq!(status, 200, "{method} {path}: {e}");
     }
 
-    async fn refuses(&self, method: &str, path: &str, body: Value, why: &str) {
+    pub(super) async fn refuses(&self, method: &str, path: &str, body: Value, why: &str) {
         let (status, e) = self.send(method, path, Some(body)).await;
         assert_eq!(status, 422, "{method} {path}: {e}");
         assert!(e["error"].as_str().unwrap().contains(why), "{e}");
     }
 
-    async fn setting(&self, slug: &str, key: &str) -> Value {
+    pub(super) async fn setting(&self, slug: &str, key: &str) -> Value {
         let v = self.get(&format!("settings/{}", self.uuids[slug])).await;
         (v["settings"].as_array().unwrap().iter())
             .find(|s| s["key"] == key)
@@ -25,20 +25,20 @@ impl House {
             .clone()
     }
 
-    async fn text(&self) -> String {
+    pub(super) async fn text(&self) -> String {
         let d = self.get("draft").await;
         (d["files"]["rollos.loxl"]["after"].as_str())
             .unwrap_or(EXTRA)
             .to_string()
     }
 
-    async fn store(&self, confirmed: bool) -> Value {
+    pub(super) async fn store(&self, confirmed: bool) -> Value {
         self.ok("POST", "save", json!({"confirmed": confirmed}))
             .await;
         self.saved().await
     }
 
-    async fn undo(&self) -> Value {
+    pub(super) async fn undo(&self) -> Value {
         let commit = self.get("saves").await[0]["commit"].clone();
         let path = format!("saves/{}/undo", commit.as_str().unwrap());
         let (status, e) = self.send("POST", &path, None).await;
@@ -112,7 +112,7 @@ async fn one_blind_gets_its_own_value() {
     assert_eq!(s["error"], Value::Null, "{s}");
     assert_eq!(h.setting("rollo_sued_jal", "Dir").await["value"], 180.0);
     assert_eq!(h.setting("rollo_sued_jal", "OpenTime").await["value"], 45.0);
-    assert_eq!(h.setting("rollo_sued_jal", "Sun").await["value"], 1.0);
+    assert_eq!(h.setting("rollo_sued_jal", "Sun").await["value"], true);
 }
 
 #[tokio::test]
@@ -404,7 +404,7 @@ fn every_setting_of_a_project() {
             }
             let edit = settings::SettingEdit {
                 key: key.into(),
-                value: 47.0,
+                value: loxone_config::form::Content::Number(47.0),
                 all,
             };
             let mut ws = open();

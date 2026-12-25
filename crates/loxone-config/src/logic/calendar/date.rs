@@ -148,6 +148,46 @@ impl EntryDate {
         args.join(", ")
     }
 
+    /// The days in words.
+    fn words(self) -> String {
+        const MONTHS: [&str; 12] = [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ];
+        let day = |m: i64, d: i64| format!("{d} {}", MONTHS[(m - 1).clamp(0, 11) as usize]);
+        let date = |days: i64| {
+            let (y, m, d) = civil_from_days(days + epoch());
+            format!("{} {y}", day(m, d))
+        };
+        match self {
+            EntryDate::Fixed { month, day: d } => format!("{} every year", day(month, d)),
+            EntryDate::Easter(0) => "Easter Sunday".into(),
+            EntryDate::Easter(n) => {
+                let (n, word) = (n.abs(), if n < 0 { "before" } else { "after" });
+                let s = if n == 1 { "" } else { "s" };
+                format!("{n} day{s} {word} Easter Sunday")
+            }
+            EntryDate::Period { from, to } if from == to => date(from),
+            EntryDate::Period { from, to } => format!("{} to {}", date(from), date(to)),
+            EntryDate::Yearly {
+                month,
+                day: d,
+                month2,
+                day2,
+            } => format!("{} to {} every year", day(month, d), day(month2, day2)),
+        }
+    }
+
     /// The attributes it compiles to: `Mode=` (0: none) and those its
     /// kind reads. The others stay as they are, as in a Loxone Config
     /// save: the corpus has fixed dates with an `EasterOffset` and Easter
@@ -389,6 +429,11 @@ pub(crate) fn date_attrs(
         .map_err(|m| Error::Compile(format!("block `{}`: {m}", b.slug)))
 }
 
+/// The days of an entry whose attributes `get` reads, in words.
+pub(crate) fn date_words(get: impl Fn(&str) -> Option<String>) -> Option<String> {
+    EntryDate::from_attrs(get).ok().map(EntryDate::words)
+}
+
 /// The date arguments adopt writes for an entry whose attributes `get`
 /// reads.
 pub(crate) fn lift_date(
@@ -481,6 +526,31 @@ mod tests {
         })
         .unwrap();
         assert_eq!(p.text(), "from: 2015-07-04, to: 2015-09-05");
+    }
+
+    #[test]
+    fn the_days_have_words() {
+        let yearly = EntryDate::Yearly {
+            month: 10,
+            day: 1,
+            month2: 4,
+            day2: 30,
+        };
+        let period = |from, to| EntryDate::Period { from, to };
+        for (date, words) in [
+            (
+                EntryDate::Fixed { month: 12, day: 24 },
+                "24 December every year",
+            ),
+            (EntryDate::Easter(0), "Easter Sunday"),
+            (EntryDate::Easter(-2), "2 days before Easter Sunday"),
+            (EntryDate::Easter(1), "1 day after Easter Sunday"),
+            (period(2375, 2438), "4 July 2015 to 5 September 2015"),
+            (period(2375, 2375), "4 July 2015"),
+            (yearly, "1 October to 30 April every year"),
+        ] {
+            assert_eq!(date.words(), words);
+        }
     }
 
     #[test]

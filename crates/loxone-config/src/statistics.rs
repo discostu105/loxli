@@ -296,6 +296,26 @@ fn ensure_groups(el: &mut Element) {
     el.self_closing = false;
 }
 
+/// The settings an object takes besides off, in the order of the dialog; empty
+/// for one that records in no way the source knows.
+pub(crate) fn choices(el: &Element) -> Vec<Value> {
+    let Some(records) = records(el) else {
+        return Vec::new();
+    };
+    if records != Records::Analog {
+        return vec![Value::Bool(true)];
+    }
+    let words = [EVERY_CHANGE, EVERY_MINUTE].map(|(w, _)| Value::Str(w.to_string()));
+    let times = INTERVALS.iter().map(|(minutes, _)| match minutes {
+        60 => Value::Bool(true),
+        n => Value::Unit {
+            number: n.to_string(),
+            unit: Unit::Min,
+        },
+    });
+    words.into_iter().chain(times).collect()
+}
+
 /// The setting to state in source, `None` where the object records nothing
 /// (as a new one does) or in a way the source has no word for: that is
 /// carried.
