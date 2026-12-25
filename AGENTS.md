@@ -132,7 +132,7 @@ language: "lxir" became Lox Logic, `.lxir` became `.loxl`). It came from github.
 | `src/inventory.rs` | Reads: sensors, energy meters, a light controller's moods (CLI, MCP) |
 | `src/hardware.rs` | Hardware for `loxli hw status` and MCP `hw_status`: `/data/status` against the program file's serials |
 | `src/livelearn.rs` | The Miniserver's device search: paired devices, search, identify |
-| `src/pairing.rs` | `loxli hw pair` and `hw replace`: one search, one write, checked in the device list. Untested live |
+| `src/pairing.rs` | Pairing and replacing a device (CLI, web UI): one search, one write, checked in the device list. Air is untested |
 | `src/energy.rs` | Energy flow for `loxli energy`, MCP `get_energy_flow` and the TUI: EFM node roles, `/all` parsing, meter ranking |
 | `src/energy_history.rs` | Energy per day and the power of a day, from the meters' statistics (web UI) |
 | `src/logic.rs` | Adapter over loxone-config: program blocks, wires, `WiringView`, lint, block history, the logic diff |
