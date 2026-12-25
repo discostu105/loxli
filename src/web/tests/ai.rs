@@ -1061,6 +1061,38 @@ async fn it_changes_a_key_a_blind_and_a_rule() {
     assert!(a.h.ms.uploaded.lock().unwrap().is_none());
 }
 
+#[tokio::test]
+async fn some_settings_are_only_for_the_user() {
+    let blind = |key: &str, value: Value| {
+        let v = json!({"id": "Rollo Süd", "changes": [{"key": key, "value": value}]});
+        Say::Call("settings", v)
+    };
+    let script = steps(vec![
+        Say::Call("settings", json!({"id": "Rollo Süd"})),
+        blind("VisuPwd", json!(false)),
+        blind("visupwd", json!(false)),
+        blind(".title", json!("http://a.example/b")),
+        blind(".title", json!("⟦hidden⟧")),
+        text("Ready."),
+    ]);
+    let (m, settings) = model(Duration::ZERO, Box::new(script)).await;
+    let dir = tempfile::tempdir().unwrap();
+    let chats = dir.path().join("chats");
+    let ai = Assistant::new(settings, chats.clone(), LIMITS).unwrap();
+    let h = full_at("127.0.0.1:0", Duration::ZERO, dir, Some(ai)).await;
+    let a = Ai { h, m, chats };
+    let (_, end) = a.run("x").await;
+    assert_eq!(end["status"], "done", "{end}");
+    let shown = a.result(1);
+    let line = shown.lines().find(|l| l.starts_with("VisuPwd"));
+    let line = line.unwrap_or_else(|| panic!("{shown}"));
+    assert!(line.ends_with("= ⟦hidden⟧"), "{line}");
+    for n in 2..=5 {
+        assert!(a.result(n).contains("loxli hides"), "{n}: {}", a.result(n));
+    }
+    assert_eq!(end["change"], Value::Null, "{end}");
+}
+
 const C: &str = "int a = 1;\nchar *k = \"old secret one\"; // file(\"other\")\n";
 
 /// A house with a C program.

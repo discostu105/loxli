@@ -35,7 +35,7 @@ The navigation has two groups. A person always knows which one they are in.
 | | **Activity** | What switched and what caused it |
 | | **Energy** | Where the power comes from and where it goes, now and over time |
 | | **System** | The Miniserver, its devices, bus and network, the log |
-| Change the program | **Config** | Wall switches, automations, moods, the settings of lights and blinds, logic, source, the draft and the saves |
+| Change the program | **Config** | Wall switches, automations, moods, the settings of every block, logic, source, the draft and the saves |
 
 The rules that keep the two apart:
 
@@ -63,7 +63,7 @@ something, `/` filters.
 | The source is the truth | All changes end up in the Lox Logic project. There is no second way to write. |
 | One draft, one save | A save restarts the program, so changes collect until somebody saves them. |
 | Code decides what is risky | The compiled difference tells, never the language model. |
-| Confirm little | Harmless things go through. Doors, alarms, users and heating always ask. |
+| Confirm little | Harmless things go through. Doors, alarms, access and heating always ask. |
 | Undo instead of fear | Every save is a commit and can be taken back with one tap. |
 | Never overwrite silently | Changes from Loxone Config, the app or git are found before a save. |
 

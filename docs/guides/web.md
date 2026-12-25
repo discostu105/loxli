@@ -48,7 +48,8 @@ Config has tabs:
   [what looks wrong in it](#system).
 - **Wall switches**: what each key does.
 - **Automations**: what the house does by itself.
-- **Lights and blinds**: the moods of a light, when a blind moves, and their settings.
+- **Settings**: every light, blind, sensor, device, room and logic block with [its settings](#changing-settings), the
+  moods of a light, and when a blind moves.
 - **Logic**: the pages of Loxone Config, to look at. Tap a block to see its wires and settings. A wire lights up
   when its value is on, as far as the app shows that value. Your unsaved changes are marked.
 - **Source**: the program as Lox Logic.
@@ -90,7 +91,7 @@ has not heard from your phone for 45 seconds. If somebody switches the light mea
 
 Unsaved changes are in `web/draft.json` in the data directory. They survive a restart of loxli.
 
-When a change may be about doors, alarms, users or heating, **Save** asks once more.
+When a change may be about doors, alarms, access or heating, **Save** asks once more.
 
 Save refuses when the project has uncommitted changes. If the upload fails, the source stays as it was and you keep your changes.
 
@@ -150,15 +151,39 @@ A link opens a key or a tile, ready to change: `/switches#<uuid of the key>`. Th
 input in the program, which for a tile is its touch area. `/switches#<uuid of the panel>/<number of the tile>`
 opens a tile by the number the source has for it, and `/switches#<uuid of the panel>` shows a switch.
 
-## Changing blinds and lights
+## Changing settings
 
-The page of a blind has its sun automatic and its run times. The page of a light has how long it stays on after motion,
-and below which brightness motion counts. Tap one to change it.
+**Settings** lists everything that has settings: what the app shows, logic blocks, devices with their inputs and
+outputs, operating modes, rooms and categories. Type to filter by name, room or kind. The inputs and outputs of a
+device show when you search for them, and on the page of the device.
 
-Blinds often come from the same template. Then loxli asks whether to change all of them or only this one. For only
-this one, it adds a parameter to the template and leaves the others as they are.
+The page of a block says what it does and has its settings in groups:
 
-A value that comes from logic changes in the source.
+- **Settings**: what this kind of block has, such as run times, limits and temperatures. Those you rarely need are
+  under *More settings*. Tap one to change it. Each says what it means, its unit, and its default.
+- **Name and room**: its name, room and category. A device takes its inputs and outputs along to another room, except
+  those that are in a room of their own.
+- **In the app**: whether the app shows it, its icon, and who sees it (below).
+- **Recording**: whether the Miniserver records statistics, and how often.
+
+A setting that logic decides says so and changes in the source. What has no pen can only change in Loxone Config,
+because the source of the project does not have it.
+
+Blocks often come from the same template, such as all blinds. Then loxli asks whether to change all of them or only
+this one. For only this one, it adds a parameter to the template and leaves the others as they are.
+
+loxli compiles every change and refuses it when anything else would change too.
+
+### Who sees a block
+
+**Who sees it** gives users and groups the right to a block, everywhere, only at home, only away from home, or never.
+
+- One right is enough: on the block, its room or its category, for a user or for a group they are in.
+- *Never* is stronger than all of them.
+- Without any right, the app does not show the block. The groups with full access see everything.
+- A room and a category have the same, for all that is in them.
+
+Users and groups themselves change with `loxli user` and in Loxone Config.
 
 ### When a blind opens and closes
 
@@ -253,7 +278,7 @@ The assistant can also apply a change without you looking at it first:
 
 loxli still waits for your OK when:
 
-- the change may be about doors, alarms, users or heating
+- the change may be about doors, alarms, access or heating
 - you have other unsaved changes, which would be saved with it
 - it would overwrite what somebody changed on the Miniserver
 
@@ -302,7 +327,7 @@ loxli recognizes keys and passwords by their names and looks. A password that lo
 does not say so, is not recognized. Do not keep such a thing in the source.
 
 The assistant has no tool to reach another computer. A name or comment in the house that tries to give it orders can at
-worst switch something harmless, or apply a change that is not about doors, alarms, users or heating. You can undo that.
+worst switch something harmless, or apply a change that is not about doors, alarms, access or heating. You can undo that.
 
 ### Traces, metrics and logs
 
@@ -356,7 +381,7 @@ open **Changes**, when you tap **Check**, and before every save. Until you settl
 | In the app: anything else, such as moods and automatic rules | Lists it. Load the project in Loxone Config, save it there, and check again |
 
 **Take over** is only there when loxli can write the change as source: moods, and titles and values of blocks outside
-templates. loxli asks once more before it overwrites something, and when a change may be about doors, alarms, users or
+templates. loxli asks once more before it overwrites something, and when a change may be about doors, alarms, access or
 heating.
 
 Two cases need git by hand:

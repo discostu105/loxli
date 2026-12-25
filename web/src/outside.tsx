@@ -278,12 +278,12 @@ export function OutsideChanges({ outside, busy, draft, delicate }: { outside: Ou
             )}
             {takeApp && delicate.length > 0 && (
               <>
-                <b>Your changes may be about doors, alarms or heating, or overwrite something:</b>
+                <b>Your changes may be about doors, alarms, access or heating, or overwrite something:</b>
                 <List of={delicate} />
               </>
             )}
             {outside.version && <p>Your project switches to Loxone Config {outside.version.to}.</p>}
-            {outside.careful && <p>Look closely. This may be about doors, alarms, users or the heating.</p>}
+            {outside.careful && <p>Look closely. This may be about doors, alarms, access or heating.</p>}
           </Confirm>
         ) : (
           <button

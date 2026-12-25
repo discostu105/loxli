@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 
 use super::super::workspace::{Compiled, Draft, Workspace};
 use super::super::{App, changes, moods, outside, rules, settings, source, switches};
-use super::redact::Redactor;
+use super::redact::{HIDDEN, Redactor, closed};
 use super::{ask, switch};
 use crate::logic::Logic;
 
@@ -211,13 +211,13 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "settings",
-        about: "The sun automatic and run times of a blind, or the motion and brightness settings of a light. With `changes`, change them.",
+        about: "The settings of something in the app: times, limits, modes, its name, room and category, how the app shows it, what is recorded. With `changes`, change them. Other blocks have theirs in the source.",
         args: || {
             json!({
-                "id": {"type": "string", "description": "Id or exact name"},
+                "id": {"type": "string", "description": "Id or exact name, from `house`"},
                 "changes": {"type": "array", "items": {"type": "object", "properties": {
                     "key": {"type": "string"},
-                    "value": {"type": "number", "description": "In the unit of the setting; a choice by its number; 1 for yes, 0 for no"},
+                    "value": {"type": ["number", "boolean", "string"], "description": "In the unit of the setting; a choice by its value; true or false for a switch"},
                     "all": {"type": "boolean", "description": "Where several share it: change all of them, not only this one"},
                 }, "required": ["key", "value"]}},
             })
@@ -1503,31 +1503,50 @@ fn thing_settings(t: &mut Turn, v: Value) -> Result<Answer> {
         #[serde(default)]
         changes: Vec<settings::SettingEdit>,
     }
+    open(&v)?;
     let a: A = args(v)?;
     let c = t.find(&a.id)?;
     let (uuid, name) = (text(&c["uuid"]).to_string(), text(&c["name"]).to_string());
+    let view = t.look(|ws, c, names| settings::view(&c.doc, Some((ws, c)), &uuid, names))?;
     if !a.changes.is_empty() {
+        // the same limits as in the source
+        for e in &a.changes {
+            let now = list(&view["settings"]).find(|s| text(&s["key"]) == e.key);
+            let new = json!(e.value);
+            if closed(&e.key, now.map_or("", |s| text(&s["value"]))) || closed(&e.key, text(&new)) {
+                bail!(
+                    "loxli hides {}: addresses, keys, and what asks for a password. You cannot change it. Tell the user to do it in Config.",
+                    e.key
+                );
+            }
+        }
         t.change(|_, ws| settings::edit(ws, &*ws.compile()?, &uuid, &a.changes))?;
         return answer(format!("Changed the settings of {name}"), t.compiled());
     }
-    let view = t.look(|ws, c, names| settings::view(&c.doc, Some((ws, c)), &uuid, names))?;
     let mut out = String::new();
     for s in list(&view["settings"]) {
-        let _ = write!(
-            out,
-            "{} ({}) = {} {}, from {} to {}",
-            text(&s["key"]),
-            text(&s["name"]),
-            s["value"],
-            text(&s["unit"]),
-            s["min"],
-            s["max"]
-        );
-        for (n, x) in list(&s["choices"]).enumerate() {
-            let _ = write!(out, "; {n}: {}", text(x));
+        if closed(text(&s["key"]), text(&s["value"])) {
+            let _ = writeln!(out, "{} ({}) = {HIDDEN}", text(&s["key"]), text(&s["name"]));
+            continue;
+        }
+        let _ = write!(out, "{} ({})", text(&s["key"]), text(&s["name"]));
+        let _ = write!(out, " = {} {}", s["value"], text(&s["unit"]));
+        for (what, key) in [("from", "min"), ("to", "max")] {
+            if !s[key].is_null() {
+                let _ = write!(out, " {what} {}", s[key]);
+            }
+        }
+        for x in list(&s["choices"]) {
+            let _ = write!(out, "; {}", x["value"]);
+            if x["value"] != x["name"] {
+                let _ = write!(out, ": {}", text(&x["name"]));
+            }
         }
         if s["connected"] == true {
             out.push_str("; fixed, logic decides it");
+        }
+        if s["fixed"] == true {
+            out.push_str("; only Loxone Config can change it");
         }
         if s["shared"].as_u64() > Some(1) {
             let _ = write!(out, "; {} share it", s["shared"]);

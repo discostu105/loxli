@@ -2,7 +2,7 @@ import { Fragment, StrictMode, useEffect, useMemo, useRef, useState, type CSSPro
 import { createRoot } from 'react-dom/client'
 import { ActHost } from './act'
 import { load, useLive, useLoad } from './api'
-import { ConfigHome, ConfigControls, ConfigTabs, ControlConfig } from './config'
+import { ConfigHome, ConfigBlocks, ConfigTabs, BlockConfig } from './config'
 import { EnergyPage, type Energy } from './energy'
 import { HousePage } from './house'
 import { ChatPanel, isWish, useChat, type About, type Overview } from './chat'
@@ -329,7 +329,7 @@ function useKeys(nav: typeof NAV, page: string, id?: string) {
 
 /** What the user looks at, for the assistant. */
 function seenAs({ kind, id }: Subject, ways: Ways): About | undefined {
-  if (kind === 'thing') return ways.title ? { title: ways.title, page: ways.control ?? '', block: id } : undefined
+  if (kind === 'thing') return ways.title ? { title: ways.title, page: ways.control ?? ways.config ?? '', block: id } : undefined
   if (kind === 'room') return { title: ways.title, page: `/room/${id}` }
   const file = ways.source?.split('#')[0]
   return file ? { title: ways.title || decodeURIComponent(file.slice('/source/'.length)), page: file } : undefined
@@ -432,9 +432,9 @@ function App() {
   ) : page === 'config' && !id ? (
     <ConfigHome draft={draft} outside={outside} saving={live.saving} />
   ) : page === 'config' && id === 'controls' ? (
-    <ConfigControls house={props.house} />
+    <ConfigBlocks house={props.house} again={again} />
   ) : page === 'config' ? (
-    <ControlConfig key={id} {...props} uuid={id ?? ''} />
+    <BlockConfig key={id} {...props} uuid={id ?? ''} />
   ) : page === 'activity' ? (
     <ActivityPage {...props} room={id} />
   ) : page === 'automations' ? (

@@ -14,8 +14,8 @@
 mod date;
 
 pub(crate) use date::{
-    check_date, date_attrs, is_date_key, is_full_date, is_raw_date, lift_date, month_day,
-    rewrite_raw_date, takes_date,
+    check_date, date_attrs, date_words, is_date_key, is_full_date, is_raw_date, lift_date,
+    month_day, rewrite_raw_date, takes_date,
 };
 
 use super::ast::{Module, Value};

@@ -63,6 +63,7 @@ pub(crate) mod coverage;
 pub mod diff;
 pub mod doc;
 pub mod error;
+pub mod form;
 #[doc(hidden)]
 pub mod gui_defaults;
 pub(crate) mod hardware;

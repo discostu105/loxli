@@ -11,6 +11,7 @@ use anyhow::{Context, Result, bail};
 use loxone_config::LoxoneDoc;
 use loxone_config::connectors::choice_values;
 use loxone_config::doc::{ObjectSummary, ports};
+use loxone_config::form::Content;
 use serde::{Deserialize, Serialize};
 
 use super::devices;
@@ -419,7 +420,7 @@ pub fn edit(ws: &mut Workspace, c: &Compiled, uuid: &str, edit: &Edit, at: u16) 
         Edit::Pulse { uuid: pulse } => {
             let edit = SettingEdit {
                 key: "At".into(),
-                value: f64::from(at),
+                value: Content::Number(f64::from(at)),
                 all: false,
             };
             settings::edit(ws, c, pulse, &[edit])

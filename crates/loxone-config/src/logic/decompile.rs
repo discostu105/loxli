@@ -1099,6 +1099,36 @@ struct Scan<'a> {
     ref_fold: BTreeMap<String, Fold>,
 }
 
+/// The source value of a stored attribute parameter; `None` where the source
+/// has no word for it.
+pub(crate) fn attr_source(
+    el: &crate::xml::Element,
+    block_type: &str,
+    param: &str,
+    stored: &str,
+) -> Option<Value> {
+    if super::taxonomy::takes(block_type, param).is_some() {
+        return super::taxonomy::decode(param, stored);
+    }
+    if clock_params(block_type).contains(&param) {
+        let time = stored.parse().ok().and_then(clock_text)?;
+        let fixed = el.attr("Typ").is_none_or(|t| t == "0");
+        return fixed.then_some(Value::Clock(time));
+    }
+    if let Some(choices) = choice_values(block_type, param) {
+        let (word, _) = choices.iter().find(|(_, code)| *code == stored)?;
+        return Some(Value::Str((*word).to_string()));
+    }
+    // A text-boolean attribute reads `on`/`off`.
+    if crate::connectors::takes_on_off(block_type, param) && matches!(stored, "true" | "false") {
+        return Some(Value::Bool(stored == "true"));
+    }
+    if text_params(block_type).contains(&param) {
+        return Some(Value::from_literal(stored));
+    }
+    Some(duration_value(block_type, param, stored).unwrap_or_else(|| Value::from_literal(stored)))
+}
+
 impl Scan<'_> {
     /// The block type of the object `uuid`.
     fn type_of_uuid(&self, uuid: &str) -> &str {
@@ -1922,7 +1952,6 @@ impl Scan<'_> {
             // than 0) is lifted as `Pulse:`.
             for param in attr_params(&o.block_type) {
                 let name = attr_name(&o.block_type, param);
-                let clock = clock_params(&o.block_type).contains(&param);
                 if file_params(&o.block_type).contains(&param)
                     || crate::app_entry::applies(&o.block_type, param)
                     || crate::statistics::applies(&o.block_type, param)
@@ -1939,31 +1968,8 @@ impl Scan<'_> {
                 if attr_save_default(&o.block_type, name) == Some(&*v) {
                     continue;
                 }
-                let value = if super::taxonomy::takes(&o.block_type, param).is_some() {
-                    match super::taxonomy::decode(param, &v) {
-                        Some(value) => value,
-                        None => continue,
-                    }
-                } else if clock {
-                    match v.parse().ok().and_then(clock_text) {
-                        Some(t) if el.attr("Typ").is_none_or(|t| t == "0") => Value::Clock(t),
-                        _ => continue,
-                    }
-                } else if let Some(choices) = choice_values(&o.block_type, param) {
-                    match choices.iter().find(|(_, code)| *code == v) {
-                        Some((word, _)) => Value::Str((*word).to_string()),
-                        None => continue,
-                    }
-                } else if crate::connectors::takes_on_off(&o.block_type, param)
-                    && (v == "true" || v == "false")
-                {
-                    // A text-boolean attribute reads `on`/`off`.
-                    Value::Bool(v == "true")
-                } else if text_params(&o.block_type).contains(&param) {
-                    Value::from_literal(&v)
-                } else {
-                    duration_value(&o.block_type, param, &v)
-                        .unwrap_or_else(|| Value::from_literal(&v))
+                let Some(value) = attr_source(el, &o.block_type, param, &v) else {
+                    continue;
                 };
                 args.push(ArgItem::Binding(Binding {
                     port: param.to_string(),

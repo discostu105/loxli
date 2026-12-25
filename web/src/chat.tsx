@@ -221,7 +221,7 @@ function ChangeCard({
         <div className="ch">
           {unsure ? (
             <Confirm yes="Undo" done={() => takeBack(true)} cancel={() => setUnsure(false)}>
-              <b>This may be about doors, alarms or heating. Undo it?</b>
+              <b>This may be about doors, alarms, access or heating. Undo it?</b>
             </Confirm>
           ) : (
             <div className="acts">

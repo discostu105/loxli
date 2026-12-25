@@ -474,6 +474,11 @@ function Details({ node: n, house, pages, again, close }: { node: Node; house: H
               Go there
             </Link>
           )}
+          {uuid && !gone && data && (
+            <Link to={`/config/${uuid}`} className="btn sm">
+              Change settings
+            </Link>
+          )}
         </div>
         {n.far && n.far.length > 1 ? (
           <Ends title="Wired to" list={n.far.map((block) => ({ key: '', block }))} here={here} />

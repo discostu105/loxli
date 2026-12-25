@@ -7,6 +7,7 @@
 
 mod act;
 mod ai;
+mod blocks;
 mod changes;
 mod day;
 mod devices;
@@ -23,8 +24,10 @@ mod outside;
 mod pages;
 mod parts;
 mod pressed;
+mod rights;
 mod rules;
 mod save;
+mod setting_words;
 mod settings;
 mod simulate;
 mod source;
@@ -49,6 +52,8 @@ mod finder_tests;
 mod history_tests;
 #[cfg(test)]
 mod pressed_tests;
+#[cfg(test)]
+mod settings_tests;
 #[cfg(test)]
 mod simulate_tests;
 #[cfg(test)]
@@ -314,7 +319,11 @@ fn router(app: Arc<App>) -> Router {
             "/switches/{panel}/tiles/{index}",
             axum::routing::put(put_tile),
         )
+        .route("/blocks", get(get_blocks))
+        .route("/icons", get(get_icons))
+        .route("/icons/{name}", get(get_icon))
         .route("/settings/{uuid}", get(get_settings).put(put_settings))
+        .route("/settings/{uuid}/rights", axum::routing::put(put_rights))
         .route("/automations", get(get_automations).post(post_rule))
         .route(
             "/automations/{id}",
@@ -535,7 +544,8 @@ async fn guard(State(app): S, req: Request, next: Next) -> Response {
         h.insert(k, HeaderValue::from_static(v));
     }
     if api {
-        h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        h.entry(header::CACHE_CONTROL)
+            .or_insert(HeaderValue::from_static("no-store"));
     }
     res
 }
@@ -1101,6 +1111,46 @@ async fn get_settings(State(app): S, Path(uuid): Path<String>) -> Api {
     .await
 }
 
+/// What the icons of the app are called.
+async fn get_icons() -> Json<Vec<&'static str>> {
+    Json(loxone_config::icons::search(""))
+}
+
+/// The picture of an icon. The Miniserver has them all.
+async fn get_icon(
+    State(app): S,
+    Path(name): Path<String>,
+) -> std::result::Result<Response, Failure> {
+    if !loxone_config::icons::search(&name).contains(&name.as_str()) {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+    let path = format!("/IconsFilled/{name}.svg");
+    let svg = (app.hub.with_client(move |c| Ok(c.get_bytes(&path)?)).await).map_err(refused)?;
+    // the Miniserver sends its files packed, whether one asks for that or not
+    let packed = svg.starts_with(&[0x1f, 0x8b]);
+    let mut r = svg.into_response();
+    let mut head = |name, value| {
+        r.headers_mut()
+            .insert(name, HeaderValue::from_static(value))
+    };
+    head(header::CONTENT_TYPE, "image/svg+xml");
+    head(header::CACHE_CONTROL, "private, max-age=604800");
+    if packed {
+        head(header::CONTENT_ENCODING, "gzip");
+    }
+    Ok(r)
+}
+
+async fn get_blocks(State(app): S) -> Api {
+    let names = names(&app);
+    looked(&app, move |doc, source| {
+        let was = source.map(|(_, c)| &c.base);
+        let logic = crate::logic::Logic::parse(&doc.to_bytes())?;
+        Ok(json!({"blocks": blocks::all(doc, was, &logic, &names)}))
+    })
+    .await
+}
+
 async fn get_automations(State(app): S) -> Api {
     let names = names(&app);
     looked(&app, move |doc, source| rules::view(doc, source, &names)).await
@@ -1149,6 +1199,14 @@ async fn put_settings(
     Json(edits): Json<Vec<settings::SettingEdit>>,
 ) -> Api {
     change(&app, move |ws, c| settings::edit(ws, c, &uuid, &edits)).await
+}
+
+async fn put_rights(
+    State(app): S,
+    Path(uuid): Path<String>,
+    Json(all): Json<Vec<rights::Right>>,
+) -> Api {
+    change(&app, move |ws, c| rights::edit(ws, c, &uuid, &all)).await
 }
 
 async fn post_rule(State(app): S, Json(edit): Json<rules::RuleEdit>) -> Api {

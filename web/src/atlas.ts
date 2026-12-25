@@ -50,9 +50,10 @@ export interface Ways {
   room?: string
   /** It is a room, or only its room can be shown */
   isRoom: boolean
-  /** It is a device, or a part of one */
-  isDevice?: boolean
+  /** To see it live */
   control?: string
+  /** Its settings */
+  config?: string
   logic?: string
   source?: string
 }
@@ -112,7 +113,7 @@ export class Atlas {
     if (!id) return
     if (page === 'control' || page === 'device') return { subject: { kind: 'thing', id }, view: 'control' }
     // its settings, in Config
-    if (page === 'config') return id === 'controls' ? undefined : { subject: { kind: 'thing', id }, view: 'control' }
+    if (page === 'config') return id === 'controls' ? undefined : { subject: { kind: this.house.rooms.some((r) => r.uuid === id) ? 'room' : 'thing', id }, view: 'control' }
     if (page === 'room') return { subject: { kind: 'room', id }, view: sub === 'logic' || sub === 'source' ? sub : 'control' }
     if (page === 'logic') {
       const [block] = decode(hash.slice(1)).split(' ')
@@ -151,6 +152,7 @@ export class Atlas {
         room: id,
         isRoom: true,
         control: `/room/${id}`,
+        config: `/config/${id}`,
         logic: this.pagesOf(id).length ? `/room/${id}/logic` : undefined,
         source: this.filesOf(id).length ? `/room/${id}/source` : undefined,
       }
@@ -164,8 +166,8 @@ export class Atlas {
         title: c?.name ?? t?.title ?? (d?.uuid === id ? d.title : ''),
         room,
         isRoom: !c && !d,
-        ...(d && { isDevice: true }),
         control: c ? `/control/${id}` : d ? `/device/${d.uuid}` : room && `/room/${room}`,
+        config: `/config/${id}`,
         logic: t?.page && `/logic/${t.page}#${t.by ?? id}`,
         source: t?.file && sourcePath(t.file, t.lines?.[0]),
       }

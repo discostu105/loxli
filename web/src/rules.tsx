@@ -174,8 +174,7 @@ export function AutomationsPage({ draft, busy }: Props) {
       {pulse && (
         <SettingEditor
           uuid={pulse.uuid}
-          what="things"
-          s={{ key: 'At', name: pulse.name, help: '', unit: 'clock', min: 0, max: 1439, step: 1, flag: false, choices: [], advanced: false, value: pulse.at, shared: 1, connected: false }}
+          s={{ key: 'At', name: pulse.name, section: 'main', kind: 'clock', unit: '', value: pulse.at, shared: 1 }}
           close={() => setPulse(undefined)}
         />
       )}

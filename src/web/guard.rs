@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Result, bail};
+use loxone_config::access::Change;
 use loxone_config::{LoxoneDoc, diff};
 
 use crate::logic::Logic;
@@ -24,6 +25,10 @@ pub struct Meant {
     pub wired: BTreeSet<String>,
     /// Objects that may get another name
     pub renamed: BTreeSet<String>,
+    /// Objects that may get another room or category
+    pub placed: BTreeSet<String>,
+    /// Objects that other people may see and use
+    pub access: BTreeSet<String>,
 }
 
 fn wires(doc: &LoxoneDoc) -> Result<BTreeSet<Wire>> {
@@ -32,6 +37,11 @@ fn wires(doc: &LoxoneDoc) -> Result<BTreeSet<Wire>> {
         .into_iter()
         .map(|[from, _, to, key]| (from, to, key))
         .collect())
+}
+
+/// It stands for something else on a page, with the same name.
+pub fn reference(typ: &str) -> bool {
+    typ.starts_with("InputRef") || typ.starts_with("OutputRef")
 }
 
 /// An error unless `after` differs from `before` in what was meant.
@@ -56,7 +66,6 @@ pub fn only(before: &LoxoneDoc, after: &LoxoneDoc, meant: &Meant) -> Result<()> 
             return refuse(o.title.as_deref().unwrap_or(&o.block_type));
         }
     }
-    let reference = |t: &str| matches!(t, "InputRef" | "OutputRef");
     for r in d.renamed.iter().filter(|r| !reference(&r.block_type)) {
         if !meant.renamed.contains(&r.uuid) {
             return refuse(&format!("the name {}", r.from.as_deref().unwrap_or("")));
@@ -71,10 +80,21 @@ pub fn only(before: &LoxoneDoc, after: &LoxoneDoc, meant: &Meant) -> Result<()> 
             return refuse(&format!("{} of {}", p.port_key, title(&p.object_uuid)));
         }
     }
-    if let Some(p) = d.placements.iter().find(|p| !reference(&p.block_type)) {
+    if let Some(p) = (d.placements.iter())
+        .find(|p| !reference(&p.block_type) && !meant.placed.contains(&p.object_uuid))
+    {
         return refuse(&format!("the room of {}", title(&p.object_uuid)));
     }
-    if !d.access.is_empty() {
+    let allowed = |c: &Change| match c {
+        Change::UiRights {
+            added,
+            removed,
+            changed,
+        } => ([added, removed, changed].into_iter().flatten())
+            .all(|r| meant.access.contains(&r.on.uuid)),
+        _ => false,
+    };
+    if d.access.iter().any(|a| !allowed(&a.change)) {
         return refuse("who may do what");
     }
     let (a, b) = (wires(before)?, wires(after)?);

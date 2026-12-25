@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dayText, hm, minutes, short, shown, thenText, timesText, week, whenText, type Automations, type Setting } from './autos'
+import { dayText, hm, minutes, short, thenText, timesText, week, whenText, type Automations } from './autos'
 
 const a = { targets: [{ uuid: 'l', name: 'Lamp', room: null, kind: 'light', commands: [{ id: 'reset', does: 'off' }], asks: false }] } as unknown as Automations
 
@@ -32,10 +32,6 @@ test('a rule in words', () => {
   expect(thenText(r, a)).toBe('Lamp: off')
 })
 
-test('a schedule and settings', () => {
+test('a schedule that is off', () => {
   expect(timesText({ days: ['mon'], times: [] })).toBe('Off')
-  const s = { flag: false, choices: [], unit: 's', value: 300 } as unknown as Setting
-  expect(shown(s)).toBe('5 min')
-  expect(shown({ ...s, unit: '°' })).toBe('300°')
-  expect(shown({ ...s, unit: 'clock', value: 65 })).toBe('01:05')
 })

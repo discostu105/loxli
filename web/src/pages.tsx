@@ -317,7 +317,15 @@ export function RoomPage({ house, fresh, draft, busy, room }: Page & { room: str
   const blinds = of('blind')
   return (
     <>
-      <h1>{r.name}</h1>
+      <div className="chd2">
+        <h1>{r.name}</h1>
+        <div className="acts">
+          <Link to={`/config/${room}`} className="btn sm tocfg">
+            <Icon name="pen" />
+            Change in Config
+          </Link>
+        </div>
+      </div>
       <div className="cols">
         {group('Lights', of('light'))}
         {blinds.length > 0 && (
