@@ -1,1 +1,0 @@
-- **`loxli history`** no longer prints nonsense values for a time when nothing was recorded

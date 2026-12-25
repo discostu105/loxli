@@ -10,6 +10,28 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.115.0] — 2026-12-25 — one command line; energy over time
+
+`loxli` is the only program now. Everything the separate `loxl` program did runs as `loxli logic`.
+
+The web UI shows how much of your power was your own: today, over a week and over 30 days.
+
+### Added
+- **Energy over time in `loxli web serve`**: the Energy page shows a day as a curve, and 7 or 30 days as bars: own power
+  against the grid, solar, and the battery. Go back as far as the statistics of your meters do
+
+### Changed
+- **VS Code extension** (0.4.0) starts `loxli logic lsp` by default. If you set `loxl.server.path` or `loxl.server.args`
+  yourself, remove both settings or point them to `loxli`
+- **`loxone-config` library** (0.28.0) installs no program. `cli::main_with(name, args)` is now `cli::main(args)`
+
+### Removed
+- **The separate `loxl` program** is gone. Use `loxli logic <command>`, which runs the same commands. If you installed
+  `loxl` with cargo, `cargo uninstall loxone-config` removes it
+
+### Fixed
+- **`loxli history`** no longer prints nonsense values for a time when nothing was recorded
+
 ## [0.114.0] — 2026-12-23 — the energy flow from source; permissions from source
 
 The meters of the energy flow monitor and the wallboxes of a wallbox manager are set in the source, without Loxone Config.
