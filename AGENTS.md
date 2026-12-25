@@ -130,6 +130,8 @@ language: "lxir" became Lox Logic, `.lxir` became `.loxl`). It came from github.
 | `src/util.rs` | Shared helpers: `xml_attr`/`json_val_str`, `http_status`, RGB→HSV, path encoding, terminal formatting |
 | `src/actions.rs` | Writes: per-control-type commands and risk levels (CLI, TUI, MCP) |
 | `src/inventory.rs` | Reads: sensors, energy meters, a light controller's moods (CLI, MCP) |
+| `src/firewall.rs` | Whom the Miniserver's firewall keeps out, and letting them in again (CLI, web UI) |
+| `src/firmware.rs` | Is there a new firmware, and following the Miniserver while it installs one (CLI, web UI) |
 | `src/hardware.rs` | Hardware for `loxli hw status` and MCP `hw_status`: `/data/status` against the program file's serials |
 | `src/livelearn.rs` | The Miniserver's device search: paired devices, search, identify |
 | `src/pairing.rs` | Pairing and replacing a device (CLI, web UI): one search, one write, checked in the device list. Air is untested |

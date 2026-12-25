@@ -61,6 +61,7 @@ export interface Automations {
   timers: string[]
   pulses: { uuid: string; name: string; at: number | null }[]
   modes: string[]
+  planned: { uuid: string; name: string; mode: string | null; days: string | null }[]
   targets: RuleTarget[]
 }
 

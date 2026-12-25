@@ -2,7 +2,7 @@ import { Fragment, useRef, useState, type CSSProperties, type KeyboardEvent, typ
 import { useLoad } from './api'
 import { ticks, today } from './curves'
 import { energy, kilo, labeled, marks, percent, placed, power, runs, step, within, type History, type Period, type PowerPoint, type Sums } from './energytime'
-import { useTick } from './system'
+import { useTick } from './tick'
 import { Section, Wait } from './ui'
 import './energy.css'
 

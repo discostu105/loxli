@@ -120,8 +120,9 @@ pub async fn list(State(app): S) -> Api {
     let Some(inbox) = ask_ms(&app, inbox).await? else {
         return Ok(Json(Value::Null));
     };
-    let (past, now): (Vec<_>, Vec<_>) =
+    let (past, mut now): (Vec<_>, Vec<_>) =
         (inbox.messages.into_iter()).partition(|m| m.state == "past");
+    now.sort_by_key(|m| !m.is_open());
     let show = |list: Vec<MessageInfo>, most| -> Vec<Shown> {
         list.into_iter().take(most).map(shown).collect()
     };

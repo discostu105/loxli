@@ -99,6 +99,9 @@ impl Care {
         if path == "/dev/cfg/mac" {
             return Some(r#"<LL value="50:4F:94:11:22:33" Code="200"/>"#.into_response());
         }
+        if path == "/jdev/cfg/mac" {
+            return Some(ll("50:4F:94:11:22:33".into()));
+        }
         if path == "/jdev/sys/updatetolatestrelease" {
             sent("update");
             *self.firmware.lock().unwrap() = self.update.lock().unwrap().iter().copied().collect();
@@ -238,6 +241,7 @@ async fn messages_show_what_can_be_done_about_them() {
     let now = v["now"].as_array().unwrap();
     assert_eq!(now.iter().filter(|m| m["state"] == "open").count(), 5);
     assert_eq!(now.iter().filter(|m| m["state"] == "confirmed").count(), 1);
+    assert_eq!(now[0]["state"], "open", "what is left to do comes first");
     assert_eq!(v["over"], 3);
     let m = now.iter().find(|m| m["uuid"] == DEVICE1).unwrap();
     assert_eq!(m["name"], "Device 1");
@@ -508,4 +512,15 @@ async fn a_restart_is_asked_about() {
     let job = h.job_done().await;
     assert_eq!(job["done"], "The Miniserver is back.");
     assert_eq!(h.told(), ["reboot"]);
+}
+
+// ── Operating modes ───────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn the_calendar_says_when_a_mode_is_on() {
+    let h = with_tiles().await;
+    let v = h.get("automations").await;
+    let planned = v["planned"].as_array().unwrap();
+    let heating = planned.iter().find(|p| p["mode"] == "Heizperiode").unwrap();
+    assert_eq!(heating["days"], "1 October to 30 April every year");
 }

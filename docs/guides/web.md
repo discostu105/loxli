@@ -24,7 +24,7 @@ The web UI works on phone and desktop. It has two parts, and it always shows whi
 The pages to see and switch:
 
 - **Home**: the operating mode, sunrise and sunset, what needs attention (smoke, stale air, devices with problems,
-  low batteries, errors in the Miniserver's log, mistakes in the program), your pinned controls, the rooms, where
+  messages of the Miniserver, low batteries, errors in its log, mistakes in the program), your pinned controls, the rooms, where
   the power goes now, and what switched just now. With the assistant on, it suggests questions to ask.
 - **House**: every control, with a switch in its row. Type to filter, show only what is on, and group by room,
   category or kind.
@@ -37,8 +37,9 @@ The pages to see and switch:
 - **Activity**: everything that switched, what caused it, and what was saved.
 - **Energy**: where the power comes from and where it goes, as a picture, [over a day, a week or 30 days](#energy), and
   every meter. A house without solar, grid or battery meters does not have this page.
-- **System**: how the Miniserver is (firmware, program, CPU, memory, SD card, clock), devices that are offline, have a
-  low battery or a weak radio signal, new errors on the bus and network, and the [log](#system). **Devices** is a
+- **System**: what the Miniserver reports, how it is (firmware, program, CPU, memory, SD card, clock), devices that are
+  offline, have a low battery or a weak radio signal, new errors on the bus and network, and the [log](#system). It is
+  also where you [make a backup, install firmware](#backups-firmware-and-restarts) and let somebody in again. **Devices** is a
   tab of it: which ones work and which do not, what a device switches and what uses its sensors. *Make it flash*
   helps to find it, and it is where you [add or replace one](#devices).
 
@@ -251,6 +252,8 @@ no sunrise and sunset.
   new one. A condition loxli has no words for stays as it is.
 - Rules made in the Loxone app. They change there.
 - The times of schedules (`schedule`) and of daily pulses.
+- Operating modes: which one is on, and on which days the calendar switches one on. *Plan days for a mode* adds days,
+  such as a vacation. The mode in the first line of Home leads here.
 
 A rule can control lights, blinds and switches that the app shows. The first rule of a house must come from the app.
 
@@ -565,8 +568,38 @@ nothing, a blind whose motor nothing moves, references to what is gone, inputs n
 Home names only the first kinds, the ones worth a look; the rest are small and stay there.
 
 Home points out what is worth a look: the two errors in the log of the last 24 hours that came most often, batteries under 20 %, weak radio, a busy
-Miniserver, a full memory, an SD card with errors, and a clock that is more than a minute off. Firmware updates and
-restarts stay with Loxone Config and the Loxone app.
+Miniserver, a full memory, an SD card with errors, a clock that is more than a minute off, and open messages.
+
+### Messages
+
+These are the messages the Loxone app shows under *System status*. **Confirm** says that you have seen one: it changes
+nothing in the house, and the message goes when its cause is gone. Some offer more, such as not to monitor a device any
+longer. loxli asks before it does that. [`loxli messages`](../../COMMANDS.md#system-messages-loxli-messages) does the same in the terminal.
+
+### Blocked logins
+
+After wrong passwords the Miniserver keeps an address, and separately a user name, out for a while. **Let in** ends that
+at once. The section is missing on a firmware without the firewall.
+
+### Backups, firmware and restarts
+
+- **Make a backup** copies the files of the Miniserver into a ZIP: the program, users, statistics and logs. The house
+  keeps working. Saving waits until it is done, or until you stop it.
+  - loxli keeps the ZIPs in `web/backups` of its data directory until you delete them. **Download** one to have it on
+    another device too.
+  - A backup holds keys and the hashes of passwords, and it is not encrypted.
+  - It is for having the files when the SD card fails. loxli puts back only the program, see
+    [Back up the Miniserver](miniserver-backup.md).
+- **Check for new firmware** asks Loxone. That tells Loxone the serial number and the firmware of your Miniserver, so
+  loxli asks only when you click.
+- **Install** has the Miniserver download and install it. The page shows how far it is. For some minutes, switches,
+  automations and the app do not work, and there is no way back to the old firmware. Make a backup first.
+  - A new firmware can save the program again in its own form. loxli then shows that as a
+    [change from outside](#changes-from-outside).
+  - Before a new main version, look for a newer loxli.
+- **Restart** starts the Miniserver anew.
+
+An update and a restart go on when you close the page. Nothing can be changed or saved until the program runs again.
 
 ## Energy
 

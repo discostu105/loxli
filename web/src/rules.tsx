@@ -31,12 +31,29 @@ import { Icon, Row, Section, Wait } from './ui'
 interface Props {
   draft: number
   busy: boolean
+  /** The operating mode that is on */
+  mode?: string
 }
+
+/** Which operating mode is on when: the calendar, and the rules above. */
+const Modes = ({ a, now }: { a: Automations; now?: string }) => (
+  <Section title="Operating modes" id="modes">
+    <p className="m">
+      {now ? `${now} is on now. ` : ''}Automations can ask for a mode and switch it: {a.modes.join(', ')}.
+    </p>
+    <div className="card">
+      {a.planned.map((p) => (
+        <Row key={p.uuid} to={`/config/${p.uuid}`} lead={<Icon name="clock" />} title={p.mode ?? p.name} sub={[p.days, p.name !== p.mode && p.name].filter(Boolean).join(' · ')} />
+      ))}
+      <Row to="/config/new/CalendarEntry" lead={<Icon name="plus" />} title="Plan days for a mode" sub="Such as a holiday: from the first to the last day, once or every year" />
+    </div>
+  </Section>
+)
 
 const NEW: Rule = { id: null, title: '', active: true, groups: [[]], then: [], unclear: null, own: true }
 
 /** What the house does by itself. */
-export function AutomationsPage({ draft, busy }: Props) {
+export function AutomationsPage({ draft, busy, mode }: Props) {
   const { data, error } = useLoad<Automations>('automations', draft)
   const [rule, setRule] = useState<Rule>()
   const [schedule, setSchedule] = useState<Schedule>()
@@ -51,6 +68,10 @@ export function AutomationsPage({ draft, busy }: Props) {
     if (data.editable && !busy) setPulse(data.pulses.find((p) => p.uuid === wanted))
     go('/automations', true)
   }, [data, wanted, busy])
+  const there = !!data
+  useEffect(() => {
+    if (there && wanted === 'modes') document.getElementById('modes')?.scrollIntoView()
+  }, [there, wanted])
   const own = data?.rules.filter((r) => r.id) ?? []
   const app = data?.rules.filter((r) => !r.id) ?? []
   const flip = ({ id, title, active, groups, then }: Rule) => {
@@ -163,11 +184,7 @@ export function AutomationsPage({ draft, busy }: Props) {
             </div>
           </Section>
         )}
-        {data && data.modes.length > 0 && (
-          <Section title="Operating modes">
-            <p className="m">Automations can ask for these and switch them: {data.modes.join(', ')}.</p>
-          </Section>
-        )}
+        {data && data.modes.length > 0 && <Modes a={data} now={mode} />}
       </div>
       {rule && <RuleEditor a={data!} rule={rule} close={() => setRule(undefined)} />}
       {schedule && <ScheduleEditor s={schedule} close={() => setSchedule(undefined)} />}

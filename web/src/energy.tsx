@@ -1,7 +1,7 @@
 import { useLoad } from './api'
 import { kilo, power } from './energytime'
 import { EnergyOverTime } from './overtime'
-import { useTick } from './system'
+import { useTick } from './tick'
 import { Link, Section, Wait } from './ui'
 
 interface Meter {

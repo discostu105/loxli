@@ -76,6 +76,8 @@ struct Job {
     part: Option<f64>,
     /// It can be stopped, or the waiting for it
     can_stop: bool,
+    /// When it ended, unix seconds
+    ended: Option<i64>,
     /// How it ended well
     done: Option<String>,
     /// Worth knowing about it
@@ -172,6 +174,7 @@ struct End {
 fn finish(app: &App, id: u64, end: Result<End>) {
     app.upkeep.with(id, |job| {
         job.running = false;
+        job.ended = Some(chrono::Utc::now().timestamp());
         job.can_stop = false;
         job.part = None;
         match end {

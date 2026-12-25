@@ -27,7 +27,8 @@ import {
 import { RoomDevices } from './devices'
 import { CurveSection, RoomClimate } from './curve'
 import { EnergyNow } from './energy'
-import { useLint, useTick } from './system'
+import { useLint } from './system'
+import { useTick } from './tick'
 import { Because, Effects, SwitchedBy, Unreachable, useWays } from './why'
 import { SaveEvent, useSaves } from './history'
 import { timeline, type Happened } from './saves'
@@ -126,6 +127,8 @@ function lights(house: House, room: string): string {
 
 /** What the Miniserver says is worth a look. */
 interface Attention {
+  /** What the open messages of the Miniserver say */
+  messages?: string[]
   errors: number
   /** What the errors say, most often first */
   errorGroups: { text: string; count: number }[]
@@ -142,6 +145,8 @@ function looks(a: Attention | undefined): { title: string; sub?: string }[] {
   if (!a) return []
   const list = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '')
   const out: { title: string; sub?: string }[] = []
+  const open = a.messages ?? []
+  if (open.length) out.push({ title: open.length === 1 ? 'The Miniserver has a message' : `The Miniserver has ${open.length} messages`, sub: list(open) })
   if (a.program) out.push({ title: `The program does not run: ${a.program}` })
   for (const g of a.errorGroups) out.push({ title: g.count === 1 ? 'An error in the log since yesterday' : `The same error ${g.count} times since yesterday`, sub: g.text })
   if (a.batteries.length) out.push({ title: a.batteries.length === 1 ? '1 battery is low' : `${a.batteries.length} batteries are low`, sub: list(a.batteries) })
@@ -184,7 +189,10 @@ export function Home({ house, fresh, ask }: Page & { ask?: (text: string) => voi
         <h1>{house.name || 'Home'}</h1>
         {day.mode && (
           <p className="m">
-            {[day.mode, day.sunrise && `sunrise ${day.sunrise}`, day.sunset && `sunset ${day.sunset}`].filter(Boolean).join(' · ')}
+            <Link to="/automations#modes" className="lk2" title="When which operating mode is on">
+              {day.mode}
+            </Link>
+            {[day.sunrise && `sunrise ${day.sunrise}`, day.sunset && `sunset ${day.sunset}`].map((t) => t && ` · ${t}`)}
           </p>
         )}
       </div>
