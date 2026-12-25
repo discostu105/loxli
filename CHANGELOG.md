@@ -10,6 +10,15 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.118.0] — 2026-12-25 — add and replace devices in the browser
+
+The web UI searches for new Tree and Air devices, pairs them, and replaces broken ones.
+
+### Added
+- **Add and replace devices in `loxli web serve`**: *Devices* searches for new Tree and Air devices, makes them flash,
+  pairs one with its name and room, or puts it in the place of a broken one. It then helps to take the device over into
+  the program. Air has not been tried on a Miniserver yet
+
 ## [0.117.0] — 2026-12-25 — create and connect blocks in the browser
 
 The web UI creates, connects and deletes blocks. Most changes to the program no longer need the source or Loxone Config.
