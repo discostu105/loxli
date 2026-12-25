@@ -304,9 +304,9 @@ export function Backups({ care }: { care: Care }) {
           {data.map((b) => (
             <Row
               key={b.name}
-              lead={<Icon name={b.broken ? 'look' : 'file'} />}
+              lead={<Icon name={b.broken || b.incomplete ? 'look' : 'file'} />}
               title={b.created === null ? b.name : stamp(b.created)}
-              sub={b.broken ? `Cannot be read · ${size(b.bytes)}` : [size(b.bytes), `${b.files} files`, b.firmware && `firmware ${b.firmware}`].filter(Boolean).join(' · ')}
+              sub={b.broken ? `Cannot be read · ${size(b.bytes)}` : [b.incomplete && 'Not complete', size(b.bytes), `${b.files} files`, b.firmware && `firmware ${b.firmware}`].filter(Boolean).join(' · ')}
               end={
                 <span className="acts end2">
                   <a className="btn sm" href={`/api/backups/${b.name}`} download>

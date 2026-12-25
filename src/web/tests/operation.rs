@@ -34,6 +34,8 @@ pub struct Care {
     pub update: Mutex<Vec<Option<&'static str>>>,
     /// How long reading a file takes
     pub slow_file: Mutex<Duration>,
+    /// A file that cannot be read
+    pub lost_file: Mutex<Option<String>>,
 }
 
 fn ll(value: Value) -> Response {
@@ -173,6 +175,9 @@ impl Source for Card {
 
     fn read(&mut self, path: &str, on_bytes: &mut dyn FnMut(usize)) -> Result<FileRead> {
         std::thread::sleep(*self.0.care.slow_file.lock().unwrap());
+        if self.0.care.lost_file.lock().unwrap().as_deref() == Some(path) {
+            return Ok(FileRead::Refused("426 Connection closed".into()));
+        }
         let data = match path.starts_with("/prog") {
             true => self.0.zip.lock().unwrap().clone(),
             false => b"file".to_vec(),
@@ -382,6 +387,28 @@ async fn a_backup_is_kept_downloaded_and_deleted() {
 
     let (status, left) = h.send("DELETE", &format!("backups/{name}"), None).await;
     assert_eq!((status, left), (200, json!([])));
+}
+
+#[tokio::test]
+async fn an_incomplete_backup_says_so() {
+    let h = filled().await;
+    *h.ms.care.lost_file.lock().unwrap() = Some("/log/def.log".into());
+    h.yes("backups", json!({})).await;
+    let job = h.job_done().await;
+    assert_eq!(job["done"], Value::Null);
+    assert_eq!(
+        job["error"],
+        "The backup is not complete. loxli keeps what it could read."
+    );
+    let note = job["notes"][0].as_str().unwrap();
+    assert!(note.starts_with("/log/def.log could not be read"), "{note}");
+    let b = &h.get("backups").await[0];
+    assert_eq!(b["incomplete"], true);
+    assert!(b["name"].as_str().unwrap().ends_with("-incomplete.zip"));
+    // it is none to rely on
+    h.yes("firmware/check", json!({})).await;
+    let v = h.yes("firmware/install", json!({})).await;
+    assert!(v["ask"].to_string().contains("There is no backup here yet"));
 }
 
 #[tokio::test]

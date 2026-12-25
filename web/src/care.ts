@@ -52,6 +52,7 @@ export interface Backup {
   files: number
   bytes: number
   broken: boolean
+  incomplete: boolean
 }
 
 export const updateText = (c: Check): string =>

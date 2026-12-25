@@ -166,9 +166,12 @@ fn begin(app: &App, kind: Kind, step: &str, can_stop: bool) -> Result<Job, Failu
 }
 
 /// How a job ended.
+#[derive(Default)]
 struct End {
     done: String,
     notes: Vec<String>,
+    /// It came to an end, but not to a good one
+    bad: bool,
 }
 
 fn finish(app: &App, id: u64, end: Result<End>) {
@@ -179,7 +182,10 @@ fn finish(app: &App, id: u64, end: Result<End>) {
         job.part = None;
         match end {
             Ok(end) => {
-                job.done = Some(end.done);
+                match end.bad {
+                    true => job.error = Some(end.done),
+                    false => job.done = Some(end.done),
+                }
                 job.notes = end.notes;
             }
             Err(_) if job.kind == Some(Kind::Backup) && job.stop.load(Ordering::SeqCst) => {
@@ -267,7 +273,13 @@ struct Kept {
     bytes: u64,
     /// It cannot be opened
     broken: bool,
+    /// Something that belongs in a backup is missing
+    incomplete: bool,
 }
+
+/// How the name of an incomplete backup ends, so that it also says so where it
+/// was downloaded to.
+const INCOMPLETE: &str = "-incomplete.zip";
 
 /// The newest first.
 fn kept(shelf: &std::path::Path) -> Result<Vec<Kept>> {
@@ -294,6 +306,7 @@ fn kept(shelf: &std::path::Path) -> Result<Vec<Kept>> {
             firmware: about.and_then(|m| m.firmware.clone()),
             files: about.map_or(0, |m| m.files.len()),
             broken: archive.is_err(),
+            incomplete: name.ends_with(INCOMPLETE),
             name,
             bytes,
         });
@@ -345,15 +358,21 @@ fn copy(app: &App, job: &Job) -> Result<End> {
             job.part = Some(p.bytes as f64 / bytes.max(1) as f64);
         });
     })?;
-    let mut notes: Vec<String> = (created.verification.problems())
-        .map(|p| sentence(p))
-        .collect();
-    if !notes.is_empty() {
-        notes.insert(0, "The backup is not complete.".into());
+    let v = &created.verification;
+    let notes = v.problems().chain(&v.notes).map(|n| sentence(n)).collect();
+    if v.ok() {
+        return Ok(End {
+            done: "The backup is done, and every file in it can be read.".into(),
+            notes,
+            bad: false,
+        });
     }
+    let name = target.with_extension("").display().to_string() + INCOMPLETE;
+    std::fs::rename(&target, name).context("Cannot rename the backup")?;
     Ok(End {
-        done: "The backup is done, and every file in it can be read.".into(),
+        done: "The backup is not complete. loxli keeps what it could read.".into(),
         notes,
+        bad: true,
     })
 }
 
@@ -474,7 +493,10 @@ fn ago(created: i64) -> String {
 /// What a yes to a new firmware or a restart rests on.
 fn last_backup(app: &App) -> String {
     let last = kept(&shelf(app)).unwrap_or_default();
-    match last.iter().find_map(|k| k.created) {
+    match last
+        .iter()
+        .find_map(|k| k.created.filter(|_| !k.incomplete))
+    {
         Some(t) => format!("The last backup here is {}.", ago(t)),
         None => "There is no backup here yet. Make one first.".into(),
     }
@@ -597,7 +619,7 @@ fn update(app: &Arc<App>, job: &Job, before: &str) -> Result<End> {
     match (after, came) {
         (Some(after), _) => Ok(End {
             done: format!("Firmware {after} is installed, and the program runs."),
-            notes: Vec::new(),
+            ..End::default()
         }),
         (None, Some(came)) => bail!(
             "Firmware {came} is installed, but the program does not run. Look at the log below."
@@ -606,7 +628,7 @@ fn update(app: &Arc<App>, job: &Job, before: &str) -> Result<End> {
             done: format!(
                 "loxli no longer waits. The Miniserver still works with {before}, and can restart with the new firmware at any time."
             ),
-            notes: Vec::new(),
+            ..End::default()
         }),
         (None, None) => bail!(
             "The Miniserver did not come back with a new firmware within {} minutes. Look at the log below.",
@@ -639,7 +661,7 @@ pub async fn restart(State(app): S, Json(yes): Json<Yes>) -> Api {
             ms.wait_until_up()?;
             Ok(End {
                 done: "The Miniserver is back.".into(),
-                notes: Vec::new(),
+                ..End::default()
             })
         })
         .await

@@ -587,6 +587,7 @@ at once. The section is missing on a firmware without the firewall.
   keeps working. Saving waits until it is done, or until you stop it.
   - loxli keeps the ZIPs in `web/backups` of its data directory until you delete them. **Download** one to have it on
     another device too.
+  - When a file cannot be read, loxli keeps the rest and says that the backup is not complete, also in its name.
   - A backup holds keys and the hashes of passwords, and it is not encrypted.
   - It is for having the files when the SD card fails. loxli puts back only the program, see
     [Back up the Miniserver](miniserver-backup.md).
