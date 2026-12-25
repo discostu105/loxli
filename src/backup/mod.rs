@@ -10,8 +10,10 @@ mod archive;
 
 pub(crate) use archive::{Archive, Verification, default_directory};
 
+use crate::firmware::mac_serial;
 use anyhow::{Context, Result, bail};
 use chrono::{DateTime, Datelike, Local, Timelike};
+use loxone_client::LoxClient;
 use loxone_client::ftp::{self, BackupInfo, DirRead, EntryKind, FileRead, FileSession};
 use loxone_client::private_file;
 use serde::{Deserialize, Serialize};
@@ -360,6 +362,44 @@ pub(crate) struct About {
     pub created: DateTime<Local>,
     pub serial: Option<String>,
     pub firmware: Option<String>,
+}
+
+impl About {
+    /// A backup that starts now. An empty `serial` is not known.
+    pub fn new(serial: &str) -> About {
+        About {
+            created: Local::now(),
+            serial: known(serial),
+            firmware: None,
+        }
+    }
+
+    /// Ask for the firmware, and for the serial if it is not known.
+    pub fn ask(&mut self, lox: &LoxClient) -> Result<()> {
+        self.firmware = known(&lox.value("/jdev/cfg/version")?);
+        if self.serial.is_none() {
+            self.serial = mac_serial(&lox.value("/jdev/cfg/mac")?);
+        }
+        Ok(())
+    }
+
+    /// `miniserver-<serial>-<time>.zip`, with `host` when there is no serial.
+    pub fn file_name(&self, host: &str) -> String {
+        let id: String = (self.serial.as_deref().unwrap_or(host).chars())
+            .map(|c| match c {
+                c if c.is_ascii_alphanumeric() || c == '.' => c,
+                _ => '-',
+            })
+            .collect();
+        format!(
+            "miniserver-{id}-{}.zip",
+            self.created.format("%Y%m%d-%H%M%S")
+        )
+    }
+}
+
+fn known(value: &str) -> Option<String> {
+    Some(value.trim().to_string()).filter(|v| !v.is_empty())
 }
 
 /// How far [`create`] is.

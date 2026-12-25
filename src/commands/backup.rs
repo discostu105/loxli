@@ -1,13 +1,12 @@
 //! `loxli backup`: a full, read-only backup of a Miniserver's files.
 
 use super::RunContext;
-use super::system::mac_serial;
 use crate::backup::{self, About, Archive, Created, FileRecord, LeftOut, Plan, Selection};
 use crate::config::Config;
 use crate::gitops;
 use crate::util::clean;
 use anyhow::{Context, Result, bail};
-use chrono::{DateTime, Local};
+use chrono::DateTime;
 use clap::Subcommand;
 use loxone_client::ftp::FileSession;
 use serde_json::{Value, json};
@@ -89,7 +88,7 @@ pub fn cmd_backup(ctx: &RunContext, action: BackupCmd) -> Result<()> {
 fn cmd_create(ctx: &RunContext, save_as: Option<PathBuf>, selection: &Selection) -> Result<bool> {
     let cfg = Config::load()?;
     let about = about(&cfg);
-    let target = target_file(save_as, &default_name(&cfg, &about))?;
+    let target = target_file(save_as, &about.file_name(&gitops::ms_dir(&cfg)))?;
     backup::refuse_existing(&target)?;
 
     let mut line = StatusLine::new(ctx);
@@ -142,45 +141,14 @@ fn cmd_create(ctx: &RunContext, save_as: Option<PathBuf>, selection: &Selection)
     Ok(created.verification.ok())
 }
 
-/// When, which Miniserver and which firmware. A backup is worth more than
-/// this, so a Miniserver that does not say goes on as unknown.
+/// A backup is worth more than its label, so a Miniserver that does not say
+/// goes on as unknown.
 fn about(cfg: &Config) -> About {
-    let known = |value: String| Some(value.trim().to_string()).filter(|v| !v.is_empty());
-    let mut about = About {
-        created: Local::now(),
-        serial: known(cfg.serial.clone()),
-        firmware: None,
-    };
-    let read = cfg.client().and_then(|lox| {
-        about.firmware = known(lox.value("/jdev/cfg/version")?);
-        if about.serial.is_none() {
-            about.serial = mac_serial(&lox.value("/jdev/cfg/mac")?);
-        }
-        Ok(())
-    });
-    if let Err(e) = read {
+    let mut about = About::new(&cfg.serial);
+    if let Err(e) = cfg.client().and_then(|lox| about.ask(&lox)) {
         eprintln!("⚠  The backup will not name the Miniserver's firmware or serial number: {e:#}");
     }
     about
-}
-
-/// `miniserver-<serial or host>-<time>.zip`
-fn default_name(cfg: &Config, about: &About) -> String {
-    let id = match &about.serial {
-        Some(serial) => serial.clone(),
-        None => gitops::ms_dir(cfg),
-    };
-    let id: String = id
-        .chars()
-        .map(|c| match c {
-            c if c.is_ascii_alphanumeric() || c == '.' => c,
-            _ => '-',
-        })
-        .collect();
-    format!(
-        "miniserver-{id}-{}.zip",
-        about.created.format("%Y%m%d-%H%M%S")
-    )
 }
 
 /// Where `--save-as` puts the backup. In a directory it gets its default name.

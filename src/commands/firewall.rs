@@ -1,6 +1,6 @@
 //! `loxli firewall`: the Miniserver's application firewall.
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use clap::Subcommand;
 use loxone_client::LoxClient;
 use loxone_client::firewall::{Client, END_LOCKDOWN, FirewallStatus, UNBLOCK_ALL, unblock_path};
@@ -10,7 +10,8 @@ use crate::commands::RunContext;
 use crate::commands::access::confirm;
 use crate::commands::system::print_system_dry_run;
 use crate::config::Config;
-use crate::util::{clean, http_status};
+use crate::firewall::{self, state};
+use crate::util::clean;
 
 #[derive(Subcommand)]
 pub(crate) enum FirewallCmd {
@@ -56,16 +57,10 @@ pub fn cmd_firewall(ctx: &RunContext, action: Option<FirewallCmd>) -> Result<()>
 }
 
 fn read(lox: &LoxClient) -> Result<FirewallStatus> {
-    lox.firewall_status().map_err(|e| {
-        let e = anyhow::Error::from(e);
-        if http_status(&e).is_some_and(|h| h.status == 404) {
-            return e.context(
-                "This Miniserver has no application firewall. Firmware 17.3.12.11 has one: \
-                 see `loxli update check`",
-            );
-        }
-        e
-    })
+    firewall::read(lox)?.context(
+        "This Miniserver has no application firewall. Firmware 17.3.12.11 has one: \
+         see `loxli update check`",
+    )
 }
 
 /// The one client with this address or reference.
@@ -107,11 +102,7 @@ fn unblock(ctx: &RunContext, lox: &LoxClient, client: &Client, yes: bool) -> Res
         yes,
         &format!("Lift the block of {address} ({})?", state(client)),
     )?;
-    lox.firewall_unblock(&client.reference)?;
-    let after = read(lox)?;
-    if after.restricted().any(|c| c.reference == client.reference) {
-        bail!("The Miniserver accepted the command, but {address} is still blocked");
-    }
+    firewall::unblock(lox, client)?;
     done(ctx, true, &format!("{address} is no longer blocked"))
 }
 
@@ -130,18 +121,7 @@ fn unblock_all(
         return Ok(());
     }
     confirm(ctx, yes, &format!("Lift the block of {}?", clients(n)))?;
-    lox.firewall_unblock_all()?;
-    let left = read(lox)?.restricted().count();
-    if left > 0 {
-        bail!(
-            "The Miniserver accepted the command, but {} still blocked. `loxli firewall` lists them",
-            if left == 1 {
-                "1 client is".to_string()
-            } else {
-                format!("{left} clients are")
-            }
-        );
-    }
+    firewall::unblock_all(lox)?;
     done(ctx, true, "No client is blocked any more")
 }
 
@@ -159,10 +139,7 @@ fn end_lockdown(
         return Ok(());
     }
     confirm(ctx, yes, "End the lockdown now?")?;
-    lox.firewall_end_lockdown()?;
-    if read(lox)?.lockdown.active {
-        bail!("The Miniserver accepted the command, but the lockdown is still active");
-    }
+    firewall::end_lockdown(lox)?;
     done(ctx, true, "The lockdown is over")
 }
 
@@ -180,27 +157,6 @@ fn done(ctx: &RunContext, changed: bool, message: &str) -> Result<()> {
 
 fn clients(n: usize) -> String {
     format!("{n} client{}", if n == 1 { "" } else { "s" })
-}
-
-/// What the firewall does with a client, in words.
-fn state(c: &Client) -> String {
-    let wait = |secs: u64| match secs {
-        0 => String::new(),
-        s if s < 120 => format!(" for {s} s"),
-        s => format!(" for {} min", s.div_ceil(60)),
-    };
-    if c.measure == "block" || c.block_remaining > 0 {
-        format!("blocked{}", wait(c.block_remaining))
-    } else if c.login_block_remaining > 0 {
-        format!("login blocked{}", wait(c.login_block_remaining))
-    } else {
-        match c.measure.as_str() {
-            "allow" => "allowed".into(),
-            "delay" => "slowed down".into(),
-            "tooMany" => "refused, too many requests".into(),
-            other => clean(other),
-        }
-    }
 }
 
 fn show(ctx: &RunContext, status: &FirewallStatus) -> Result<()> {
