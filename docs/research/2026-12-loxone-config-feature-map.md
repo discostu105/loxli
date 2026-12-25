@@ -89,7 +89,7 @@ How it was collected:
 |---|---|---|
 | Find Miniservers, connect, several Miniservers | yes | `discover`, `ctx` |
 | Load and save the program | yes | `config pull`, `config push` |
-| Take over changes made in the app | part | `config merge`: moods, rules, block settings, switching times and paired devices. New groups and deleted users are named and refused |
+| Take over changes made in the app | part | `config merge`: moods, rules, block settings, switching times and paired devices. Deleted users go too. New groups are named and refused |
 | Firmware update | yes | `update install` |
 | Download statistics | yes | `stats`, `history` |
 | **System backup** ° | part | `backup create`, `verify`, `ls` and `extract` copy the SD card's files over FTP. Only the program has a tested way back (`config restore`) |

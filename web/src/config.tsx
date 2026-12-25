@@ -57,7 +57,7 @@ export function ConfigHome({ draft, outside, saving }: { draft?: Draft; outside?
               ? 'The house still runs the program as it was saved last.'
               : 'Changes collect in a draft. Nothing reaches the house until you save. A save restarts the program, and can be undone.'}
           </p>
-          {unsettled(outside) && <p className="err">Something changed outside loxli. Look at it before you save.</p>}
+          {unsettled(outside) && <p className="err">Something changed outside your draft. Look at it before you save.</p>}
         </div>
         {(n > 0 || unsettled(outside)) && (
           <Link to="/changes" className="btn pri sm">

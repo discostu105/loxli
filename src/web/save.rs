@@ -12,7 +12,9 @@ use super::moods;
 use super::source;
 use super::workspace::{Draft, Edit, Workspace};
 use crate::config_push::{APP_CHANGES_FILE, Miniserver, PushOptions, push_saying};
+use crate::custom_changes::CustomFiles;
 pub use crate::project_git::{commit, git, publish};
+use crate::push_users::UserChangesPending;
 
 /// Marks the commits of the web UI.
 const TRAILER: &str = "Lox-Web: save";
@@ -67,16 +69,17 @@ pub fn check_clean(root: &Path) -> Result<()> {
 }
 
 /// Push the draft to the Miniserver and commit it. On an error the source is
-/// as it was before.
+/// as it was before. `app` is what the app changed and the push takes over.
 pub fn save(
     ms: &dyn Miniserver,
     project_file: &Path,
     draft: &Draft,
+    app: &CustomFiles,
     subject: &str,
     undoes: Option<&str>,
     say: &dyn Fn(&str),
 ) -> Result<Saved> {
-    let ws = Workspace::open(project_file, draft)?;
+    let ws = Workspace::open(project_file, draft)?.with_app(app.clone());
     let root = ws.project.root.clone();
     check_clean(&root)?;
     // a mistake shows before anything is written
@@ -115,7 +118,14 @@ pub fn save(
         return Err(if uploaded.get() {
             e.context("The upload had started, so the Miniserver may already run the change")
         } else {
-            e
+            // its own words are about the command line
+            match e.downcast_ref::<UserChangesPending>() {
+                Some(u) => anyhow!(
+                    "A save would delete changes to these users: {}. Check again and take them over. A new user needs a password first.",
+                    u.names().join(", ")
+                ),
+                None => e,
+            }
         });
     }
 

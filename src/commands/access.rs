@@ -201,6 +201,14 @@ pub(crate) enum UserCodeCmd {
         #[arg(long, short = 'y')]
         yes: bool,
     },
+    /// Remove a user's access code
+    Rm {
+        /// User name (exact, or a unique part of it) or UUID
+        user: String,
+        /// Skip the confirmation prompt
+        #[arg(long, short = 'y')]
+        yes: bool,
+    },
 }
 
 pub fn cmd_user(ctx: &RunContext, action: UserCmd) -> Result<()> {
@@ -377,6 +385,10 @@ pub fn cmd_user(ctx: &RunContext, action: UserCmd) -> Result<()> {
             )?;
             run_change(ctx, &lox, change, yes, Some(&code))?;
         }
+        UserCmd::Code(UserCodeCmd::Rm { user, yes }) => {
+            let u = usermgmt::resolve_user(&lox, &user)?;
+            run_change(ctx, &lox, usermgmt::plan_remove_code(&u)?, yes, None)?;
+        }
     }
     Ok(())
 }
@@ -496,6 +508,14 @@ fn run_change(
     }
     confirm(ctx, yes, &change.question())?;
     usermgmt::apply(lox, &mut change, secret)?;
+    if change.action == "add-user" {
+        change.warnings.push(format!(
+            "{0} has no password yet. Set one with `loxli user password set \"{0}\"`. Until \
+             then, `loxli config push --force` refuses to upload, because a new user without \
+             a password would be lost",
+            change.user
+        ));
+    }
     print_change(ctx, &change)
 }
 
@@ -531,6 +551,7 @@ fn print_change(ctx: &RunContext, change: &UserChange) -> Result<()> {
             "Removed the NFC tag '{}' ({}) from {}.",
             t.name, t.id, change.user
         ),
+        ("remove-access-code", _) => println!("Removed the access code of {user}."),
         _ => println!("Set a new access code for {}.", change.user),
     }
     if change.grants_admin {

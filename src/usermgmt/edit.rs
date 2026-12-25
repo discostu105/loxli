@@ -2,8 +2,8 @@
 //! and passwords, after the reference `usermanagement-1700` (its sections are
 //! named at each command).
 //!
-//! UNTESTED: nobody has called these commands on a real Miniserver yet. Each
-//! change is sent once, then read back and compared with what was asked for.
+//! Tested on a real Miniserver (17.3.12.11) in December 2026. Each change is
+//! sent once, then read back and compared with what was asked for.
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value, json};
@@ -35,6 +35,18 @@ impl std::error::Error for LocksOut {}
 #[derive(Debug)]
 pub struct Unverified(String);
 
+impl Unverified {
+    pub(super) fn new(found: String) -> Self {
+        Self(found)
+    }
+
+    /// What it shows instead.
+    #[cfg(feature = "web")]
+    pub fn found(&self) -> &str {
+        &self.0
+    }
+}
+
 impl std::fmt::Display for Unverified {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
@@ -47,6 +59,19 @@ impl std::fmt::Display for Unverified {
 }
 
 impl std::error::Error for Unverified {}
+
+/// The connection failed after a change was sent.
+#[derive(Debug)]
+pub struct Interrupted;
+
+impl std::fmt::Display for Interrupted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(
+            "the connection failed after the change was sent, so it may be done. Look at \
+             `loxli user ls` and `loxli user show` before you try again",
+        )
+    }
+}
 
 // ── Rights ────────────────────────────────────────────────────────────────────
 
@@ -65,6 +90,50 @@ fn grants_admin(g: &Group) -> bool {
 
 fn grants_user_management(g: &Group) -> bool {
     grants_admin(g) || g.user_rights & RIGHT_USER_MGMT != 0
+}
+
+/// What a group lets its members do beyond using the house.
+#[cfg(feature = "web")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Gives {
+    Nothing,
+    /// Add, change and delete other users
+    Users,
+    /// Everything: its members are administrators
+    Everything,
+}
+
+#[cfg(feature = "web")]
+impl Gives {
+    pub fn of(g: &Group) -> Gives {
+        if grants_admin(g) {
+            Gives::Everything
+        } else if grants_user_management(g) {
+            Gives::Users
+        } else {
+            Gives::Nothing
+        }
+    }
+}
+
+/// Whether one can choose the members of a group: not of the built-in groups
+/// "all" and "none" (*type*).
+pub fn is_joinable(g: &Group) -> bool {
+    !matches!(g.typ, 2 | 3)
+}
+
+/// Why a user has to keep their access.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Needed {
+    /// loxli connects as this user
+    Loxli,
+    /// Nobody else is an administrator who is enabled without a time limit
+    Admin,
+    /// The user list does not have loxli's own user, so nothing is known to
+    /// be safe
+    Unknown,
 }
 
 // ── Validity ──────────────────────────────────────────────────────────────────
@@ -204,6 +273,22 @@ pub struct Target {
     raw: Value,
 }
 
+impl Target {
+    /// Whether the password is empty.
+    pub fn lacks(&self, password: PasswordKind) -> bool {
+        self.raw[password.score()].as_i64() == Some(NO_PASSWORD)
+    }
+
+    /// Whether the Miniserver deletes the user when the validity ends.
+    #[cfg(feature = "web")]
+    pub fn is_deleted_at_end(&self) -> bool {
+        self.user.valid_until.is_some() && self.raw["expirationAction"].as_i64() == Some(1)
+    }
+}
+
+/// *scorePWD*: an empty password.
+const NO_PASSWORD: i64 = -1;
+
 fn read_user(lox: &LoxClient, uuid: &str) -> Result<Target> {
     validate_uuid(uuid)?;
     let raw = ll_call(lox, &format!("getuser/{}", uuid))?;
@@ -316,6 +401,47 @@ impl Directory {
         })
     }
 
+    #[cfg(feature = "web")]
+    pub fn users(&self) -> &[UserSummary] {
+        &self.users
+    }
+
+    #[cfg(feature = "web")]
+    pub fn groups(&self) -> &[Group] {
+        &self.groups
+    }
+
+    /// Whether loxli connects with this name.
+    #[cfg(feature = "web")]
+    pub fn is_loxlis(&self, name: &str) -> bool {
+        same_name(name, &self.me)
+    }
+
+    /// Why nobody may disable or delete a user.
+    #[cfg(feature = "web")]
+    pub fn needed(&self, user: &User) -> Option<Needed> {
+        match self.is_me(user) {
+            Err(_) => Some(Needed::Unknown),
+            Ok(true) => Some(Needed::Loxli),
+            Ok(false) => self.is_last_admin(user).then_some(Needed::Admin),
+        }
+    }
+
+    /// Why a user has to stay in a group.
+    pub fn needed_in(&self, user: &User, group: &Group) -> Option<Needed> {
+        let enough = if user.is_admin {
+            grants_admin
+        } else {
+            grants_user_management
+        };
+        match self.is_me(user) {
+            Err(_) => Some(Needed::Unknown),
+            Ok(true) if !self.other_groups(user, group).any(enough) => Some(Needed::Loxli),
+            _ => (self.is_last_admin(user) && !self.other_groups(user, group).any(grants_admin))
+                .then_some(Needed::Admin),
+        }
+    }
+
     /// The user a name, a unique part of it or a UUID means.
     pub fn target(&self, lox: &LoxClient, query: &str) -> Result<Target> {
         self.read(lox, find_user(&self.users, query)?)
@@ -370,8 +496,7 @@ impl Directory {
     /// Like [`Self::group`], for a group whose members one can choose.
     fn joinable_group(&self, query: &str) -> Result<&Group> {
         let g = self.group(query)?;
-        // the built-in groups "all" and "none" (*type*)
-        if matches!(g.typ, 2 | 3) {
+        if !is_joinable(g) {
             bail!(
                 "{} is the Miniserver's built-in group of type '{}', and nobody joins or \
                  leaves it",
@@ -674,28 +799,28 @@ impl Directory {
             );
         }
         if !add {
-            let enough = if user.is_admin {
-                grants_admin
-            } else {
-                grants_user_management
-            };
-            if self.is_me(user)? && !self.other_groups(user, group).any(enough) {
-                return Err(LocksOut(format!(
-                    "loxli connects as {0}, and no other group of {0} is known to give the same \
-                     rights. Connect as another administrator first \
-                     (`loxli setup set --user <admin>`)",
-                    user.name
-                ))
-                .into());
-            }
-            if self.is_last_admin(user) && !self.other_groups(user, group).any(grants_admin) {
-                return Err(LocksOut(format!(
-                    "{0} is the last administrator who is enabled without a time limit, and no \
-                     other group of {0} is known to make them one. Make somebody else an \
-                     administrator first",
-                    user.name
-                ))
-                .into());
+            // an error when loxli's user is not in the list
+            self.is_me(user)?;
+            match self.needed_in(user, group) {
+                Some(Needed::Admin) => {
+                    return Err(LocksOut(format!(
+                        "{0} is the last administrator who is enabled without a time limit, and \
+                         no other group of {0} is known to make them one. Make somebody else an \
+                         administrator first",
+                        user.name
+                    ))
+                    .into());
+                }
+                Some(_) => {
+                    return Err(LocksOut(format!(
+                        "loxli connects as {0}, and no other group of {0} is known to give the \
+                         same rights. Connect as another administrator first \
+                         (`loxli setup set --user <admin>`)",
+                        user.name
+                    ))
+                    .into());
+                }
+                None => {}
             }
         }
 
@@ -885,12 +1010,7 @@ fn send(lox: &LoxClient, cmd: &str, path: &str, secret: Option<&str>) -> Result<
         Ok(answer) => answer,
         // nothing was sent
         Err(loxone_client::Error::Http(e)) if e.is_connect() => return Err(e.into()),
-        Err(e) => {
-            return Err(anyhow::Error::from(e).context(
-                "the connection failed after the change was sent, so it may be done. Look at \
-                 `loxli user ls` and `loxli user show` before you try again",
-            ));
-        }
+        Err(e) => return Err(anyhow::Error::from(e).context(Interrupted)),
     };
     match answer_code(status, &body) {
         200 | 201 => match failure_text(&body) {
@@ -1037,12 +1157,6 @@ pub(super) fn apply(
             )?;
             change.renamed(&json, &after.user);
             change.user_uuid = uuid;
-            change.warnings.push(format!(
-                "{0} has no password yet. Set one with `loxli user password set \"{0}\"`. Until \
-                 then, `loxli config push --force` refuses to upload, because a new user without \
-                 a password would be lost",
-                after.user.name
-            ));
         }
         Step::Edit {
             json,
@@ -1183,8 +1297,7 @@ fn set_password(
         || read_user(lox, uuid),
         |t| also_changed(before, &t.raw, &[score]),
     )?;
-    // *scorePWD*: -1 is an empty password
-    if after.raw[score].as_i64() == Some(-1) {
+    if after.lacks(kind) {
         change.warnings.push(format!(
             "the Miniserver still reports an empty password for {}. Check that it works",
             after.user.name

@@ -355,6 +355,7 @@ async fn demo() {
         trace: Default::default(),
         trying: Default::default(),
         pairing: Default::default(),
+        users: Default::default(),
         history: history::History::open(dir.path().join("saves.jsonl")),
     });
     let l = tokio::net::TcpListener::bind(listen).await.unwrap();

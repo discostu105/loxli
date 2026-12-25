@@ -11,8 +11,10 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 use std::future::Future;
+use std::sync::Arc;
 use std::time::Duration;
 
+use crate::config::Config;
 use crate::visu::{self, VisuPassword};
 use loxone_client::stream::{Incoming, Session, StateEvent};
 
@@ -31,6 +33,21 @@ impl LearnIo for Session {
     fn next(&mut self) -> BoxFuture<'_, Result<Option<Incoming>>> {
         Box::pin(async move { Ok(Session::next(self).await?) })
     }
+}
+
+/// Opens the session that learning runs on: the Miniserver's WebSocket, or a
+/// script in tests.
+pub type LearnConnector =
+    Arc<dyn Fn(Config) -> BoxFuture<'static, Result<Box<dyn LearnIo>>> + Send + Sync>;
+
+pub fn websocket() -> LearnConnector {
+    Arc::new(|cfg| {
+        Box::pin(async move {
+            let session =
+                Session::open(&cfg.connection(), loxone_client::stream::CONNECT_TIMEOUT).await?;
+            Ok(Box::new(session) as Box<dyn LearnIo>)
+        })
+    })
 }
 
 /// How long the initial state dump may take to show the last learn result
@@ -95,6 +112,12 @@ impl Target {
 pub fn target(lox: &mut loxone_client::client::LoxClient, query: &str) -> Result<Target> {
     let (uuid, name) = crate::usermgmt::find_code_touch(lox, query, &[])?;
     let ctrl = lox.get_control_json(&uuid)?;
+    target_of(&ctrl, uuid, name, lox.connection().user.clone())
+}
+
+/// The Code Touch `ctrl` of the structure file. `user` is the one loxli
+/// connects with.
+pub fn target_of(ctrl: &Value, uuid: String, name: String, user: String) -> Result<Target> {
     let result_state = ctrl["states"]["nfcLearnResult"]
         .as_str()
         .with_context(|| {
@@ -110,7 +133,7 @@ pub fn target(lox: &mut loxone_client::client::LoxClient, query: &str) -> Result
         name,
         result_state,
         secured: ctrl["isSecured"].as_bool().unwrap_or(false),
-        user: lox.connection().user.clone(),
+        user,
         visu_password: None,
     })
 }

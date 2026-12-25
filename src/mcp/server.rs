@@ -31,7 +31,7 @@ use super::ops::{self, ActionResult, ControlFilter, SceneRun, invalid, tool_erro
 use crate::actions::{self, Action, Risk};
 use crate::config::Config;
 use crate::messages::{self, MessageChange};
-use crate::nfc_learn::{self, LearnIo, LearnedTag};
+use crate::nfc_learn::{self, LearnConnector, LearnedTag};
 use crate::usermgmt::{self, UserChange};
 use loxone_client::client::{Control, LoxClient};
 
@@ -633,27 +633,6 @@ fn modern(ctx: &RequestContext<RoleServer>) -> bool {
         .is_some_and(|v| v.as_str() >= ProtocolVersion::V_2026_07_28.as_str())
 }
 
-/// Opens the session an NFC learn runs on: the Miniserver's WebSocket, or a
-/// script in tests.
-pub type LearnConnector = Arc<
-    dyn Fn(Config) -> futures_util::future::BoxFuture<'static, anyhow::Result<Box<dyn LearnIo>>>
-        + Send
-        + Sync,
->;
-
-fn websocket_learn() -> LearnConnector {
-    Arc::new(|cfg| {
-        Box::pin(async move {
-            let session = loxone_client::stream::Session::open(
-                &cfg.connection(),
-                loxone_client::stream::CONNECT_TIMEOUT,
-            )
-            .await?;
-            Ok(Box::new(session) as Box<dyn LearnIo>)
-        })
-    })
-}
-
 #[derive(Clone)]
 pub struct LoxMcp {
     opts: ServerOptions,
@@ -736,7 +715,7 @@ impl LoxMcp {
             })),
             opts,
             pending: Arc::new(Mutex::new(HashMap::new())),
-            learn_io: websocket_learn(),
+            learn_io: nfc_learn::websocket(),
             live: super::live::Live::new(),
             runner: config_tools::Runner::current(),
             tool_router,

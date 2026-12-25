@@ -590,8 +590,8 @@ contain them, and loading the upload deletes them.
 - A change to an object that the upload deletes goes with the object and doesn't stop the push.
 - The notification settings of a phone the program already knows belong to the app. The push carries them into
   the upload. A newly registered phone still refuses.
-- New and changed users and changed groups are carried into the upload too. Deleted users and new groups still
-  refuse.
+- New, changed and deleted users and changed groups are carried into the upload too. New groups still refuse, and so
+  does a new user without a password.
 
 To keep the changes, run `loxli config merge` (below). For what it cannot take over, open the project from the
 Miniserver in Loxone Config, save it, then bring the project up to date. To delete the changes on purpose, pass
@@ -647,7 +647,7 @@ The merge refuses, and writes nothing, when:
   deleted, a room taken away. Review it with `loxli logic diff`.
 - The live config was saved by another Loxone Config release than the lockfile expects. Accept it with
   `--accept-version <version>`, for example `17031112`.
-- The Miniserver holds other custom changes the download lacks (a deleted user, for example).
+- The Miniserver holds other custom changes the download lacks (a new group, for example).
   Load the project from the Miniserver in Loxone Config, save it, and run the merge again.
 
 `-o json` prints `{outcome, live, program, rules_updated: [{rule, changes}], rules_removed,
@@ -884,8 +884,8 @@ in with it once.
 - **Passwords:** the Miniserver gets a hash made with the user's salt. Neither the password nor the hash appears in
   output, errors or the `-v`/`-vv` log.
 
-`loxli config push` keeps new and changed users. It cannot carry over a new user without a password or a deleted
-user, so `--force` refuses then. Set the password, or save the program once in Loxone Config.
+`loxli config push` keeps these changes, and a deleted user stays deleted. It cannot carry over a new user without a
+password, so `--force` refuses then. Set the password.
 
 ### NFC tags and access codes
 
@@ -896,6 +896,7 @@ loxli user nfc add alice "04 A1 B2 C3 9F E5 F6" "alice card" # pair a tag by ID 
 loxli user nfc rm alice "alice card"                         # remove a tag, by name or ID
 loxli user code set alice                                    # new access code: hidden prompt, asked twice
 echo 4711 | loxli user code set alice --yes                  # … or the first line of stdin (never an argument)
+loxli user code rm alice                                     # remove the access code
 loxli user nfc add alice 04A1B2C3 "spare" --dry-run          # show the request, send nothing
 ```
 

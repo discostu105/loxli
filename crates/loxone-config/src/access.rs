@@ -630,7 +630,9 @@ impl Change {
         match self {
             Change::Added => "added".into(),
             Change::Removed => "removed".into(),
-            Change::Renamed { from, to } => format!("renamed {from:?} -> {to:?}"),
+            Change::Renamed { from, to } => {
+                format!("renamed {} -> {}", tag_name(from), tag_name(to))
+            }
             Change::Joined { group } => format!("joined group {}", group.label()),
             Change::Left { group } => format!("left group {}", group.label()),
             Change::NfcTagAdded { name, fingerprint } => {

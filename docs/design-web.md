@@ -34,7 +34,7 @@ The navigation has two groups. A person always knows which one they are in.
 | | **House** | Every control, by room, category or type, with its live value. A room and a control open from here |
 | | **Activity** | What switched and what caused it |
 | | **Energy** | Where the power comes from and where it goes, now and over time |
-| | **System** | The Miniserver, its devices (also adding and replacing one), bus and network, the log |
+| | **System** | The Miniserver, its devices (also adding and replacing one), its users, bus and network, the log |
 | Change the program | **Config** | Wall switches, automations, moods, every block with its settings and connections, logic, source, the draft and the saves |
 
 The rules that keep the two apart:
@@ -45,8 +45,8 @@ The rules that keep the two apart:
   draft, not the house.
 - **Switching is not changing.** Turning a light on is instant and belongs to the first group. It never touches the
   draft.
-- **Pairing a device is not a change to the draft.** The Miniserver does it at once, so it belongs to System. Taking the
-  device over into the program happens on Changes, like everything from outside.
+- **Pairing a device or changing a user is not a change to the draft.** The Miniserver does it at once, so it belongs to
+  System. Taking it over into the program happens on Changes, like everything from outside.
 - **The draft follows you.** While something is unsaved, a bar says so on every page, and leads to Config.
 - **Activity and System link, they do not edit.** A save shows in the activity. The program's mistakes show on Home.
   Both lead into Config.
@@ -82,7 +82,7 @@ something, `/` filters.
 | Needs a Lox Logic project to change things | One place to write to. Without a project, loxli shows the house | Writing to the Miniserver's program directly |
 | Own assistant loop, in Rust, with any model behind an OpenAI-compatible API | One binary, and only tools that we define. It has no shell | Claude Code as a child process |
 | The assistant may apply changes, within limits the server checks | Asking for every harmless change is annoying | A branch per conversation, which only a person merges |
-| One password, inside the home network | It is for one household | Users and roles |
+| One password, inside the home network | It is for one household | Users and roles of its own |
 | Records activity for 30 days | The Miniserver forgets its history when its program restarts | Asking the Miniserver only |
 | Finds a pressed key from what it switched | The stream reports the states of controls, not key presses. A control's history names the key | Watching the inputs, which only works for inputs shown in the app |
 | A key that switches nothing leads to a helper block, the key finder | Only lighting controllers, blinds and room controllers keep a history. A lighting controller without lamps is the smallest of them | Showing every free input in the app (hundreds on a real house); a push button as helper (no history) |
@@ -102,6 +102,9 @@ something, `/` filters.
   `kind_words.rs`.
 - **Devices** (`pairing.rs`): one search or pairing at a time, in the background. The page asks how far it is. A search
   that no page asks about ends, and so does one during a save. The rules for pairing are those of `loxli hw`.
+- **Users** (`users.rs`): the rules, and what would lock somebody out, are those of `loxli user`. Passwords and codes go to
+  the Miniserver and nowhere else, and the assistant has no tool for users. The source follows a new name when the change
+  is taken over (`people.rs`).
 - **Save** (`save.rs`): look for changes from outside, compile, upload, restart, check, commit, push to the git server.
 - **Assistant** (`ai/`): its tools edit a copy of the draft. `redact.rs` hides secrets from the model.
 - **A simulated day** (`simulate.rs`): the program before and after a change runs through the simulator of
@@ -142,5 +145,5 @@ Small things, whenever they fit:
 - Logic and source next to each other on wide screens
 - A read-only mode that switches nothing
 
-Not planned: users and roles, firmware updates and restarts, and a full replacement of the Loxone app. Several
+Not planned: users and roles of its own, firmware updates and restarts, and a full replacement of the Loxone app. Several
 Miniservers may come as a read-only overview, as Sites in the terminal UI.

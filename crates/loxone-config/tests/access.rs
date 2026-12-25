@@ -207,9 +207,7 @@ fn users_and_groups_live_in_the_access_section() {
         "{lines:?}"
     );
     assert!(
-        lines.contains(
-            &r#"group "Housemates": renamed Some("Residents") -> Some("Housemates")"#.into()
-        ),
+        lines.contains(&r#"group "Housemates": renamed "Residents" -> "Housemates""#.into()),
         "{lines:?}"
     );
     // bob left with his removal; Residents lost him as a member, which the

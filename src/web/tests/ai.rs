@@ -1572,6 +1572,26 @@ async fn answers_questions_about_the_house() {
 }
 
 #[tokio::test]
+async fn changes_from_outside_name_no_users() {
+    let a = with(
+        SOURCE,
+        LIMITS,
+        steps(vec![Say::Call("saves", json!({})), text("Somebody new.")]),
+    )
+    .await;
+    let user = "0f000000-0000-0031-ffff000000000000";
+    *a.h.ms.custom.lock().unwrap() = vec![super::custom(&format!(
+        "<C Type=\"User\" U=\"{user}\" Title=\"cleo\"/>"
+    ))];
+    let v = a.h.check().await;
+    assert_eq!(v["app"][0]["title"], "User cleo");
+    a.run("what changed?").await;
+    let r = a.result(1);
+    assert!(r.contains("- A user or a group changed"), "{r}");
+    assert!(!r.contains("cleo"), "{r}");
+}
+
+#[tokio::test]
 async fn says_what_a_save_changed() {
     let a = with(
         SOURCE,

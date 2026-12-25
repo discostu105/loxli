@@ -244,7 +244,7 @@ export function DraftBar({ draft, saving, outside, review = 'Review' }: { draft?
   if (unsettled(outside))
     return (
       <Link to="/changes" className="draft out">
-        Something changed outside loxli
+        Something changed outside your draft
         <span className="btn sm">Review</span>
       </Link>
     )

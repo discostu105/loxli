@@ -487,6 +487,21 @@ h3.lab { margin-bottom: 8px; }
 .end.pickd { border-color: var(--acc); margin: 0; }
 .pks { max-height: 42dvh; overflow-y: auto; }
 .nms { margin: 6px 0 0; padding-left: 20px; }
+/* users */
+.ok { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 560; }
+.ok svg.i { width: 20px; color: var(--acc); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.fill { max-width: none; padding: 14px 15px; border: 1px solid var(--edge); border-radius: 14px; }
+.prt > .row { padding: 0; }
+.row:has(> .end2) { flex-wrap: wrap; }
+.row > div:has(+ .end2) { flex: 1 1 190px; }
+.prt > .fill { margin-top: 10px; padding: 14px 0 4px; border: 0; }
+.grp { padding: 9px 0; }
+.grps .grp { padding: 9px 15px; }
+.grps .grp + .grp { border-top: 1px solid var(--edge); }
+.grp span { min-width: 0; overflow-wrap: anywhere; }
+.grp b { font-weight: 560; }
+.grp .m { display: block; font-size: 14px; font-weight: 400; }
 .btn.del { color: var(--warn); }
 .chk, .pickone label { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .chk input, .pickone input { width: 20px; height: 20px; accent-color: var(--acc); }

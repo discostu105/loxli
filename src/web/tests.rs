@@ -3,6 +3,7 @@
 mod ai;
 pub(super) mod english;
 pub(super) mod flex;
+mod people;
 
 use super::*;
 use loxone_config::archive;
@@ -150,6 +151,7 @@ struct Fake {
     rules_changed: Mutex<Option<i64>>,
     /// Commands to controls
     commands: Arc<Mutex<Vec<String>>>,
+    people: people::People,
     downloads: std::sync::atomic::AtomicUsize,
     slow: Duration,
 }
@@ -432,7 +434,18 @@ async fn shown_at(
     uuids: HashMap<String, String>,
     ai: Option<super::ai::Assistant>,
 ) -> House {
-    let mut structure = structure();
+    shown_at_with(listen, slow, dir, file, uuids, ai, structure()).await
+}
+
+async fn shown_at_with(
+    listen: &str,
+    slow: Duration,
+    dir: tempfile::TempDir,
+    file: PathBuf,
+    uuids: HashMap<String, String>,
+    ai: Option<super::ai::Assistant>,
+    mut structure: Value,
+) -> House {
     for (slug, name, kind) in [
         ("rollo_sued_jal", "Rollo Süd", "Jalousie"),
         ("rollo_west_jal", "Rollo West", "Jalousie"),
@@ -505,6 +518,7 @@ async fn house_traced(
     let commands = ms.commands.clone();
     let learn = Arc::new(Learn::new());
     let learns = learn.clone();
+    let managed = ms.clone();
     let ll = |v: &'static str| async move { format!(r#"<LL value="{v}" Code="200"/>"#) };
     let controls = Router::new()
         .route(
@@ -539,7 +553,8 @@ async fn house_traced(
                 }
                 b
             }),
-        );
+        )
+        .fallback(move |uri: Uri| async move { Json(managed.manage_users(uri.path())) });
     tokio::spawn(async move { axum::serve(io, controls).await });
     let hub = tokio::task::spawn_blocking(move || hub::tests::hub_at(&host, &d, &structure))
         .await
@@ -582,6 +597,7 @@ async fn house_traced(
         trace,
         trying: Default::default(),
         pairing: Default::default(),
+        users: people::users(ms.clone()),
         history: history::History::open(dir.path().join("saves.jsonl")),
     });
     let l = tokio::net::TcpListener::bind(listen).await.unwrap();
@@ -1499,8 +1515,8 @@ async fn changes_in_the_app_stop_a_save() {
     assert_eq!(
         v["app"],
         json!([
-            {"title": "Light Licht Wohnzimmer", "lines": ["~ Changed"], "can_take": false},
-            {"title": "Automatic rule Abends", "lines": ["+ New"], "can_take": false},
+            {"title": "Light Licht Wohnzimmer", "lines": ["~ Changed"], "can_take": false, "people": false},
+            {"title": "Automatic rule Abends", "lines": ["+ New"], "can_take": false, "people": false},
         ])
     );
     assert_eq!(h.settle(json!({}), true).await.0, 422);
@@ -2093,6 +2109,12 @@ async fn demo() {
     let listen = std::env::var("LOX_DEMO_LISTEN").unwrap_or("127.0.0.1:8490".into());
     let h = match ai::demo(&listen).await {
         Some(h) => h,
+        None if std::env::var("LOX_DEMO").as_deref() == Ok("people") => {
+            let h = people::house(&listen, Duration::from_secs(1), true).await;
+            let tag = json!({"id": people::TAG});
+            *h.ms.people.touch.lock().unwrap() = Some((Duration::from_secs(6), tag));
+            h
+        }
         None => build(&listen, Duration::from_secs(1), true).await,
     };
     println!("{}", h.root.display());

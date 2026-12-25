@@ -2166,7 +2166,7 @@ fn learn_server(
     let io = io.clone();
     let opened = Arc::new(AtomicUsize::new(0));
     let count = opened.clone();
-    let connector: super::server::LearnConnector = Arc::new(move |_cfg| {
+    let connector: crate::nfc_learn::LearnConnector = Arc::new(move |_cfg| {
         count.fetch_add(1, Ordering::SeqCst);
         let io = io.clone();
         Box::pin(async move { Ok(Box::new(io) as Box<dyn crate::nfc_learn::LearnIo>) })

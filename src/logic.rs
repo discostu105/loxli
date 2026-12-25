@@ -1694,7 +1694,8 @@ fn access_word(subject: loxone_config::access::Subject) -> &'static str {
     }
 }
 
-fn is_access_line(text: &str) -> bool {
+/// Whether a line of the diff is about a user, a group or an access code.
+pub(crate) fn is_access_line(text: &str) -> bool {
     text.get(2..).is_some_and(|rest| {
         ["user ", "group ", "code ", "tag "]
             .iter()

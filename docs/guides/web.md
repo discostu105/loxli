@@ -184,7 +184,7 @@ loxli compiles every change and refuses it when anything else would change too.
 - Without any right, the app does not show the block. The groups with full access see everything.
 - A room and a category have the same, for all that is in them.
 
-Users and groups themselves change with `loxli user` and in Loxone Config.
+Users and their groups change under [Users](#users).
 
 ### Connecting blocks
 
@@ -415,7 +415,7 @@ open **Changes**, when you tap **Check**, and before every save. Until you settl
 | On the git server, in the same lines as yours | Asks: **Take over** their lines or **Keep mine** |
 | In Loxone Config, where your project says nothing | **Take over** makes it part of the project |
 | In Loxone Config, where your project says something else | Asks: **Take over** changes your source, **Keep mine** lets your next save overwrite the change |
-| In the app: new or changed users, and their groups | Shows what changed. **Take over** saves it into the program |
+| In the app or with loxli: new, changed or deleted users, and their groups | Shows what changed. **Take over** saves it into the program, and into your source where it names them |
 | In the app or with loxli: a device was paired or replaced | Shows it. **Take over** saves it into the program |
 | In the app: anything else, such as moods and automatic rules | Lists it. Load the project in Loxone Config, save it there, and check again |
 
@@ -430,7 +430,7 @@ Two cases need git by hand:
 - The project builds on a program file (`base` in `lox.toml`) that this computer lacks. loxli gets it from the
   Miniserver if that still runs it. Otherwise, copy the file from the computer that saved last.
 
-Users and access codes are not part of this. A save refuses when it would delete such a change.
+A save refuses when it would delete a change to users that is not taken over yet, such as a new access code.
 
 ## Opening it from your phone
 
@@ -514,6 +514,40 @@ time, so it also ends a search in the Loxone app.
 Pairing was tested with Tree devices. An Air device has not been tried yet. `loxli hw` does the same in the
 [terminal](../../COMMANDS.md#pairing-and-replacing-a-device), and has two more options: the light group, and basic
 blocks that the Miniserver creates for the device.
+
+## Users
+
+**System › Users** shows who may use the house, in the app and at the door. loxli's user needs the right to manage users.
+Only an administrator can change administrators.
+
+**Add a user** asks for a name, a password, the groups, and whether they get in at any time or only for a time. The page
+of a user changes:
+
+| | |
+|:--|:--|
+| **Rename** | They log in with the new name from then on. Your source follows when you take it over |
+| **Access** | At any time, only for a time, or not at all. A disabled user keeps everything and can come back |
+| **Groups** | What the members of a group see and use. New groups come from Loxone Config |
+| **Passwords** | The one to log in, and the visualization password for secured blocks. loxli never shows them |
+| **NFC tags** | Hold the tag to a Code Touch, or type its ID |
+| **Access code** | 2 to 8 digits, for a Code Touch |
+| **Delete** | With their password, tags, code, groups and rights. This cannot be undone |
+
+The Miniserver changes a user at once, without a save. **Take them over** then puts the change into your program. Until
+then nothing can be saved, because a save would undo it.
+
+loxli asks before it changes who gets in and what somebody may do. It refuses what would lock you out:
+
+- to disable, limit, rename or delete the user it connects as, or to change their password
+- to disable, limit or delete the last administrator
+
+In our tests one of ten deletions restarted the Miniserver, and the user was still there. Look again a minute later. To
+keep somebody out, disabling is enough.
+
+Not tried on a real Miniserver yet: setting a visualization password, removing an access code, and taking over a deleted
+user.
+
+[`loxli user`](../../COMMANDS.md#creating-changing-and-deleting-users) does the same in the terminal.
 
 ## System
 

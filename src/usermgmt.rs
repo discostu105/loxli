@@ -699,23 +699,23 @@ fn change_refused(code: u16, shown: &str) -> anyhow::Error {
 
 /// Pair an NFC tag with a user.
 pub fn add_user_nfc(lox: &LoxClient, user_uuid: &str, id: &str, name: &str) -> Result<()> {
-    validate_uuid(user_uuid)?;
-    let path = add_nfc_path(user_uuid, id, name);
-    let (status, body) = lox.get_once(&path, None)?;
-    match answer_code(status, &body) {
-        200 | 201 => Ok(()),
-        code => Err(change_refused(code, &path)),
-    }
+    change_nfc(lox, user_uuid, id, add_nfc_path(user_uuid, id, name))
 }
 
 /// Unpair an NFC tag from a user.
 pub fn remove_user_nfc(lox: &LoxClient, user_uuid: &str, id: &str) -> Result<()> {
+    change_nfc(lox, user_uuid, id, remove_nfc_path(user_uuid, id))
+}
+
+/// Whoever knows the ID can copy the tag, so logs and errors show `****`.
+fn change_nfc(lox: &LoxClient, user_uuid: &str, id: &str, path: String) -> Result<()> {
     validate_uuid(user_uuid)?;
-    let path = remove_nfc_path(user_uuid, id);
-    let (status, body) = lox.get_once(&path, None)?;
+    let secret = format!("{}/{}", user_uuid, nfc_id_for_api(id));
+    let masked = format!("{}/****", user_uuid);
+    let (status, body) = lox.get_once(&path, Some((&secret, &masked)))?;
     match answer_code(status, &body) {
         200 | 201 => Ok(()),
-        code => Err(change_refused(code, &path)),
+        code => Err(change_refused(code, &path.replace(&secret, &masked))),
     }
 }
 
@@ -756,6 +756,25 @@ pub fn set_access_code(lox: &LoxClient, user_uuid: &str, code: &str) -> Result<C
         ),
         code => Err(change_refused(code, &shown)),
     }
+}
+
+/// Remove a user's access code. An empty code does that (*Update user
+/// keycodes*).
+pub fn remove_access_code(lox: &LoxClient, user_uuid: &str) -> Result<()> {
+    validate_uuid(user_uuid)?;
+    let path = access_code_path(user_uuid, "");
+    let (status, body) = lox.get_once(&path, None)?;
+    match answer_code(status, &body) {
+        200 | 201 => {}
+        code => return Err(change_refused(code, &path)),
+    }
+    let user = user(lox, user_uuid)?;
+    if user.access_codes > 0 {
+        return Err(
+            edit::Unverified::new(format!("{} still has an access code", user.name)).into(),
+        );
+    }
+    Ok(())
 }
 
 /// The tag of `user` that `query` means: its ID (any form), or its name
@@ -901,6 +920,9 @@ impl UserChange {
             ("set-access-code", _) => {
                 format!("Set a new access code for the user {}?", self.user)
             }
+            ("remove-access-code", _) => {
+                format!("Remove the access code of the user {}?", self.user)
+            }
             _ => self.edit_question(),
         }
     }
@@ -968,6 +990,15 @@ pub fn plan_remove_nfc(user: &User, query: &str) -> Result<UserChange> {
     Ok(UserChange::new("remove-nfc-tag", user, Some(tag), path))
 }
 
+/// Plan removing a user's access code.
+pub fn plan_remove_code(user: &User) -> Result<UserChange> {
+    if user.access_codes == 0 {
+        bail!("{} has no access code", user.name);
+    }
+    let path = access_code_path(&user.uuid, "");
+    Ok(UserChange::new("remove-access-code", user, None, path))
+}
+
 /// Plan setting a user's access code (shown as `****`).
 pub fn plan_set_code(user: &User) -> UserChange {
     let mut change = UserChange::new(
@@ -992,6 +1023,7 @@ pub fn apply(lox: &LoxClient, change: &mut UserChange, secret: Option<&str>) -> 
     match (change.action.as_str(), &change.tag) {
         ("add-nfc-tag", Some(t)) => add_user_nfc(lox, &change.user_uuid, &t.id, &t.name)?,
         ("remove-nfc-tag", Some(t)) => remove_user_nfc(lox, &change.user_uuid, &t.id)?,
+        ("remove-access-code", _) => remove_access_code(lox, &change.user_uuid)?,
         ("set-access-code", _) => {
             let code = secret.context("no access code given")?;
             if set_access_code(lox, &change.user_uuid, code)? == CodeSet::NotUnique {
@@ -1934,7 +1966,9 @@ mod tests {
             then.status(500).body("");
         });
         let e = remove_user_nfc(&fake(&server), ALICE, "AA BB CC DD").unwrap_err();
-        assert!(format!("{:#}", e).contains("code 500"), "{:#}", e);
+        let e = format!("{:#}", e);
+        assert!(e.contains("/****") && e.contains("code 500"), "{}", e);
+        assert!(!e.contains("AA%20BB"), "{}", e);
         rm.assert_calls(1);
 
         let server = httpmock::MockServer::start();
