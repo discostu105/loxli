@@ -134,6 +134,7 @@ language: "lxir" became Lox Logic, `.lxir` became `.loxl`). It came from github.
 | `src/livelearn.rs` | The Miniserver's device search: paired devices, search, identify |
 | `src/pairing.rs` | `loxli hw pair` and `hw replace`: one search, one write, checked in the device list. Untested live |
 | `src/energy.rs` | Energy flow for `loxli energy`, MCP `get_energy_flow` and the TUI: EFM node roles, `/all` parsing, meter ranking |
+| `src/energy_history.rs` | Energy per day and the power of a day, from the meters' statistics (web UI) |
 | `src/logic.rs` | Adapter over loxone-config: program blocks, wires, `WiringView`, lint, block history, the logic diff |
 | `src/snapshot.rs` | Where a `.Loxone` comes from: config repo commits (hash, `v273`, date, `<hash>^`), working copy, cache, FTP, files |
 | `src/gitops.rs` | Config repo: init, pull (FTP → LoxCC → diff → commit), log, restore |

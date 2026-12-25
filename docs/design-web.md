@@ -33,7 +33,7 @@ The navigation has two groups. A person always knows which one they are in.
 | See and switch | **Home** | What needs attention, pinned controls, the rooms, energy now, what just happened |
 | | **House** | Every control, by room, category or type, with its live value. A room and a control open from here |
 | | **Activity** | What switched and what caused it |
-| | **Energy** | Where the power comes from and where it goes |
+| | **Energy** | Where the power comes from and where it goes, now and over time |
 | | **System** | The Miniserver, its devices, bus and network, the log |
 | Change the program | **Config** | Wall switches, automations, moods, the settings of lights and blinds, logic, source, the draft and the saves |
 
@@ -121,13 +121,12 @@ change them here.
 2. **The day as a picture.** One lane per room: when its lights were on, its blinds closed, somebody there. The same
    picture shows the recorded past, the simulated rest of the day, and a draft against what is. Dragging over it shows
    the house at that time. This needs recorded values, not only activity.
-3. **Energy over time.** Today's curve, the last 7 and 30 days, own power against the grid.
-4. **System in parts.** Devices as a grid by signal and battery, bus and network as their own view.
-5. **What looks wrong, beyond the wiring.** What only a look at the day shows, such as a blind that opens two minutes
+3. **System in parts.** Devices as a grid by signal and battery, bus and network as their own view.
+4. **What looks wrong, beyond the wiring.** What only a look at the day shows, such as a blind that opens two minutes
    before it closes.
-6. **Suggestions.** A quiet list, such as "this motion sensor has not seen anything for 12 days". No notifications,
+5. **Suggestions.** A quiet list, such as "this motion sensor has not seen anything for 12 days". No notifications,
    and no changes that nobody asked for. This needs a few weeks of recorded activity.
-7. **Other households.** Make a Lox Logic project from a Miniserver that has none, in the browser.
+6. **Other households.** Make a Lox Logic project from a Miniserver that has none, in the browser.
 
 Small things, whenever they fit:
 

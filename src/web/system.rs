@@ -14,8 +14,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{Api, Failure, S};
-use crate::energy;
 use crate::health::{self, LogLevel};
+use crate::{energy, energy_history};
 
 /// Lines of the log that are read, and shown at most
 const LOG_READ: usize = 5000;
@@ -255,6 +255,45 @@ pub async fn get_energy(State(app): S) -> Api {
     Ok(Json(
         json!({"flow": flow.ok(), "top": top, "meters": count}),
     ))
+}
+
+#[derive(Deserialize)]
+pub struct EnergyQuery {
+    /// The last day, `YYYY-MM-DD` (default: today)
+    until: Option<String>,
+    /// How many days, the last one included (default: 1)
+    days: Option<i64>,
+}
+
+/// The energy of a day (with its power curve) or of several days.
+pub async fn get_energy_history(State(app): S, Query(q): Query<EnergyQuery>) -> Api {
+    let wrong = |m: String| Failure(StatusCode::UNPROCESSABLE_ENTITY, anyhow!(m));
+    let now = chrono::Local::now();
+    let last = match q.until.filter(|d| !d.is_empty()) {
+        Some(d) => chrono::NaiveDate::parse_from_str(&d, "%Y-%m-%d")
+            .map_err(|_| wrong(format!("{d:?} is not a day: give YYYY-MM-DD")))?,
+        None => now.date_naive(),
+    };
+    let days = q.days.unwrap_or(1);
+    let first = (1..=energy_history::MAX_DAYS)
+        .contains(&days)
+        .then(|| last.checked_sub_signed(chrono::Duration::days(days - 1)))
+        .flatten()
+        .ok_or_else(|| wrong(format!("Give 1 to {} days", energy_history::MAX_DAYS)))?;
+    if last > now.date_naive() {
+        return Err(wrong(format!("{last} is in the future")));
+    }
+    let st = app.hub.house().structure.clone();
+    let history = app
+        .hub
+        .with_client(move |c| {
+            let overrides = energy::load_overrides();
+            energy_history::read(&st, &overrides, first, last, now.timestamp(), |path| {
+                Ok(c.get_bytes(path)?)
+            })
+        })
+        .await?;
+    Ok(Json(json!(history)))
 }
 
 /// What looks wrong in the program that runs: logic that switches nothing,

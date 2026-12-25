@@ -275,7 +275,7 @@ pub fn read_statistics(
             uuid, from, to, &group.id, None,
         ))?;
         let names: Vec<String> = group.points.iter().map(|(_, t)| t.clone()).collect();
-        let entries: Vec<StatsEntry> = loxone_client::statv2::parse(&data, names.len())
+        let entries: Vec<StatsEntry> = loxone_client::statv2::records(&data, names.len())?
             .into_iter()
             .map(|(t, values)| StatsEntry {
                 timestamp: chrono::DateTime::from_timestamp(t, 0)
@@ -357,17 +357,21 @@ pub fn read_day_or_month(
     Ok(s)
 }
 
+/// When a day starts in local time (unix seconds).
+pub fn local_midnight(d: chrono::NaiveDate) -> Result<i64> {
+    use chrono::TimeZone;
+    chrono::Local
+        .from_local_datetime(&d.and_hms_opt(0, 0, 0).context("bad date")?)
+        .earliest()
+        .map(|t| t.timestamp())
+        .context("date does not exist in the local time zone")
+}
+
 /// Local-time range [from, to] (unix seconds) for Statistics V2: a day, a month,
 /// or (default) the current month up to now.
 pub fn stats_v2_range(day: Option<&str>, month: Option<&str>) -> Result<(i64, i64)> {
-    use chrono::{Datelike, Local, NaiveDate, TimeZone};
-    let start = |d: NaiveDate| -> Result<i64> {
-        Local
-            .from_local_datetime(&d.and_hms_opt(0, 0, 0).context("bad date")?)
-            .earliest()
-            .map(|t| t.timestamp())
-            .context("date does not exist in the local time zone")
-    };
+    use chrono::{Datelike, Local, NaiveDate};
+    let start = local_midnight;
     let next_month = |d: NaiveDate| {
         if d.month() == 12 {
             NaiveDate::from_ymd_opt(d.year() + 1, 1, 1)

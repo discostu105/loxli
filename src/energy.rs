@@ -208,6 +208,34 @@ impl Layout {
             meters,
         }
     }
+
+    /// The layout of a structure with the user's role overrides applied.
+    pub fn with_overrides(st: &Value, overrides: &BTreeMap<String, String>) -> Layout {
+        let mut layout = Layout::from_structure(st);
+        apply_overrides(&mut layout.nodes, overrides, &layout.meters, |u| {
+            is_control(st, u)
+        });
+        layout
+    }
+
+    /// The unit of the power values, from the Miniserver's format (usually kW).
+    pub fn unit(&self, st: &Value) -> Option<String> {
+        self.efm
+            .iter()
+            .chain(self.nodes.iter().filter_map(|n| n.ctrl.as_ref()))
+            .find_map(|u| format_of(st, u))
+            .and_then(|f| unit_of(&f))
+    }
+}
+
+impl NodeSpec {
+    /// The node's title in the energy flow monitor, else its meter's name.
+    pub fn name(&self, st: &Value) -> String {
+        self.title
+            .clone()
+            .or_else(|| self.ctrl.as_deref().and_then(|u| control_name(st, u)))
+            .unwrap_or_default()
+    }
 }
 
 /// Apply role overrides (`tui.yaml` `roles:`, control name or UUID → role): the
@@ -530,10 +558,7 @@ pub fn report(
     overrides: &BTreeMap<String, String>,
     mut fetch: impl FnMut(&str) -> AllValues,
 ) -> Result<FlowReport> {
-    let mut layout = Layout::from_structure(st);
-    apply_overrides(&mut layout.nodes, overrides, &layout.meters, |u| {
-        is_control(st, u)
-    });
+    let layout = Layout::with_overrides(st, overrides);
     if layout.nodes.is_empty() {
         anyhow::bail!(
             "no energy flow found: no Energy Flow Monitor and no meter named like PV, grid or \
@@ -569,11 +594,7 @@ pub fn report(
         });
         nodes.push(NodePower {
             role: n.role,
-            name: n
-                .title
-                .clone()
-                .or_else(|| n.ctrl.as_deref().and_then(|u| control_name(st, u)))
-                .unwrap_or_default(),
+            name: n.name(st),
             uuid: n.ctrl.clone(),
             power,
         });
@@ -581,12 +602,7 @@ pub fn report(
     let f = flow(&readings, |name| {
         efm_all.outputs.get(name).map(|v| (*v, None))
     });
-    let unit = layout
-        .efm
-        .iter()
-        .chain(layout.nodes.iter().filter_map(|n| n.ctrl.as_ref()))
-        .find_map(|u| format_of(st, u))
-        .and_then(|f| unit_of(&f));
+    let unit = layout.unit(st);
     Ok(FlowReport {
         monitor: layout.efm.as_deref().map(|u| ControlInfo {
             name: control_name(st, u).unwrap_or_default(),

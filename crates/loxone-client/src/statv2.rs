@@ -6,13 +6,18 @@
 //!
 //! ```text
 //! dev/sps/getStatistic/{uuid}/raw/{fromUtc}/{toUtc}/all/{group}[/{output}]
+//! dev/sps/getStatistic/{uuid}/diff/{fromUtc}/{untilUtc}/{unit}/{group}
 //! ```
 //!
-//! It returns packed little-endian records: a `u32` unix-UTC timestamp followed
-//! by one `f64` per requested output, with no header. (A `diff` variant returns
-//! per-hour/day sums of counters.)
+//! Both return packed little-endian records: a `u32` unix-UTC timestamp followed
+//! by one `f64` per requested output, with no header. `raw` gives the values as
+//! recorded, `diff` what a counter counted per hour, day, month or year. When
+//! nothing was recorded in the whole range, the answer is an XML error instead,
+//! sent with HTTP status 200: read answers with [`records`].
 
 use serde_json::Value;
+
+use crate::error::{Error, Result};
 
 /// One statistic group of a control.
 #[derive(Debug, Clone, PartialEq)]
@@ -91,7 +96,50 @@ pub fn raw_path(uuid: &str, from: i64, to: i64, group: &str, output: Option<&str
     p
 }
 
-/// Parse a result: (unix seconds, one value per requested output).
+/// The time unit of a [`diff_path`] request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unit {
+    Hour,
+    Day,
+    Month,
+    Year,
+}
+
+/// `diff` request path: what the counters of a group counted per `unit`. A
+/// record carries the start of its unit in the Miniserver's local time. A
+/// range that ends after now includes what was counted since the last record,
+/// and days before the first record count 0.
+pub fn diff_path(uuid: &str, from: i64, until: i64, unit: Unit, group: &str) -> String {
+    let unit = match unit {
+        Unit::Hour => "hour",
+        Unit::Day => "day",
+        Unit::Month => "month",
+        Unit::Year => "year",
+    };
+    format!("/dev/sps/getStatistic/{uuid}/diff/{from}/{until}/{unit}/{group}")
+}
+
+/// The records of an answer. "Nothing recorded in this range" (an XML answer
+/// with code 400) is an empty list, any other XML answer an error.
+pub fn records(data: &[u8], outputs: usize) -> Result<Vec<(i64, Vec<f64>)>> {
+    if !data.starts_with(b"<?xml") {
+        return Ok(parse(data, outputs));
+    }
+    let xml = String::from_utf8_lossy(data);
+    let code = xml
+        .split_once("Code=\"")
+        .and_then(|(_, rest)| rest.split('"').next())
+        .unwrap_or("");
+    match code {
+        "400" => Ok(Vec::new()),
+        _ => Err(Error::Protocol(format!(
+            "The Miniserver refused the statistics request (code {code})"
+        ))),
+    }
+}
+
+/// Parse the records of an answer: (unix seconds, one value per requested
+/// output). [`records`] also recognises the XML answer.
 pub fn parse(data: &[u8], outputs: usize) -> Vec<(i64, Vec<f64>)> {
     let n = outputs.max(1);
     data.chunks_exact(4 + 8 * n)
@@ -146,6 +194,26 @@ mod tests {
             raw_path("u", 1, 2, "1", Some("actual")),
             "/dev/sps/getStatistic/u/raw/1/2/all/1/actual"
         );
+        assert_eq!(
+            diff_path("u", 1, 2, Unit::Day, "2"),
+            "/dev/sps/getStatistic/u/diff/1/2/day/2"
+        );
+    }
+
+    #[test]
+    fn an_xml_answer_is_no_record() {
+        let xml = |code: &str| {
+            format!(
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<LL control=\"dev/sps/getStatistic/u/raw/1/2/all/1\" value=\"raw/1/2/all/1\" Code=\"{code}\"/>\r\n"
+            )
+        };
+        assert_eq!(records(xml("400").as_bytes(), 1).unwrap(), []);
+        let e = records(xml("403").as_bytes(), 1).unwrap_err();
+        assert!(e.to_string().contains("403"), "{e}");
+        let mut d = 7u32.to_le_bytes().to_vec();
+        d.extend_from_slice(&1.5f64.to_le_bytes());
+        assert_eq!(records(&d, 1).unwrap(), [(7, vec![1.5])]);
+        assert_eq!(records(b"", 1).unwrap(), []);
     }
 
     #[test]

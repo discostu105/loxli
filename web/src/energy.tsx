@@ -1,4 +1,6 @@
 import { useLoad } from './api'
+import { kilo, power } from './energytime'
+import { EnergyOverTime } from './overtime'
 import { useTick } from './system'
 import { Link, Section, Wait } from './ui'
 
@@ -27,12 +29,6 @@ export interface Energy {
   flow: Flow | null
   top: Meter[]
   meters: number
-}
-
-/** Watt below a kilowatt, else kilowatt. */
-export function power(v: number, unit: string | null): string {
-  const kw = unit?.toLowerCase() === 'w' ? v / 1000 : v
-  return Math.abs(kw) < 1 ? `${Math.round(kw * 1000)} W` : `${kw.toLocaleString(undefined, { maximumFractionDigits: 1 })} kW`
 }
 
 /** Where the power goes now: a few numbers, no dashboard. */
@@ -98,15 +94,12 @@ export function EnergyNow() {
   )
 }
 
-/** In kilowatt, whatever the unit. */
-const kw = (v: number, unit: string | null) => (unit?.toLowerCase() === 'w' ? v / 1000 : v)
-
 /** Where the power flows now, as a picture. A line moves toward where the power goes. */
 function FlowPicture({ f }: { f: Flow }) {
   const u = f.unit
   const line = (d: string, v: number | null, color: string, back = false) => {
     if (v == null) return null
-    const size = Math.abs(kw(v, u))
+    const size = Math.abs(kilo(v, u))
     const moves = size > 0.02
     // more power moves faster
     const style = { stroke: color, '--d': `${Math.max(0.3, Math.min(2.5, 0.9 / Math.max(size, 0.1))).toFixed(2)}s` } as React.CSSProperties
@@ -151,22 +144,25 @@ export function EnergyPage() {
   const f = data?.flow
   const flowing = new Set(f?.nodes.map((n) => n.uuid))
   const meters = data?.top.filter((m) => !flowing.has(m.uuid)) ?? []
-  const most = Math.max(...meters.map((m) => Math.abs(kw(m.power, m.unit))), 0.001)
+  const most = Math.max(...meters.map((m) => Math.abs(kilo(m.power, m.unit))), 0.001)
   return (
     <>
       <div>
         <h1>Energy</h1>
-        <p className="m">Where the power comes from and where it goes, now</p>
+        <p className="m">Where the power comes from and where it goes</p>
       </div>
       {!data && <Wait error={error} />}
       {data && !f && !meters.length && <p className="m">This house has no Energy Flow Monitor and no meters.</p>}
-      <div className="cols">
+      <div className={f ? 'enp' : 'cols'}>
         {f && (
-          <Section title="Now">
-            <div className="card pad">
-              <FlowPicture f={f} />
-            </div>
-          </Section>
+          <>
+            <Section title="Now">
+              <div className="card pad">
+                <FlowPicture f={f} />
+              </div>
+            </Section>
+            <EnergyOverTime />
+          </>
         )}
         {meters.length > 0 && (
           <Section title="Meters">
@@ -176,7 +172,7 @@ export function EnergyPage() {
                   <div>
                     <b>{m.name}</b>
                     <span className="bar">
-                      <i style={{ width: `${(Math.abs(kw(m.power, m.unit)) / most) * 100}%` }} />
+                      <i style={{ width: `${(Math.abs(kilo(m.power, m.unit)) / most) * 100}%` }} />
                     </span>
                   </div>
                   <span className="tn">{power(m.power, m.unit)}</span>

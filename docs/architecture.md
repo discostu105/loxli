@@ -205,6 +205,8 @@ GET /jdev/sys/date, /jdev/sys/time                                 → system cl
 GET /jdev/sps/LoxAPPversion3        → structure file version check
 GET /binstatisticdata/{uuid}/{period} → binary statistics (u32 ts + f64[] values)
 GET /dev/sps/getStatistic/{uuid}/raw/{fromUtc}/{toUtc}/all/{group}[/{output}] → Statistics V2 (u32 unix ts + f64[])
+GET /dev/sps/getStatistic/{uuid}/diff/{fromUtc}/{toUtc}/{hour|day|month|year}/{group} → what a counter counted per
+                                      hour, day, …; nothing recorded at all → XML with Code="400" (HTTP 200)
 GET /data/weatheru.bin              → binary weather data (108-byte entries)
 GET /dev/fsget/{path}, /dev/fslist/{path} → filesystem access: read a file, list a directory
 GET /jdev/sps/getuserlist2, getuser/{uuid}, getgrouplist → users and groups

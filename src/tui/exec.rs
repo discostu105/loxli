@@ -861,7 +861,7 @@ fn history_range(
                 group,
                 Some(output),
             ))?;
-            let points: Vec<(i64, f64)> = loxone_client::statv2::parse(&data, 1)
+            let points: Vec<(i64, f64)> = loxone_client::statv2::records(&data, 1)?
                 .into_iter()
                 .filter_map(|(t, v)| v.first().copied().filter(|v| v.is_finite()).map(|v| (t, v)))
                 .collect();

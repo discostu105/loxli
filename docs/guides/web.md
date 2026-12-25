@@ -35,8 +35,8 @@ The pages to see and switch:
   *Why* shows what switched it last and what else can switch it. *Change in Config* opens its settings, and *Pin to
   Home* puts it on Home.
 - **Activity**: everything that switched, what caused it, and what was saved.
-- **Energy**: where the power comes from and where it goes, as a picture, and every meter. A house without solar,
-  grid or battery meters does not have this page.
+- **Energy**: where the power comes from and where it goes, as a picture, [over a day, a week or 30 days](#energy), and
+  every meter. A house without solar, grid or battery meters does not have this page.
 - **System**: how the Miniserver is (firmware, program, CPU, memory, SD card, clock), devices that are offline, have a
   low battery or a weak radio signal, new errors on the bus and network, and the [log](#system). **Devices** is a
   tab of it: which ones work and which do not, what a device switches and what uses its sensors. *Make it flash*
@@ -439,9 +439,25 @@ Home points out what is worth a look: the two errors in the log of the last 24 h
 Miniserver, a full memory, an SD card with errors, and a clock that is more than a minute off. Firmware updates and
 restarts stay with Loxone Config and the Loxone app.
 
+## Energy
+
 **Energy now** on Home and the Energy page show what the house uses, what the solar panels make, what goes to or comes from the grid, the
 battery, and the three meters that use the most. It comes from the Energy Flow Monitor, or from meters named like PV,
 grid or battery. A house without them does not show it.
+
+**Over time** on the Energy page shows a day, 7 days or 30 days, and the arrows go back to earlier ones:
+
+- **On top**: what the house used, and how much of it was own power (from the panels or the battery) and how much came
+  from the grid. Below: what solar made, what went to the grid, and what went into and out of the battery.
+- **A day** is a curve: where the power of the house came from every 15 minutes, and what solar made.
+- **7 and 30 days** are a bar per day, own power against the grid. Click a bar to open that day.
+- Point at the chart, or use the arrow keys, for the exact values. *Show as a table* lists them all.
+
+The values come from the statistics of the meters on the Miniserver, so they go back as far as those do. A meter
+without statistics is named below the chart: give it
+[`Statistics:`](../../crates/loxone-config/docs/language.md#statistics). What the house used is worked out from the
+grid, solar and battery meters. Without a grid meter it is what the house's own meter counted, and own power is not
+shown.
 
 ## Activity
 

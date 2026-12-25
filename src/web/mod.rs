@@ -334,6 +334,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/attention", get(system::get_attention))
         .route("/curve/{uuid}", get(system::get_curve))
         .route("/energy", get(system::get_energy))
+        .route("/energy/history", get(system::get_energy_history))
         .route("/lint", get(system::get_lint))
         .merge(editor::routes())
         .layer(middleware::from_fn_with_state(app.clone(), require_login));
