@@ -285,6 +285,19 @@ async fn what_reaches_a_door_needs_a_confirmation() {
 }
 
 #[tokio::test]
+async fn a_calendar_entry_needs_a_confirmation() {
+    let h = start().await;
+    let mode = h.get("kinds").await["modes"][0]["uuid"].clone();
+    let new = json!({
+        "type": "CalendarEntry", "name": "Ferien",
+        "values": {"switches": mode, "from": "2027-07-01", "to": "2027-08-31"},
+    });
+    let (status, v) = h.send("POST", "blocks", Some(new)).await;
+    assert_eq!(status, 200, "{v}");
+    assert_ne!(h.get("draft").await["delicate"], json!([]));
+}
+
+#[tokio::test]
 async fn a_room_and_a_category_can_come_later() {
     let h = start().await;
     let new = json!({"type": "PushButton", "name": "Stehlampe", "page": "Rollos"});

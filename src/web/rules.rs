@@ -977,17 +977,16 @@ pub fn edit_schedule(ws: &mut Workspace, c: &Compiled, id: &str, lines: &[Line])
     guard::only(&c.doc, &after.doc, &meant)
 }
 
-/// The rules that differ between two programs: UUID, title, and the blocks and
-/// modes each can act on. `None`: loxli cannot tell.
+/// The rules that differ between two programs: UUID, title, and the blocks
+/// each can act on. `None`: loxli cannot tell. An operating mode is one of
+/// those, because anything can go by it, such as the heating.
 pub fn differing(a: &LoxoneDoc, b: &LoxoneDoc) -> Vec<(String, String, Option<Vec<String>>)> {
     let (old, new) = (rules(a), rules(b));
-    let acts = |d: &RuleDecl| -> Vec<String> {
+    let acts = |d: &RuleDecl| -> Option<Vec<String>> {
         d.stmts()
             .filter_map(|s| match &s.kind {
-                RuleStmtKind::Then { target, .. } => Some(target.clone()),
-                RuleStmtKind::ThenMode { mode, .. } => Some(match mode {
-                    ModeName::Slug(x) | ModeName::Title(x) => x.clone(),
-                }),
+                RuleStmtKind::Then { target, .. } => Some(Some(target.clone())),
+                RuleStmtKind::ThenMode { .. } => Some(None),
                 _ => None,
             })
             .collect()
@@ -999,8 +998,10 @@ pub fn differing(a: &LoxoneDoc, b: &LoxoneDoc) -> Vec<(String, String, Option<Ve
         .map(|u| {
             let sides: Vec<_> = old.get(u).into_iter().chain(new.get(u)).collect();
             let title = sides.last().map_or(String::new(), |s| s.0.clone());
-            let all: Option<Vec<Vec<String>>> =
-                sides.iter().map(|s| s.1.as_ref().ok().map(acts)).collect();
+            let all: Option<Vec<Vec<String>>> = sides
+                .iter()
+                .map(|s| s.1.as_ref().ok().and_then(acts))
+                .collect();
             (u.clone(), title, all.map(|x| x.concat()))
         })
         .collect()
