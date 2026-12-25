@@ -332,7 +332,7 @@ impl Curve {
                 time += holds;
             }
         }
-        (time > 0).then(|| sum / time as f64)
+        (time > 0).then_some(sum / time as f64)
     }
 }
 

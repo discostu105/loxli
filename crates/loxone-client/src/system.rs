@@ -197,7 +197,7 @@ impl Heap {
 
     /// Used share in percent; `None` for a zero total.
     pub fn used_pct(&self) -> Option<f64> {
-        (self.total_kb > 0.0).then(|| self.used_kb / self.total_kb * 100.0)
+        (self.total_kb > 0.0).then_some(self.used_kb / self.total_kb * 100.0)
     }
 }
 

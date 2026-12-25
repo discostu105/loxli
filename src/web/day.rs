@@ -131,7 +131,7 @@ fn fires(doc: &LoxoneDoc, pulse: &ObjectSummary) -> Option<Fires> {
             let sec = el.attr("Sec")?.parse::<f64>().ok()?;
             (0.0..86_400.0)
                 .contains(&sec)
-                .then(|| Fires::At((sec / 60.0) as u16))
+                .then_some(Fires::At((sec / 60.0) as u16))
         }
         "sunrise" => Some(Fires::Sun("sunrise")),
         "sunset" => Some(Fires::Sun("sunset")),
