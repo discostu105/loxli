@@ -193,6 +193,7 @@ async fn a_right_is_for_one_block() {
     h.ok("PUT", &path, users.clone()).await;
     assert_eq!(view(&h, lamp).await["rights"]["own"], users);
     assert!(said(&h).await.contains("Benutzer sees it: only at home"));
+    assert_ne!(h.get("draft").await["delicate"], json!([]));
     let other = view(&h, &h.uuids["oeffner"]).await;
     assert_eq!(other["rights"]["own"], json!([]));
     h.refuses(
@@ -205,6 +206,19 @@ async fn a_right_is_for_one_block() {
     h.ok("PUT", &path, json!([])).await;
     assert_eq!(view(&h, lamp).await["rights"]["own"], json!([]));
     assert_eq!(h.get("draft").await["changes"]["groups"], json!([]));
+}
+
+#[tokio::test]
+async fn whether_a_password_is_asked_for_needs_a_confirmation() {
+    let h = start().await;
+    let lamp = path(&h, "leselampe");
+    h.ok("PUT", &lamp, json!([{"key": "Rating", "value": 3}]))
+        .await;
+    assert_eq!(h.get("draft").await["delicate"], json!([]));
+    h.ok("PUT", &lamp, json!([{"key": "VisuPwd", "value": true}]))
+        .await;
+    let d = h.get("draft").await;
+    assert_eq!(d["delicate"].as_array().unwrap().len(), 1, "{d}");
 }
 
 #[tokio::test]

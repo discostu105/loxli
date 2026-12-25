@@ -421,6 +421,14 @@ fn hidden_key(key: &str) -> bool {
     !key.is_empty() && KEYS.iter().any(|k| key.contains(k))
 }
 
+/// Whether a setting is not for the model: a password and whether one is
+/// asked for, an address, an account.
+pub fn closed(key: &str, value: &str) -> bool {
+    let low = key.to_lowercase();
+    SECRET.iter().any(|s| low.contains(s))
+        || !value.is_empty() && (hidden_key(key) || suspicious(value))
+}
+
 /// Whether a text looks like an address, a key or the like.
 fn suspicious(s: &str) -> bool {
     let low = s.to_lowercase();
@@ -495,6 +503,28 @@ fn random(t: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn some_settings_are_closed() {
+        for (key, value) in [
+            ("VisuPwd", ""),
+            ("Password", ""),
+            ("Address", "x"),
+            ("Text", "http://a.example/b"),
+            ("ApiKey", "x"),
+        ] {
+            assert!(closed(key, value), "{key}");
+        }
+        for (key, value) in [
+            (".title", "Stehlampe"),
+            (".room", "Küche"),
+            ("Address", ""),
+            ("Rating", ""),
+            ("Unit", "<v.1>°C"),
+        ] {
+            assert!(!closed(key, value), "{key}");
+        }
+    }
 
     const HOUSE: &str = r#"page "Hall"
 # The garden gate's code is 4711

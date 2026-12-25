@@ -816,6 +816,8 @@ pub(super) fn careful(text: &str) -> bool {
         "group",
         "access",
         "code",
+        "password",
+        "visupwd",
         "nfc",
         "tag ",
         "alarm",
