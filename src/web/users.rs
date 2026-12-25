@@ -21,6 +21,7 @@ use opentelemetry::logs::Severity;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::asking::{Question, may_change, ready, sentence};
 use super::upstream::Choices;
 use super::{Api, App, Failure, PATIENCE, S, blocking, busy, look, people, refused, telemetry};
 use crate::nfc_learn::{self, LearnConnector, LearnedTag};
@@ -56,16 +57,6 @@ fn warn(what: &str, detail: &str) {
     telemetry::report(Severity::Warn, what, detail);
 }
 
-/// The Miniserver can be asked.
-fn ready(app: &App) -> std::result::Result<(), Failure> {
-    if app.saving.lock().unwrap().running || !app.hub.reachable() {
-        return Err(refused(anyhow!(
-            "The Miniserver is not connected. Try again in a moment."
-        )));
-    }
-    Ok(())
-}
-
 /// An error in the words of the pages: the shared ones speak of commands.
 fn said(e: anyhow::Error) -> anyhow::Error {
     if e.is::<Interrupted>() {
@@ -94,19 +85,6 @@ fn said(e: anyhow::Error) -> anyhow::Error {
         // the request itself says nothing on a page, and has the tag's name
         Some(code) => anyhow!("The Miniserver refused it, with code {code}."),
         None => anyhow!(sentence(&format!("{e:#}"))),
-    }
-}
-
-/// With a capital letter and a full stop. One that ends like a sentence is one
-/// of ours already, and can start with a name.
-fn sentence(s: &str) -> String {
-    let s = s.trim();
-    let mut letters = s.chars();
-    match letters.next() {
-        Some(first) if !s.ends_with(['.', '!', '?']) => {
-            format!("{}{}.", first.to_uppercase(), letters.as_str())
-        }
-        _ => s.to_string(),
     }
 }
 
@@ -376,29 +354,6 @@ pub struct ChangeBody {
     /// Somebody said yes to the question
     #[serde(default)]
     confirmed: bool,
-}
-
-/// What to say yes to.
-#[derive(Debug, Serialize)]
-struct Question {
-    title: String,
-    text: Vec<String>,
-    yes: &'static str,
-}
-
-impl Question {
-    fn new(yes: &'static str, title: String, text: impl Into<String>) -> Question {
-        Question {
-            title,
-            text: vec![text.into()],
-            yes,
-        }
-    }
-
-    fn and(mut self, more: Option<String>) -> Question {
-        self.text.extend(more);
-        self
-    }
 }
 
 struct Plan {
@@ -769,7 +724,7 @@ fn add(lox: &LoxClient, new: &New) -> Result<End> {
 /// Run a change to the end, also when the page closes, and then look what the
 /// program has to take over.
 async fn change(app: Arc<App>, f: impl FnOnce(&LoxClient) -> Result<End> + Send + 'static) -> Api {
-    ready(&app)?;
+    may_change(&app)?;
     // not while a save uploads a program without it
     let turn = (tokio::time::timeout(PATIENCE, app.busy.clone().lock_owned()).await)
         .map_err(|_| busy())?;

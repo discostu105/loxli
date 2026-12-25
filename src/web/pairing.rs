@@ -242,6 +242,9 @@ async fn rooms(app: &App) -> std::result::Result<Vec<(String, String)>, Failure>
 /// The Miniserver can be asked, and what it does is not undone by a save.
 fn ready(app: &App) -> Result<()> {
     app.project()?;
+    if let Some(why) = app.upkeep.stops_changes() {
+        bail!(why);
+    }
     if app.saving.lock().unwrap().running || !app.hub.reachable() {
         bail!("The Miniserver is not connected. Try again in a moment.");
     }

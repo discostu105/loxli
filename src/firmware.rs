@@ -122,22 +122,29 @@ pub enum Step {
 /// downloaded, installed and rebooted in 4.
 pub const STUCK_AFTER: Duration = Duration::from_secs(10 * 60);
 
+/// A look at the Miniserver during an update.
+pub struct Look {
+    /// Since the update was asked for
+    pub elapsed: Duration,
+    /// The firmware and the program state; `None` while it is offline
+    pub state: Option<(String, PlcState)>,
+}
+
 /// Wait until the Miniserver reports a firmware other than `before` and its
-/// program runs: that firmware. `None` when it does not within `timeout`.
+/// program runs: that firmware.
 ///
 /// The Miniserver first downloads the firmware (several minutes, still
-/// answering on the old version), then reboots. `poll` waits a little and
-/// returns the time since the start and the firmware and program state, `None`
-/// while the Miniserver is offline. `on_step` gets each new step once.
+/// answering on the old version), then reboots. `look` waits a little before
+/// it looks. When it returns `None`, nobody waits any longer, and so does
+/// this. `on_step` gets each new step once.
 pub fn watch(
     before: &str,
-    timeout: Duration,
     mut on_step: impl FnMut(&Step),
-    mut poll: impl FnMut() -> (Duration, Option<(String, PlcState)>),
+    mut look: impl FnMut() -> Option<Look>,
 ) -> Option<String> {
     let mut last = None;
     loop {
-        let (elapsed, state) = poll();
+        let Look { elapsed, state } = look()?;
         let step = match state {
             None => Step::Offline,
             Some((firmware, _)) if firmware == before && elapsed > STUCK_AFTER => {
@@ -153,9 +160,6 @@ pub fn watch(
             && program.is_running()
         {
             return Some(firmware.clone());
-        }
-        if elapsed > timeout {
-            return None;
         }
         last = Some(step);
     }

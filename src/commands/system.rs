@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use crate::commands::{RunContext, messages};
 use crate::config::Config;
-use crate::firmware::{self, Step, UPDATE_SERVER, UpdateCheck, version_key};
+use crate::firmware::{self, Look, Step, UPDATE_SERVER, UpdateCheck, version_key};
 use crate::util::{abs_path, bar, kb_fmt, xml_attr};
 
 pub fn cmd_status(
@@ -1057,17 +1057,22 @@ fn wait_for_new_firmware(
     let started = std::time::Instant::now();
     firmware::watch(
         before,
-        timeout,
         |step| progress(&step_text(step)),
         || {
+            if started.elapsed() > timeout {
+                return None;
+            }
             std::thread::sleep(Duration::from_secs(10));
-            // A fresh client per poll: the reboot drops connections and tokens.
+            // A fresh client per look: the reboot drops connections and tokens.
             let state = cfg
                 .client()
                 .ok()
                 .and_then(|c| c.system_status().ok())
                 .map(|s| (s.firmware, s.plc));
-            (started.elapsed(), state)
+            Some(Look {
+                elapsed: started.elapsed(),
+                state,
+            })
         },
     )
     .with_context(|| {
@@ -1395,22 +1400,17 @@ mod tests {
     }
 
     /// Runs the wait over scripted polls: (minutes since start, state).
-    fn watch(
-        polls: Vec<(u64, Option<(&str, PlcState)>)>,
-        timeout_min: u64,
-    ) -> (Option<String>, Vec<String>) {
+    fn watch(polls: Vec<(u64, Option<(&str, PlcState)>)>) -> (Option<String>, Vec<String>) {
         let mut polls = polls.into_iter();
         let mut lines = Vec::new();
         let result = firmware::watch(
             "17.2.8.28",
-            Duration::from_secs(timeout_min * 60),
             |step| lines.push(step_text(step)),
             || {
-                let (min, state) = polls.next().expect("polled past the script");
-                (
-                    Duration::from_secs(min * 60),
-                    state.map(|(v, p)| (v.to_string(), p)),
-                )
+                polls.next().map(|(min, state)| Look {
+                    elapsed: Duration::from_secs(min * 60),
+                    state: state.map(|(v, p)| (v.to_string(), p)),
+                })
             },
         );
         (result, lines)
@@ -1418,16 +1418,13 @@ mod tests {
 
     #[test]
     fn firmware_wait_returns_once_the_new_version_runs() {
-        let (result, lines) = watch(
-            vec![
-                (1, Some(("17.2.8.28", PlcState::Running))),
-                (2, Some(("17.2.8.28", PlcState::Running))),
-                (3, None),
-                (4, Some(("17.3.11.12", PlcState::Booting))),
-                (5, Some(("17.3.11.12", PlcState::Running))),
-            ],
-            30,
-        );
+        let (result, lines) = watch(vec![
+            (1, Some(("17.2.8.28", PlcState::Running))),
+            (2, Some(("17.2.8.28", PlcState::Running))),
+            (3, None),
+            (4, Some(("17.3.11.12", PlcState::Booting))),
+            (5, Some(("17.3.11.12", PlcState::Running))),
+        ]);
         assert_eq!(result.unwrap(), "17.3.11.12");
         assert_eq!(
             lines,
@@ -1442,14 +1439,11 @@ mod tests {
 
     #[test]
     fn firmware_wait_says_when_nothing_happens_and_gives_up() {
-        let (result, lines) = watch(
-            vec![
-                (5, Some(("17.2.8.28", PlcState::Running))),
-                (11, Some(("17.2.8.28", PlcState::Running))),
-                (16, Some(("17.2.8.28", PlcState::Running))),
-            ],
-            15,
-        );
+        let (result, lines) = watch(vec![
+            (5, Some(("17.2.8.28", PlcState::Running))),
+            (11, Some(("17.2.8.28", PlcState::Running))),
+            (16, Some(("17.2.8.28", PlcState::Running))),
+        ]);
         assert!(
             lines[1].starts_with("Still on 17.2.8.28 after 10 minutes"),
             "{lines:?}"
