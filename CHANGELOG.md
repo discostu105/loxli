@@ -10,6 +10,20 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.117.0] — 2026-12-25 — create and connect blocks in the browser
+
+The web UI creates, connects and deletes blocks. Most changes to the program no longer need the source or Loxone Config.
+
+### Added
+- **Create, connect and delete blocks in `loxli web serve`**: *New block* lists around 150 kinds in plain words. The
+  page of a block shows what its inputs and outputs are connected to, and connects them with other blocks. Before it
+  deletes a block, loxli says what goes with it and what loses its connection
+
+### Changed
+- **An edit in `loxli web serve`** waits a few seconds while loxli compares with the Miniserver, instead of failing
+- **Automations that switch an operating mode** need a confirmation before a save in `loxli web serve`, as the heating
+  can go by the mode
+
 ## [0.116.0] — 2026-12-25 — settings for every block
 
 The web UI changes the settings of every block, and who sees it in the app. No need to open the source.
