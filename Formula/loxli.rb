@@ -1,26 +1,26 @@
 class Loxli < Formula
   desc "Loxone Miniserver CLI — control lights, blinds, and automations from your terminal"
   homepage "https://github.com/discostu105/loxli"
-  version "0.116.0"
+  version "0.117.0"
   license "Apache-2.0"
 
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/discostu105/loxli/releases/download/v#{version}/loxli-macos-aarch64"
-      sha256 "5fd762c448f571229aecc96c49828851249083a838a91281deba83e29475143b"
+      sha256 "7666e169efc9954e73db4a381370f662b6611752de0ee9bbb3f3cd76a90137e4"
     else
       url "https://github.com/discostu105/loxli/releases/download/v#{version}/loxli-macos-x86_64"
-      sha256 "1b062458b09ccd578253e199ef2bd298b09c5b1fd67b6f6191dbea8af11e3870"
+      sha256 "e95481c3da4b032ec5516d2d6b439682671fd7d8e97a01c9689cfd1ffbf9577d"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
       url "https://github.com/discostu105/loxli/releases/download/v#{version}/loxli-linux-aarch64"
-      sha256 "4c67684f1deac74ef4702322155b5c53e32dfa54a3ceca0fd3625b3c35408a7d"
+      sha256 "c594a97e072cccafcf5b74165a5c68dffd28f3b7121863bb3547f340dce830fc"
     else
       url "https://github.com/discostu105/loxli/releases/download/v#{version}/loxli-linux-x86_64"
-      sha256 "8cac5cf6885b88fd7e29aba41696096750074cf07a42f8ac94e1743f823c5abe"
+      sha256 "556948a26f4bd5b673d111feb21cf588f42de45fd6ed7a26b37751198ff112d1"
     end
   end
 
