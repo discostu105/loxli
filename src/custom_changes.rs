@@ -18,6 +18,7 @@ use loxone_config::doc::element_serial;
 use loxone_config::logic::carries_attr;
 use loxone_config::xml::{Element, Node, XmlDocument};
 use serde::Serialize;
+use std::collections::BTreeSet;
 
 /// One pending custom change.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -197,7 +198,9 @@ const CAPTION_PUSH_DEVICES: &str = "28";
 /// - A new or changed `User` and a changed `UserGroup` are folded whole. The
 ///   caption of the users is folded when the program has all users in it
 ///   then. Its copies of them can be older than their own files.
-/// - Anything else, a newly registered phone or a deleted user too, stays a
+/// - A deleted `User` goes, see [`delete_user`], and what the files say about
+///   their phones counts as done.
+/// - Anything else, a newly registered phone or a new group too, stays a
 ///   custom change.
 pub(crate) fn fold_app_owned(doc: &mut LoxoneDoc, files: &[(String, Vec<u8>)]) -> Vec<String> {
     let fragments: Vec<Element> = files
@@ -217,18 +220,27 @@ pub(crate) fn fold_app_owned(doc: &mut LoxoneDoc, files: &[(String, Vec<u8>)]) -
     };
     let mut fragments: Vec<&Element> = fragments.iter().collect();
     fragments.sort_by_key(rank);
+    let mut gone = BTreeSet::new();
+    for user in fragments.iter().flat_map(|f| users_in(f)) {
+        if is_deleted(user)
+            && let Some(uuid) = user.attr("U")
+            && delete_user(doc, uuid)
+        {
+            gone.insert(uuid.to_ascii_lowercase());
+        }
+    }
     for frag in fragments {
         let Some(uuid) = frag.attr("U").map(str::to_string) else {
             continue;
         };
         let ok = match frag.attr("Type") {
-            Some("PuDe") => fold_device(doc, frag),
+            Some("PuDe") => names(frag, "Usr", &gone) || fold_device(doc, frag),
             Some("LoxCaption") if frag.attr("CaptionType") == Some(CAPTION_PUSH_DEVICES) => {
-                fold_device_caption(doc, frag)
+                fold_device_caption(doc, frag, &gone)
             }
-            Some("User") => fold_user(doc, frag),
+            Some("User") => names(frag, "U", &gone) || fold_user(doc, frag),
             Some("UserGroup") => fold_group(doc, frag),
-            Some("UserCaption") => fold_user_caption(doc, frag),
+            Some("UserCaption") => fold_user_caption(doc, frag, &gone),
             _ => false,
         };
         if ok {
@@ -236,6 +248,66 @@ pub(crate) fn fold_app_owned(doc: &mut LoxoneDoc, files: &[(String, Vec<u8>)]) -
         }
     }
     folded
+}
+
+/// The users a file is about.
+fn users_in(frag: &Element) -> Vec<&Element> {
+    match frag.attr("Type") {
+        Some("User") => vec![frag],
+        Some("UserCaption") => frag.child_elements().collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn is_deleted(frag: &Element) -> bool {
+    wf(frag).is_some_and(|f| f & WF_DELETED != 0)
+}
+
+/// Whether an attribute has one of these UUIDs.
+fn names(frag: &Element, attr: &str, uuids: &BTreeSet<String>) -> bool {
+    frag.attr(attr)
+        .is_some_and(|u| uuids.contains(&u.to_ascii_lowercase()))
+}
+
+/// Delete a user as Loxone Config does (docs/loxone-format.md, *What deleting
+/// an object takes along*): their phones go too, and their place in groups.
+/// `false`, and nothing done, when something else in the program names them.
+fn delete_user(doc: &mut LoxoneDoc, uuid: &str) -> bool {
+    let objects = doc.objects();
+    let Some(user) = objects.iter().find(|o| o.uuid.eq_ignore_ascii_case(uuid)) else {
+        return true;
+    };
+    if user.block_type != "User" {
+        return false;
+    }
+    let mut new = doc.clone();
+    let mut phones = Vec::new();
+    for o in &objects {
+        let Some(el) = new.element_at_mut(&o.path) else {
+            return false;
+        };
+        match o.block_type.as_str() {
+            "PuDe" if el.attr("Usr") == Some(&user.uuid) => phones.push(&o.uuid),
+            "UserGroup" => {
+                let all = el.attr("User").unwrap_or("");
+                let left: Vec<&str> = all.split(',').filter(|u| *u != user.uuid).collect();
+                let left = left.join(",");
+                if left != all {
+                    el.set_attr_raw("User", &left);
+                }
+            }
+            _ => {}
+        }
+    }
+    for uuid in phones.into_iter().chain([&user.uuid]) {
+        new.remove_by_uuid(uuid);
+    }
+    let text = String::from_utf8_lossy(&new.to_bytes()).to_ascii_lowercase();
+    if text.contains(&user.uuid.to_ascii_lowercase()) {
+        return false;
+    }
+    *doc = new;
+    true
 }
 
 /// The program's element with the UUID of `frag`, if it has the same type.
@@ -294,7 +366,7 @@ fn fold_device(doc: &mut LoxoneDoc, frag: &Element) -> bool {
     true
 }
 
-fn fold_device_caption(doc: &mut LoxoneDoc, frag: &Element) -> bool {
+fn fold_device_caption(doc: &mut LoxoneDoc, frag: &Element, gone: &BTreeSet<String>) -> bool {
     {
         let Some(el) = counterpart(doc, frag) else {
             return false;
@@ -313,7 +385,8 @@ fn fold_device_caption(doc: &mut LoxoneDoc, frag: &Element) -> bool {
     // Every phone in it must fold; the caption itself stays as programmed.
     let mut all = true;
     for dev in frag.child_elements() {
-        all &= dev.attr("Type") == Some("PuDe") && fold_device(doc, dev);
+        all &=
+            dev.attr("Type") == Some("PuDe") && (names(dev, "Usr", gone) || fold_device(doc, dev));
     }
     all
 }
@@ -399,7 +472,7 @@ fn fold_group(doc: &mut LoxoneDoc, frag: &Element) -> bool {
         && counterpart(doc, frag).is_some_and(|el| replace(el, frag, &["PH"]))
 }
 
-fn fold_user_caption(doc: &mut LoxoneDoc, frag: &Element) -> bool {
+fn fold_user_caption(doc: &mut LoxoneDoc, frag: &Element, gone: &BTreeSet<String>) -> bool {
     let rest = |e: &Element| -> Vec<(String, String)> {
         e.attrs
             .iter()
@@ -412,7 +485,9 @@ fn fold_user_caption(doc: &mut LoxoneDoc, frag: &Element) -> bool {
             && as_program(frag, None).is_some_and(|f| f.attr("WF") == el.attr("WF"))
     });
     same && frag.child_elements().all(|u| {
-        as_program(u, None).is_some() && u.attr("U").is_some_and(|uuid| has_user(doc, uuid))
+        names(u, "U", gone)
+            || (as_program(u, None).is_some()
+                && u.attr("U").is_some_and(|uuid| has_user(doc, uuid)))
     })
 }
 
@@ -1726,17 +1801,13 @@ mod tests {
 
     #[test]
     fn users_that_do_not_fit_are_not_folded() {
-        let gone = NEW_USER
-            .replace("0022", "0021")
-            .replace("16793600", "33570816");
         let partial = NEW_USER
             .replace("0022", "0021")
             .replace(r#" UsR="16416""#, "");
         let no_password = NEW_USER.replace(r#"H="cc""#, r#"H="""#);
         let new_group = GROUP_CHANGED.replace("0031", "0032");
         for xml in [
-            gone.as_str(),
-            &partial,
+            partial.as_str(),
             &no_password,
             &new_group,
             // without its user
@@ -1747,6 +1818,78 @@ mod tests {
             assert!(folded.is_empty(), "{xml}");
             assert_eq!(out, WITH_USERS);
         }
+    }
+
+    /// Two phones of alice and bob in a program with users.
+    fn with_phones() -> String {
+        let caption = WITH_PHONE.lines().skip(3).take(4).collect::<Vec<_>>();
+        let users = WITH_USERS.replace(
+            "\t</C>\n</ControlList>",
+            &format!("{}\n\t</C>\n</ControlList>", caption.join("\n")),
+        );
+        let phone = |n: u8| format!(r#"Usr="0f000000-0000-00{n}-ffff000000000000""#);
+        users
+            .replace(&phone(21), &phone(22))
+            .replace(&phone(20), &phone(21))
+    }
+
+    #[test]
+    fn a_deleted_user_goes_with_their_phones_and_groups() {
+        let alice = "0f000000-0000-0021-ffff000000000000";
+        let gone = format!(
+            r#"<C Type="User" V="179" U="{alice}" Title="alice" WF="33570816" UsR="-1" LastEdit="1"><HP H="aa" Sc="1" S="bb" Alg="1"/></C>"#
+        );
+        let program = with_phones();
+        let group = GROUP_CHANGED
+            .replace(&format!("{alice},"), "")
+            .replace("0f000000-0000-0022-ffff000000000000", "");
+        let caption = USERS_CHANGED
+            .lines()
+            .take(1)
+            .chain([gone.as_str(), "</C>"])
+            .collect::<String>();
+        let phone = PHONE_CHANGED.replace("0020-ffff", "0021-ffff");
+        let without = |xml: &str| {
+            let user = xml.find("\t\t\t<C Type=\"User\"").unwrap();
+            let end = user + xml[user..].find("</C>\n").unwrap() + 5;
+            let xml = format!("{}{}", &xml[..user], &xml[end..]);
+            let lines = xml.lines().filter(|l| !l.contains("0000-0011-ffff"));
+            (lines.map(|l| format!("{l}\n")).collect::<String>())
+                .replace(&format!("User=\"{alice}\""), "User=\"\"")
+                .replace("UsCf0=\"\">\n\t\t</C>", "UsCf0=\"\"/>")
+        };
+        // by their own file, or by that of all users
+        for files in [vec![file(alice, &gone)], vec![file("c", &caption)]] {
+            let (folded, out) = fold(&program, &files);
+            assert_eq!(folded.len(), 1);
+            assert_eq!(out, without(&program));
+            assert!(!out.contains(alice) && out.contains("0000-0012-ffff"));
+        }
+        let files = [
+            file("p", &phone),
+            file("g", &group),
+            file("c", &caption),
+            file(alice, &gone),
+        ];
+        let (folded, out) = fold(&program, &files);
+        assert_eq!(folded.len(), 4);
+        assert_eq!(out, without(&program).replace("LEd=\"1\"", "LEd=\"9\""));
+        // made and deleted since the last save
+        let (folded, out) = fold(&out, &[file(alice, &gone)]);
+        assert_eq!((folded.len(), out.contains(alice)), (1, false));
+    }
+
+    #[test]
+    fn a_user_whom_something_else_names_is_not_deleted() {
+        let program = WITH_USERS.replace(
+            "\t</C>\n</ControlList>",
+            "\t\t<C Type=\"RefUser\" U=\"0f000000-0000-0040-ffff000000000000\" Ref=\"0f000000-0000-0021-ffff000000000000\"/>\n\t</C>\n</ControlList>",
+        );
+        let gone = NEW_USER
+            .replace("0022", "0021")
+            .replace("16793600", "33570816");
+        let (folded, out) = fold(&program, &[file("x", &gone)]);
+        assert_eq!((folded.len(), out), (0, program));
     }
 
     #[test]

@@ -13,6 +13,7 @@ use loxone_config::{LoxoneDoc, Project, archive, diff, port_names};
 use serde::Serialize;
 
 use super::moods;
+use super::people;
 use super::save;
 use super::upstream::{self, Choices, Clash, Side};
 use super::workspace::{Compiled, Draft, Workspace};
@@ -95,11 +96,15 @@ fn dotted(version: &str) -> String {
 /// Something changed in the app.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AppChange {
+    #[serde(skip)]
+    uuid: String,
     pub title: String,
     /// Each starts with `+`, `-` or `~`
     pub lines: Vec<String>,
     /// The next save can keep it
     pub can_take: bool,
+    /// A user or a group
+    pub people: bool,
 }
 
 /// One object that the Miniserver and the source disagree about.
@@ -142,6 +147,11 @@ impl Outside {
             f
         };
         files(self) == files(other)
+    }
+
+    /// What the app changed and no download has.
+    pub fn of_app(&self) -> Option<CustomFiles> {
+        self.live.as_ref().map(|l| l.custom.clone())
     }
 
     /// With everything settled but what the app changed.
@@ -325,6 +335,16 @@ fn look_at_miniserver(program: &Program, project_file: &Path, out: &mut Outside)
     };
     let xml = archive::extract_and_decompress(&live.zip)?;
     out.app = app_changes(&live.custom, &xml)?;
+    if out.app.iter().any(|c| c.can_take) {
+        for f in people::to_follow(project_file, &live.custom)? {
+            let changed = out.app.iter_mut().find(|c| c.uuid == f.uuid);
+            if let Some(c) = changed {
+                let sign = if f.name.is_some() { '~' } else { '-' };
+                c.lines
+                    .push(format!("{sign} Their line in \"{}\" of your source", f.set));
+            }
+        }
+    }
     compare(&project, project_file, &xml, out)?;
     if (out.settled() || out.app_can_go())
         && let Some(t) = time
@@ -357,6 +377,7 @@ fn app_changes(files: &[(String, Vec<u8>)], xml: &[u8]) -> Result<Vec<AppChange>
         if last != Some((c.subject, c.uuid.clone())) {
             let name = c.title.as_deref().unwrap_or(&c.uuid);
             out.push(AppChange {
+                uuid: c.uuid.clone(),
                 title: match c.subject {
                     Subject::Group => format!("Group {name}"),
                     Subject::User => format!("User {name}"),
@@ -364,6 +385,7 @@ fn app_changes(files: &[(String, Vec<u8>)], xml: &[u8]) -> Result<Vec<AppChange>
                 },
                 lines: Vec::new(),
                 can_take: true,
+                people: true,
             });
         }
         last = Some((c.subject, c.uuid.clone()));
@@ -377,6 +399,7 @@ fn app_changes(files: &[(String, Vec<u8>)], xml: &[u8]) -> Result<Vec<AppChange>
         let name = c.title.as_deref().unwrap_or(&c.uuid);
         let is_rule = c.block_type.as_deref() == Some("AutopilotRule");
         AppChange {
+            uuid: c.uuid.clone(),
             title: match c.block_type.as_deref() {
                 Some("AutopilotRule") => format!("Automatic rule {name}"),
                 Some("LightController2") => format!("Light {name}"),
@@ -400,6 +423,7 @@ fn app_changes(files: &[(String, Vec<u8>)], xml: &[u8]) -> Result<Vec<AppChange>
             )
             .collect(),
             can_take: false,
+            people: matches!(c.block_type.as_deref(), Some("User" | "UserGroup")),
         }
     }));
     Ok(out)

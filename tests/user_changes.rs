@@ -1,4 +1,4 @@
-//! `loxli user nfc add/rm` and `loxli user code set` against a mock Miniserver:
+//! `loxli user nfc add/rm` and `loxli user code set/rm` against a mock Miniserver:
 //! confirmation, dry run, and an access code that never shows up in output
 //! or the -vv log.
 
@@ -197,5 +197,33 @@ fn nfc_rm_by_name_sends_the_tag_id() {
     let v: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["error"], "tag_not_found");
     assert!(v["message"].as_str().unwrap().contains("alice phone"));
+    m.assert_calls(1);
+}
+
+#[test]
+fn code_rm_removes_the_code_and_looks_whether_it_is_gone() {
+    let (server, dir) = setup();
+    let path = format!("/jdev/sps/updateuseraccesscode/{BOB}/");
+    let control = path.trim_start_matches("/j").to_string();
+    let m = server.mock(|when, then| {
+        when.method(GET).path(path);
+        then.status(200).json_body(ll(&control, &json!(""), "200"));
+    });
+    let run = |args: &[&str]| {
+        let out = lox(&dir).args(["-o", "json"]).args(args).output().unwrap();
+        let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+        (out.status.success(), v)
+    };
+    let (ok, v) = run(&["user", "code", "rm", "bob"]);
+    assert!(!ok && v["error"] == "confirmation_required", "{v}");
+    let (ok, v) = run(&["user", "code", "rm", "alice", "--yes"]);
+    assert!(!ok && v.to_string().contains("no access code"), "{v}");
+    m.assert_calls(0);
+    // this Miniserver says yes and keeps it
+    let (ok, v) = run(&["user", "code", "rm", "bob", "--yes"]);
+    assert!(
+        !ok && v.to_string().contains("still has an access code"),
+        "{v}"
+    );
     m.assert_calls(1);
 }

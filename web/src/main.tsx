@@ -21,6 +21,7 @@ import { ActivityPage, ControlPage, Home, RoomPage } from './pages'
 import { DevicePage, Devices } from './devices'
 import { AddDevice, ReplaceDevice } from './pairing'
 import { SystemPage } from './system'
+import { AddUser, UserPage, Users } from './users'
 import type { Outside } from './outside'
 import { NewBlock } from './newblock'
 import { back, go, useHash, usePath } from './router'
@@ -208,7 +209,7 @@ function placeOf(page: string, sub?: string): Place | undefined {
   if (page === 'room') return sub === 'logic' || sub === 'source' ? 'config' : 'house'
   if (page === 'house' || page === 'control') return 'house'
   if (page === 'activity' || page === 'energy') return page
-  if (page === 'system' || page === 'devices' || page === 'device') return 'system'
+  if (['system', 'devices', 'device', 'users'].includes(page)) return 'system'
   if (['config', 'switches', 'automations', 'logic', 'source', 'changes', 'save'].includes(page)) return 'config'
 }
 
@@ -218,7 +219,7 @@ function upOf(page: string, id: string | undefined, sub: string | undefined, pla
   if (page === 'room') return '/house'
   if (page === 'activity' && id) return `/room/${id}`
   if (page === 'device') return id && sub ? `/device/${id}` : '/devices'
-  if (page === 'devices') return id ? '/devices' : '/system'
+  if (page === 'devices' || page === 'users') return id ? `/${page}` : '/system'
   if (change) return '/changes'
   if (page === 'logic' && id) return '/logic'
   if (page === 'config' && id === 'new' && sub) return '/config/new'
@@ -450,6 +451,12 @@ function App() {
     <AddDevice />
   ) : page === 'devices' ? (
     <Devices />
+  ) : page === 'users' && id === 'new' ? (
+    <AddUser outside={outside} />
+  ) : page === 'users' && id ? (
+    <UserPage key={id} uuid={id} outside={outside} />
+  ) : page === 'users' ? (
+    <Users outside={outside} />
   ) : page === 'system' ? (
     <SystemPage />
   ) : page === 'device' && id && sub === 'replace' ? (
@@ -523,13 +530,16 @@ function App() {
           ) : (
             <Scroll key={path.join('/')} path={path.join('/')}>
               {tabs && <ConfigTabs at={tabAt} unsaved={count(draft)} />}
-              {(page === 'system' || (page === 'devices' && !id)) && (
+              {(page === 'system' || ((page === 'devices' || page === 'users') && !id)) && (
                 <nav className="ctabs" aria-label="System">
                   <Link to="/system" className={page === 'system' ? 'on' : ''} current={page === 'system'}>
                     Miniserver
                   </Link>
                   <Link to="/devices" className={page === 'devices' ? 'on' : ''} current={page === 'devices'}>
                     Devices
+                  </Link>
+                  <Link to="/users" className={page === 'users' ? 'on' : ''} current={page === 'users'}>
+                    Users
                   </Link>
                 </nav>
               )}

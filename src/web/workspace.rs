@@ -11,6 +11,7 @@ use loxone_config::{Lockfile, LoxoneDoc, Project};
 use serde::{Deserialize, Serialize};
 
 use super::source;
+use crate::custom_changes::{self, CustomFiles};
 
 /// Unsaved edits.
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq)]
@@ -100,6 +101,8 @@ pub struct Workspace {
     disk: BTreeMap<String, String>,
     /// With the edits: the `.loxl` files and the C programs
     pub files: BTreeMap<String, String>,
+    /// What the app changed and the base does not have yet
+    app: CustomFiles,
 }
 
 /// The latest results of [`Workspace::compile`], which takes seconds for a
@@ -145,7 +148,13 @@ impl Workspace {
             project,
             disk,
             files,
+            app: Vec::new(),
         })
+    }
+
+    /// Compile as if the base had what the app changed.
+    pub fn with_app(self, app: CustomFiles) -> Workspace {
+        Workspace { app, ..self }
     }
 
     /// The project with the files of another time, such as an earlier save.
@@ -154,6 +163,7 @@ impl Workspace {
             project: Project::load(project_file)?,
             disk: files.clone(),
             files,
+            app: Vec::new(),
         })
     }
 
@@ -346,7 +356,7 @@ impl Workspace {
             .with_context(|| format!("Cannot read the base {}", p.base.display()))?;
         // Debug covers the files a module loads, too.
         let mut key = std::hash::DefaultHasher::new();
-        (format!("{p:?}{module:?}{lock:?}"), &bytes).hash(&mut key);
+        (format!("{p:?}{module:?}{lock:?}"), &bytes, &self.app).hash(&mut key);
         let key = key.finish();
         // the one used last comes first, so that the program as it is stays
         let known = |all: &mut Vec<(u64, Arc<Compiled>)>| {
@@ -361,7 +371,8 @@ impl Workspace {
         if let Some(c) = known(&mut COMPILED.lock().unwrap()) {
             return Ok(c);
         }
-        let base = LoxoneDoc::parse(&bytes)?;
+        let mut base = LoxoneDoc::parse(&bytes)?;
+        custom_changes::fold_app_owned(&mut base, &self.app);
         let compile = |mut lock: Lockfile| {
             crate::config_push::compile_module(p, &module, &base, &mut lock, false, None)
                 .map(|doc| (doc, lock))

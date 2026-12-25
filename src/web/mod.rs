@@ -26,6 +26,7 @@ mod outside;
 mod pages;
 mod pairing;
 mod parts;
+mod people;
 mod pressed;
 mod rights;
 mod rules;
@@ -44,6 +45,7 @@ mod tiles;
 mod trace;
 mod tryout;
 mod upstream;
+mod users;
 mod workspace;
 
 #[cfg(test)]
@@ -202,6 +204,7 @@ pub fn cmd_web(ctx: &RunContext, action: WebCmd) -> Result<()> {
         trace: trace::Tracing::new(trace_content)?,
         trying: Default::default(),
         pairing: Default::default(),
+        users: Default::default(),
         history: history::History::open(data.join("saves.jsonl")),
     });
 
@@ -273,6 +276,8 @@ struct App {
     trying: tokio::sync::Mutex<Option<tryout::Trying>>,
     /// The search for new devices
     pairing: pairing::Pairing,
+    /// Reading the tag of a user
+    users: users::Users,
     /// What each save changed
     history: history::History,
 }
@@ -317,6 +322,14 @@ fn router(app: Arc<App>) -> Router {
             get(pairing::form).post(pairing::pair),
         )
         .route("/pairing/{id}/{serial}/flash", post(pairing::flash))
+        .route("/users", get(users::list).post(users::create))
+        .route("/users/{uuid}", get(users::show).post(users::update))
+        .route(
+            "/tag",
+            get(users::reading)
+                .post(users::read_tag)
+                .delete(users::stop_reading),
+        )
         .route("/act/{uuid}", post(act::act))
         .route("/map", get(get_map))
         .route("/pages", get(get_pages))
@@ -1470,7 +1483,16 @@ fn start_save(
             if only_app && !app_goes {
                 bail!("Nothing is left to save: somebody made the same changes.");
             }
-            let compiled = Workspace::open(&project, &draft)?.compile()?;
+            // the source names people as the program will
+            let app = found.of_app().filter(|_| app_goes).unwrap_or_default();
+            let draft = if app_goes {
+                people::followed(&project, &draft, &app)?
+            } else {
+                draft
+            };
+            let compiled = (Workspace::open(&project, &draft)?)
+                .with_app(app.clone())
+                .compile()?;
             let changes = moods::changes(&compiled, &names(&a))?;
             let subject = match subject {
                 Some(s) => s,
@@ -1482,6 +1504,7 @@ fn start_save(
                 &found.reuse(&*ms),
                 &project,
                 &draft,
+                &app,
                 &subject,
                 undoes.as_deref(),
                 &say,
@@ -1816,6 +1839,7 @@ mod access_tests {
             trace: Default::default(),
             trying: Default::default(),
             pairing: Default::default(),
+            users: Default::default(),
             history: history::History::open(dir.path().join("saves.jsonl")),
         });
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

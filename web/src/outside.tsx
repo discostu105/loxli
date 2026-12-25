@@ -50,6 +50,8 @@ export interface AppChange {
   /** Each starts with +, - or ~ */
   lines: string[]
   can_take: boolean
+  /** A user or a group */
+  people: boolean
 }
 
 /** What changed outside lox, as the last check found it. */
@@ -114,10 +116,10 @@ export function Confirm({ yes, done, cancel, children }: { yes: string; done: ()
     <div className="note ask2" ref={show} role="alertdialog" aria-label={yes}>
       {children}
       <div className="acts">
-        <button className="btn" autoFocus onClick={cancel}>
+        <button type="button" className="btn" autoFocus onClick={cancel}>
           Cancel
         </button>
-        <button className="btn warn sp" onClick={done}>
+        <button type="button" className="btn warn sp" onClick={done}>
           {yes}
         </button>
       </div>
