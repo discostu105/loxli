@@ -1692,6 +1692,12 @@ async fn a_paired_device_is_taken_over_and_stays() {
     h.take_device(change, "New: Stiege (TreeDevice) · Tree")
         .await;
     assert!(h.base().contains("Serial=\"B0000009\""));
+    // its output can be connected
+    let output = "0f000000-0000-0033-ffff000000000000";
+    let link = json!({"from": LIGHT, "output": "AQ3", "to": output, "input": "I"});
+    let body = json!({"connect": [link]});
+    let (status, v) = h.send("PUT", "connections", Some(body)).await;
+    assert_eq!(status, 200, "{v}");
     h.draft("Buch").await;
     let s = h.save().await;
     assert_eq!(s["error"], Value::Null, "{s}");

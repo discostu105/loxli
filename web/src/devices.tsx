@@ -15,7 +15,7 @@ const PROBLEM: Record<Device['status'], string> = {
 }
 
 /** The Miniserver does not tell the type of every device. */
-const typeOf = (t: string) => ({ TreeDevice: 'Tree device', LoxAIRDevice: 'Air device' })[t] ?? t
+const typeOf = (t: string) => ({ TreeDevice: 'Tree device', LoxAIRDevice: 'Air device' })[t] ?? t.replace(/([a-z\d])([A-Z])/g, '$1 $2')
 
 /** All devices. */
 export function Devices() {
@@ -200,7 +200,7 @@ export function DevicePage({ house, uuid, draft, busy }: { house: House; uuid: s
         </div>
       </div>
       {data.flash && (
-        <div className="acts wr">
+        <div className="acts btns">
           <Flash uuid={uuid} />
           <Link to={`/device/${uuid}/replace`} className="btn">
             Replace it

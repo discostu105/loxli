@@ -208,7 +208,7 @@ function Paired({ s, children }: { s: Search1; children: ReactNode }) {
           The Miniserver works with the device now, but your program does not have it yet. Take it over, and it stays. Until then nothing
           can be saved.
         </p>
-        <div className="acts wr">
+        <div className="acts btns">
           <Link to="/changes" className="btn pri">
             Take it over
           </Link>
