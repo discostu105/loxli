@@ -416,7 +416,7 @@ async fn doubts(app: &App, chat: &str, draft: &Draft) -> Result<Vec<Doubt>, Fail
     .await?;
     if !lines.is_empty() {
         out.push(Doubt {
-            text: "This may be about doors, alarms or heating:",
+            text: "This may be about doors, alarms, access or heating:",
             lines,
         });
     }

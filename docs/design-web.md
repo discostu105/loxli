@@ -63,7 +63,7 @@ something, `/` filters.
 | The source is the truth | All changes end up in the Lox Logic project. There is no second way to write. |
 | One draft, one save | A save restarts the program, so changes collect until somebody saves them. |
 | Code decides what is risky | The compiled difference tells, never the language model. |
-| Confirm little | Harmless things go through. Doors, alarms, users and heating always ask. |
+| Confirm little | Harmless things go through. Doors, alarms, access and heating always ask. |
 | Undo instead of fear | Every save is a commit and can be taken back with one tap. |
 | Never overwrite silently | Changes from Loxone Config, the app or git are found before a save. |
 

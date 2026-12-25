@@ -218,7 +218,10 @@ async fn whether_a_password_is_asked_for_needs_a_confirmation() {
     h.ok("PUT", &lamp, json!([{"key": "VisuPwd", "value": true}]))
         .await;
     let d = h.get("draft").await;
-    assert_eq!(d["delicate"].as_array().unwrap().len(), 1, "{d}");
+    assert_eq!(
+        d["delicate"],
+        json!(["Leselampe: Ask for the visualization password: off → on"])
+    );
 }
 
 #[tokio::test]

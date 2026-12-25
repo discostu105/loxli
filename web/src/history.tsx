@@ -219,7 +219,7 @@ export function SavePage({ commit, idle, again }: { commit: string; idle: boolea
       )}
       {ask ? (
         <Confirm yes="Undo" done={() => undo(true)} cancel={() => setAsk(false)}>
-          <b>This may be about doors, alarms or heating. Undo it?</b>
+          <b>This may be about doors, alarms, access or heating. Undo it?</b>
         </Confirm>
       ) : (
         save.can_undo && (

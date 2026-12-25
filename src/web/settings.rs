@@ -20,7 +20,7 @@ use super::parts::{Origin, Parts};
 use super::rights::{self, Rights};
 use super::setting_words::{self as words, Section, Words};
 use super::workspace::{Compiled, Workspace};
-use crate::logic::Logic;
+use crate::logic::{DiffLine, Logic};
 
 pub const TITLE: &str = ".title";
 pub const ROOM: &str = ".room";
@@ -602,6 +602,33 @@ fn line(from: &Setting, to: &Setting) -> String {
     )
 }
 
+/// The settings of an object that differ, before and after.
+fn differing(typ: &str, a: &Element, b: &Element) -> Vec<(Setting, Setting)> {
+    let mut before: Vec<Setting> = worded(typ, a).iter().map(shown).collect();
+    let mut out = Vec::new();
+    for to in worded(typ, b).iter().map(shown) {
+        let Some(at) = before.iter().position(|f| f.key == to.key) else {
+            continue;
+        };
+        let from = before.swap_remove(at);
+        // a connection took the value's place, or gave it back
+        if !same(from.value.as_ref(), to.value.as_ref()) && from.connected == to.connected {
+            out.push((from, to));
+        }
+    }
+    out
+}
+
+/// A line of the diff about a setting, in words.
+pub fn in_words(a: &LoxoneDoc, b: &LoxoneDoc, l: &DiffLine) -> Option<String> {
+    let uuid = l.block.as_deref()?;
+    let ((typ, was), (_, is)) = (element(a, uuid)?, element(b, uuid)?);
+    let (from, to) = (differing(&typ, was, is).into_iter())
+        .find(|(_, to)| (l.text).contains(&format!(" · {}  ", key_or_raw(&typ, &to.key))))?;
+    let title = is.attr_decoded("Title").unwrap_or_default();
+    Some(format!("{title}: {}", line(&from, &to)))
+}
+
 /// The element without the objects in it says the same.
 fn unchanged(a: &Element, b: &Element) -> bool {
     let own = |e: &Element| {
@@ -652,18 +679,10 @@ pub fn changes(c: &Compiled, names: &HashMap<String, String>, covered: &mut Said
                 lines.push(line(from, to));
             }
         };
-        let before: Vec<Setting> = worded(&o.block_type, a).iter().map(shown).collect();
-        for to in worded(&o.block_type, b).iter().map(shown) {
-            let Some(from) = before.iter().find(|f| f.key == to.key) else {
-                continue;
-            };
-            // a connection took the value's place, or gave it back
-            if same(from.value.as_ref(), to.value.as_ref()) || from.connected != to.connected {
-                continue;
-            }
+        for (from, to) in differing(&o.block_type, a, b) {
             let key = key_or_raw(&o.block_type, &to.key).to_string();
             covered.params.push((o.uuid.clone(), key));
-            along(&mut lines, from, &to);
+            along(&mut lines, &from, &to);
         }
         let (was, is) = (place(&c.base, a), place(&c.doc, b));
         for to in &is {

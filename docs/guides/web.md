@@ -91,7 +91,7 @@ has not heard from your phone for 45 seconds. If somebody switches the light mea
 
 Unsaved changes are in `web/draft.json` in the data directory. They survive a restart of loxli.
 
-When a change may be about doors, alarms, users or heating, **Save** asks once more.
+When a change may be about doors, alarms, access or heating, **Save** asks once more.
 
 Save refuses when the project has uncommitted changes. If the upload fails, the source stays as it was and you keep your changes.
 
@@ -278,7 +278,7 @@ The assistant can also apply a change without you looking at it first:
 
 loxli still waits for your OK when:
 
-- the change may be about doors, alarms, users or heating
+- the change may be about doors, alarms, access or heating
 - you have other unsaved changes, which would be saved with it
 - it would overwrite what somebody changed on the Miniserver
 
@@ -327,7 +327,7 @@ loxli recognizes keys and passwords by their names and looks. A password that lo
 does not say so, is not recognized. Do not keep such a thing in the source.
 
 The assistant has no tool to reach another computer. A name or comment in the house that tries to give it orders can at
-worst switch something harmless, or apply a change that is not about doors, alarms, users or heating. You can undo that.
+worst switch something harmless, or apply a change that is not about doors, alarms, access or heating. You can undo that.
 
 ### Traces, metrics and logs
 
@@ -381,7 +381,7 @@ open **Changes**, when you tap **Check**, and before every save. Until you settl
 | In the app: anything else, such as moods and automatic rules | Lists it. Load the project in Loxone Config, save it there, and check again |
 
 **Take over** is only there when loxli can write the change as source: moods, and titles and values of blocks outside
-templates. loxli asks once more before it overwrites something, and when a change may be about doors, alarms, users or
+templates. loxli asks once more before it overwrites something, and when a change may be about doors, alarms, access or
 heating.
 
 Two cases need git by hand:

@@ -920,7 +920,7 @@ pub fn delicate(a: &LoxoneDoc, b: &LoxoneDoc) -> Result<Vec<String>> {
             }
         };
         if yes {
-            out.push(plain(&l.text));
+            out.push(super::settings::in_words(a, b, l).unwrap_or_else(|| plain(&l.text)));
         }
     }
     Ok(out)

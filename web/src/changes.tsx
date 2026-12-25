@@ -189,7 +189,7 @@ export function ChangesPage({ draft, saving, fresh, outside }: { draft?: Draft; 
                 )}
                 {delicate.length > 0 && (
                   <>
-                    <b>This may be about doors, alarms or heating:</b>
+                    <b>This may be about doors, alarms, access or heating:</b>
                     <List of={delicate} />
                   </>
                 )}
@@ -223,7 +223,7 @@ export function ChangesPage({ draft, saving, fresh, outside }: { draft?: Draft; 
           )}
           {undoing && (
             <Confirm yes="Undo" done={() => run('POST', `saves/${undoing}/undo`, { confirmed: true })} cancel={() => setUndoing(undefined)}>
-              <b>This may be about doors, alarms or heating. Undo it?</b>
+              <b>This may be about doors, alarms, access or heating. Undo it?</b>
             </Confirm>
           )}
         </Section>
