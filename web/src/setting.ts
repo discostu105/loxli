@@ -84,7 +84,7 @@ export const round = (n: number) => Number(n.toFixed(6))
 
 /** A value in words. */
 export function shown(s: Setting, v: Content | null | undefined = s.value): string {
-  if (v === null || v === undefined) return 'Not set'
+  if (v === null || v === undefined) return s.section === 'place' ? 'None' : 'Not set'
   const choice = s.choices?.find((c) => c.value === v)
   if (choice) return choice.name
   if (typeof v === 'boolean') return v ? 'On' : 'Off'

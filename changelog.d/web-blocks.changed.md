@@ -1,0 +1,1 @@
+- **An edit in `loxli web serve`** waits a few seconds while loxli compares with the Miniserver, instead of failing

@@ -729,7 +729,7 @@ pub fn edit(ws: &mut Workspace, c: &Compiled, id: Option<&str>, edit: &RuleEdit)
                 comment: None,
                 end_comment: None,
             };
-            parts.touch(file).items.push(Item::Rule(decl));
+            parts.append(file, vec![Item::Rule(decl)]);
         }
     }
     parts.store(ws);

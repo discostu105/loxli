@@ -70,6 +70,7 @@ pub(crate) mod hardware;
 #[rustfmt::skip]
 pub(crate) mod icon_names;
 pub mod icons;
+pub mod kinds;
 pub mod layout;
 #[doc(hidden)]
 pub mod library;

@@ -51,6 +51,7 @@ async fn every_block_is_listed() {
         json!({
             "uuid": h.uuids["leselampe"], "name": "Leselampe", "kind": "Switch",
             "type": "PushButton", "group": "logic", "room": "Wohnzimmer",
+            "takes": true, "gives": true,
         })
     );
     let room = listed(&h, "Küche").await;

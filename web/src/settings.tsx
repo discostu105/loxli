@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { hm, minutes } from './autos'
 import { send, useLoad } from './api'
 import { Dialog } from './dialog'
@@ -12,8 +12,9 @@ const TITLES: [Setting['section'], string][] = [
   ['record', 'Recording'],
 ]
 
-/** Every setting of a block, to change them. */
-export function Settings({ data, busy }: { data: BlockView; busy: boolean }) {
+/** Every setting of a block, to change them. What is in it comes after what
+ * the block does. */
+export function Settings({ data, busy, children }: { data: BlockView; busy: boolean; children?: ReactNode }) {
   const [open, setOpen] = useState<Setting>()
   // a block that shows nothing in the app and records nothing
   const have = data.settings.filter((s) => s.value !== null || s.default !== undefined || !s.fixed)
@@ -26,9 +27,10 @@ export function Settings({ data, busy }: { data: BlockView; busy: boolean }) {
         const all = have.filter((s) => s.section === id)
         const more = all.filter((s) => s.advanced)
         const first = all.filter((s) => !s.advanced)
-        if (!all.length && !(id === 'app' && data.rights) && !(id === 'main' && data.facts.length)) return null
-        return (
-          <Section key={id} id={id === 'main' ? 'settings' : id} title={title}>
+        const inside = id === 'main' && children
+        if (!all.length && !(id === 'app' && data.rights) && !(id === 'main' && data.facts.length)) return inside ? <Fragment key={id}>{inside}</Fragment> : null
+        const section = (
+          <Section id={id === 'main' ? 'settings' : id} title={title}>
             {id === 'main' &&
               data.facts.map((f) => (
                 <p className="m" key={f}>
@@ -48,6 +50,12 @@ export function Settings({ data, busy }: { data: BlockView; busy: boolean }) {
               </details>
             )}
           </Section>
+        )
+        return (
+          <Fragment key={id}>
+            {section}
+            {inside}
+          </Fragment>
         )
       })}
       {readOnly && (

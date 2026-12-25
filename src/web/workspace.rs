@@ -1,12 +1,12 @@
 //! The project's source with the draft's edits on top, and what it compiles to.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result, bail};
-use loxone_config::logic::Module;
+use loxone_config::logic::{Item, Module};
 use loxone_config::{Lockfile, LoxoneDoc, Project};
 use serde::{Deserialize, Serialize};
 
@@ -107,6 +107,11 @@ pub struct Workspace {
 static COMPILED: Mutex<Vec<(u64, Arc<Compiled>)>> = Mutex::new(Vec::new());
 const KEPT: usize = 4;
 
+/// The UUIDs that the drafts' new objects got, by the project's lockfile. A
+/// new block keeps its UUID, and with it its page, while the draft changes
+/// and when it is saved.
+static MINTED: Mutex<BTreeMap<PathBuf, Lockfile>> = Mutex::new(BTreeMap::new());
+
 /// One at a time: several pages ask for the same.
 static COMPILING: Mutex<()> = Mutex::new(());
 
@@ -168,6 +173,18 @@ impl Workspace {
                 })
                 .collect(),
         }
+    }
+
+    /// Take away new files that say nothing any more.
+    pub fn drop_empty(&mut self) {
+        let empty = |text: &str| {
+            Module::parse_fragment(text)
+                .is_ok_and(|m| (m.items.iter()).all(|i| matches!(i, Item::Page(_) | Item::Gap)))
+        };
+        let disk = &self.disk;
+        self.files.retain(|name, text| {
+            disk.contains_key(name) || source::is_program(name) || !empty(text)
+        });
     }
 
     pub fn path(&self, name: &str) -> PathBuf {
@@ -252,7 +269,77 @@ impl Workspace {
         }
     }
 
-    fn compile_with(&self, mut lock: Lockfile) -> Result<Arc<Compiled>> {
+    /// The lockfile that a save of this starts from, so that new objects get
+    /// the UUIDs that `c` has.
+    pub fn lock_to_save(&self, c: &Compiled) -> Result<Lockfile> {
+        let lock = self.lock()?;
+        let same = |new: &Lockfile| {
+            (new.objects.iter())
+                .filter(|(slug, _)| !lock.objects.contains_key(*slug))
+                .all(|(slug, o)| (c.lock.objects.get(slug)).is_some_and(|x| x.uuid == o.uuid))
+        };
+        let new = self.minted(&lock, &self.module()?).filter(same);
+        Ok(new.unwrap_or(lock))
+    }
+
+    /// `lock` with the UUIDs that new objects of the source got before, if
+    /// there are any.
+    fn minted(&self, lock: &Lockfile, module: &Module) -> Option<Lockfile> {
+        let all = MINTED.lock().unwrap();
+        let known = all.get(&self.project.lock)?;
+        let expanded = module.expand().ok()?;
+        let renamed = |slug: &str| {
+            (module.items.iter()).any(|i| matches!(i, Item::Moved(m) if m.to == slug && lock.objects.contains_key(&m.from)))
+        };
+        let mut out = lock.clone();
+        for b in expanded.blocks() {
+            if !lock.objects.contains_key(&b.slug)
+                && !renamed(&b.slug)
+                && let Some(o) = known.objects.get(&b.slug)
+                && o.block_type == b.block_type
+                && !lock.removed.contains_key(&o.uuid)
+            {
+                out.objects.insert(b.slug.clone(), o.clone());
+                if let Some(moods) = known.moods.get(&o.uuid) {
+                    out.moods.insert(o.uuid.clone(), moods.clone());
+                }
+            }
+        }
+        for i in &module.items {
+            if let Item::Page(p) = i
+                && !lock.pages.contains_key(&p.title)
+                && let Some(uuid) = known.pages.get(&p.title)
+            {
+                out.pages.insert(p.title.clone(), uuid.clone());
+            }
+        }
+        (out != *lock).then_some(out)
+    }
+
+    /// Remember what `lock` has and the saved lockfile does not.
+    fn remember(&self, lock: &Lockfile) -> Result<()> {
+        let saved = self.lock()?;
+        // one with another name now is not new
+        let old: BTreeSet<&str> = (saved.objects.values().map(|o| o.uuid.as_str())).collect();
+        let mut all = MINTED.lock().unwrap();
+        let known = all.entry(self.project.lock.clone()).or_default();
+        for (slug, o) in &lock.objects {
+            if !o.expr_owned && !old.contains(o.uuid.as_str()) {
+                known.objects.insert(slug.clone(), o.clone());
+                if let Some(moods) = lock.moods.get(&o.uuid) {
+                    known.moods.insert(o.uuid.clone(), moods.clone());
+                }
+            }
+        }
+        for (title, uuid) in &lock.pages {
+            if !saved.pages.contains_key(title) {
+                known.pages.insert(title.clone(), uuid.clone());
+            }
+        }
+        Ok(())
+    }
+
+    fn compile_with(&self, lock: Lockfile) -> Result<Arc<Compiled>> {
         let p = &self.project;
         let module = self.module()?;
         let bytes = std::fs::read(&p.base)
@@ -275,7 +362,15 @@ impl Workspace {
             return Ok(c);
         }
         let base = LoxoneDoc::parse(&bytes)?;
-        let doc = crate::config_push::compile_module(p, &module, &base, &mut lock, false, None)?;
+        let compile = |mut lock: Lockfile| {
+            crate::config_push::compile_module(p, &module, &base, &mut lock, false, None)
+                .map(|doc| (doc, lock))
+        };
+        let (doc, lock) = match self.minted(&lock, &module) {
+            Some(minted) => compile(minted).or_else(|_| compile(lock))?,
+            None => compile(lock)?,
+        };
+        self.remember(&lock)?;
         let c = Arc::new(Compiled { base, doc, lock });
         let mut all = COMPILED.lock().unwrap();
         all.insert(0, (key, c.clone()));

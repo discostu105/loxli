@@ -4,7 +4,9 @@
 //! Here are the words for people who never saw Loxone Config, where those of
 //! the tables do not do.
 
+use loxone_config::connectors;
 use loxone_config::form::{Content, Field, Group, Kind};
+use loxone_config::port_names::name_of;
 
 /// Where a setting stands on its page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -283,7 +285,16 @@ fn of_type(typ: &str) -> &'static [Said] {
                 ]
             }
         }
-        "Monoflop" | "MultiFuncSW" | "PButtonT" => const { &[say("Time", "Stays on for", "")] },
+        "And" => const { &[say("Q", "Output", "On while every connected input is on")] },
+        "Monoflop" | "PButtonT" => {
+            const {
+                &[
+                    say("Time", "Stays on for", ""),
+                    say("Trigger", "Start", "Each pulse starts the time again"),
+                ]
+            }
+        }
+        "MultiFuncSW" => const { &[say("Time", "Stays on for", "")] },
         "StairwayLS" => {
             const {
                 &[
@@ -877,7 +888,7 @@ pub fn split(key: &str) -> String {
     out
 }
 
-fn capital(s: &str) -> String {
+pub fn capital(s: &str) -> String {
     let mut c = s.chars();
     match c.next() {
         Some(first) => first.to_uppercase().chain(c).collect(),
@@ -887,9 +898,9 @@ fn capital(s: &str) -> String {
 
 /// A documented setting: "Mode of the pump: 0 off, 1 on." has its name in
 /// front, "Arming delay." is one.
-fn documented(field: &Field, key: &str) -> (String, String) {
+fn documented(text: &str, key: &str) -> (String, String) {
     const NAME: usize = 32;
-    let text = field.help.as_deref().unwrap_or("").trim();
+    let text = text.trim();
     let bare = text.trim_end_matches('.');
     if let Some((name, rest)) = text.split_once(": ")
         && name.chars().count() <= NAME
@@ -902,6 +913,89 @@ fn documented(field: &Field, key: &str) -> (String, String) {
         return (capital(bare), String::new());
     }
     (split(key), capital(text))
+}
+
+/// What nobody documented has the same meaning on every type.
+const PORTS: &[(&str, &str, &str)] = &[
+    ("Q", "Output", "On or off"),
+    ("AQ", "Value", ""),
+    ("TQ", "Text", ""),
+    ("Qe", "Error", "On while it does not answer"),
+    ("Qon", "Switched on", "A pulse when it switches on"),
+    ("Qoff", "Switched off", "A pulse when it switches off"),
+    ("I", "Input", ""),
+    ("AI", "Value", ""),
+    ("In", "Input", ""),
+    ("Text", "Text", ""),
+    ("Trigger", "Trigger", "A pulse starts it"),
+    ("Reset", "Off", "A pulse switches it off"),
+    ("Toggle", "On and off in turn", "Each pulse switches it"),
+    ("On", "On", "A pulse switches it on"),
+    ("Off", "Off", "A pulse switches it off"),
+];
+
+/// A name that only the source has, such as "MotionExtend".
+fn is_key(word: &str) -> bool {
+    let mut last = word.chars();
+    last.next();
+    word.starts_with(|c: char| c.is_ascii_uppercase())
+        && (word.chars().any(|c| c.is_ascii_lowercase()) || word.chars().any(|c| c == '_'))
+        && last.any(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+}
+
+/// The names of the source in a text become those that a person sees.
+fn plain(typ: &str, text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while !rest.is_empty() {
+        let end = rest
+            .find(|c: char| !c.is_ascii_alphanumeric())
+            .unwrap_or(rest.len());
+        let (word, after) = rest.split_at(end);
+        let known = is_key(word)
+            && connectors::builtin(typ)
+                .is_some_and(|all| all.iter().any(|s| s.name == word || s.key == word));
+        if known {
+            out.push_str(&format!("\"{}\"", raw_port(typ, word).0));
+        } else {
+            out.push_str(word);
+        }
+        let next = after.chars().next().map_or(0, char::len_utf8);
+        out.push_str(&after[..next]);
+        rest = &after[next..];
+    }
+    out
+}
+
+/// The words for an input or an output, and whether they say more than its
+/// key does.
+pub fn port(typ: &str, key: &str) -> (String, String, bool) {
+    let (name, help, known) = raw_port(typ, key);
+    let help = plain(typ, &help);
+    (name, help, known)
+}
+
+fn raw_port(typ: &str, key: &str) -> (String, String, bool) {
+    let name = name_of(typ, key);
+    let said = |all: &[Said]| {
+        (all.iter().find(|s| s.key == name)).map(|s| (s.name.to_string(), s.help.to_string(), true))
+    };
+    if let Some(words) = said(of_type(typ)) {
+        return words;
+    }
+    if let Some(text) = loxone_config::port_doc::describe(typ, key) {
+        let (said, help) = documented(&text, name);
+        let known = PORTS.iter().find(|p| p.0 == name && said == split(name));
+        return (known.map_or(said, |p| p.1.into()), help, true);
+    }
+    if let Some((_, name, help)) = PORTS.iter().find(|p| p.0 == name) {
+        return (name.to_string(), help.to_string(), true);
+    }
+    let digits = name.trim_start_matches(|c: char| !c.is_ascii_digit());
+    if !digits.is_empty() && matches!(name.strip_suffix(digits), Some("In" | "I")) {
+        return (format!("Input {digits}"), String::new(), true);
+    }
+    said(MANY).unwrap_or_else(|| (split(name), String::new(), false))
 }
 
 /// The settings shown at once when nobody picked them.
@@ -941,7 +1035,7 @@ pub fn words(typ: &str, field: &Field, n: usize) -> Words {
             choices: s.choices,
         },
         None => {
-            let (mut name, mut help) = documented(field, base);
+            let (mut name, mut help) = documented(field.help.as_deref().unwrap_or(""), base);
             // its choices or its switch say the numbers already
             if matches!(field.kind, Kind::Choice(_) | Kind::Switch) {
                 help = without_numbers(&help);
@@ -963,6 +1057,7 @@ pub fn words(typ: &str, field: &Field, n: usize) -> Words {
             }
         }
     };
+    out.help = plain(typ, &out.help);
     // tidy when the words are missing: "Hint: ."
     if out.help == out.name {
         out.help.clear();
@@ -1012,6 +1107,9 @@ pub fn scaled(c: Option<Content>, by: f64) -> Option<Content> {
 
 /// What a kind of block is called.
 pub fn kind_name(typ: &str) -> String {
+    if let Some((name, _)) = super::kind_words::own(typ).filter(|(n, _)| !n.is_empty()) {
+        return name.into();
+    }
     let known = match typ {
         "AutoJalousie" => "Blind",
         "LightController2" | "LightController" => "Light",
@@ -1151,6 +1249,9 @@ fn does(typ: &str) -> &'static str {
 
 /// What a block does, in a sentence.
 pub fn purpose(typ: &str) -> String {
+    if let Some((_, help)) = super::kind_words::own(typ).filter(|(_, h)| !h.is_empty()) {
+        return help.into();
+    }
     let own = does(typ);
     if !own.is_empty() {
         return own.into();
@@ -1180,6 +1281,24 @@ mod tests {
             ("Kp", "Kp"),
         ] {
             assert_eq!(split(key), words);
+        }
+    }
+
+    #[test]
+    fn a_meaning_uses_the_names_that_people_see() {
+        assert_eq!(
+            port("LightController2", "Move").1,
+            "Activates the presence mood; switches off \"Stays on after motion\" after it falls."
+        );
+        for k in loxone_config::kinds::kinds() {
+            let typ = k.block_type;
+            let all = connectors::builtin(typ).unwrap_or_default();
+            for s in all {
+                let help = port(typ, s.key).1;
+                let key = (help.split(|c: char| !c.is_ascii_alphanumeric()))
+                    .find(|w| is_key(w) && all.iter().any(|s| s.name == *w || s.key == *w));
+                assert_eq!(key, None, "{typ}: {help}");
+            }
         }
     }
 

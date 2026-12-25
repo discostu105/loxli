@@ -9,7 +9,7 @@ use loxone_config::logic::{
     BindingKind, BlockDecl, ExternDecl, Item, MatchSpec, Module, PortRef, RemovedDecl, RightKind,
     SetDecl, SetKind, TemplateDecl, TemplateParam, Value, ValueKind, WireDecl,
 };
-use loxone_config::port_names::{key_or_raw, name_of};
+use loxone_config::port_names::{default_output, key_or_raw, name_of};
 
 use super::workspace::{Compiled, Workspace};
 use crate::logic::Logic;
@@ -42,8 +42,22 @@ pub struct Site {
     arg: Option<usize>,
     /// The object connected, behind its references
     pub from: String,
+    /// Its output: the port key
+    pub out: String,
     /// The inputs it reaches: object and port key
     pub to: Vec<(String, String)>,
+}
+
+impl Site {
+    /// Where the source says it: file and item
+    pub fn at(&self) -> (usize, usize) {
+        (self.file, self.item)
+    }
+
+    /// It is a statement of its own.
+    pub fn is_statement(&self) -> bool {
+        self.arg.is_none()
+    }
 }
 
 pub struct Parts<'a> {
@@ -152,8 +166,9 @@ impl<'a> Parts<'a> {
         self.uuids.get(&flat(slug)).map(String::as_str)
     }
 
-    /// The object an output belongs to, behind aliases and references.
-    fn owner(&self, p: &PortRef) -> Option<String> {
+    /// The object an output belongs to, behind aliases and references, and the
+    /// output's port key.
+    fn owner(&self, p: &PortRef) -> Option<(String, String)> {
         if p.port.is_empty() {
             let alias = self
                 .files
@@ -170,8 +185,37 @@ impl<'a> Parts<'a> {
                 return self.owner(&p);
             }
         }
-        let uuid = self.uuid(&p.slug)?;
-        Some(self.logic.resolve_center(uuid).to_string())
+        if self.uuid(&p.slug).is_none()
+            && let Some(inner) = self.output_of(p)
+        {
+            return self.owner(&inner);
+        }
+        let uuid = self.logic.resolve_center(self.uuid(&p.slug)?);
+        let typ = self.type_of(uuid);
+        let port = match p.port.as_str() {
+            "" => default_output(typ).unwrap_or("Q"),
+            port => port,
+        };
+        let out = key_or_raw(typ, port);
+        Some((uuid.to_string(), out.to_string()))
+    }
+
+    /// The port in a template that an output of its instance stands for.
+    fn output_of(&self, p: &PortRef) -> Option<PortRef> {
+        let mut items = self.files.iter().flat_map(|(_, m)| &m.items);
+        let t = items.find_map(|i| match i {
+            Item::Block(b) | Item::Instance(b) if b.slug == p.slug => self.template(&b.block_type),
+            _ => None,
+        })?;
+        let mut outputs = t.outputs.iter();
+        let out = match p.port.as_str() {
+            "" => outputs.next(),
+            name => outputs.find(|o| o.name == name),
+        }?;
+        Some(PortRef {
+            slug: format!("{}.{}", p.slug, out.port.slug),
+            port: out.port.port.clone(),
+        })
     }
 
     pub fn type_of(&self, uuid: &str) -> &str {
@@ -226,7 +270,7 @@ impl<'a> Parts<'a> {
         for (file, (_, m)) in self.files.iter().enumerate() {
             for (item, i) in m.items.iter().enumerate() {
                 let mut site = |arg, from: Option<PortRef>, to: Vec<(String, String)>| {
-                    if let Some(from) = from.and_then(|p| self.owner(&p))
+                    if let Some((from, out_key)) = from.and_then(|p| self.owner(&p))
                         && !to.is_empty()
                     {
                         out.push(Site {
@@ -234,6 +278,7 @@ impl<'a> Parts<'a> {
                             item,
                             arg,
                             from,
+                            out: out_key,
                             to,
                         });
                     }
@@ -370,8 +415,17 @@ impl<'a> Parts<'a> {
             close_comment: None,
         });
         self.uuids.insert(slug.clone(), uuid.to_string());
-        self.touch(file).items.push(item);
+        self.append(file, vec![item]);
         slug
+    }
+
+    /// Write at the end of a file. A comment there is not about it.
+    pub fn append(&mut self, file: usize, new: Vec<Item>) {
+        let items = &mut self.touch(file).items;
+        if matches!(items.last(), Some(Item::Comment(_))) {
+            items.push(Item::Gap);
+        }
+        items.extend(new);
     }
 
     /// A name nothing has yet.
@@ -490,6 +544,166 @@ impl<'a> Parts<'a> {
             _ => unreachable!("find points at a declaration"),
         }
         Ok(())
+    }
+}
+
+/// Whether a statement connects or sets this port of the object it names.
+fn is_port(typ: &str, port: &str, key: &str) -> bool {
+    key_or_raw(typ, port) == key
+}
+
+impl Parts<'_> {
+    /// The logic that the source writes for an input, as it is written.
+    pub fn expression(&self, uuid: &str, key: &str) -> Option<String> {
+        let typ = self.type_of(uuid);
+        let name = self.name_of(uuid)?;
+        for i in self.files.iter().flat_map(|(_, m)| &m.items) {
+            match i {
+                Item::ExprWire(w) if w.to.slug == name && is_port(typ, &w.to.port, key) => {
+                    return Some(w.expr.to_string());
+                }
+                Item::Block(BlockDecl { slug, args, .. })
+                | Item::Extern(ExternDecl { slug, args, .. })
+                    if *slug == name =>
+                {
+                    let expr = args.iter().find_map(|a| match a {
+                        ArgItem::Binding(b) if is_port(typ, &b.port, key) => match &b.kind {
+                            BindingKind::Expr(e) => Some(e.to_string()),
+                            _ => None,
+                        },
+                        _ => None,
+                    });
+                    if expr.is_some() {
+                        return expr;
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    /// A value is no connection.
+    fn literal(&self, kind: &BindingKind) -> bool {
+        matches!(kind, BindingKind::Param(_))
+            && output(kind).is_none_or(|p| self.owner(&p).is_none())
+    }
+
+    /// Where the source gives an input a value: file, item and argument.
+    fn value_at(&self, uuid: &str, key: &str) -> Option<(usize, usize, Option<usize>)> {
+        let typ = self.type_of(uuid);
+        let name = self.name_of(uuid)?;
+        for (f, (_, m)) in self.files.iter().enumerate() {
+            for (i, item) in m.items.iter().enumerate() {
+                let args = match item {
+                    Item::Set(s) if s.target.slug == name && is_port(typ, &s.target.port, key) => {
+                        return Some((f, i, None));
+                    }
+                    Item::Block(BlockDecl { slug, args, .. })
+                    | Item::Extern(ExternDecl { slug, args, .. })
+                        if *slug == name =>
+                    {
+                        args
+                    }
+                    _ => continue,
+                };
+                let at = args.iter().position(|a| {
+                    matches!(a, ArgItem::Binding(b)
+                        if is_port(typ, &b.port, key) && self.literal(&b.kind))
+                });
+                if at.is_some() {
+                    return Some((f, i, at));
+                }
+            }
+        }
+        None
+    }
+
+    /// The value that the source gives an input.
+    pub fn value_of(&self, uuid: &str, key: &str) -> Option<Value> {
+        let (f, i, arg) = self.value_at(uuid, key)?;
+        match (&self.files[f].1.items[i], arg) {
+            (Item::Set(s), _) => Some(s.value.clone()),
+            (
+                Item::Block(BlockDecl { args, .. }) | Item::Extern(ExternDecl { args, .. }),
+                Some(a),
+            ) => match &args[a] {
+                ArgItem::Binding(Binding {
+                    kind: BindingKind::Param(v),
+                    ..
+                }) => Some(v.clone()),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Take the value of an input away: a connection decides it from now on.
+    /// Returns whether there was one.
+    pub fn clear(&mut self, uuid: &str, key: &str) -> Result<bool> {
+        if let Some((f, i, arg)) = self.value_at(uuid, key) {
+            let items = &mut self.touch(f).items;
+            match (&mut items[i], arg) {
+                (
+                    Item::Block(BlockDecl { args, .. }) | Item::Extern(ExternDecl { args, .. }),
+                    Some(a),
+                ) => drop(args.remove(a)),
+                _ => drop(items.remove(i)),
+            }
+            return Ok(true);
+        }
+        if self.set_by_template(uuid, key) {
+            bail!("Its template sets a value for this input. Change it in the source.");
+        }
+        Ok(false)
+    }
+
+    /// The template of a block gives this input a value.
+    pub fn set_by_template(&self, uuid: &str, key: &str) -> bool {
+        let Some(Decl::Template {
+            template, block, ..
+        }) = self.find(uuid)
+        else {
+            return false;
+        };
+        let port = name_of(self.type_of(uuid), key);
+        matches!(self.in_body(&template, &block, port), Some(BindingKind::Param(v)) if !self.takes(&template, v))
+    }
+
+    /// The value is an input of the template, which each instance connects.
+    fn takes(&self, template: &str, value: &Value) -> bool {
+        let Value::Ref(name) = value else {
+            return false;
+        };
+        self.template(template).is_some_and(|t| {
+            (t.params.iter()).any(|p| matches!(p, TemplateParam::Input { .. }) && p.name() == name)
+        })
+    }
+
+    /// The template of a block says itself what this port is connected to.
+    pub fn in_its_template(&self, uuid: &str, key: &str) -> bool {
+        let Some(Decl::Template {
+            template, block, ..
+        }) = self.find(uuid)
+        else {
+            return false;
+        };
+        let typ = self.type_of(uuid);
+        self.template(&template).is_some_and(|t| {
+            t.body.iter().any(|i| match i {
+                Item::Block(b) if b.slug == block => {
+                    b.bindings().any(|x| is_port(typ, &x.port, key))
+                }
+                Item::Wire(w) => w.to.slug == block && is_port(typ, &w.to.port, key),
+                Item::ExprWire(w) => w.to.slug == block && is_port(typ, &w.to.port, key),
+                _ => false,
+            })
+        })
+    }
+
+    /// The source declares the object, or can.
+    pub fn is_managed(&self, uuid: &str) -> bool {
+        self.managed.contains(uuid)
     }
 }
 

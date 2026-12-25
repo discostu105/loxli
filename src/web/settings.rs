@@ -11,7 +11,7 @@ use loxone_config::form::{self, Content, Field, Kind};
 use loxone_config::logic::{Attr, RightKind, Value};
 use loxone_config::port_names::{key_or_raw, name_of};
 use loxone_config::xml::{Element, Node};
-use loxone_config::{LoxoneDoc, blockdoc, connectors};
+use loxone_config::{LoxoneDoc, blockdoc, connectors, kinds};
 use serde::{Deserialize, Serialize};
 
 use super::changes::{Group, Said};
@@ -198,7 +198,7 @@ pub fn assigned(el: &Element) -> (Option<&str>, Option<&str>) {
 }
 
 /// The titles of all rooms or categories, by UUID.
-fn titles(doc: &LoxoneDoc, typ: &str) -> BTreeMap<String, String> {
+pub(super) fn titles(doc: &LoxoneDoc, typ: &str) -> BTreeMap<String, String> {
     (doc.objects().into_iter())
         .filter(|o| o.block_type == typ)
         .filter_map(|o| Some((o.uuid, o.title?)))
@@ -258,10 +258,13 @@ fn place(doc: &LoxoneDoc, el: &Element) -> Vec<Setting> {
             ..one(key, name, "", "choice", now)
         }
     };
-    if room.is_some() {
+    // something that has none yet can get one
+    let typ = el.attr("Type").unwrap_or_default();
+    let can = kinds::kind(typ).is_some() && super::create::placed(typ);
+    if can || room.is_some() {
         out.push(assign(ROOM, "Room", "Place", at.room));
     }
-    if category.is_some() {
+    if can || category.is_some() {
         out.push(assign(CATEGORY, "Category", "Category", at.category));
     }
     out
@@ -497,7 +500,7 @@ pub fn edit(ws: &mut Workspace, c: &Compiled, uuid: &str, edits: &[SettingEdit])
 }
 
 /// The objects in another.
-fn inside(doc: &LoxoneDoc, uuid: &str) -> Vec<String> {
+pub(super) fn inside(doc: &LoxoneDoc, uuid: &str) -> Vec<String> {
     let all = doc.objects();
     let Some(at) = all.iter().find(|o| o.uuid == uuid).map(|o| o.path.clone()) else {
         return Vec::new();
@@ -570,7 +573,11 @@ fn put_place(
 /// A value in words.
 pub fn said(s: &Setting, value: Option<&Content>) -> String {
     let Some(v) = value else {
-        return "something else".into();
+        return match s.section {
+            Section::Place => "none",
+            _ => "something else",
+        }
+        .into();
     };
     if let Some(c) = s.choices.iter().find(|c| c.value == *v) {
         return match s.section {

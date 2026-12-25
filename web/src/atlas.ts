@@ -113,7 +113,7 @@ export class Atlas {
     if (!id) return
     if (page === 'control' || page === 'device') return { subject: { kind: 'thing', id }, view: 'control' }
     // its settings, in Config
-    if (page === 'config') return id === 'controls' ? undefined : { subject: { kind: this.house.rooms.some((r) => r.uuid === id) ? 'room' : 'thing', id }, view: 'control' }
+    if (page === 'config') return id === 'controls' || id === 'new' ? undefined : { subject: { kind: this.house.rooms.some((r) => r.uuid === id) ? 'room' : 'thing', id }, view: 'control' }
     if (page === 'room') return { subject: { kind: 'room', id }, view: sub === 'logic' || sub === 'source' ? sub : 'control' }
     if (page === 'logic') {
       const [block] = decode(hash.slice(1)).split(' ')

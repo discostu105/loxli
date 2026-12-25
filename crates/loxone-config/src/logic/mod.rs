@@ -76,6 +76,7 @@ pub use ast::{
     Value, ValueKind, WireDecl, clock_seconds, clock_text,
 };
 pub(crate) use ast::{duration_value, quote};
+pub use calendar::spelling as calendar_mode;
 pub use compile::{CompileOptions, carries_attr, compile, resolve_extern_uuids, unpaired_created};
 pub(crate) use decompile::attr_source;
 pub use decompile::{

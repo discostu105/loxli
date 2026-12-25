@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use loxone_config::{LoxoneDoc, form};
 use serde::Serialize;
 
-use super::pages;
 use super::setting_words as words;
+use super::{pages, wiring};
 use crate::logic::Logic;
 
 /// What a block is to somebody who looks for it.
@@ -35,9 +35,34 @@ pub struct Block {
     /// What it is on
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device: Option<String>,
+    /// Something can be connected to it
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub takes: bool,
+    /// It can be connected to something
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub gives: bool,
     /// The draft changes it
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub changed: bool,
+}
+
+/// The names that the app has, without those that the draft changes: the app
+/// does not know the new ones yet.
+pub fn current(
+    names: &HashMap<String, String>,
+    was: &LoxoneDoc,
+    now: &LoxoneDoc,
+) -> HashMap<String, String> {
+    let titles: HashMap<String, Option<String>> = (now.objects().into_iter())
+        .map(|o| (o.uuid, o.title))
+        .collect();
+    let mut out = names.clone();
+    for o in was.objects() {
+        if titles.get(&o.uuid).is_some_and(|t| *t != o.title) {
+            out.remove(&o.uuid);
+        }
+    }
+    out
 }
 
 /// Types that are no block of their own, or that other pages are about.
@@ -65,11 +90,7 @@ pub fn all(
         .filter(|o| o.block_type == "Page")
         .map(|o| o.path.as_slice())
         .collect();
-    // the app does not know a name of the draft yet
-    let titles: HashMap<String, Option<String>> = (was.into_iter())
-        .flat_map(|d| d.objects())
-        .map(|o| (o.uuid, o.title))
-        .collect();
+    let names = was.map_or_else(|| names.clone(), |was| current(names, was, doc));
     let now = pages::elements(doc);
     let before = was.map(pages::elements);
     (objects.iter())
@@ -85,10 +106,10 @@ pub fn all(
                 _ => Group::Hardware,
             };
             let block = logic.blocks.get(&o.uuid);
+            let (takes, gives) = wiring::sides(&o.block_type, el);
             Some(Block {
                 uuid: o.uuid.clone(),
                 name: (names.get(&o.uuid))
-                    .filter(|_| titles.get(&o.uuid).is_none_or(|t| *t == o.title))
                     .or(o.title.as_ref())
                     .cloned()
                     .unwrap_or_default(),
@@ -97,6 +118,8 @@ pub fn all(
                 group,
                 room: block.and_then(|b| b.room.clone()),
                 device: block.and_then(|b| b.device.clone()),
+                takes,
+                gives,
                 changed: pages::status(&now, before.as_ref(), &o.uuid).is_some(),
             })
         })

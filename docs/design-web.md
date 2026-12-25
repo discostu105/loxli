@@ -35,7 +35,7 @@ The navigation has two groups. A person always knows which one they are in.
 | | **Activity** | What switched and what caused it |
 | | **Energy** | Where the power comes from and where it goes, now and over time |
 | | **System** | The Miniserver, its devices, bus and network, the log |
-| Change the program | **Config** | Wall switches, automations, moods, the settings of every block, logic, source, the draft and the saves |
+| Change the program | **Config** | Wall switches, automations, moods, every block with its settings and connections, logic, source, the draft and the saves |
 
 The rules that keep the two apart:
 
@@ -71,7 +71,7 @@ something, `/` filters.
 
 | Decision | Why | Rejected |
 |:---------|:----|:---------|
-| No drawing of blocks and wires | It would take most of the work, and the assistant makes it unnecessary | A copy of Loxone Config |
+| No drawing of blocks and wires | It would take most of the work, and is hard on a phone. A block is created and connected in forms, and the assistant does more at once | A copy of Loxone Config |
 | The house is the first page | A first mockup opened on logic and diffs, and felt like a tool for reviewing code | Pages of Loxone Config, or diffs, as the start |
 | Config is its own section | It must be clear whether a page changes the Miniserver's program or only reads and switches the house | Editors on the pages of rooms and controls, which is how it was until v0.110 |
 | The pages switch controls | The terminal UI does, and looking at a light without being able to switch it sends people to another app | Leaving all switching to the Loxone app |
@@ -95,6 +95,9 @@ something, `/` filters.
 - **Switching** (`act.rs`): one control, one action. What `actions.rs` calls risky, and a switch named like a door or
   an alarm, is refused until the page has asked.
 - **Draft** (`workspace.rs`): the changed files. Every change must compile before it gets into the draft.
+- **Blocks** (`wiring.rs`, `create.rs`): connects, creates and deletes blocks by changing the source. A change that does
+  anything else to the program is refused. What can be created comes from `loxone_config::kinds`, its words from
+  `kind_words.rs`.
 - **Save** (`save.rs`): look for changes from outside, compile, upload, restart, check, commit, push to the git server.
 - **Assistant** (`ai/`): its tools edit a copy of the draft. `redact.rs` hides secrets from the model.
 - **A simulated day** (`simulate.rs`): the program before and after a change runs through the simulator of

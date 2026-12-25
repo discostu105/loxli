@@ -187,7 +187,7 @@ fn fixed_actions(typ: &str) -> Vec<Action> {
     }
 }
 
-fn actions(doc: &LoxoneDoc, logic: &Logic, uuid: &str, typ: &str) -> Vec<Action> {
+pub(super) fn actions(doc: &LoxoneDoc, logic: &Logic, uuid: &str, typ: &str) -> Vec<Action> {
     let mut out = fixed_actions(typ);
     if typ != "LightController2" {
         return out;
@@ -224,7 +224,7 @@ fn actions(doc: &LoxoneDoc, logic: &Logic, uuid: &str, typ: &str) -> Vec<Action>
 }
 
 /// What an input of a target does; `None` for one that is no key's.
-fn action(actions: &[Action], typ: &str, key: &str) -> Option<Action> {
+pub(super) fn action(actions: &[Action], typ: &str, key: &str) -> Option<Action> {
     let port = name_of(typ, key);
     if let Some(a) = actions.iter().find(|a| a.id == port) {
         return Some(a.clone());

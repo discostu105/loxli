@@ -476,7 +476,7 @@ function Details({ node: n, house, pages, again, close }: { node: Node; house: H
           )}
           {uuid && !gone && data && (
             <Link to={`/config/${uuid}`} className="btn sm">
-              Change settings
+              Change or connect it
             </Link>
           )}
         </div>
