@@ -1,4 +1,4 @@
-//! Repairing numeric-character-reference text (D44): `loxl repair` and
+//! Repairing numeric-character-reference text (D44): `loxli logic repair` and
 //! `LoxoneDoc::repair_char_refs` over examples/configs/pool.Loxone, with
 //! multi-line attributes added the way Loxone writes them (raw line
 //! breaks) and damaged the way a foreign writer leaves them.
@@ -126,7 +126,7 @@ fn repair_command_lists_each_attribute_and_writes_the_copy() {
     let input = dir.join("damaged.Loxone");
     let output = dir.join("repaired.Loxone");
     std::fs::write(&input, damaged()).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_loxl"))
+    let out = Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .arg("repair")
         .arg(&input)
         .arg("--out")

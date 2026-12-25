@@ -19,7 +19,7 @@ edit fields by hand otherwise: a wrong port UUID silently breaks wire identity.
                                     // also the CLI's --serial fallback
     "source_config_sha256": "…",    // sha256 of the last base's bytes
     "semantic_fingerprint": "…"     // fingerprint of the last output —
-                                    // the drift baseline (`loxl drift`)
+                                    // the drift baseline (`loxli logic drift`)
   },
 
   "counters": {                     // ControlList Next* counters, monotone
@@ -237,7 +237,7 @@ byte-for-byte, so lockfile diffs in review always mean something.
    gets the rule again under it, one that carries it has its `Title=` and
    payload `name` set to the source's name. The entry is dropped with its
    declaration (the rule itself is never deleted) and follows the slug
-   through `loxl rename`.
+   through `loxli logic rename`.
 12. Identity is unique: a base whose `<C>`/`<Co>` UUIDs repeat is refused,
    and an output that would repeat one is never returned.
 

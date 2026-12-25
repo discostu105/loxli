@@ -1,4 +1,4 @@
-// Starts `loxl lsp` for .loxl files. The language client is an npm
+// Starts `loxli logic lsp` for .loxl files. The language client is an npm
 // dependency: without `npm install` in this folder the extension stays
 // declarative (highlighting and snippets) and says how to turn it on.
 const vscode = require('vscode');
@@ -25,7 +25,7 @@ function activate(context) {
     const v = cfg.inspect(key);
     return v.globalValue !== undefined ? v.globalValue : fallback;
   };
-  const server = { command: user('server.path', 'loxl'), args: user('server.args', ['lsp']) };
+  const server = { command: user('server.path', 'loxli'), args: user('server.args', ['logic', 'lsp']) };
   client = new lc.LanguageClient('loxl', 'Lox Logic', server, {
     documentSelector: [{ scheme: 'file', language: 'loxl' }],
   });

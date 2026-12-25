@@ -1767,9 +1767,10 @@ dependencies = [
 
 [[package]]
 name = "loxone-config"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "crc32fast",
+ "loxone-config",
  "lz4_flex",
  "serde",
  "serde_json",

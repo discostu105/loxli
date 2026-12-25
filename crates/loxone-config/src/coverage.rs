@@ -2,7 +2,7 @@
 //! by type, against the lockfile — managed, referenced as an extern, a
 //! rule, or untouched — and what Lox Logic can do with its type,
 //! and per managed type the element attributes the compile carries from
-//! the base instead of writing them from source (#248). `loxl coverage`
+//! the base instead of writing them from source (#248). `loxli logic coverage`
 //! prints it; the goal it measures is a config whose logic is all source.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -76,7 +76,7 @@ pub struct TypeCoverage {
     /// Objects the source does not mention at all.
     pub untouched: usize,
     /// Titles of manageable objects the source does not manage yet — the
-    /// work left (`loxl adopt --uuid …`, which also promotes an extern).
+    /// work left (`loxli logic adopt --uuid …`, which also promotes an extern).
     pub adoptable: Vec<Adoptable>,
 }
 
@@ -373,7 +373,7 @@ fn carried(doc: &LoxoneDoc, lock: &Lockfile, module: Option<&Module>) -> Vec<Car
 }
 
 impl Coverage {
-    /// The plain-text report `loxl coverage` prints.
+    /// The plain-text report `loxli logic coverage` prints.
     pub fn to_text(&self) -> String {
         let mut s = String::new();
         let table = |s: &mut String, title: &str, rows: &[TypeCoverage]| {
@@ -419,7 +419,7 @@ impl Coverage {
         let todo: Vec<&Adoptable> = self.pages.iter().flat_map(|r| &r.adoptable).collect();
         if !todo.is_empty() {
             s.push_str(&format!(
-                "not managed yet ({}), adopt with `loxl adopt <cfg> --uuid <uuid> --as <slug> …` \
+                "not managed yet ({}), adopt with `loxli logic adopt <cfg> --uuid <uuid> --as <slug> …` \
                  (an extern keeps its slug):\n",
                 todo.len()
             ));
@@ -438,7 +438,7 @@ impl Coverage {
         let devices: Vec<&Adoptable> = self.periphery.iter().flat_map(|r| &r.adoptable).collect();
         if !devices.is_empty() {
             s.push_str(&format!(
-                "virtual and Modbus devices not managed yet ({}). `loxl adopt <cfg> \
+                "virtual and Modbus devices not managed yet ({}). `loxli logic adopt <cfg> \
                  --uuid <uuid> --as <slug> …` adopts a device with its I/O:\n",
                 devices.len()
             ));

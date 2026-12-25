@@ -24,7 +24,7 @@ fn each_library_file_passes_its_tests() {
         assert_eq!(
             Module::parse_fragment(library).unwrap().to_text(),
             *library,
-            "templates/{file}.loxl is not canonical (loxl fmt --write)"
+            "templates/{file}.loxl is not canonical (loxli logic fmt --write)"
         );
         let tests = std::fs::read_to_string(format!("{DIR}/tests/{file}.loxl")).unwrap();
         let module = Module::from_fragments([

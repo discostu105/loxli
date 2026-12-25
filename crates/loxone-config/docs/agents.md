@@ -11,7 +11,7 @@ example module valid.
 ## Hard rules
 
 1. **Never edit `.Loxone` files directly.** All config changes go through
-   `loxl compile`. The XML's identity model (UUIDs, counters, per-port
+   `loxli logic compile`. The XML's identity model (UUIDs, counters, per-port
    identifiers, three concurrent writers) makes manual edits corrupting.
 2. **Never hand-edit the lockfile**, except through the documented
    operations (`remove_object`, `rename_object` — exposed via the library;
@@ -19,13 +19,12 @@ example module valid.
    with the module.
 3. **Never invent block types or port names.** Valid types for a block
    declaration (`slug = Type(…)`) are exactly the builtin table
-   (`src/connectors.rs`) — list it with `loxl types`, and read one
+   (`src/connectors.rs`) — list it with `loxli logic types`, and read one
    type's ports, what each does, directions, units, canvas labels and ranges with
-   `loxl types <Type>` (`--json` for machines). Valid ports on an extern are whatever the base config actually has —
-   discover them with `loxl decompile` / `loxl observe`, or read them from
-   the error, which lists them (and suggests the closest name for typos).
-   `loxl check` catches wrong types/ports/directions on managed blocks
-   without needing the base config.
+   `loxli logic types <Type>` (`--json` for machines). Valid ports on an extern are whatever the base
+   config actually has — discover them with `loxli logic decompile` / `loxli logic observe`, or read
+   them from the error, which lists them (and suggests the closest name for typos). `loxli logic check`
+   catches wrong types/ports/directions on managed blocks without needing the base config.
 4. **Do not upload.** Compiling produces a file; sending it to a Miniserver
    is a separate, human-gated step (loxli's `config` commands, outside this
    crate).
@@ -36,54 +35,54 @@ example module valid.
 6. Treat `NoMatch` / `AmbiguousMatch` as **stop-and-ask**: choosing among
    candidates is a human decision unless instructions already cover it.
 7. **Keep real configs out of repositories.** A house config carries the
-   owner's address, users, access codes and serials. `loxl scan <file or
+   owner's address, users, access codes and serials. `loxli logic scan <file or
    dir>` lists where (never what); exit 1 means it must not be committed.
-   `loxl scan --redact <cfg> --out <copy>` writes a shareable copy.
+   `loxli logic scan --redact <cfg> --out <copy>` writes a shareable copy.
    Synthetic fixtures scan clean.
 
 ## The loop
 
 ```sh
 # 0. Orientation: what does the config contain, what is already managed?
-loxl decompile current.Loxone            # full Lox Logic view; several pages print as several files
-loxl decompile --out-dir view/ current.Loxone   # one module per page
-loxl observe current.Loxone              # port evidence per block type
-loxl types --search delay                 # which type does what (name or purpose)
-loxl types Monoflop                       # purpose, ports (with what each does), units, labels
-loxl templates                            # the template library (loxl templates <name> prints one)
-loxl icons light                          # icon names for `Icon:` that contain a text
+loxli logic decompile current.Loxone            # full view; several pages print as several files
+loxli logic decompile --out-dir view/ current.Loxone   # one module per page
+loxli logic observe current.Loxone              # port evidence per block type
+loxli logic types --search delay                 # which type does what (name or purpose)
+loxli logic types Monoflop                       # purpose, ports (with what each does), units, labels
+loxli logic templates                            # the template library; with a name, prints one
+loxli logic icons light                          # icon names for `Icon:` that contain a text
 
 # 1. Edit the module (.loxl). Whole-line # comments are preserved.
 
 # 2. Validate cheaply before compiling (no base config needed — includes
 #    block types, port names, and wire directions on managed blocks):
-loxl check modules/beschattung.loxl       # human-readable, line numbers
-loxl check --json modules/beschattung.loxl # machine-readable diagnostics
+loxli logic check modules/beschattung.loxl       # human-readable, line numbers
+loxli logic check --json modules/beschattung.loxl # machine-readable diagnostics
 #    Every independent error comes back in one run, sorted by file and
 #    line: fix them all, then check again (a later stage may find more).
-loxl fmt --write modules/beschattung.loxl # canonicalize (non-destructive)
+loxli logic fmt --write modules/beschattung.loxl # canonicalize (non-destructive)
 
 # 3. Compile against the current base:
-loxl compile --base current.Loxone \
+loxli logic compile --base current.Loxone \
             --module modules/beschattung.loxl \
             --lock modules/beschattung.lock.json \
             --out out.Loxone
 # --serial only needed the first time (recorded in the lock afterwards);
 # --time only for reproducible builds (lock pins minted UUIDs regardless).
 # In a directory with a lox.toml (a project: base/module/lock/out/serial/
-# page as flat key = "value" lines), `loxl compile` alone does all of
+# page as flat key = "value" lines), `loxli logic compile` alone does all of
 # this, and check/fmt/drift default to the project's module and lock.
 
 # 4. Show your work as a SEMANTIC diff, never an XML diff:
-loxl diff current.Loxone out.Loxone
-loxl diff --summary current.Loxone out.Loxone   # by name: a commit message
+loxli logic diff current.Loxone out.Loxone
+loxli logic diff --summary current.Loxone out.Loxone   # by name: a commit message
 
 # 5. Sanity: the output must round-trip.
-loxl roundtrip out.Loxone
+loxli logic roundtrip out.Loxone
 
 # 6. Look at a page you changed: metrics, plus an SVG with the managed
 #    blocks in blue and backward wires in red.
-loxl render out.Loxone --page "Beschattung" \
+loxli logic render out.Loxone --page "Beschattung" \
             --lock modules/beschattung.lock.json --out page.svg
 ```
 
@@ -109,24 +108,24 @@ writes a module and lockfile that compile:
 ```sh
 # One-time takeover of existing managed-type blocks (never modifies the
 # config; refuses to overwrite existing outputs):
-loxl adopt current.Loxone --out-module modules/haus.loxl \
+loxli logic adopt current.Loxone --out-module modules/haus.loxl \
                           --out-lock modules/haus.lock.json
 # Blocks whose rebuild would not be faithful are SKIPPED with a warning
 # (they stay unmanaged and appear as pinned externs) — read the warnings.
 # Then verify the takeover is a semantic no-op before editing anything:
-loxl compile --base current.Loxone --module modules/haus.loxl \
+loxli logic compile --base current.Loxone --module modules/haus.loxl \
              --lock modules/haus.lock.json --serial <serial> --out out.Loxone
-loxl diff --exit-code current.Loxone out.Loxone   # must be empty
+loxli logic diff --exit-code current.Loxone out.Loxone   # must be empty
 ```
 
 Blocks an expression or named signal compiled to come back as that expression, where it compiles to
 the same blocks. A signal's name is not in the config, so an adopted signal is named after its label;
-rename it with `loxl rename`.
+rename it with `loxli logic rename`.
 
 ## The language in 30 seconds
 
-See [language.md](language.md) for the full spec. The sample is in canonical form (`loxl fmt`) and
-passes `loxl check`.
+See [language.md](language.md) for the full spec. The sample is in canonical form (`loxli logic fmt`)
+and passes `loxli logic check`.
 
 ```text
 # Comments survive formatting.
@@ -209,7 +208,7 @@ moved alt_schatten -> beschatten # a rename that keeps the UUIDs
 The value decides what an argument means: `Port: slug.Port` (or a bare block name) wires that source
 in, an expression desugars into blocks, anything else sets the port's parameter. The same bindings
 work on an extern. `x.Port <- y` and `x.Port = 5` are the statement forms, for a binding written in
-another file than the declaration; on a block the module declares, `loxl lint` reports them
+another file than the declaration; on a block the module declares, `loxli logic lint` reports them
 (`remote-binding`).
 
 A named signal `x = <expr>` names an expression's result. Its top block is `x` (`x.Q`; an arithmetic
@@ -228,8 +227,9 @@ standard`, called as `stimmungen: kueche`).
 
 Removing a block declaration makes the next compile **fail on purpose**. When deletion is intended,
 add `removed <slug>`: it covers that one block and shows the intent in the diff. For a slug rename,
-use `loxl rename`, or rename the declaration and add `moved <old> -> <new>`. Both statements become
-no-ops once applied. `--allow-removals` authorizes every pending removal at once; prefer `removed`.
+use `loxli logic rename`, or rename the declaration and add `moved <old> -> <new>`. Both statements
+become no-ops once applied. `--allow-removals` authorizes every pending removal at once; prefer
+`removed`.
 
 ## Writing modules
 
@@ -238,26 +238,27 @@ no-ops once applied. `--allow-removals` authorizes every pending removal at once
 - **Ports are XML keys, not the KB's labels.** On an `AutoJalousie`, `EndUp`/`EndDown` are complete
   open/close (Co/Cc), `Safety` the wind alarm (Wa), `Window` the window contact, `Stop` Off. On a
   `LightController2`, `Move` is motion (Mo), `Reset` Off, `MoveOn` the motion extend time.
-  `loxl types <T>` shows the labels.
+  `loxli logic types <T>` shows the labels.
 - **Pages.** `page "Title"` puts the blocks that follow on that page, up to the next `page` or the end
   of the file. In a directory module, open every file that declares blocks with its `page`: a file
   without one puts its blocks on the default page, whatever the previous file said. `page "Title"
   (room: "…")` creates the page if it is missing (the room is required); without `room:` a missing
   title is an error.
-- **Templates first.** Before building a common automation by hand, look in `loxl templates` (motion
-  and staircase light, push-button, heating and humidity hysteresis, CO2 ventilation, door and water
-  alarms, intrusion alarm, awning protection). `loxl templates <name> > pages/licht.loxl` copies one
-  into the module. One line calls it (`flur = Bewegungslicht(bewegung: pir_flur)`), and its result is
-  its output `flur.Q`, wired to the actuator (`licht_flur.In <- flur`). Sensors are read at `Q`.
+- **Templates first.** Before building a common automation by hand, look in `loxli logic templates`
+  (motion and staircase light, push-button, heating and humidity hysteresis, CO2 ventilation, door and
+  water alarms, intrusion alarm, awning protection). `loxli logic templates <name> > pages/licht.loxl`
+  copies one into the module. One line calls it (`flur = Bewegungslicht(bewegung: pir_flur)`), and its
+  result is its output `flur.Q`, wired to the actuator (`licht_flur.In <- flur`). Sensors are read at
+  `Q`.
 - **Virtual and Modbus devices are blocks:** `wp = ModbusServer("WP", Address: "192.0.2.12:502")`,
   `regler = ModbusDev("Regler", device: wp)`,
   `vorlauf = ModbusASensor("Vorlauf", device: regler, ModbusAddress: 1)`. On a block, `device:` names
-  the device (by slug) the I/O hangs in. Write Loxone's `\v` as `"\\v"`. `loxl adopt --uuid <device>`
-  takes over an existing device with its I/O.
-- **A new block gets the defaults `loxl types` shows** on the ports the source leaves out, as
+  the device (by slug) the I/O hangs in. Write Loxone's `\v` as `"\\v"`.
+  `loxli logic adopt --uuid <device>` takes over an existing device with its I/O.
+- **A new block gets the defaults `loxli logic types` shows** on the ports the source leaves out, as
   Loxone Config places it. A block that already exists (adopted, or created by an older compiler) has
-  0 there instead: a `Monoflop` without `Time` pulses for 0 s. `loxl lint` reports such ports
-  (`implicit-zero`); `loxl lint --fix` writes `Port: 0`. Where 0 is not meant, write the value.
+  0 there instead: a `Monoflop` without `Time` pulses for 0 s. `loxli logic lint` reports such ports
+  (`implicit-zero`); `loxli logic lint --fix` writes `Port: 0`. Where 0 is not meant, write the value.
 - **Shared parameters: `defaults <Type>(Port: value, …)`.** Every managed block of the type takes
   these values for the ports it does not bind (`defaults ModbusASensor(ModbusPollingCycle: 60)`).
   Values only, one statement per type, at the top level. A block's own binding wins. Decompile and
@@ -270,7 +271,7 @@ no-ops once applied. `--allow-removals` authorizes every pending removal at once
 - **Hardware is declared to own it:** `taster = TreeDevice("Taster", serial: "B0A1B2C3")`,
   `klingel = TreeSensor("Klingel", device: taster, iname: "I0", Desc: "Haustür", Statistics: on)`.
   The source owns title, room, category and the stated settings; nothing is restored when the line
-  goes, and the element is never deleted. Bind ports in the argument list. `loxl adopt --uuid
+  goes, and the element is never deleted. Bind ports in the argument list. `loxli logic adopt --uuid
   <device>` declares an existing device with all its I/O. Pairing stays in Loxone Config.
 - **A Tree device can be created:** `melder = TreeDevice("Melder", kind: "PresenceSensorTree", tree:
   tree1)`, for the kinds in `tree_kinds.rs` only. It is added unpaired; pair it in Loxone Config.
@@ -279,7 +280,7 @@ no-ops once applied. `--allow-removals` authorizes every pending removal at once
   `Mailer("…", Recipient: "…")`, `Logger("…")` or `CSysM("…", Severity: "warning")` (message center).
   Declare it, or name an existing one as an extern; a `Caller` is always an extern.
   `OutputRefLM(mirrors: <it>, AI: x.Q, On: "…")` sends to it. For a push, a `recipients <set> … end`
-  (`user "<title>"`) claimed with `<it>.recipients = <set>` says who gets it. `loxl adopt` lifts
+  (`user "<title>"`) claimed with `<it>.recipients = <set>` says who gets it. `loxli logic adopt` lifts
   both.
 - **Permissions in the app.** A `permissions <set> … end` lists users and groups (`group "Gäste"`,
   `: internal`, `: external` or `: denied`). `<it>.permissions = <set>` claims it for a block, a room or a
@@ -300,15 +301,16 @@ no-ops once applied. `--allow-removals` authorizes every pending removal at once
   title.
 - **Light moods.** Values per circuit kind are `on`/`off`/`40%`/`rgb(r, g, b)`/`temp(…)`. Claim a set
   in a room template to give every room the same moods. Switch buttons go to `Sel1`…`Sel8`: `Sel<n>`
-  selects the mood with scene id n, the n-th mood created. `loxl adopt` lifts existing moods into sets
-  (`<slug>_moods`); start from those instead of retyping them. A controller created from source
-  dims only with its circuits declared: `Circuit1: "dimmer"` names the circuit after the actuator
-  `AQ1` drives (wire it first).
-- **Taking over GUI logic.** Use `loxl adopt`, then confirm with `loxl diff --exit-code` that the
-  takeover changed nothing. Adopting an extern `--as` its own slug promotes it, and its wires move
-  into the declaration. `loxl coverage` lists what is not managed yet, including attributes of managed
-  blocks still carried from the base and the parameter that claims each (a PulseAt's time is
-  `At: 19:00`, the name the app shows is `Desc: "…"`). `loxl types <Type>` lists a type's settings.
+  selects the mood with scene id n, the n-th mood created. `loxli logic adopt` lifts existing moods into
+  sets (`<slug>_moods`); start from those instead of retyping them. A controller created from source
+  dims only with its circuits declared: `Circuit1: "dimmer"` names the circuit after the actuator `AQ1`
+  drives (wire it first).
+- **Taking over GUI logic.** Use `loxli logic adopt`, then confirm with `loxli logic diff --exit-code`
+  that the takeover changed nothing. Adopting an extern `--as` its own slug promotes it, and its wires
+  move into the declaration. `loxli logic coverage` lists what is not managed yet, including attributes
+  of managed blocks still carried from the base and the parameter that claims each (a PulseAt's time is
+  `At: 19:00`, the name the app shows is `Desc: "…"`). `loxli logic types <Type>` lists a type's
+  settings.
 - **The app.** A managed block takes `.room`/`.category`, never `.title` (its label is the title). The
   push lists a control in the app only with both. It adds entries for most function blocks and names
   the rest: a save from Loxone Config lists those.
@@ -317,7 +319,7 @@ no-ops once applied. `--allow-removals` authorizes every pending removal at once
   triple clicks, long clicks and mixing, the 30 s rule), Mood, On, Buzzer, Lc1–8, MBr, Alarm (set Afi
   and MaxAbr) and output M, as a Miniserver did in a live test. A circuit without an actuator reads 1
   for any percentage, and a controller created from source has none until `Circuit<n>:` declares
-  it: `loxl lint` reports it as `no-actuator`.
+  it: `loxli logic lint` reports it as `no-actuator`.
 
 ## Errors and remedies
 
@@ -326,36 +328,36 @@ it only when it matches what you intended.
 
 | Error contains | Meaning | Remedy |
 |---|---|---|
-| `line N` (from `check`) | syntax/reference error in the module | fix that line; `loxl fmt` shows canonical form. `check` lists every error at once: fix them all before checking again |
-| `no object matches` | the extern's spec matches nothing of that type | check type and spelling; `loxl decompile` the base to see candidates |
+| `line N` (from `check`) | syntax/reference error in the module | fix that line; `loxli logic fmt` shows canonical form. `check` lists every error at once: fix them all before checking again |
+| `no object matches` | the extern's spec matches nothing of that type | check type and spelling; `loxli logic decompile` the base to see candidates |
 | `matches N objects` + candidate UUIDs | several objects match | pin one with `uuid: "<one of the candidates>"`; ask if unclear |
 | `not in the verified builtin table` | the compiler cannot create this type | use a verified type, or declare the object `extern` (create it once in Loxone Config) |
 | `unknown port … known ports: …` | wrong port name on a managed block | use a listed port (caught by `check`, no base needed) |
 | `is the canvas label of port` | a canvas label (`Tr`, `D`) used as a port name | use the port the error names (`Trigger`, `Time`) |
-| `is the connector key of port` | a v2 port key (`InputTrigger`, `I1`) used as a port name | write the name the error gives, or run `loxl fmt --write` to rewrite the module |
+| `is the connector key of port` | a v2 port key (`InputTrigger`, `I1`) used as a port name | write the name the error gives, or run `loxli logic fmt --write` to rewrite the module |
 | `a Loxone Config save turns it into` | Config would store the value differently (`Poll: 5` as 10, a digital input's `MaxVal: 5` as 1) | write the value the error names |
 | `a Loxone Config save writes it as` | Config would store the title differently (`Max<Min` as `Max_Min`, a space at the end as `_`) | write the title the error names |
-| `does not fit. The port is documented in …` | a unit suffix that cannot mean the port's unit (`Time: 70%`) | write the value in the named unit (`loxl types <Type>`) |
+| `does not fit. The port is documented in …` | a unit suffix that cannot mean the port's unit (`Time: 70%`) | write the value in the named unit (`loxli logic types <Type>`) |
 | `is not an exact number of minutes` | a time on a minutes port that minutes cannot hold exactly (`10s`) | write it in `min` (`0.5min`), or pick a value that fits |
 | `ends before it starts` / `overlap on` (schedule) | a schedule interval wraps midnight, or two intervals of one day overlap | split at `24:00`/`00:00`; merge or shorten the intervals |
 | `the timer is analog, so … needs a value` / `the timer is digital, so` | interval values do not fit the DayTimer's analog flag | analog: `HH:MM-HH:MM = <value>` on every interval; digital: drop the values |
 | `the config has no operating mode titled "…"` | a quoted mode title in a schedule line that names no `Mode` object | use one of the titles the message lists, or create the mode (`party = Mode("Party")`) |
 | `no <C Type="VirtualInCaption"> to hold a new VirtualIn` | the base has no "Virtual Inputs" folder | create one virtual input in Loxone Config once, then compile again |
 | `` `Analog:` is `on` or `off` `` | a VirtualIn's `Analog:` got another value | write `Analog: on` (or drop it: digital) |
-| `` Write `X` instead of `Y` `` | an old spelling: `Analog: "true"`, `clock "07:30"`, `when date "2026-12-24"`, a calendar entry's `on: 12-31` (for `every: 12-31`), a mode by title that the module names by slug (`"Party"` for `party`), a built-in mode by title in a schedule (`"Montag"` for `mon`), a calendar entry's mode number (`CalType: 10` for `switches: heating`) or stored date (`Mode: 4, Month: 10, …` for `from: 10-01, to: 04-30`) | write what the message names (the language server offers it as a quick fix; `loxl fmt` on the module directory rewrites declared modes) |
+| `` Write `X` instead of `Y` `` | an old spelling: `Analog: "true"`, `clock "07:30"`, `when date "2026-12-24"`, a calendar entry's `on: 12-31` (for `every: 12-31`), a mode by title that the module names by slug (`"Party"` for `party`), a built-in mode by title in a schedule (`"Montag"` for `mon`), a calendar entry's mode number (`CalType: 10` for `switches: heating`) or stored date (`Mode: 4, Month: 10, …` for `from: 10-01, to: 04-30`) | write what the message names (the language server offers it as a quick fix; `loxli logic fmt` on the module directory rewrites declared modes) |
 | `unknown day` | a schedule day that is no day word and no `Mode` of the module | fix the spelling, declare the mode (`extern x = Mode(title: "…")`), or quote its title |
 | `` Write `a.b.Q` instead of `a_b.Q` `` | an instance's block named by its lock key | write the scoped name, or the output (`a.Q`) the template declares |
 | `declares no outputs` / `has no output` | `a.Q` on an instance whose template does not declare `Q` | declare it: `template T(…) -> (Q: <block>.Q)`, or name the block (`a.<block>.Q`) |
 | `names no parameter of` | a call binds a port of the body, or misspells a parameter | declare `<name>: input` in the template and bind it there; fix the spelling |
-| `a template is named like a type` / `declares its type` / `` `-> block` declares the outputs now `` | a v2 template: lowercase name, `n = 28`, `-> block` | `loxl fmt --write` rewrites all three |
+| `a template is named like a type` / `declares its type` / `` `-> block` declares the outputs now `` | a v2 template: lowercase name, `n = 28`, `-> block` | `loxli logic fmt --write` rewrites all three |
 | `` is not a `moods` set `` (or `schedule`/`tiles`) | a set parameter got a name that no set of that kind declares | declare the set, or pass one of its kind |
 | `` is on or off `` | a text-boolean attribute (`Analog:`, `Signed:`, `CloseAfterSend:`) got another value | write `on` or `off` |
 | `is not a whole number of … cycles` | `tick <duration>` that `dt` does not divide (`tick 1s dt 300ms`) | make the duration a multiple of `dt`, or write `step <n>` |
-| `` Write `step 3` instead of `tick 3` `` (or the reverse) | a bare count after `tick`, or a duration after `step` | `tick` takes a duration (`tick 5s`), `step` a number of program cycles; `loxl fmt --write` rewrites a v2 `tick <n>` |
+| `` Write `step 3` instead of `tick 3` `` (or the reverse) | a bare count after `tick`, or a duration after `step` | `tick` takes a duration (`tick 5s`), `step` a number of program cycles; `loxli logic fmt --write` rewrites a v2 `tick <n>` |
 | `a tick takes a duration` / `a step takes a number of program cycles` / `positive whole number` | a `tick` or `step` constant that holds no time or no whole count (`let x = on`, `let x = 1.5`) | give the `let` a time (`tick`) or a whole count (`step`), or write the value on the line |
 | `is a reserved word and cannot be used as a name` | a name that is a keyword everywhere (`tick`, `page`, `on`, `and`, …) | pick another name; section kinds (`moods`, `rule`, …) are fine as names |
-| `cannot be a rule target` | `then wait …` (or `mode`, `notify`, `mail`, `message`) where a block of that name was meant | rename the block: `loxl rename wait <new>` |
-| `would both name their blocks` | a named signal `a_i1 = …` and an expression on `a.I1` would generate the same block names | rename the signal (or the block `a`) with `loxl rename` |
+| `cannot be a rule target` | `then wait …` (or `mode`, `notify`, `mail`, `message`) where a block of that name was meant | rename the block: `loxli logic rename wait <new>` |
+| `would both name their blocks` | a named signal `a_i1 = …` and an expression on `a.I1` would generate the same block names | rename the signal (or the block `a`) with `loxli logic rename` |
 | `` uses `!=`, which lox-cli's `lox sim` lacks `` (from `test --lox`) | lox-cli's simulator has no `!=` | run the test in the built-in simulator, or rewrite as `==` |
 | `out-of-range` (from `lint`) | value outside the documented range, read in the port's unit | usually a unit slip (`AlarmClockPeriod: 2h` = 120 min); fix, or keep if deliberate |
 | `has no port … in the base config (ports: …)` | the extern port's `<Co>` is missing from the base | use a listed port, or wire or set the port once in Loxone Config so it exists |
@@ -377,8 +379,8 @@ it only when it matches what you intended.
 | `` `defaults` … is not a value `` / `takes no label string` | a wire, expression or label in `defaults` | write it on each block; `defaults` takes values only |
 | `says which object a block is` | `device:`/`mirrors:` in `defaults` | write it on each block |
 | `cannot adopt` + `would set it to` (from `adopt --uuid`) | the adopted block leaves a defaulted port unset | take the port out of the `defaults` statement and bind it on the other blocks, or set the port on the block in Loxone Config |
-| `unit-suffix` (from `lint`) | a bare time value on a port documented in milliseconds, seconds or minutes (`Delay: 10800`), also in a port assignment or a template parameter | `loxl lint --fix` writes the unit (`Delay: 3h`); the compile output does not change. The language server offers it as a quick fix |
-| `implicit-zero` (from `lint`) | a block that already exists has a port at 0 only because nothing sets it, while a new block would get Loxone Config's default (`Time` 2 on a `Monoflop`) | write the value you want; `loxl lint --fix` writes `Port: 0`, which keeps the compile output |
+| `unit-suffix` (from `lint`) | a bare time value on a port documented in milliseconds, seconds or minutes (`Delay: 10800`), also in a port assignment or a template parameter | `loxli logic lint --fix` writes the unit (`Delay: 3h`); the compile output does not change. The language server offers it as a quick fix |
+| `implicit-zero` (from `lint`) | a block that already exists has a port at 0 only because nothing sets it, while a new block would get Loxone Config's default (`Time` 2 on a `Monoflop`) | write the value you want; `loxli logic lint --fix` writes `Port: 0`, which keeps the compile output |
 | `default-page` (from `lint`) | a fragment of a directory module without its own `page` line, while others have one | add the `page` line; the language server offers the previous file's page as a quick fix |
 | `dead-outputs` (from `lint`) | a block, extern or device whose outputs reach nothing in the compiled config: no wire, not shown in the app as a value, no statistic, no energy flow, no message | wire it, delete it, or keep it with `# lint: allow dead-outputs <reason>` on the line above |
 | `no-actuator` (from `lint`) | a mood gives a percentage to a lighting circuit without an actuator: the Miniserver switches it on instead of dimming | declare the circuit (`Circuit1: "dimmer"`, with `AQ1` wired to the actuator), assign the actuator in Loxone Config's mood editor (the next base has it), or write `on` |
@@ -397,7 +399,7 @@ it only when it matches what you intended.
 | `no room titled` / `no category titled` | `.room`/`.category` names no room or category in the base | use a listed title, or create the room or category in Loxone Config first |
 | `has no room binding` / `has no category binding` | the object has no `<IoData Pr=/Cr=>` to change | assign a room or category once in Loxone Config, then claim it from source |
 | `claim the … of the same object` | two externs resolve to one object and claim the same attribute | keep one assignment |
-| `numeric character references as literal text` (from `drift`) | a foreign XML writer left `&#xA;` text in programs, rules or descriptions; Loxone reads it verbatim | `loxl repair <cfg> --out <fixed>`, then compile against `<fixed>` as the base |
+| `numeric character references as literal text` (from `drift`) | a foreign XML writer left `&#xA;` text in programs, rules or descriptions; Loxone reads it verbatim | `loxli logic repair <cfg> --out <fixed>`, then compile against `<fixed>` as the base |
 | `no user titled` / `no group titled` / `no access schedule titled` | an `access` grant names nothing in the base | use the title as Loxone Config or the app shows it; create the user, group or schedule there first |
 | `users are titled` / `groups are titled` / `schedules are titled` | several objects share the title an `access` grant names | give them distinct titles in Loxone Config or the app |
 | `access rights belong to an NFC Code Touch` | `.access` claimed on an extern of another type | claim `access` sets only on an `NfcCodeTouch` extern |

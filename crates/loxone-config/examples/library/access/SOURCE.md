@@ -7,7 +7,7 @@ Saved by Loxone Config 17.2.8.28 (`ConfigVersion 17020828`).
 - Source: made for this repository (see [the library README](../README.md#our-own-entries)
   for how these entries are built and what Loxone Config stamps into them)
 - License: Apache-2.0, like the crate
-- Changes: placeholders for 10 values with `loxl scan --redact`: the
+- Changes: placeholders for 10 values with `loxli logic scan --redact`: the
   defaults of Loxone's factory project (coordinates, the user `admin`, the
   remote-access address, the Miniserver and Tree serials, as in the other
   entries), the two invented users' names (*Bewohner* is now `redacted-2`,

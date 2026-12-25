@@ -8,7 +8,7 @@
 #   lock currency  compiling changes nothing in the committed lockfile
 #   determinism    a second compile is byte-identical
 #   tests          the module's `test … end` blocks pass in the built-in
-#                  simulator (`loxl test`)
+#                  simulator (`loxli logic test`)
 #
 # Modes:
 #   (default)      additionally show diff and drift against the base,
@@ -21,22 +21,22 @@
 #   EXPECTED=...   compiled output must be byte-identical to this
 #                  committed file
 #   LOX=...        run the tests in lox-cli's simulator (eisber/lox-cli)
-#                  instead of the built-in one (`loxl test --lox`)
+#                  instead of the built-in one (`loxli logic test --lox`)
 #
 # Configuration via environment:
-#   LOXL=...       loxl binary                 (default: loxl on PATH)
+#   LOXLI=...      loxli binary                (default: loxli on PATH)
 #   BASE=...       pinned .Loxone base         (required)
 #   MODULE=...     module file or directory    (required)
 #   LOCK=...       committed lockfile          (required)
 #   SERIAL=...     Miniserver serial           (default: from the lockfile)
 set -eu
-loxl=${LOXL:-loxl}
+loxli=${LOXLI:-loxli}
 base=${BASE:?set BASE to the pinned .Loxone base config}
 module=${MODULE:?set MODULE to the module file or directory}
 lock=${LOCK:?set LOCK to the committed lockfile}
 
-"$loxl" check "$module"
-"$loxl" fmt --check "$module" >/dev/null && echo "fmt: canonical"
+"$loxli" logic check "$module"
+"$loxli" logic fmt --check "$module" >/dev/null && echo "fmt: canonical"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -46,7 +46,7 @@ trap 'rm -rf "$tmp"' EXIT
 # sources, or the base is not the one of the last compile (drift
 # suspicion — see the diff/drift output below).
 cp "$lock" "$tmp/lock.json"
-"$loxl" compile --base "$base" --module "$module" --lock "$tmp/lock.json" \
+"$loxli" logic compile --base "$base" --module "$module" --lock "$tmp/lock.json" \
     ${SERIAL:+--serial "$SERIAL"} --out "$tmp/out.Loxone"
 if ! cmp -s "$lock" "$tmp/lock.json"; then
     echo "ERROR: compile updates $lock — compile locally and commit the lock" >&2
@@ -56,7 +56,7 @@ echo "lock: current"
 
 # Determinism: a second compile must be byte-identical.
 cp "$lock" "$tmp/lock2.json"
-"$loxl" compile --base "$base" --module "$module" --lock "$tmp/lock2.json" \
+"$loxli" logic compile --base "$base" --module "$module" --lock "$tmp/lock2.json" \
     ${SERIAL:+--serial "$SERIAL"} --out "$tmp/out2.Loxone" >/dev/null
 cmp "$tmp/out.Loxone" "$tmp/out2.Loxone"
 echo "compile: deterministic"
@@ -67,14 +67,14 @@ if [ -n "${EXPECTED:-}" ]; then
 fi
 
 # Simulated tests (a module without tests passes).
-"$loxl" test --base "$base" --module "$module" --lock "$lock" \
+"$loxli" logic test --base "$base" --module "$module" --lock "$lock" \
     ${SERIAL:+--serial "$SERIAL"} ${LOX:+--lox "$LOX"}
 
 if [ "${1:-}" = "--sync" ]; then
-    "$loxl" diff --exit-code "$base" "$tmp/out.Loxone"
-    "$loxl" drift "$base" --lock "$lock"
+    "$loxli" logic diff --exit-code "$base" "$tmp/out.Loxone"
+    "$loxli" logic drift "$base" --lock "$lock"
 else
-    "$loxl" diff "$base" "$tmp/out.Loxone" || true
-    "$loxl" drift "$base" --lock "$lock" || true
+    "$loxli" logic diff "$base" "$tmp/out.Loxone" || true
+    "$loxli" logic drift "$base" --lock "$lock" || true
 fi
 echo "ci: OK"

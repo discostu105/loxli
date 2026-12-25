@@ -1,10 +1,10 @@
-//! `loxl test`: plan the `test` bodies against the compiled
+//! `loxli logic test`: plan the `test` bodies against the compiled
 //! config, run them in the built-in simulator ([`crate::sim`]), and map
 //! the outcome back onto the source `expect` statements.
 //!
 //! A test addresses ports by slug; the plan resolves each one through the
 //! lock to its object's UUID, so titles never need to be unique. The
-//! optional lox-cli backend (`loxl test --lox`) still speaks
+//! optional lox-cli backend (`loxli logic test --lox`) still speaks
 //! title-addressed `lox sim run` scenario JSON ([`lox_specs`]): it maps
 //! every object to its title and refuses titles another object shares —
 //! unless the holders carry one signal (Input/OutputRefs mirroring the
@@ -326,7 +326,7 @@ pub fn run_tests(plan: &TestPlan, compiled: &LoxoneDoc) -> Vec<TestResult> {
     run_all(plan, compiled, None)
 }
 
-/// [`run_tests`], recording a trace of each run (`loxl test --trace`).
+/// [`run_tests`], recording a trace of each run (`loxli logic test --trace`).
 /// The lock names the managed blocks and externs by slug; any other
 /// object goes by its title.
 pub fn trace_tests(plan: &TestPlan, compiled: &LoxoneDoc, lock: &Lockfile) -> Vec<TestResult> {
@@ -429,7 +429,7 @@ fn run_one(
     Ok(())
 }
 
-/// Records a run for `loxl test --trace`: the watched ports are every
+/// Records a run for `loxli logic test --trace`: the watched ports are every
 /// port a set or an expectation of the test touches and the logic they
 /// are computed from. The first cycle lists them all, later cycles only
 /// the ports whose value changed.
@@ -553,7 +553,7 @@ fn holds(cmp: TestCmp, actual: f64, expected: f64) -> bool {
     }
 }
 
-/// The plan as lox-cli `lox sim run` scenarios (`loxl test --lox`), with
+/// The plan as lox-cli `lox sim run` scenarios (`loxli logic test --lox`), with
 /// the title-addressed key of every `expect` for [`read_results`].
 pub struct LoxSpecs {
     /// The `--sim-file` payload: one JSON array of scenario specs.
@@ -581,7 +581,7 @@ pub fn lox_specs(plan: &TestPlan, compiled: &LoxoneDoc) -> Result<LoxSpecs> {
             for e in &step.expects {
                 if e.cmp == TestCmp::Ne {
                     return Err(Error::Compile(format!(
-                        "test \"{}\": `{}` uses `!=`, which lox-cli's `lox sim` lacks. Run it in the built-in simulator (`loxl test` without `--lox`).",
+                        "test \"{}\": `{}` uses `!=`, which lox-cli's `lox sim` lacks. Run it in the built-in simulator (`loxli logic test` without `--lox`).",
                         run.name, e.line
                     )));
                 }

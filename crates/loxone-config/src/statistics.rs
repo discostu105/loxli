@@ -55,7 +55,7 @@ enum By {
 
 /// The types whose *Statistics* section the pane was seen to show and a
 /// save to keep (oracle sessions 122 to 124). `None` for a type without
-/// one (a switch, a push button) and for those loxl does not know: a
+/// one (a switch, a push button) and for those Lox Logic does not know: a
 /// system variable or a weather value can be digital or analog, and
 /// nothing in the file says which.
 fn by(block_type: &str) -> Option<By> {
@@ -93,7 +93,7 @@ pub fn applies(block_type: &str, name: &str) -> bool {
     name == SETTING && has(block_type)
 }
 
-/// What the setting takes on `block_type`, for `loxl types` and the editor.
+/// What the setting takes on `block_type`, for `loxli logic types` and the editor.
 pub fn takes(block_type: &str) -> &'static str {
     match by(block_type) {
         Some(By::Type(r)) if r != Records::Analog => "on or off",

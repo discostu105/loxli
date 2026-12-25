@@ -1,4 +1,4 @@
-//! Rewrite a v2 module's spellings to v3: what `loxl fmt --write` does
+//! Rewrite a v2 module's spellings to v3: what `loxli logic fmt --write` does
 //! before it formats, so a v2 module migrates with one command.
 //!
 //! [`migrate_port_names`] renames the port keys to the source names

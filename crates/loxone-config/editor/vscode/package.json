@@ -2,7 +2,7 @@
   "name": "loxl",
   "displayName": "Lox Logic",
   "description": "Syntax highlighting, snippets and the language server for Lox Logic (.loxl) — Loxone config as code",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "loxl",
   "license": "SEE LICENSE IN ../../LICENSE",
   "engines": {
@@ -49,8 +49,8 @@
         },
         "loxl.server.path": {
           "type": "string",
-          "default": "loxl",
-          "description": "The program that runs the language server: `loxl`, or `loxli` (with the arguments `logic lsp`).",
+          "default": "loxli",
+          "description": "The program that runs the language server: `loxli`, or its full path.",
           "scope": "machine"
         },
         "loxl.server.args": {
@@ -59,9 +59,10 @@
             "type": "string"
           },
           "default": [
+            "logic",
             "lsp"
           ],
-          "description": "Its arguments: `[\"lsp\"]` for loxl, `[\"logic\", \"lsp\"]` for loxli.",
+          "description": "The arguments of the program.",
           "scope": "machine"
         }
       }

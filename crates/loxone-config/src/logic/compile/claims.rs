@@ -133,13 +133,13 @@ pub(super) fn apply_sets(
                         && !matches!(e.block_type.as_str(), "Place" | "Category") =>
                 {
                     Error::Compile(format!(
-                        "`{}.{}`: loxl does not know the app settings of a {}. Set them in \
+                        "`{}.{}`: Lox Logic does not know the app settings of a {}. Set them in \
                          Loxone Config.",
                         s.target.slug, s.target.port, e.block_type
                     ))
                 }
                 Some(e) if s.target.port == crate::statistics::SETTING => Error::Compile(format!(
-                    "`{}.{}`: loxl knows no statistics setting on a {}. If Loxone \
+                    "`{}.{}`: Lox Logic knows no statistics setting on a {}. If Loxone \
                          Config shows one, set it there.",
                     s.target.slug, s.target.port, e.block_type
                 )),

@@ -2084,7 +2084,7 @@ fn parse_rule_then(toks: &[Tok], lineno: usize, usage: &str) -> Result<RuleStmtK
                     return Err(err(
                         "`then wait` takes a duration: `5s`, `500ms`, `2min`, `1h`. A block \
                          named `wait` cannot be a rule target: rename the block \
-                         (`loxl rename wait <new>`)."
+                         (`loxli logic rename wait <new>`)."
                             .into(),
                     ));
                 }
@@ -2143,7 +2143,7 @@ fn parse_rule_then(toks: &[Tok], lineno: usize, usage: &str) -> Result<RuleStmtK
         {
             return Err(err(format!(
                 "`then {target} …` is the {target} action, so a block named `{target}` cannot \
-                 be a rule target. Rename the block (`loxl rename {target} <new>`)."
+                 be a rule target. Rename the block (`loxli logic rename {target} <new>`)."
             )));
         }
         [
@@ -3046,7 +3046,9 @@ impl TreeParser<'_> {
                 tree.icon = Some(icon.clone());
             }
             _ => {
-                return Err(self.err("`Icon:` takes the name of an icon in quotes (`loxl icons`)"));
+                return Err(
+                    self.err("`Icon:` takes the name of an icon in quotes (`loxli logic icons`)")
+                );
             }
         }
         Ok(())

@@ -107,22 +107,22 @@ jobs:
 
       # Lox Logic's CI check path (crates/loxone-config/examples/ci.sh) on the shipped
       # examples: validate, canonical format, lock currency, determinism,
-      # byte-identical expected output. target/debug/loxl is the binary the
-      # loxone-config tests above built.
-      - name: loxl check path (example module)
+      # byte-identical expected output. target/debug/loxli is the binary the
+      # tests above built.
+      - name: loxli logic check path (example module)
         if: runner.os == 'Linux'
         env:
-          LOXL: target/debug/loxl
+          LOXLI: target/debug/loxli
           BASE: crates/loxone-config/examples/configs/haus.Loxone
           MODULE: crates/loxone-config/examples/logic/beschattung.loxl
           LOCK: crates/loxone-config/examples/out/beschattung.lock.json
           EXPECTED: crates/loxone-config/examples/out/haus-compiled.Loxone
         run: crates/loxone-config/examples/ci.sh
 
-      - name: loxl check path (example project)
+      - name: loxli logic check path (example project)
         if: runner.os == 'Linux'
         env:
-          LOXL: target/debug/loxl
+          LOXLI: target/debug/loxli
           BASE: crates/loxone-config/examples/configs/pool.Loxone
           MODULE: crates/loxone-config/examples/project/pages
           LOCK: crates/loxone-config/examples/project/pool.lock.json
@@ -130,10 +130,10 @@ jobs:
         run: crates/loxone-config/examples/ci.sh
 
       # Real Miniserver configs carry personal data; every committed one
-      # must be synthetic (`loxl scan` exits 1 on any finding).
+      # must be synthetic (`loxli logic scan` exits 1 on any finding).
       - name: no personal data in committed configs
         if: runner.os == 'Linux'
-        run: git ls-files -z '*.Loxone' | xargs -0 -r target/debug/loxl scan
+        run: git ls-files -z '*.Loxone' | xargs -0 -r target/debug/loxli logic scan
 
   # The build without the TUI is a supported configuration. A job of its own
   # so it runs alongside the main tests; clippy in Lint checks it compiles,
@@ -224,7 +224,7 @@ jobs:
           tool: cargo-llvm-cov,nextest
 
       # The CLI tests (tests/cli_smoke.rs) run the loxli binary as a
-      # subprocess, the loxone-config tests run loxl; cargo-llvm-cov
+      # subprocess, the loxone-config tests run loxli-logic; cargo-llvm-cov
       # instruments those binaries too, so code tested only that way counts
       # (without it codecov/patch fails such PRs).
       - name: Generate coverage

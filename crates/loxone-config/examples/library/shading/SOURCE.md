@@ -9,7 +9,7 @@ last gust, and up/down on a Touch. Saved by Loxone Config 17.2.8.28
 - Source: made for this repository (see [the library README](../README.md#our-own-entries)
   for how these entries are built and what Loxone Config stamps into them)
 - License: Apache-2.0, like the crate
-- Changes: placeholders for 6 values with `loxl scan --redact`, all of them
+- Changes: placeholders for 6 values with `loxli logic scan --redact`, all of them
   defaults of Loxone's factory project: the coordinates (48.6021/13.8377), the
   user `admin`, the remote-access address `connect.loxonecloud.com`, the
   Miniserver serial `504F94A00000` (also the tail of the UUIDs Lox Logic

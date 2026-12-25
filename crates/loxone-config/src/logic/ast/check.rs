@@ -1883,7 +1883,7 @@ fn check_template<'a>(t: &'a TemplateDecl) -> Result<()> {
     if !t.is_type_named() {
         return compile_err(format!(
             "template `{}`: a template is named like a type, in PascalCase (`{}`), and an \
-             instance is declared like a block. `loxl fmt --write` renames it.",
+             instance is declared like a block. `loxli logic fmt --write` renames it.",
             t.name,
             crate::logic::migrate::type_name(&t.name)
         ));
@@ -1896,7 +1896,7 @@ fn check_template<'a>(t: &'a TemplateDecl) -> Result<()> {
     }
     if let Some(p) = &t.primary {
         return compile_err(format!(
-            "template `{}`: `-> {p}` declares the outputs now: `-> (Q: {p}.Q)`. `loxl fmt \
+            "template `{}`: `-> {p}` declares the outputs now: `-> (Q: {p}.Q)`. `loxli logic fmt \
              --write` rewrites it.",
             t.name
         ));
@@ -1935,7 +1935,7 @@ fn check_template<'a>(t: &'a TemplateDecl) -> Result<()> {
             }
             return compile_err(format!(
                 "template `{}`: a value parameter declares its type: `{name}: {} = {d}` \
-                 instead of `{name} = {d}`. `loxl fmt --write` rewrites it.",
+                 instead of `{name} = {d}`. `loxli logic fmt --write` rewrites it.",
                 t.name,
                 kind.keyword()
             ));

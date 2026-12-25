@@ -1,4 +1,4 @@
-# Agent cases: a request in, a module out, graded by `loxl test`
+# Agent cases: a request in, a module out, graded by `loxli logic test`
 
 How well does an agent write `.loxl` with the skill? Each case is a
 request as a house owner would phrase it, hidden `test` blocks that
@@ -40,10 +40,10 @@ tools/agent/run.py [--case c03 …] [--model …] [--json results.json]
 ```
 
 Per case the agent (Claude Code, `claude -p`) starts in a new
-directory with `fixture.Loxone`, a `lox.toml` (so `loxl check`,
+directory with `fixture.Loxone`, a `lox.toml` (so `loxli logic check`,
 `compile` and `test` need no flags), the Lox Logic skill under
 `.claude/skills/`, and read access to `crates/loxone-config/docs`. Its tools are
-`loxl` on the shell, file reading and editing; no MCP servers, no user
+`loxli logic` on the shell, file reading and editing; no MCP servers, no user
 settings. It writes `solution.loxl`. The grader compiles that module
 with the hidden tests next to it against the fixture and counts the
 case passed when every hidden test passes; the agent's own tests do not
@@ -61,7 +61,7 @@ count. `--work` keeps the directories (default: a new temp dir, kept),
 | c13–c16 (timers combined, schedule + override, latch + delay) | 4/4 | 15 | 28–73 s | $0.31–0.40 |
 | c17–c19 (roller shutter with wind alarm, lighting controller, fixed value meter; Lox Logic 0.6) | 3/3 | 13 | 62–66 s | $0.32–0.35 |
 
-Every solution compiled; the agents read `loxl types <Type>` for port
+Every solution compiled; the agents read `loxli logic types <Type>` for port
 names and wrote tests of their own before finishing. Findings:
 
 - c16 first failed in grading, not in its logic: the agent had named a
@@ -73,10 +73,10 @@ names and wrote tests of their own before finishing. Findings:
 - c17–c19 need the blocks the simulator models since loxone-config 0.6
   (AutoJalousie, LightController2, MeterDig). The agents found the
   right inputs (`EndUp`/`EndDown` for complete open/close, `Safety`,
-  `Move`, `A`/`Ppwr`) from the skill and `loxl types`, and gave the
+  `Move`, `A`/`Ppwr`) from the skill and `loxli logic types`, and gave the
   motion mood a percentage.
   c18 asked for a dimmer at 80 % then; a Miniserver showed that a
-  controller created by loxl has circuits that read 1 for any percentage, so c18
+  controller created by Lox Logic has circuits that read 1 for any percentage, so c18
   now switches the light on.
 - The simulator used to refuse expectations on an actuator's command
   input (a block without a model); an input now reads what its wires

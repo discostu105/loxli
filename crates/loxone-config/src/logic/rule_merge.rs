@@ -344,7 +344,7 @@ fn merge(
         .map(|o| o.title.clone().unwrap_or_else(|| o.uuid.clone()))
         .collect();
 
-    // Compile the module as `loxl compile` loads it: `file("…")` values read
+    // Compile the module as `loxli logic compile` loads it: `file("…")` values read
     // relative to their fragment, instances classified across fragments.
     let load = |frags: Vec<(&PathBuf, &Module)>| -> Result<Module> {
         let mut loaded = Vec::new();

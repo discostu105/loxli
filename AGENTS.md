@@ -14,7 +14,7 @@ Guidance for Claude Code and other AI agents working in this repository.
 cargo build                   # debug
 cargo build --release         # production binary
 cargo run -- <args>           # run loxli, e.g. cargo run -- ls -o json
-cargo run --bin loxl -- help  # run loxl, the Lox Logic CLI
+cargo run -- logic help       # run the Lox Logic commands
 cargo check
 cargo clippy
 cargo test                    # all tests
@@ -107,7 +107,7 @@ loxli builds a `Connection` (host, credentials, `verify_ssl`, token and structur
 
 Loxone config as code: lossless `.Loxone` XML, the UUID model, the `.loxl` language, compile/decompile/adopt, the
 lockfile, semantic diff and (feature `archive`) backup ZIPs with the LoxCC codec. Its CLI is
-`crates/loxone-config/src/cli.rs`, run by the `loxl` binary and by `loxli logic` (arguments passed through as-is).
+`crates/loxone-config/src/cli.rs`, run by `loxli logic` (arguments passed through as-is).
 
 **Before changing it, read `crates/loxone-config/AGENTS.md`.** In short: format facts are documented, never guessed.
 The connector table only takes live-verified entries. Never commit real configs.

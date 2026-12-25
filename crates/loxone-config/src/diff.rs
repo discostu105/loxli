@@ -889,7 +889,7 @@ pub fn diff(a: &LoxoneDoc, b: &LoxoneDoc) -> DocDiff {
 /// projection never sees). Users and groups count as objects here: UUID,
 /// type and title. Their credentials, members, rights and last edits stay
 /// outside, so existing lockfiles do not read as drift. Recorded in the lockfile
-/// at adopt/compile; `loxl drift` recomputes it over a fresh download to
+/// at adopt/compile; `loxli logic drift` recomputes it over a fresh download to
 /// answer "did Loxone Config or the app change something?" from one parse, no
 /// reference config needed.
 pub fn semantic_fingerprint(doc: &LoxoneDoc) -> String {
@@ -953,7 +953,7 @@ pub fn matches_older_form(doc: &LoxoneDoc, recorded: &str) -> Option<&'static st
 }
 
 /// Fingerprint version 22: the current version without the trees of energy
-/// flow monitors and wallbox managers. Accepted by `loxl drift` like
+/// flow monitors and wallbox managers. Accepted by `loxli logic drift` like
 /// [`semantic_fingerprint_v20`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v22(doc: &LoxoneDoc) -> String {
@@ -961,7 +961,7 @@ pub fn semantic_fingerprint_v22(doc: &LoxoneDoc) -> String {
 }
 
 /// Fingerprint version 21: version 22 without the serials of devices.
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v20`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v20`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v21(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 21)
@@ -970,7 +970,7 @@ pub fn semantic_fingerprint_v21(doc: &LoxoneDoc) -> String {
 /// Fingerprint version 20: version 21 without the icon, color, area
 /// and group of rooms and categories, the visualization password (`VisuPwd`)
 /// and the settings of the climate controller, the alarms and the irrigation.
-/// `loxl drift` accepts every older version, so an upgrade alone does not
+/// `loxli logic drift` accepts every older version, so an upgrade alone does not
 /// read as drift. The next compile records the current version.
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v20(doc: &LoxoneDoc) -> String {
@@ -988,7 +988,7 @@ pub fn semantic_fingerprint_v19(doc: &LoxoneDoc) -> String {
 /// Fingerprint version 18: version 19 without the settings and
 /// members of the house blocks (`AlarmText:` on an alarm chain, the gates of
 /// a central gate block).
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v19`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v19`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v18(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 18)
@@ -997,7 +997,7 @@ pub fn semantic_fingerprint_v18(doc: &LoxoneDoc) -> String {
 /// Fingerprint version 17: version 18 without the settings of the
 /// control and value blocks (`Text:` on a text generator, `Name1:` on a
 /// step selector).
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v19`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v19`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v17(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 17)
@@ -1006,7 +1006,7 @@ pub fn semantic_fingerprint_v17(doc: &LoxoneDoc) -> String {
 /// Fingerprint version 16: version 17 without the settings of the
 /// block types that Lox Logic writes since then (`Name1:` on a radio button
 /// block, `Connection:` on a gate).
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v17`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v17`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v16(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 16)
@@ -1014,7 +1014,7 @@ pub fn semantic_fingerprint_v16(doc: &LoxoneDoc) -> String {
 
 /// Fingerprint version 15: version 16 without the rooms' and
 /// categories' app settings (`Rating`, `UseFav`, `PType`).
-/// `loxl drift` accepts every older version, so an upgrade alone does not
+/// `loxli logic drift` accepts every older version, so an upgrade alone does not
 /// read as drift. The next compile records the current version.
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v15(doc: &LoxoneDoc) -> String {
@@ -1023,7 +1023,7 @@ pub fn semantic_fingerprint_v15(doc: &LoxoneDoc) -> String {
 
 /// Fingerprint version 14: version 15 without the plugins'
 /// parameters (`<SET>`).
-/// `loxl drift` accepts every older version, so an upgrade alone does not
+/// `loxli logic drift` accepts every older version, so an upgrade alone does not
 /// read as drift. The next compile records the current version.
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v14(doc: &LoxoneDoc) -> String {
@@ -1032,7 +1032,7 @@ pub fn semantic_fingerprint_v14(doc: &LoxoneDoc) -> String {
 
 /// Fingerprint version 13: version 14 without the project's and
 /// the Miniserver's settings (`Document`, `LoxLIVE`).
-/// `loxl drift` accepts every older version, so an upgrade alone does not
+/// `loxli logic drift` accepts every older version, so an upgrade alone does not
 /// read as drift. The next compile records the current version.
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v13(doc: &LoxoneDoc) -> String {
@@ -1041,7 +1041,7 @@ pub fn semantic_fingerprint_v13(doc: &LoxoneDoc) -> String {
 
 /// Fingerprint version 12: version 13 without the members of
 /// central blocks and the energy flow monitor's units (#278, #253).
-/// `loxl drift` accepts every older version, so an upgrade alone does not
+/// `loxli logic drift` accepts every older version, so an upgrade alone does not
 /// read as drift. The next compile records the current version.
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v12(doc: &LoxoneDoc) -> String {
@@ -1051,7 +1051,7 @@ pub fn semantic_fingerprint_v12(doc: &LoxoneDoc) -> String {
 /// Fingerprint version 11: version 12 without the attributes
 /// claimed by `Desc:`, `Type:`, `Pulse:`, `Sun:`, a day timer's texts and the
 /// meters' names and units (#253).
-/// `loxl drift` accepts every older version, so an upgrade alone does not
+/// `loxli logic drift` accepts every older version, so an upgrade alone does not
 /// read as drift. The next compile records the current version.
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v11(doc: &LoxoneDoc) -> String {
@@ -1060,7 +1060,7 @@ pub fn semantic_fingerprint_v11(doc: &LoxoneDoc) -> String {
 
 /// Fingerprint version 10: version 11 without the settings of Tree and Air
 /// extensions and the statistics of hardware inputs and outputs.
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v11`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v11`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v10(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 10)
@@ -1068,7 +1068,7 @@ pub fn semantic_fingerprint_v10(doc: &LoxoneDoc) -> String {
 
 /// Fingerprint version 9: version 10 without a PulseAt's fire time
 /// (`Sec=`, #248).
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v10`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v10`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v9(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 9)
@@ -1076,7 +1076,7 @@ pub fn semantic_fingerprint_v9(doc: &LoxoneDoc) -> String {
 
 /// Fingerprint version 8: version 9 without the settings of Air and Tree
 /// devices (#197).
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v10`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v10`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v8(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 8)
@@ -1084,7 +1084,7 @@ pub fn semantic_fingerprint_v8(doc: &LoxoneDoc) -> String {
 
 /// Fingerprint version 7: version 8 without the settings of virtual and Modbus
 /// devices and of physical inputs and outputs.
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v10`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v10`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v7(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 7)
@@ -1092,7 +1092,7 @@ pub fn semantic_fingerprint_v7(doc: &LoxoneDoc) -> String {
 
 /// Fingerprint version 6: version 7 without LightController2 moods
 /// (`<LightscenesC>`).
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v10`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v10`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v6(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 6)
@@ -1100,35 +1100,35 @@ pub fn semantic_fingerprint_v6(doc: &LoxoneDoc) -> String {
 
 /// Fingerprint version 5: version 6 without DayTimer schedules (`Modes=` and
 /// the `<Entry>` list).
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v10`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v10`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v5(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 5)
 }
 
 /// Fingerprint version 4: version 5 without messages (`<LoggerMailer>`).
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v10`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v10`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v4(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 4)
 }
 
 /// Fingerprint version 3: version 4 without Touch Pure Flex tile programs.
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v10`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v10`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v3(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 3)
 }
 
 /// Fingerprint version 2: version 3 without program text (`Code=` on Code16).
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v10`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v10`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v2(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 2)
 }
 
 /// Fingerprint version 1: version 2 without room/category bindings.
-/// Accepted by `loxl drift` like [`semantic_fingerprint_v10`].
+/// Accepted by `loxli logic drift` like [`semantic_fingerprint_v10`].
 #[doc(hidden)] // older forms, for drift checks against old locks
 pub fn semantic_fingerprint_v1(doc: &LoxoneDoc) -> String {
     fingerprint(doc, 1)
@@ -1340,8 +1340,8 @@ fn locale_suspect(obj: &ObjectSummary) -> bool {
 /// (prefixed with the pages when they sit on at most three), then the changes by
 /// name — `Type "Title"`, ports as `"Title".Port`, rooms by title — instead
 /// of UUIDs. Locale renames are counted, not listed: they are noise
-/// ([`Rename::locale_suspect`]). Read-only and deterministic, for `loxl
-/// diff --summary`.
+/// ([`Rename::locale_suspect`]). Read-only and deterministic, for
+/// `loxli logic diff --summary`.
 pub fn summary(a: &LoxoneDoc, b: &LoxoneDoc, d: &DocDiff) -> String {
     let (va, vb) = (Names::new(a), Names::new(b));
     // Look an object up in the new document first, else the old one.
@@ -1816,7 +1816,7 @@ mod tests {
         assert_eq!(p.from_title.as_deref(), Some("Bad"));
         assert_eq!(p.to_title.as_deref(), Some("Garten"));
 
-        // v2 sees the move, v1 does not. `loxl drift` accepts a v1
+        // v2 sees the move, v1 does not. `loxli logic drift` accepts a v1
         // fingerprint against the v1 form only.
         assert_ne!(semantic_fingerprint(&a), semantic_fingerprint(&b));
         assert_eq!(semantic_fingerprint_v1(&a), semantic_fingerprint_v1(&b));

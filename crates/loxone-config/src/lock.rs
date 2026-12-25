@@ -156,7 +156,7 @@ pub struct Target {
     /// [`crate::diff::semantic_fingerprint`] of the last compiled output
     /// (at adoption: of the adopted config — the first compile is a
     /// semantic no-op, so the value is the same). The drift baseline
-    /// `loxl drift` checks a fresh download against.
+    /// `loxli logic drift` checks a fresh download against.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub semantic_fingerprint: Option<String>,
 }

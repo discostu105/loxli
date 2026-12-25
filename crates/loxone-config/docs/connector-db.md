@@ -9,7 +9,7 @@ each admitted type.
 
 | Source | Shape | Trust |
 |---|---|---|
-| **Corpus evidence** (`loxl observe`) | per type/key: connector index from the port UUID, wired-as-sink / wired-as-source / `Def=` counts | ground truth for whatever it covers |
+| **Corpus evidence** (`loxli logic observe`) | per type/key: connector index from the port UUID, wired-as-sink / wired-as-source / `Def=` counts | ground truth for whatever it covers |
 | lox-cli `docs/schemas/connector-map.json` (195 types) | `type → {c: [order], t: {key: I/O/P}}` | good ordering info; several corrupt entries (see findings) |
 | lox-sim `block_signature` (237 types, extracted via [`tools/extract-sim-signature.py`](../tools/extract-sim-signature.py)) | (inputs, outputs, params) per type | best direction coverage; some simulator-internal key names diverge from XML keys; no index order |
 | Loxone TechDoc, as scraped by lox-cli into `docs/schemas/loxone-block-types-full.json` | per type: connectors with direction, unit, canvas label, range, default (`%d` patterns for numbered ports) | weakest tier: never admits or decides a direction; the only source for **units**, generated into `src/port_meta.rs` by [`tools/extract-port-meta.py`](../tools/extract-port-meta.py), cross-checked against table and corpus on every run |
@@ -19,7 +19,7 @@ each admitted type.
 
 ```sh
 tools/extract-sim-signature.py ~/repos/my/lox-cli > sim-signature.json
-loxl observe corpus/*.Loxone \
+loxli logic observe corpus/*.Loxone \
     --crosscheck ~/repos/my/lox-cli/docs/schemas/connector-map.json \
     --crosscheck sim-signature.json \
     --crosscheck ~/repos/my/lox-cli/docs/schemas/loxone-block-types-full.json \
@@ -367,7 +367,7 @@ statistics of the meters.
 **A wire into a hidden connector is lost.** Loxone Config shows some parameters only at certain settings. A save
 drops a wire into one that is hidden and keeps a value on it. On these types that holds for `PulseHigh` and
 `PulseLow` of a `Door` with *Direct*, and for the five Touch Nightlight parameters of an `AlarmClock` that has none.
-`loxl compile` refuses such a wire (`connectors::hidden_ports`).
+`loxli logic compile` refuses such a wire (`connectors::hidden_ports`).
 
 ### The energy and message batch: loads, status, spot prices, mail, call
 
@@ -484,7 +484,7 @@ wires, which proves each direction.
 | `CentralRoofwindow` | Window Central | 12 | – |
 | `HvacAC` | AC Central Controller | 11 | 1, not wired |
 
-`loxl types <Type>` lists the ports of each in element order.
+`loxli logic types <Type>` lists the ports of each in element order.
 
 Settings, from the pane of each type:
 
@@ -589,7 +589,7 @@ The builtin table refuses to mint what nobody has verified. If a block
 type you need is missing, this is the path — your own configs are the
 corpus:
 
-1. **Gather evidence.** Run `loxl observe your.Loxone` on every config
+1. **Gather evidence.** Run `loxli logic observe your.Loxone` on every config
    you have (older downloads and backups count). Each instance of the
    type contributes: its connector key set with indexes, wire
    directions (a `<Co>` receiving an `<In>` is a sink; a wire's source

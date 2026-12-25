@@ -319,8 +319,8 @@ Walkthrough: [Config as Code guide](docs/guides/config-as-code.md). Reference:
 [COMMANDS.md](COMMANDS.md#config-as-code-lox-logic) and the [Lox Logic docs](crates/loxone-config/README.md).
 
 The toolchain is the [`loxone-config`](crates/loxone-config) crate in this repository, a library without network
-access (also on [crates.io](https://crates.io/crates/loxone-config)). Its CLI is the `loxl` binary. `loxli` uses it for
-`loxli logic`, the logic diffs, the TUI's Wiring view and `loxli config show/wiring/find/lint/history`.
+access (also on [crates.io](https://crates.io/crates/loxone-config)). `loxli` uses it for `loxli logic`,
+the logic diffs, the TUI's Wiring view and `loxli config show/wiring/find/lint/history`.
 
 ---
 
@@ -432,7 +432,7 @@ The parts of loxli that other Rust projects can use are published as crates:
   - loxli instead keeps the logic as `.loxl` source and compiles it with pinned UUIDs. Everything the source
     doesn't own stays byte for byte, and loxli verifies the result on the Miniserver after the upload.
 
-  The projects share no code. `loxl test` runs its scenarios in its own simulator, and `--lox <path>` runs them
+  The projects share no code. `loxli logic test` runs its scenarios in its own simulator, and `--lox <path>` runs them
   in lox-cli's `lox sim` instead. Homebrew also links loxli as `lox`, the name of lox-cli's binary, so remove that link if you
   install both.
 

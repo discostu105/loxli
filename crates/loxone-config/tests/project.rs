@@ -30,12 +30,12 @@ jal_sued.Safety <- wind_alarm.Q
 jal_sued.TargetPos = 70
 ";
 
-fn loxl(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_loxl"))
+fn logic(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .current_dir(dir)
         .args(args)
         .output()
-        .expect("run loxl")
+        .expect("run loxli logic")
 }
 
 fn assert_ok(out: &Output, what: &str) -> String {
@@ -82,32 +82,32 @@ fn zero_flag_compile_inside_a_project() {
     std::fs::create_dir_all(dir.join("src/.cache")).unwrap();
     std::fs::write(dir.join("src/.cache/junk.loxl"), "not Lox Logic at all").unwrap();
 
-    let stdout = assert_ok(&loxl(&dir, &["compile"]), "zero-flag compile");
+    let stdout = assert_ok(&logic(&dir, &["compile"]), "zero-flag compile");
     assert!(stdout.contains("-> out.Loxone"), "stdout: {stdout}");
     assert!(dir.join("out.Loxone").exists());
     assert!(dir.join("haus.lock.json").exists());
 
     // Recompile: lock pins every identity, output is byte-stable.
     let first = std::fs::read(dir.join("out.Loxone")).unwrap();
-    assert_ok(&loxl(&dir, &["compile"]), "recompile");
+    assert_ok(&logic(&dir, &["compile"]), "recompile");
     assert_eq!(first, std::fs::read(dir.join("out.Loxone")).unwrap());
 
     // A flag overrides the project file; the rest still comes from it.
-    assert_ok(&loxl(&dir, &["compile", "--out", "other.Loxone"]), "--out");
+    assert_ok(&logic(&dir, &["compile", "--out", "other.Loxone"]), "--out");
     assert_eq!(first, std::fs::read(dir.join("other.Loxone")).unwrap());
 
     // The compiled output matches the lock's fingerprint (drift, lock
     // path from the project). The base is the config the compile started
     // from: in sync, its output only not pushed yet. A base changed since
     // drifts.
-    assert_ok(&loxl(&dir, &["drift", "out.Loxone"]), "drift out");
-    let base = assert_ok(&loxl(&dir, &["drift", "haus.Loxone"]), "drift base");
+    assert_ok(&logic(&dir, &["drift", "out.Loxone"]), "drift out");
+    let base = assert_ok(&logic(&dir, &["drift", "haus.Loxone"]), "drift base");
     assert!(base.contains("not pushed yet"), "stdout: {base}");
     let changed = std::fs::read_to_string(dir.join("haus.Loxone"))
         .unwrap()
         .replace("Beschattung Süd", "Beschattung Nord");
     std::fs::write(dir.join("changed.Loxone"), changed).unwrap();
-    assert!(!loxl(&dir, &["drift", "changed.Loxone"]).status.success());
+    assert!(!logic(&dir, &["drift", "changed.Loxone"]).status.success());
 }
 
 #[test]
@@ -117,7 +117,7 @@ fn drift_accepts_a_fingerprint_recorded_by_an_older_loxl() {
     // red: a v1 match is in sync, with a note; the next compile records v2.
     // The same holds for the v5 form, blind to DayTimer schedules (D53).
     let dir = make_project("drift-v1");
-    assert_ok(&loxl(&dir, &["compile"]), "compile");
+    assert_ok(&logic(&dir, &["compile"]), "compile");
     let out =
         loxone_config::LoxoneDoc::parse(&std::fs::read(dir.join("out.Loxone")).unwrap()).unwrap();
     let current = loxone_config::diff::semantic_fingerprint(&out);
@@ -140,14 +140,14 @@ fn drift_accepts_a_fingerprint_recorded_by_an_older_loxl() {
         assert!(lock.contains(&current));
         std::fs::write(&lock_path, lock.replace(&current, &older)).unwrap();
 
-        let stdout = assert_ok(&loxl(&dir, &["drift", "out.Loxone"]), label);
+        let stdout = assert_ok(&logic(&dir, &["drift", "out.Loxone"]), label);
         assert!(
             stdout.contains("an older version of Lox Logic"),
             "stdout: {stdout}"
         );
-        assert_ok(&loxl(&dir, &["drift", "haus.Loxone"]), "drift base");
+        assert_ok(&logic(&dir, &["drift", "haus.Loxone"]), "drift base");
 
-        assert_ok(&loxl(&dir, &["compile"]), "recompile");
+        assert_ok(&logic(&dir, &["compile"]), "recompile");
         assert!(
             std::fs::read_to_string(&lock_path)
                 .unwrap()
@@ -161,7 +161,7 @@ fn explicit_project_dir_and_missing_toml() {
     let dir = make_project("explicit-dir");
     let parent = dir.parent().unwrap().to_path_buf();
     let stdout = assert_ok(
-        &loxl(
+        &logic(
             &parent,
             &["compile", dir.file_name().unwrap().to_str().unwrap()],
         ),
@@ -173,13 +173,13 @@ fn explicit_project_dir_and_missing_toml() {
     // An explicit directory without a lox.toml is a hard error…
     let bare = parent.join("no-project-here");
     std::fs::create_dir_all(&bare).unwrap();
-    let out = loxl(&parent, &["compile", "no-project-here"]);
+    let out = logic(&parent, &["compile", "no-project-here"]);
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(stderr.contains("no lox.toml"), "stderr: {stderr}");
 
     // …and so is a flagless compile outside any project.
-    let out = loxl(&bare, &["compile"]);
+    let out = logic(&bare, &["compile"]);
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(stderr.contains("lox.toml"), "stderr: {stderr}");
@@ -190,16 +190,16 @@ fn check_and_fmt_default_to_the_project_module() {
     let dir = make_project("check-fmt");
     // check with no path sees both fragments — 4 externs from
     // _periphery.loxl, 2 blocks from the nested rooms/sued.loxl.
-    let stdout = assert_ok(&loxl(&dir, &["check"]), "zero-arg check");
+    let stdout = assert_ok(&logic(&dir, &["check"]), "zero-arg check");
     assert!(stdout.contains("4 externs, 2 blocks"), "stdout: {stdout}");
 
-    let stdout = assert_ok(&loxl(&dir, &["fmt", "--check"]), "zero-arg fmt");
+    let stdout = assert_ok(&logic(&dir, &["fmt", "--check"]), "zero-arg fmt");
     assert!(stdout.contains("sued.loxl: canonical"), "stdout: {stdout}");
 
     // Outside a project, zero-arg check says what is missing.
     let bare = dir.parent().unwrap().join("no-project-bare");
     std::fs::create_dir_all(&bare).unwrap();
-    let out = loxl(&bare, &["check"]);
+    let out = logic(&bare, &["check"]);
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(stderr.contains("no lox.toml"), "stderr: {stderr}");

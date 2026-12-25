@@ -26,14 +26,14 @@
 #   ORACLE_EXE      LoxoneConfig.exe to run (cwd is its directory)
 #   ORACLE_DISPLAY  X display for Xvfb (default :5)
 #   ORACLE_DIR      work dir (copies, framebuffer, pidfile, state)
-#   LOXL            loxl binary for the closing semantic diff
+#   LOXLI           loxli binary for the closing semantic diff
 set -eu
 
 prefix=${ORACLE_PREFIX:-$HOME/.local/share/loxone-config/wine-oracle}
 exe=${ORACLE_EXE:-/opt/loxone-config-bin/LoxoneConfig.exe}
 display=${ORACLE_DISPLAY:-:5}
 work=${ORACLE_DIR:-$HOME/.cache/loxl-oracle}
-loxl=${LOXL:-loxl}
+loxli=${LOXLI:-loxli}
 fbdir="$work/fb"
 
 die() { echo "oracle: $*" >&2; exit 1; }
@@ -306,11 +306,11 @@ run() {
     save_file
     copy=$(cat "$work/open.path")
     [ -n "$out" ] && { cp -f "$copy" "$out"; note "saved copy: $out"; copy=$out; }
-    if command -v "$loxl" >/dev/null 2>&1; then
+    if command -v "$loxli" >/dev/null 2>&1; then
         echo "--- semantic diff (compiled -> GUI-saved) ---"
-        "$loxl" diff "$src" "$copy" || true
+        "$loxli" logic diff "$src" "$copy" || true
     else
-        note "loxl not found — diff yourself: loxl diff '$src' '$copy'"
+        note "loxli not found — diff yourself: loxli logic diff '$src' '$copy'"
     fi
     [ "$keep" = 1 ] || down
 }

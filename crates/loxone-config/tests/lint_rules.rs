@@ -48,7 +48,7 @@ fn opts() -> CompileOptions {
 }
 
 /// Compiles `src`, lets `edit` change the compiled XML (what a GUI save
-/// would add), and runs the project lints as `loxl lint` does.
+/// would add), and runs the project lints as `loxli logic lint` does.
 fn lint_with(src: &str, edit: impl Fn(&Lockfile, String) -> String) -> Vec<LintFinding> {
     let module = Module::parse(src).unwrap();
     let mut lock = Lockfile::new();

@@ -380,7 +380,7 @@ fn a_merge_writes_the_serial_of_a_replaced_device() {
             let m = merge_rules(&files, &base, &live, &lock, &opts())
                 .unwrap_or_else(|e| panic!("{src}{serial}: {e}"));
             assert_eq!(m.files.len(), 1, "{src}");
-            // `loxl fmt` writes a serial of digits as a number.
+            // `loxli logic fmt` writes a serial of digits as a number.
             let bare = |s: &str| s.replace('"', "");
             assert_eq!(bare(&m.files[0].1), bare(&src.replace("B0A1B2C3", serial)));
             assert_eq!(m.devices.len(), src.matches("B0A1B2C3").count(), "{src}");

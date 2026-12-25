@@ -461,7 +461,7 @@ pub(crate) fn apply(
                     let ctx = format!("{ctx} {}", slot.key);
                     let Some(f_pos) = child_pos(btn, slot.element, None) else {
                         return fail(format!(
-                            "{ctx}: the tile has no `<{}>`, a layout loxl does not know",
+                            "{ctx}: the tile has no `<{}>`, a layout Lox Logic does not know",
                             slot.element
                         ));
                     };
@@ -470,7 +470,7 @@ pub(crate) fn apply(
                     };
                     if f_el.attr("bT") != slot.bt {
                         return fail(format!(
-                            "{ctx}: `<{}>` has bT={:?}, expected {:?}, a layout loxl does not know",
+                            "{ctx}: `<{}>` has bT={:?}, expected {:?}, a layout Lox Logic does not know",
                             slot.element,
                             f_el.attr("bT"),
                             slot.bt

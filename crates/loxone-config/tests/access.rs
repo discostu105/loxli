@@ -216,7 +216,7 @@ fn users_and_groups_live_in_the_access_section() {
     // removal already says.
     assert!(!lines.iter().any(|l| l.contains("left group")), "{lines:?}");
 
-    // `loxl diff --summary` lists the same lines and counts them.
+    // `loxli logic diff --summary` lists the same lines and counts them.
     let summary = loxone_config::diff::summary(&parse(&a), &parse(&b), &d);
     assert!(
         summary.starts_with(&format!(

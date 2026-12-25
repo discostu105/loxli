@@ -1,4 +1,4 @@
-//! The logic simulator behind `loxl test`: runs a compiled
+//! The logic simulator behind `loxli logic test`: runs a compiled
 //! `.Loxone` document cycle by cycle, without a Miniserver.
 //!
 //! Every block with a model ([`model`]) is evaluated once per tick in
@@ -622,7 +622,7 @@ impl Simulator {
     /// blocks, then the blocks without a model. The walk follows wires
     /// into inputs, the inputs a modelled block reads behind its outputs
     /// and the operating modes a schedule follows; sources and blocks
-    /// without a model end it. What `loxl test --trace` watches.
+    /// without a model end it. What `loxli logic test --trace` watches.
     pub fn upstream(&self, roots: &[String]) -> Vec<String> {
         let mut seen = HashSet::new();
         let mut stack = roots.to_vec();

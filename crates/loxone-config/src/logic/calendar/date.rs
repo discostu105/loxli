@@ -4,7 +4,7 @@
 //! compiles to the stored `Mode=` and the attributes of that kind (see
 //! [`EntryDate`] and loxone-format.md, "Calendar entries"). The stored
 //! attributes and v2's `on:` are refused in source with the replacement;
-//! `loxl fmt` writes it and adopt lifts it.
+//! `loxli logic fmt` writes it and adopt lifts it.
 
 use super::BLOCK_TYPE;
 use crate::error::{Error, Result};
@@ -18,7 +18,7 @@ pub(crate) const FROM: &str = "from";
 pub(crate) const TO: &str = "to";
 const DATE_KEYS: &[&str] = &[EVERY, EASTER, FROM, TO];
 /// v2's name of `every:`: parsed as a date, refused by the check, renamed
-/// by `loxl fmt`.
+/// by `loxli logic fmt`.
 pub(crate) const OLD_EVERY: &str = "on";
 
 /// The stored attributes of the date, in the save's order: no source.
@@ -397,7 +397,7 @@ pub(crate) fn lift_date(
     EntryDate::from_attrs(get).map(EntryDate::args)
 }
 
-/// `loxl fmt`: an entry's stored attributes (`Mode: 4, Month: 10, …`)
+/// `loxli logic fmt`: an entry's stored attributes (`Mode: 4, Month: 10, …`)
 /// become its date (`from: 10-01, to: 04-30`) where their numbers give
 /// one, `WeekDayInMonth: 1` leaves, and v2's `on:` becomes `every:`.
 pub(crate) fn rewrite_raw_date(b: &mut BlockDecl) {

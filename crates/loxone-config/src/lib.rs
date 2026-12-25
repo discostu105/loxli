@@ -25,7 +25,7 @@
 //!   page as SVG with layout metrics.
 //! - [`moods`] — LightController2 moods: the read model and the circuit
 //!   value codec.
-//! - [`sim`] — the logic simulator behind `loxl test`: block models
+//! - [`sim`] — the logic simulator behind `loxli logic test`: block models
 //!   written from Loxone's documentation, run cycle by cycle.
 //! - [`project`] — `lox.toml` project files: one directory, one deployment
 //!   target, zero flags.
@@ -34,8 +34,7 @@
 //!
 //! The modules listed here are the API. A few more are public but hidden
 //! (`cli`, `lsp`, `library`, `blockdoc`, `port_doc`, `port_meta`, `gui_defaults`,
-//! `observed_defaults`): they serve the `loxl` binary, `loxli` and the tests, and may change in any
-//! release.
+//! `observed_defaults`): they serve `loxli` and the tests, and may change in any release.
 //!
 //! Transport (FTP, HTTP, WebSocket, push) is deliberately **out of scope**:
 //! it lives in the `loxli` CLI (same repository), which consumes this crate.

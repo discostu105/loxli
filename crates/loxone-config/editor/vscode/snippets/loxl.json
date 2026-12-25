@@ -232,6 +232,6 @@
       "\texpect ${6:target}.${7:Q} == ${8:on}",
       "end"
     ],
-    "description": "A simulated test: set inputs, advance time, check outputs (`loxl test`)"
+    "description": "A simulated test: set inputs, advance time, check outputs (`loxli logic test`)"
   }
 }

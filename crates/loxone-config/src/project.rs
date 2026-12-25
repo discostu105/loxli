@@ -1,6 +1,6 @@
 //! Project files: a `lox.toml` marks a directory as one deployment target
 //! (base config, module sources, lockfile, compiled output), so the CLI
-//! runs without flags inside it (`loxl compile`). There is no `import`
+//! runs without flags inside it (`loxli logic compile`). There is no `import`
 //! statement: every source file shares one namespace and one lockfile, so
 //! the project file is the only project-level construct.
 //!

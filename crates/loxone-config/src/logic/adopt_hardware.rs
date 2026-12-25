@@ -142,13 +142,13 @@ pub(super) fn adopt(
             Some((x, _)) if d.block_type == MINISERVER.0 => (x.clone(), None),
             _ if d.block_type == MINISERVER.0 => {
                 return Err(comes_with(&format!(
-                    "Make the Miniserver an extern first: `loxl adopt --uuid {}`.",
+                    "Make the Miniserver an extern first: `loxli logic adopt --uuid {}`.",
                     d.uuid
                 )));
             }
             _ => {
                 return Err(comes_with(&format!(
-                    "Adopt the {} it sits in: `loxl adopt --uuid {}`.",
+                    "Adopt the {} it sits in: `loxli logic adopt --uuid {}`.",
                     ident(d),
                     d.uuid
                 )));

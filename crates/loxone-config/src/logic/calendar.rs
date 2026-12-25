@@ -6,8 +6,8 @@
 //! "Calendar entries").
 //!
 //! The raw number (`CalType: 10`) is refused with the replacement. A
-//! built-in mode's number is fixed, so `loxl check` names it; a user
-//! mode's number is only in the config, so `loxl compile` does.
+//! built-in mode's number is fixed, so `loxli logic check` names it; a user
+//! mode's number is only in the config, so `loxli logic compile` does.
 //!
 //! The entry's date is a date too ([`date`]).
 

@@ -10,7 +10,7 @@ hot-water boost that resets after three hours. Saved by Loxone Config 9.3
   `749b8269e3742401a156171a795a69329634084ba6fe548a1a6a1fc71d0b556d`)
 - Author: Björn Teichmann (DerFlash)
 - License: MIT, see [LICENSE](LICENSE)
-- Changes: personal data replaced by placeholders with `loxl scan --redact`
+- Changes: personal data replaced by placeholders with `loxli logic scan --redact`
   (5 values: the document's and the mailer's mail address, the user name,
   the Miniserver's serial and remote-access address). Nothing else.
 

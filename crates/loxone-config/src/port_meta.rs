@@ -16,7 +16,7 @@
 //! or decides a direction. It supplies what the corpus cannot — the
 //! unit a parameter is in (value suffixes scale into it), the
 //! canvas label (`Tr` for `InputTrigger`; error hints only), and the
-//! documented range (`loxl lint`).
+//! documented range (`loxli logic lint`).
 
 /// One port's documented facts. Numbers are kept as the exact
 /// decimal strings the documentation gives.

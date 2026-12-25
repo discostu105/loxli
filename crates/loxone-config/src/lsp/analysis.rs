@@ -802,8 +802,8 @@ impl Workspace {
     }
 
     /// The files a rename of the name at (`line`, `byte`) to `new`
-    /// changes, with their current and new text. In a project, `loxl
-    /// rename`'s verified plan: the fragments and the lockfile (the
+    /// changes, with their current and new text. In a project,
+    /// `loxli logic rename`'s verified plan: the fragments and the lockfile (the
     /// compiled output is left to the next compile). A file on its own:
     /// the file.
     pub fn rename(
@@ -1499,7 +1499,7 @@ pub fn locate_error(files: &[PathBuf], message: &str) -> Option<(PathBuf, usize)
         .map(|s| (s.file, s.line + 1))
 }
 
-/// The file at `path` in canonical form (`loxl fmt`), if it parses. Its
+/// The file at `path` in canonical form (`loxli logic fmt`), if it parses. Its
 /// operating modes are spelled by the slugs the whole unit gives them.
 pub fn format(ws: &Workspace, path: &Path) -> Option<String> {
     let mut module = Module::parse_fragment(&ws.text(path)?).ok()?;

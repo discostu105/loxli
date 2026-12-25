@@ -234,7 +234,7 @@ fn plugin_spec(b: &BlockDecl, gid: &str) -> Result<MatchSpec> {
     let Some(k) = crate::plugins::kind(gid).filter(|k| k.creatable) else {
         return Err(Error::Compile(format!(
             "`{}`: Lox Logic cannot create a `{gid}` plugin. It creates {}. Add others in \
-             Loxone Config and declare them by `uuid:` (`loxl adopt --uuid …`).",
+             Loxone Config and declare them by `uuid:` (`loxli logic adopt --uuid …`).",
             b.slug,
             crate::plugins::creatable().join(", ")
         )));

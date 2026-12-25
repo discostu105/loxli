@@ -98,7 +98,7 @@ fn rule_words_win_their_place() {
     ] {
         let e = parse_err(&rule(line));
         assert!(e.contains(want), "{line}: {e}");
-        assert!(e.contains("loxl rename"), "{line}: {e}");
+        assert!(e.contains("loxli logic rename"), "{line}: {e}");
     }
     // A state condition carries a dot, so a block named like a condition
     // word is no problem there.

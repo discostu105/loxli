@@ -80,7 +80,7 @@ pub fn adopt_pages(doc: &LoxoneDoc) -> Result<(PageFragments, Lockfile, AdoptRep
     doc.require_unique_uuids("config")?;
     let (lift, refused) = adopt_lift(doc);
     // Fragments may cross-reference; validation runs on the merged whole,
-    // exactly as `loxl compile --module <dir>` will.
+    // exactly as `loxli logic compile --module <dir>` will.
     let merged = lift.single_module();
     merged.validate()?;
     validate_ports(&merged)?;
@@ -186,7 +186,7 @@ fn adopt_one_expanded(
     }
     if builtin(&o.block_type).is_none() && !crate::hardware::is_hardware(&o.block_type) {
         return Err(fail(format!(
-            "cannot adopt {ident}: `{}` is not a type loxl can manage yet. Keep it as an extern.",
+            "cannot adopt {ident}: `{}` is not a type Lox Logic can manage yet. Keep it as an extern.",
             o.block_type
         )));
     }
@@ -215,7 +215,7 @@ fn adopt_one_expanded(
     if let Some(x) = &promoted {
         if x != slug {
             return Err(fail(format!(
-                "{ident} is extern `{x}` of this module. Adopt it with `--as {x}`, and rename it afterwards with `loxl rename` if needed."
+                "{ident} is extern `{x}` of this module. Adopt it with `--as {x}`, and rename it afterwards with `loxli logic rename` if needed."
             )));
         }
         check_promotable(doc, x, uuid, raw, module, lock).map_err(fail)?;
@@ -224,7 +224,7 @@ fn adopt_one_expanded(
         && doc.config_version().as_deref() != Some(pin)
     {
         return Err(fail(format!(
-            "Config saved by Loxone Config {}, but the lockfile expects {pin}. Run `loxl compile --accept-version` first.",
+            "Config saved by Loxone Config {}, but the lockfile expects {pin}. Run `loxli logic compile --accept-version` first.",
             doc.config_version().as_deref().unwrap_or("(none)")
         )));
     }

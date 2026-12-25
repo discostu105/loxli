@@ -1,5 +1,5 @@
 # Ein Projekt: eine Deployment-Einheit (docs/language.md). In diesem
-# Verzeichnis braucht `loxl compile` keine Flags, und check/fmt/drift
+# Verzeichnis braucht `loxli logic compile` keine Flags, und check/fmt/drift
 # finden Modul und Lock von selbst. Pfade sind relativ zu dieser Datei.
 base = "../configs/pool.Loxone"
 module = "pages"

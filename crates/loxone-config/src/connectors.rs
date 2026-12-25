@@ -3203,7 +3203,7 @@ pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
              differential recording are set in Loxone Config"
         }
         (t, "Statistics") if !crate::statistics::has(t) => {
-            "Loxone Config offers no statistics on this type, or loxl does not know them"
+            "Loxone Config offers no statistics on this type, or Lox Logic does not know them"
         }
         (
             "HeatIRoomController2",

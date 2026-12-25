@@ -451,8 +451,7 @@ All of them take `-o json`.
 ## Config as Code (Lox Logic)
 
 `loxli logic` runs the [Lox Logic](crates/loxone-config) toolchain: logic written as `.loxl` text, compiled into the `.Loxone`
-config with a lockfile that pins every UUID. The arguments go to `loxl` as they are (`loxli logic …` works too),
-so the Lox Logic docs apply word for word: `loxl compile` is `loxli logic compile`. Nothing here talks to the Miniserver.
+config with a lockfile that pins every UUID. Nothing here talks to the Miniserver.
 
 ```bash
 loxli logic help                            # one line per command; `loxli logic <cmd> --help` for its flags
@@ -475,7 +474,7 @@ loxli logic test                            # `test … end` blocks in the Lox L
 loxli logic test --filter nacht --trace     # … cycle by cycle: what a test sets, every value change, each expect
 loxli logic types --search delay            # block types by name or purpose; `loxli logic types OnDelay`: its ports
 loxli logic templates                       # tested templates (motion light, hysteresis, alarms, …) to copy
-lox logic test --lox ~/lox-cli/lox        # … or in lox-cli's simulator (`lox sim`)
+loxli logic test --lox ~/lox-cli/lox        # … or in lox-cli's simulator (`lox sim`)
 loxli logic lsp                             # language server for editors (stdio): diagnostics, hover, completion, rename
 ```
 

@@ -4,7 +4,7 @@ Lox Logic is the text language for managed Loxone logic.
 
 - File extension `.loxl`, UTF-8 without BOM.
 - One statement per line. Only a block declaration's `( … )` argument list spans lines.
-- This spec defines what `Module::parse` accepts and what `Module::to_text` (`loxl fmt`) writes.
+- This spec defines what `Module::parse` accepts and what `Module::to_text` (`loxli logic fmt`) writes.
 - This is v3, part one ([Changes from v2](#changes-from-v2)): ports have source names, a bare
   block name is its default output, and `let` may alias a port. v2 made every value have one
   spelling ([Changes from v1](#changes-from-v1)). The v0 keywords `block`, `wire` and `set` are
@@ -284,7 +284,7 @@ Notes:
   milliseconds from 10, its `Allowedtimeouts` a whole number; a digital `VirtualIn`'s `MaxVal` is 1 and
   its `MinVal` 0.
 - A number may carry a **unit suffix**, written immediately adjacent: `40s`, `250ms`, `90min`,
-  `1.5h`, `2700K`, `70%`, `180°`. `loxl types <Type>` shows each port's documented unit.
+  `1.5h`, `2700K`, `70%`, `180°`. `loxli logic types <Type>` shows each port's documented unit.
   - Time units scale exactly into the port's unit. That is seconds by default (`1.5h` compiles to
     `Def="5400"`, byte-identical to `5400`), minutes on a minutes port (`AutoShadeTime: 2h` compiles
     to `120`), milliseconds on a milliseconds port (`VirtualHttpIn`'s `Timeout: 4s` compiles to
@@ -300,7 +300,7 @@ Notes:
     `h`, `min`, `s`, `ms` that gives a whole number (`10800` → `3h`, `0.5` → `500ms`, `58` → `58s`),
     and only when it compiles back to the same digits. Zero and the other ports stay bare, `%`, `K`
     and `°` ports among them.
-  - `loxl lint` reports a bare number that this rule would write with a suffix (`unit-suffix`:
+  - `loxli logic lint` reports a bare number that this rule would write with a suffix (`unit-suffix`:
     `Delay: 10800` → `Delay: 3h`), on blocks, in `defaults`, on extern port assignments
     (`x.Time = 300` → `x.Time = 5min`) and in template bodies. A template value parameter
     (`zeit = 75`) and an instance's argument for it count when every use of the parameter in the
@@ -308,7 +308,7 @@ Notes:
     by that block's port. A bulk line `(a, b).Port = 300` changes only as a whole.
   - A setting with no known unit stays a bare number: the Modbus sensors' `MinTime`. The units
     of the device settings are in [loxone-format.md](loxone-format.md#units-of-the-settings).
-    `loxl lint --fix` writes the suffixes; the compile output stays byte-identical, and in a project
+    `loxli logic lint --fix` writes the suffixes; the compile output stays byte-identical, and in a project
     the fix is refused if it would not.
 - **Reserved words** can never be a name: the statement keywords `let`, `extern`, `removed`,
   `moved`, `template`, `end`, `page`, `test`, `tick`, `step`, `expect`, `clock`, `tile`, the boolean
@@ -322,7 +322,7 @@ Notes:
   block and `moods.Q` its output. `grid`, `producer` and `group` are keywords inside a tree of meters, in front of
   a name or a title, and `internal`, `external` and `denied` after the colon of a permission. The rule words `wait`, `mode`, `notify`, `mail` and `message` are
   keywords after `then` in a rule body (`then wait 5s`, `then mode urlaub on`), so a block of that
-  name cannot be a rule action's target; the error names `loxl rename`. Conditions carry a dot
+  name cannot be a rule action's target; the error names `loxli logic rename`. Conditions carry a dot
   (`when mode.Q == 1`) and take a block of any name. `decompile` and `adopt` never pick a
   contextual word as a slug.
 - An instantiation is distinguished from a block declaration by the case
@@ -449,7 +449,7 @@ the same kind of singleton).
 - `title:` works for a singleton while the locale holds, and `adopt` lifts it that way. Switching to
   `uuid:` is a plain source edit; the lock pins the same object either way.
 - `Mode` UUIDs are fixed system UUIDs (`00000000-…`), the same in every project. Time-function UUIDs
-  differ per project; read them off `loxl decompile` or the XML.
+  differ per project; read them off `loxli logic decompile` or the XML.
 
 ### Block declaration — a managed logic block
 
@@ -473,10 +473,10 @@ value decides the meaning:
   literal (or resolved `let` constant) becomes `Def=` on the port with key
   `Port`. A 0 writes no `Def=`: Loxone Config writes none at 0, and a
   missing `Def=` is 0. A port the source gives no value gets the default
-  Loxone Config places a block with (`loxl types` shows it), but only on a
+  Loxone Config places a block with (`loxli logic types` shows it), but only on a
   block the compiler creates: the lock records that (`gui_defaults`), and
   every later compile writes the same values. A block that existed before,
-  created by an older compiler or adopted, has 0 on such a port; `loxl lint`
+  created by an older compiler or adopted, has 0 on such a port; `loxli logic lint`
   reports it (`implicit-zero`) and `--fix` writes the `Port: 0`.
 - `Port: slug.Port` — a **wire**: the referenced source port is wired into
   this port. Sources may be extern or managed ports (including the block
@@ -524,7 +524,7 @@ jalousie_schliessen = PulseAt("Jalousie schließen", At: 19:00, Time: 1s)
 - It means a fixed time of day. A PulseAt set to a time function in
   Loxone Config (sunrise, an hour pulse) refuses `At:` unless the source
   also says `Pulse: "time"`, and is lifted without it.
-- `loxl diff` shows a change as `At: 18:58 -> 06:58`.
+- `loxli logic diff` shows a change as `At: 18:58 -> 06:58`.
 
 `Pulse:` on `PulseAt` says when the block fires: `"time"` (at `At:`),
 `"year"`, `"month"`, `"day"`, `"hour"`, `"minute"`, `"second"`, `"start"`
@@ -549,11 +549,11 @@ A port is named by its **source name**, not by the key Loxone Config stores it u
 the key where it reads well (`Reset`, `AutoShade`, `TargetPos`), a curated name where it does not
 (`Trigger` for `InputTrigger`, `Power` for a meter's `Pf`, `LedRed` for a Code Touch's `Lr`), and
 one name per family: `In` on a one-input block, `In1`, `In2`, … on every block with numbered
-inputs, `Enable`, `Disable`, `Invert`, `Set`, `Direction`. `loxl types <Type>` lists the names and,
+inputs, `Enable`, `Disable`, `Invert`, `Set`, `Direction`. `loxli logic types <Type>` lists the names and,
 under a port whose key differs, `Stored as `<key>``.
 
 - A renamed port's key is an error that names the port (`write `Trigger` instead of
-  `InputTrigger``). `loxl fmt --write` rewrites a v2 module.
+  `InputTrigger``). `loxli logic fmt --write` rewrites a v2 module.
 - A port the table does not know, on an extern of a type outside it, is named by its key. The
   family names read back to their keys there too: `In` on a Tree actuator is its `I`.
 - The lockfile and the compiled config keep the keys. The blocks an expression generates are named
@@ -561,7 +561,7 @@ under a port whose key differs, `Stored as `<key>``.
 
 **Default outputs.** A bare block, extern or signal name where a port may stand is the type's
 default output: its only output, or the one the table names (`Q` on gates, switches, triggers and
-virtual inputs, `AQ` on `Formula`, the arithmetic blocks, meters and analog sensors; `loxl types`
+virtual inputs, `AQ` on `Formula`, the arithmetic blocks, meters and analog sensors; `loxli logic types`
 shows it). A type whose outputs are all equally meaningful (`Memory`, `AutoJalousie`,
 `LightController2`) has none; the bare name is an error that lists the outputs. The explicit port
 stays legal, and `fmt` keeps whichever the author wrote; decompile and adopt write the bare form.
@@ -665,7 +665,7 @@ ueberschuss = EnergyManager2("Überschuss", GridPower: netz.Pf, ProductionPower:
   members (`rec=`) are a claim: [`.members`](#members--the-blocks-a-central-block-drives). So is what the monitors
   and managers write on their meters (`Rec=`, `WBEM=`):
   [`.meters` and `.wallboxes`](#meters-and-wallboxes--the-tree-of-an-energy-flow-monitor-or-a-wallbox-manager).
-- `loxl types <Type>` lists the settings a type takes and their values.
+- `loxli logic types <Type>` lists the settings a type takes and their values.
 
 #### App settings
 
@@ -688,7 +688,7 @@ urlaub = Memory("Urlaub", Visu: on, In: schalter.Q)
 
 - Every object with an entry in the app takes them: blocks, virtual, Modbus and hardware inputs and
   outputs, operating modes, the NFC Code Touch and the intercom. Gates, comparators and the other blocks
-  the app never shows refuse them. `loxl types <Type>` lists them.
+  the app never shows refuse them. `loxli logic types <Type>` lists them.
 - Left out, a setting stays as Loxone Config has it. A new block starts as Loxone Config starts it: most
   blocks are shown, a `Memory`, a `Ping` and an `AlarmChain` are not, and a few types start with stars (`LightController2` 1,
   `AcControl` 5). Decompile and adopt state only what differs from that.
@@ -702,7 +702,7 @@ urlaub = Memory("Urlaub", Visu: on, In: schalter.Q)
 - A new block that is shown and has a room and a category is in the app after `loxli config push`. The push names
   the ones that are not: an object with an icon or a display text the push does not know, or a block in a project saved
   before Loxone Config 17.3. Those appear when the project is saved in Loxone Config once.
-- `loxl icons [<text>]` lists the names `Icon:` takes: the icons Loxone Config installs. Its icon dialog shows
+- `loxli logic icons [<text>]` lists the names `Icon:` takes: the icons Loxone Config installs. Its icon dialog shows
   the pictures without the names. `Icon: "none"` removes the icon. A picture of your own stays with Loxone Config:
   leave the setting out, and it is kept.
 
@@ -757,7 +757,7 @@ hue = Code16("Philipps Hue Steuerung", Code: file("hue.c"), In1: rgb.AQ)
   back to the GUI. Decompile never writes `Code:`, so an adopted program
   block keeps its GUI-authored program until an author moves it into a
   file.
-- `loxl diff` prints a program change as a line diff.
+- `loxli logic diff` prints a program change as a line diff.
 
 Rules:
 
@@ -775,14 +775,14 @@ Rules:
 - The type must be in the verified builtin table
   (gates `And`/`Or`/`Not`, the comparator family `Equal`/`NotEqual`/
   `Greater`/`GreaterEqual`/`Less`/`LessEqual`, `Formula`, `Monoflop`,
-  `PulseGen`, `AnalogThresholdTrigger`, … `loxl types` lists them — see
+  `PulseGen`, `AnalogThresholdTrigger`, … `loxli logic types` lists them — see
   [connector-db.md](connector-db.md)) — anything else is an error. See
   [design.md](design.md) "Refuse, never guess".
 - `And`/`Or` are fixed two-input blocks (`In1`, `In2`, `Q`): binding `In3`+
   is an error — Loxone Config silently deletes grown inputs on save. Need more inputs? Cascade gates:
   `c = And(In1: a, In2: b)`.
 - Types, port names, and wire directions on managed blocks are validated
-  **statically** (`loxl check`, no base config needed); unknown names get
+  **statically** (`loxli logic check`, no base config needed); unknown names get
   a "did you mean" suggestion when a close candidate exists.
 - One input port may be a wire source: the `AI` of an `OutputRef`
   mirroring an `ApiActor`, read by a block's API connector `OutputAPI`
@@ -826,7 +826,7 @@ wire directly into blocks on any page.
   (unit, on and off texts) stay with Loxone Config.
 - A base without the folder is a compile error. An existing virtual
   input is an extern (`extern x = VirtualIn(iname: "VI3")`) or, with
-  `loxl adopt --uuid <it> --as <slug>`, a managed block: rebuilt
+  `loxli logic adopt --uuid <it> --as <slug>`, a managed block: rebuilt
   in its place in the folder, its settings left to the GUI until bound;
   an extern on it is promoted (`--as` its slug). A whole-config `adopt`
   leaves virtual inputs as externs, as it does devices.
@@ -978,7 +978,7 @@ the lockfile keeps it. Pair it with a Tree search in Loxone Config.
 - **Its I/O** is declared by `iname:` (`I1`, `AI1`, `AQ1`, …) with
   `device:` naming it. The title is the kind's English default when the
   declaration gives none.
-- **Not paired yet:** `loxl compile` and `loxli config push` print a note
+- **Not paired yet:** `loxli logic compile` and `loxli config push` print a note
   for each such device. How the Miniserver runs a device it has not
   searched for is untested.
 - **Deleting** it takes `removed <slug>`; without it, a declaration
@@ -1017,7 +1017,7 @@ the lockfile keeps it.
   push's) job; the compile writes only the object.
 - **Deleting** a created plugin takes `removed <slug>`, as for a created
   Tree device.
-- **`loxl adopt --uuid … --as <slug>`** writes the declaration with the
+- **`loxli logic adopt --uuid … --as <slug>`** writes the declaration with the
   settings the package shows.
 - `.title`, `.room` and `.category` work as on any declaration.
 
@@ -1047,8 +1047,8 @@ A user-defined operating mode is an object of the object tree, like a virtual in
 
 A slug that is a day word cannot name a mode in a schedule or calendar entry, since the day word
 wins; that mode keeps its title there. Another spelling is an error that states the line as it should read: write
-`party 18:00-24:00` instead of `"Party" 18:00-24:00`. `loxl check` catches what the source shows,
-`loxl compile` the rest (a mode an extern matches by UUID, a built-in mode by title). `loxl fmt` on a
+`party 18:00-24:00` instead of `"Party" 18:00-24:00`. `loxli logic check` catches what the source shows,
+`loxli logic compile` the rest (a mode an extern matches by UUID, a built-in mode by title). `loxli logic fmt` on a
 module directory rewrites the spellings the source shows; `decompile` and `adopt` write them.
 
 ### Constants — minted into the "Constants" folder
@@ -1102,19 +1102,19 @@ The date is one of four kinds, written bare like `when date`:
 Month and day have two digits, and `02-29` is a day of the year. A
 period starts on 2009-01-01 or later. `every:` takes no year: for one day,
 write `from: 2026-12-24, to: 2026-12-24`. v2's `on: 12-31` is an error
-naming `every: 12-31`; `loxl fmt` rewrites it. The attributes the kind does
+naming `every: 12-31`; `loxli logic fmt` rewrites it. The attributes the kind does
 not read stay as they are, as in a Loxone Config save. Without a date,
 a fresh entry is 1 January (what Loxone Config writes for an unset
 date), and an adopted one keeps its date.
 
 The stored attributes are no longer source. `CalType: 10` is an error
-that names `switches: heating`: `loxl check` names it for a built-in
-mode, `loxl compile` for a user mode (negative numbers, which only the
+that names `switches: heating`: `loxli logic check` names it for a built-in
+mode, `loxli logic compile` for a user mode (negative numbers, which only the
 config resolves). `Mode: 4, Month: 10, Day: 1, Month2: 4, Day2: 30` is
 an error that names `from: 10-01, to: 04-30`. `Mode`, `Month`, `Day`,
 `Month2`, `Day2`, `From`, `To`, `EasterOffset` and `WeekDayInMonth`
 (1 on every entry) are all refused, and a `Mode` other than none, 1, 3
-or 4 is no date. `loxl fmt` rewrites a built-in mode's number and the
+or 4 is no date. `loxli logic fmt` rewrites a built-in mode's number and the
 stored date. The entries Loxone Config made are taken over with
 `adopt --uuid`, which writes their mode with `switches:` and their date
 as a date; edits change only what the source states. An entry whose
@@ -1142,10 +1142,10 @@ the app catalogue.
 
 | Setting | Values | Default |
 |---|---|---|
-| `Icon` | the name of an icon (`loxl icons` lists them), or `"none"` | `"location-pin"`, a category `"binders"` |
+| `Icon` | the name of an icon (`loxli logic icons` lists them), or `"none"` | `"location-pin"`, a category `"binders"` |
 | `Color` | `"green"`, `"red"`, `"orange"`, `"yellow"`, `"cyan"`, `"pink"`, `"purple"`, `"blue"`, or `"#RRGGBB"` | `"green"` |
 | `Area` (rooms only) | square meters, up to 3 decimals | 0 |
-| `Group` (categories only) | what the category is for, such as `"lighting"` or `"shading"`: `loxl types Category` lists them | `"none"` |
+| `Group` (categories only) | what the category is for, such as `"lighting"` or `"shading"`: `loxli logic types Category` lists them | `"none"` |
 | `PType` (rooms only) | 1 Bedroom, 2 Common Room, 3 Thoroughfare, 4 Central, 5 Other, 6 Outdoor area | 2 |
 | `Rating` | the default rating in the app, in stars | 0 |
 | `UseFav` | `on` / `off`: shown under favourites | `off` |
@@ -1177,7 +1177,7 @@ draws through a ref on the writer's page (an `OutputRef` whose `AQ` feeds the po
 object that has no wires yet) lands on the ref's `AI`. When the write leaves the source and nothing else feeds that `AI`, the ref's wire into
 the port goes too, and the ref stays on its page unwired. On a block or
 instance the module declares, the statement is folded into that block's argument list before the
-compile, so it compiles exactly like the argument; `loxl lint` reports it as `remote-binding`, since
+compile, so it compiles exactly like the argument; `loxli logic lint` reports it as `remote-binding`, since
 the argument list is where a reader looks. The form exists for a binding written in another file
 than the declaration.
 
@@ -1284,7 +1284,7 @@ extensions. Its name is a `.title` claim.
 - `MultiFactorMethods` needs firmware 17.3.12.11. An older one has no multi-factor login.
 - Anything else on the two objects (the program cycle, the display units, the addresses Loxone Config
   connects to, the identity) is not a setting, and naming one is an error that lists the settings.
-- `loxl adopt <cfg> --uuid <uuid> --as haus --module pages --lock …` on either object writes its
+- `loxli logic adopt <cfg> --uuid <uuid> --as haus --module pages --lock …` on either object writes its
   settings as they stand: the `extern` line and one claim per setting, into `pages/miniserver.loxl`.
   Settings the module claims already are kept, and a setting a save has not written yet is left out.
 
@@ -1376,7 +1376,7 @@ object from bases older than the deployment of that output.
 - It covers one slug and shows in the diff. Prefer it over the global `--allow-removals` flag.
 - You may delete the statement right after the compile that applies it; the tombstone carries the
   intent from there. A statement that names neither a managed block nor a pending removal (the
-  removal is done, or the slug is a typo) compiles and does nothing; `loxl lint` reports it as
+  removal is done, or the slug is a typo) compiles and does nothing; `loxli logic lint` reports it as
   `stale-lifecycle`.
 - Declaring a slug and `removed`-ing it in the same module is an error.
 - What names the block goes with it, as when it is deleted in Loxone Config: the rights users and groups
@@ -1399,11 +1399,11 @@ moved beschatten -> schatten_gate
 Renames the lockfile entry, so the block's identity (object and port UUIDs, layout) survives a slug
 rename in source. Rename the declaration and its references, add the `moved` line, and compile.
 Once the old slug has left the lockfile, the statement is done: it compiles and does nothing, and
-`loxl lint` reports it as `stale-lifecycle` until it is deleted. A `moved` that names no slug of the
+`loxli logic lint` reports it as `stale-lifecycle` until it is deleted. A `moved` that names no slug of the
 lockfile is reported the same way.
 
 It is an error when the old slug is still declared or when moves are chained (`a -> b`, `b -> c`).
-`loxl rename` does all of this in one step.
+`loxli logic rename` does all of this in one step.
 
 ### `page` — the file's page
 
@@ -1492,7 +1492,7 @@ empty.
 - You may delete the statement right after the compile that applies it. The lockfile remembers the page
   (`removed_pages`) and deletes it from every base from before the push. If somebody draws on the page
   before the push, the page stays.
-- A title no page has compiles and does nothing. `loxl lint` reports it as `stale-lifecycle`.
+- A title no page has compiles and does nothing. `loxli logic lint` reports it as `stale-lifecycle`.
 - The statement may be in any file, but not in a `template`.
 
 `page` is not allowed inside a template body — placement belongs to the
@@ -1559,7 +1559,7 @@ not declare is an error listing the ones it has; a template without outputs has 
 **Body names.** Source names a block of an instance through the instance: `sued.hoch.Q` is the output
 `Q` of body block `hoch` in instance `sued`, and `sued.hoch` the block itself where an object stands
 (an object parameter, a tile's `to:`, a claim, `removed sued.hoch`, `moved sued.alt -> sued.hoch`).
-`loxl rename` of an instance renames them all. A bare instance is no object: `to: sued` is an error
+`loxli logic rename` of an instance renames them all. A bare instance is no object: `to: sued` is an error
 naming the block to write.
 
 Free identifiers in the body that are not parameters refer to the module's names (externs, lets,
@@ -1588,7 +1588,7 @@ Expansion is pure macro substitution before compile: body slug `hoch` in instanc
 key**. Re-instantiating therefore never re-mints; editing the body mints only what is new in each
 instance; `removed` and `moved` apply per expanded slug. Source never writes the expanded slug:
 `sued_hoch.Q` is an error that names its replacement, `sued.hoch.Q`. Compile errors name blocks by
-their lock keys; `loxl test` reports them as source spells them (`sued.Q` for an output).
+their lock keys; `loxli logic test` reports them as source spells them (`sued.Q` for an output).
 
 A block title in the body may interpolate string parameters: `"{titel} (scharf)"` substitutes the
 parameter's string at expansion, so each instance carries its own app-visible title. The placeholder
@@ -1596,12 +1596,12 @@ must name a string parameter (a `let` reference to a string constant also works)
 slug naming no value parameter is an error (typo guard), and braces around anything not slug-shaped
 pass through verbatim.
 
-`loxl types <Template>` describes a template of the project's module or of the library like a block
+`loxli logic types <Template>` describes a template of the project's module or of the library like a block
 type: its parameters, what each takes, and its outputs. `check` validates a call before expansion: an
 unknown parameter, a missing one, a value of the wrong kind and a label without a `label` parameter
 are errors at the call.
 
-The template library (`templates/`, listed by `loxl templates`) ships tested templates for common
+The template library (`templates/`, listed by `loxli logic templates`) ships tested templates for common
 automations; copy a file into the module directory to call them.
 
 ### `defaults` — the parameters every block of a type shares
@@ -1639,7 +1639,7 @@ two. The source above compiles to the same bytes as writing the values on each b
   named signal generates (`And`, `GreaterEqual`, …) take none: they bind what their operands say.
 - A block that binds the port in any way keeps its binding: a value, a constant, a wire or a
   forwarded call-site argument.
-- `loxl lint` reports a statement that no block of the type takes (`unused-default`): no block of the
+- `loxli logic lint` reports a statement that no block of the type takes (`unused-default`): no block of the
   type, or every block binds the port itself.
 - In the language server, hovering a block lists the values it takes from its type's `defaults`.
 
@@ -1648,7 +1648,7 @@ blocks, all on one page (or all in the periphery), a port becomes a default when
 it to a value and more than half of them share one value. Those blocks drop the binding; the others
 keep theirs. The statement goes at the top of that page's file, after the `page` line. A type whose
 blocks spread over several pages keeps every value on its blocks, so a file never changes the meaning
-of another. `loxl adopt --uuid` (one block into an existing module) drops the bindings that equal the
+of another. `loxli logic adopt --uuid` (one block into an existing module) drops the bindings that equal the
 module's defaults, and refuses a block that leaves a defaulted port unset: the default would change
 it.
 
@@ -1782,7 +1782,7 @@ beschatten.title = "Beschatten Süd"
 
 - It keeps its UUID while the expression below it changes.
 - Deleting the statement needs `removed <slug>`, like any block.
-- A rename is `moved <old> -> <new>` or `loxl rename`. `moved` takes the expression-owned sub-blocks
+- A rename is `moved <old> -> <new>` or `loxli logic rename`. `moved` takes the expression-owned sub-blocks
   along (`old__ge1` → `new__ge1`).
 - Changing the top operator (`and` → `or`) changes the top block's type, which a pinned block never
   does. The compile refuses and names the way out: a new slug plus `removed <old>`.
@@ -1818,9 +1818,9 @@ test "Frostwächter schlägt an"
 end
 ```
 
-A `test` block is a top-level item, not allowed inside templates. `loxl compile` ignores it.
+A `test` block is a top-level item, not allowed inside templates. `loxli logic compile` ignores it.
 
-`loxl test` compiles the module in memory against the lockfile and runs each test in the Lox Logic
+`loxli logic test` compiles the module in memory against the lockfile and runs each test in the Lox Logic
 simulator from a fresh start: every value 0, the clock at 2026-01-01 00:00 (a Thursday). The simulator
 models the blocks Loxone documents well enough; [simulator.md](simulator.md) lists them. A test whose
 expectation depends on another block reports `ERROR` and names it. Set a port between that block and
@@ -1839,7 +1839,7 @@ Statements, in file order:
   duration must be a whole number of cycles (`tick 1s dt 300ms` is an error). Injections since the
   previous `tick` or `step` take effect for these cycles.
 - **`step <n> [dt <v>]`** — advance `n` program cycles of `dt` seconds. A bare number after `tick`
-  is an error naming `step`, a duration after `step` one naming `tick`; `loxl fmt --write` rewrites
+  is an error naming `step`, a duration after `step` one naming `tick`; `loxli logic fmt --write` rewrites
   a v2 `tick <n>`.
 - **`tick <constant>` / `step <constant>` `[dt <constant>]`** — a `let` constant holds the
   duration or the count (`let warten = 5min` … `tick warten`), and `dt` takes one too. A constant
@@ -1863,7 +1863,7 @@ instances (`frost`, `frost.alarm`) and expression-synthetic slugs
 (`pv_kw_input__f1.AQ`) — exactly what the simulator sees. Each slug
 resolves through the lockfile to its object's UUID.
 
-`loxl test --filter <substring>` runs a subset. `--lox <path>` runs the
+`loxli logic test --filter <substring>` runs a subset. `--lox <path>` runs the
 tests in [lox-cli](https://github.com/eisber/lox-cli)'s `lox sim`
 instead, which addresses signals by object **title**: Lox Logic derives the
 titles from the lockfile and refuses ambiguity unless the duplicates
@@ -1941,7 +1941,7 @@ Rules:
 - **Top-level only** — neither the set nor the claim inside a template.
 - `x.tiles <- …` is a parse error.
 
-`loxl lint` (in a project) checks the tiles of *every* Touch Pure Flex
+`loxli logic lint` (in a project) checks the tiles of *every* Touch Pure Flex
 in the compiled config, claimed or not: `tile-broadcast` when a command
 without targets reaches two or more linked blocks of its type,
 `tile-dead-command` when no linked block of its type receives it.
@@ -1996,14 +1996,14 @@ Rules:
   is an extern or block, is the v1 form: an error that names the set and
   the claim to write instead.
 
-`loxl decompile` and `loxl adopt` lift the access rights of every Code
+`loxli logic decompile` and `loxli logic adopt` lift the access rights of every Code
 Touch that has any into a set `<slug>_access` and a claim, with the
 extern it needs. Code Touches with the same rights share one set. When a
 right names a user or group without a unique title, the Code Touch gets
 a `# access <slug>: not lifted — …` comment instead: a set without that
 right would revoke it.
 
-`loxl lint` (in a project) reports `no-access-right` for a user with an
+`loxli logic lint` (in a project) reports `no-access-right` for a user with an
 NFC tag or access code but no access right on any Code Touch, neither
 directly nor through a group: the tag opens nothing. Membership of the
 *Full access* group does not count, since it grants no access right.
@@ -2066,7 +2066,7 @@ Rules:
 - The rest is as for `access`: each user or group once in a set, titles that name exactly one, no lock state, sets
   declared at the top level, and a set parameter in a template (`wer: permissions`).
 
-`loxl decompile` and `loxl adopt` lift the permissions of every managed block that has any into a set
+`loxli logic decompile` and `loxli logic adopt` lift the permissions of every managed block that has any into a set
 `<slug>_permissions` and a claim. Blocks with the same permissions share one set. The permissions of externs, rooms and
 categories stay with Loxone Config until you write a claim.
 
@@ -2126,13 +2126,13 @@ schedule in place, editable in the app again. Only one schedule per
 timer; two externs resolving to the same timer are a compile error.
 Top-level only.
 
-`loxl diff` compares the schedule of every DayTimer, claimed or not, per
+`loxli logic diff` compares the schedule of every DayTimer, claimed or not, per
 mode column and in these terms: the columns that changed alike are
 grouped under the day words (`DayTimer "Schaltuhr" schedule daily:
 00:00-06:00 activate, 21:00-24:00 activate -> 00:00-06:00 activate,
 22:00-24:00 activate`), a user mode by its title, a column one side
 lacks as none. The semantic fingerprint includes the schedule, so
-`loxl drift` reports one changed in Loxone Config or the app.
+`loxli logic drift` reports one changed in Loxone Config or the app.
 
 ### `rule` — an Automatic Designer rule
 
@@ -2210,7 +2210,7 @@ It then writes it the way the app edits it: unchanged conditions and actions kee
   no other rule has that name, else on an extern. The blocks it watches or drives become externs.
 - A rule with other conditions or actions (text values, the weather type, calls, speech output) stays
   a comment and must not be declared.
-- `loxl adopt --uuid <rule> --as <slug>` takes one rule into an existing project. An extern rule of
+- `loxli logic adopt --uuid <rule> --as <slug>` takes one rule into an existing project. An extern rule of
   the module with that slug loses its `extern` line and unnamed `rule`, and the named declaration
   takes their place. Its action targets must be in the lock already.
 - Removing a declaration leaves the rule as last written.
@@ -2234,7 +2234,7 @@ once, since the app decides where rules live.
 
 - The lock pins the rule's UUID (`rules`). A compile against a base from before the deployment
   creates it again under the same UUID.
-- The source owns the name: changing it renames the rule. `loxl rename` carries the pin.
+- The source owns the name: changing it renames the rule. `loxli logic rename` carries the pin.
 - Removing the declaration leaves the rule as last written. Only `removed <slug>` deletes it.
 - A slug declared otherwise (an extern, a block) is refused, as is a named rule that is also the
   target of a `rule <extern>`.
@@ -2324,17 +2324,17 @@ controller has 18 circuits, `Circuit1` … `Circuit18`:
   Name it:
   - The app shows a named circuit with its own colour picker. `loxli config push` writes that entry.
   - The Miniserver leaves an unnamed Lumitech circuit off in the movement mood, while every other
-    mood sets it. `loxl lint` reports this as `unnamed-circuit`.
+    mood sets it. `loxli logic lint` reports this as `unnamed-circuit`.
 - Refused:
   - a switch or dimmer `AQ<n>` that drives nothing, or something other than an actuator;
   - `AQ<n>` driving more than one object, one of them an actuator;
   - a colour actuator (smart actuator circuits stay with Loxone Config);
   - the other kinds of the editor.
 
-`loxl decompile` and `loxl adopt` lift the named switch, dimmer and Lumitech circuits of a managed
+`loxli logic decompile` and `loxli logic adopt` lift the named switch, dimmer and Lumitech circuits of a managed
 controller. The names stay with the controller: they are not written as `CircuitName<n>:`.
 
-`loxl diff` shows a changed kind as `circuit AQ<n>`.
+`loxli logic diff` shows a changed kind as `circuit AQ<n>`.
 
 - The lock pins the UUID of every mood the compiler created until a base carries it
   ([lockfile-spec.md](lockfile-spec.md)).
@@ -2344,7 +2344,7 @@ controller. The names stay with the controller: they are not written as `Circuit
   `<lc>.moods = <param>` with a set parameter (`template Raum(stimmungen: moods = standard)`, called
   as `raum(stimmungen: kueche)`).
 
-`loxl decompile` and `loxl adopt` lift a controller's own moods into a set and a claim, with the
+`loxli logic decompile` and `loxli logic adopt` lift a controller's own moods into a set and a claim, with the
 controller as an extern.
 
 - Controllers with the same moods share one set, named after the first (`<slug>_moods`).
@@ -2354,12 +2354,12 @@ controller as an extern.
 - Each mood is written so it compiles back exactly: `all <v>` for the value more than half the
   circuits share, then the circuits that differ. Adopted and compiled, a config comes back
   byte-identical.
-- `loxl adopt --uuid` (one block) adds no mood claims.
+- `loxli logic adopt --uuid` (one block) adds no mood claims.
 
-`loxl diff` compares the moods of every LightController2, claimed or
+`loxli logic diff` compares the moods of every LightController2, claimed or
 not, one change per mood in these terms (`LightController2 "Licht"
 mood "Lesen": all on -> AQ1 80%`) plus the order of the names; the
-semantic fingerprint (v7) includes them, so `loxl drift` reports moods
+semantic fingerprint (v7) includes them, so `loxli logic drift` reports moods
 edited in Loxone Config or the app.
 
 ### Messages: `Notification`, `Mailer`, `Logger`, `Tracker`, `CSysM`, `OutputRefLM` and `recipients`
@@ -2433,7 +2433,7 @@ the right type (here `Notification`), one claim per notification, each
 principal once, titles that name exactly one user or group, no lock
 state, sets declared at the top level, the v1 form `recipients <extern>`
 an error naming the replacement — and a recipient takes no schedule.
-`loxl decompile` and `loxl adopt` lift both: a target an `OutputRefLM` sends to, or a notification with
+`loxli logic decompile` and `loxli logic adopt` lift both: a target an `OutputRefLM` sends to, or a notification with
 recipients, becomes an extern, its recipients a set and a claim (notifications with the same recipients share one
 set, named after the first, `<slug>_recipients`), and each `OutputRefLM` whose message names its own
 target a managed block with `mirrors:` and its message.
@@ -2465,17 +2465,17 @@ managed block or an extern:
 - The list is written in the order given, which is the order the app lists them in. Loxone Config
   keeps it as written.
 - `()` empties the list.
-- A long list may span lines, one member per line and a comma after the last. `loxl fmt` breaks a claim over
+- A long list may span lines, one member per line and a comma after the last. `loxli logic fmt` breaks a claim over
   100 columns that way.
 - A block of a template instance is `<instance>.<block>` (`licht_wohnen.lc`).
 - One claim per central block. The claim is allowed in a template body, with object parameters as
   members.
 - Removing the claim leaves the members as last written.
 
-`loxl decompile` and `loxl adopt` lift the members of every central block they lift, with members
+`loxli logic decompile` and `loxli logic adopt` lift the members of every central block they lift, with members
 they do not lift as externs. A list Loxone Config could not have written (an object missing, another
 type, a block twice) stays there, with a `# members <slug>: not lifted — …` comment that says why.
-`loxl diff` compares the members of every central block.
+`loxli logic diff` compares the members of every central block.
 
 The member lists of an `Alarm` or `SmokeAlarm` (`Objects=`) stay with Loxone Config: they name hidden
 refs, wired to the alarm, that the list does not own ([loxone-format.md](loxone-format.md)).
@@ -2512,7 +2512,7 @@ tree: a block that is not in it leaves the monitor.
 | `group "Licht" (…)` | a group with a title of its own |
 | `Rest: on`, `Rest: "Sonstiges"` | show what the meters of this level leave over, with a name if you give one. For the monitor and for a meter with others below it |
 | `Fuse: 16` | the limit of the manager or a group in kW. 11 when it is left out |
-| `Icon: "lightbulb-3"` | the icon of a group, by the name `loxl icons` lists |
+| `Icon: "lightbulb-3"` | the icon of a group, by the name `loxli logic icons` lists |
 
 - `EFM` takes `MeterAbsBi`, `MeterAbsUni`, `MeterAbsSt`, `MeterDig` and `Wallbox`. `WBEM` takes `Wallbox`.
 - A storage and a wallbox need no word, and refuse `grid` and `producer`. So does a meter with others below it.
@@ -2527,9 +2527,10 @@ tree: a block that is not in it leaves the monitor.
 - One claim per monitor or manager. The claim is allowed in a template body, with object parameters as blocks.
 - Removing the claim leaves the tree as last written.
 
-`loxl decompile` and `loxl adopt` lift the tree of every monitor and manager they lift, with blocks they do not lift as
-externs. A tree Loxone Config could not have written stays there, with a comment that says why. `loxl diff` compares
-the trees node by node, and `loxl drift` reports one that was changed in Loxone Config.
+`loxli logic decompile` and `loxli logic adopt` lift the tree of every monitor and manager they lift, with blocks they
+do not lift as externs. A tree Loxone Config could not have written stays there, with a comment that says why.
+`loxli logic diff` compares the trees node by node, and `loxli logic drift` reports one that was changed in Loxone
+Config.
 
 ## Name resolution and validation
 
@@ -2555,7 +2556,7 @@ the trees node by node, and `loxl drift` reports one that was changed in Loxone 
   blocks, extern wires, extern assignments (port and attribute), with
   lifecycle statements (`moved`, `removed`) last.
 
-`loxl check` performs all of the above plus the static builtin-table
+`loxli logic check` performs all of the above plus the static builtin-table
 checks (block types, port names, wire directions) — everything that does
 not need the base config. `--json` emits the result machine-readably.
 
@@ -2572,7 +2573,7 @@ A module may be a directory of `*.loxl` fragments instead of one file.
 - Dot-entries (`.git`, editor caches) are skipped.
 - `page` is a file's header and governs only that file. A file without one builds its blocks on the
   default page, whatever page the file before it named. Start every file that declares blocks with
-  its `page` line, as decompile and adopt do; `loxl lint` reports a file that does not while others do
+  its `page` line, as decompile and adopt do; `loxli logic lint` reports a file that does not while others do
   (`default-page`). Merge order only affects determinism.
 
 A directory with a `lox.toml` is a **project** — one deployment target:
@@ -2590,13 +2591,13 @@ The format is a strict flat subset of TOML — `key = "string"` pairs and
 `#` comments; tables, arrays, and unquoted values are refused with
 pointed errors. Paths are relative to the file. `module` deliberately has
 no default: a stray `.loxl` view or backup next to the file must never be
-compiled by accident. Inside the directory, `loxl compile` needs no flags
+compiled by accident. Inside the directory, `loxli logic compile` needs no flags
 (flags override the file), and `check`/`fmt`/`drift` default to the
 project's module and lock.
 
 ## Lint
 
-`loxl lint` gives advice; it never changes the compiled config. In a project it also reads the
+`loxli logic lint` gives advice; it never changes the compiled config. In a project it also reads the
 compiled config. `dead-outputs` reports a block, extern or device whose outputs feed nothing there,
 GUI wires included. These count as used:
 
@@ -2639,7 +2640,7 @@ as `unused-allow`. Outside a project the kinds that need the compiled config or 
 
 `implicit-zero` reports a block that already existed and has a port at 0 only because nothing sets it:
 the compiled config has no `Def=` and no wire there, the source no value, and Loxone Config places the
-block with another value (a `Monoflop` adopted without `Time` pulses for 0 s, not 2 s). `loxl lint --fix`
+block with another value (a `Monoflop` adopted without `Time` pulses for 0 s, not 2 s). `loxli logic lint --fix`
 writes `Port: 0` into the block, at the port's place, and the compiled config stays byte-identical.
 Write the value you want instead where 0 is not meant. A block a template creates is reported, not
 fixed.
@@ -2672,7 +2673,7 @@ comment.
 
 ## Canonical form
 
-`loxl fmt` writes:
+`loxli logic fmt` writes:
 
 - statements in source order, single spaces between tokens, a blank line where the item kind
   changes and before and after every item that spans several lines; single-line items of one kind
@@ -2764,7 +2765,7 @@ replacement. The compile output of a migrated file is byte-identical.
 - **`page` is scoped to its file.** In a directory module a `page` statement governs the blocks after
   it up to the next `page` or the end of its fragment. v1 carried it into the following files, so a
   file without its own `page` took the previous file's page. Such a file now takes the default page;
-  `loxl lint` reports it (`default-page`). A single-file module does not change.
+  `loxli logic lint` reports it (`default-page`). A single-file module does not change.
 - **`defaults <Type>(Port: value, …)`** gives every managed block of a type the values it does not
   bind (see [`defaults`](#defaults--the-parameters-every-block-of-a-type-shares)). Decompile and adopt
   factor shared values into it, write time values with a unit suffix (`Delay: 3h`) and keep the `<-`
@@ -2773,7 +2774,7 @@ replacement. The compile output of a migrated file is byte-identical.
 - **One rule for contextual words**: the section kinds (`tiles`, `schedule`, `moods`, `access`,
   `recipients`, `rule`, `defaults`) are names everywhere but at their section head and claim;
   `tiles`, `schedule` and `moods` were reserved in v1. `then wait|mode|notify|mail|message` is
-  always the rule action; a block of that name as a `then` target is an error naming `loxl rename`.
+  always the rule action; a block of that name as a `then` target is an error naming `loxli logic rename`.
 - **Short calls go on one line**: `fmt` writes a call with up to three arguments that fits in 100
   columns on one line, and puts a blank line around every multi-line item. A call of more arguments
   goes on one line too when they are all numbers, unit values, times or `on`/`off`. A whole-line
@@ -2786,8 +2787,8 @@ replacement. The compile output of a migrated file is byte-identical.
   of an instance that way too.
 - A named signal whose name equals an expression's generated prefix (`a_i1 = …` next to an
   expression on `a.I1`) is an error naming both; v1 let them share block names.
-- **Tooling**: `loxl lint` groups its findings by kind with counts (`--summary`: counts only) and
-  reports bare durations that read better with their unit (`unit-suffix`); `loxl lint --fix` writes
+- **Tooling**: `loxli logic lint` groups its findings by kind with counts (`--summary`: counts only) and
+  reports bare durations that read better with their unit (`unit-suffix`); `loxli logic lint --fix` writes
   the suffixes. A new block gets Loxone Config's defaults on the ports the source leaves out;
   `implicit-zero` reports an older block that has 0 there, and `--fix` writes the 0. Module-check errors name the fragment and line. The language server hovers and
   goes to the definition of `inst.block` and `inst.block.Port`, completes argument keys (in
@@ -2817,12 +2818,12 @@ whose blocks relied on the previous file's `page` that `page` line, rename each
 `access <extern>` / `recipients <extern>` to `access <extern>_access` /
 `recipients <extern>_recipients` and add the claim
 (`<extern>.access = <extern>_access`) after its `end`, rename blocks named `wait`, `mode`,
-`notify`, `mail` or `message` that a rule sends commands to, then `loxl fmt`
+`notify`, `mail` or `message` that a rule sends commands to, then `loxli logic fmt`
 (which also unquotes one-word `then` commands, puts short calls on one line and names a mode the
 module declares by its slug, a calendar entry's built-in `CalType:` by its day word and its
-stored date as a date; `loxl
+stored date as a date; `loxli logic
 compile` names the modes it cannot see) and, if you like,
-`loxl lint --fix` for the unit suffixes.
+`loxli logic lint --fix` for the unit suffixes.
 
 ## Changes from v2
 
@@ -2831,19 +2832,19 @@ that names its replacement. The compile output of a migrated file is byte-identi
 
 - **Ports have source names** ([Port names](#port-names)): `In1`/`In2` on every two-input block,
   `Trigger`, `Enable`, `Disable`, `Power`, `LedRed`, … A v2 key is an error naming the port;
-  `loxl fmt --write` rewrites a module, looking the types up across its fragments.
+  `loxli logic fmt --write` rewrites a module, looking the types up across its fragments.
 - **A bare block name is its default output**: `sonne and aussentemp >= 28`,
   `pumpe.On <- wp_bedarf`, `expect frost == 1`. New syntax only.
 - **`let` aliases a port**: `let aussen = sensor.AQ`. New syntax only; `x = a.Q` stays an error that
   points at `let`.
 - **A leftover `removed` or `moved` is a lint, not an error**: once the lockfile has nothing left
-  for it, the compile ignores it and `loxl lint` reports `stale-lifecycle`.
+  for it, the compile ignores it and `loxli logic lint` reports `stale-lifecycle`.
 - **A calendar entry's day every year is `every:`** (`every: 12-31`, was `on: 12-31`). `on:` is an
-  error naming `every:`; `loxl fmt --write` rewrites it.
+  error naming `every:`; `loxli logic fmt --write` rewrites it.
 - **`°` is a unit suffix** (`Dir: 180°`), with factor 1 like `%` and `K`: accepted on a port
   documented in `°` or on an undocumented one.
 - **`step` counts program cycles, `tick` takes a duration**: `step 3` (was `tick 3`), `tick 5min`.
-  A bare number after `tick` is an error naming `step`; `loxl fmt --write` rewrites it. `step` is a
+  A bare number after `tick` is an error naming `step`; `loxli logic fmt --write` rewrites it. `step` is a
   reserved word.
 
 Part two:
@@ -2852,7 +2853,7 @@ Part two:
   TargetPos: 70)`), with the meaning the same bindings have on a block. Decompile and adopt write
   them.
 - **`<-` and `=` work on every sink.** On a block the module declares they fold into its argument
-  list and `loxl lint` reports `remote-binding`; the v2 error for a managed sink is gone.
+  list and `loxli logic lint` reports `remote-binding`; the v2 error for a managed sink is gone.
 - **Fan-in is a list**: `In1: [a, b]`. A repeated key still parses; `fmt` writes the list.
 - **Expressions wrap** after an operator, before `and`/`or`, and inside an open expression group.
   `fmt` breaks a long `and`/`or` chain.
@@ -2866,7 +2867,7 @@ Part two:
 Part three, templates ([`template`](#template--a-block-type-made-of-blocks)):
 
 - **A template is named like a type** (`template Fassade(…)`, `sued = Fassade(…)`); the lowercase
-  callee rule is gone. A lowercase template name is an error naming the type name; `loxl fmt --write`
+  callee rule is gone. A lowercase template name is an error naming the type name; `loxli logic fmt --write`
   renames the template and its calls across the module's files.
 - **Outputs are declared** in the header, `-> (Q: beschatten.Q)`, and `sued.Q` reads one. The primary
   block, the "only block" rule and `-> block` are gone: `-> block` is an error, and `fmt --write`
@@ -2878,7 +2879,7 @@ Part three, templates ([`template`](#template--a-block-type-made-of-blocks)):
   `b: bool`. `n = 28` is an error naming the typed form; `fmt --write` rewrites it. A value of
   another kind at the call is an error.
 - **New**: an instance's label string (bound to `label: string`), nested instances, body-local
-  `let`, `loxl types <Template>`.
+  `let`, `loxli logic types <Template>`.
 
 ## Versioning
 

@@ -1,10 +1,10 @@
-//! What an agent reads before writing a module: `loxl types` with each
+//! What an agent reads before writing a module: `loxli logic types` with each
 //! type's purpose and `--search`, and the template library.
 
 use std::process::Command;
 
-fn loxl(args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_loxl"))
+fn logic(args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .args(args)
         .output()
         .unwrap();
@@ -13,7 +13,7 @@ fn loxl(args: &[&str]) -> (bool, String) {
 
 #[test]
 fn types_say_what_a_block_is_for_and_search_by_purpose() {
-    let (ok, out) = loxl(&["types", "OffDelay"]);
+    let (ok, out) = logic(&["types", "OffDelay"]);
     assert!(ok);
     assert!(out.contains("Switch-off delay"), "{out}");
     assert!(
@@ -21,13 +21,13 @@ fn types_say_what_a_block_is_for_and_search_by_purpose() {
         "{out}"
     );
 
-    let (ok, out) = loxl(&["types", "--search", "hysteresis"]);
+    let (ok, out) = logic(&["types", "--search", "hysteresis"]);
     assert!(ok);
     assert!(out.starts_with("AnalogThresholdTrigger"), "{out}");
-    let (ok, _) = loxl(&["types", "--search", "nothing-like-this"]);
+    let (ok, _) = logic(&["types", "--search", "nothing-like-this"]);
     assert!(!ok);
 
-    let (ok, out) = loxl(&["types", "--search", "monoflop", "--json"]);
+    let (ok, out) = logic(&["types", "--search", "monoflop", "--json"]);
     assert!(ok);
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(v[0]["type"], "Monoflop");
@@ -40,7 +40,7 @@ fn types_say_what_a_block_is_for_and_search_by_purpose() {
 
 #[test]
 fn types_describe_each_documented_port() {
-    let (ok, out) = loxl(&["types", "NfcCodeTouch"]);
+    let (ok, out) = logic(&["types", "NfcCodeTouch"]);
     assert!(ok);
     assert!(
         out.contains(
@@ -57,7 +57,7 @@ fn types_describe_each_documented_port() {
 
 #[test]
 fn types_describe_a_library_template() {
-    let (ok, out) = loxl(&["types", "Treppenlicht"]);
+    let (ok, out) = logic(&["types", "Treppenlicht"]);
     assert!(ok, "{out}");
     assert!(
         out.starts_with("Treppenlicht (template, from the library (licht.loxl))\n"),
@@ -75,36 +75,36 @@ fn types_describe_a_library_template() {
         out.contains("  Outputs:\n    Q                  ausgang.Q\n"),
         "{out}"
     );
-    let (ok, out) = loxl(&["types", "--json", "Treppenlicht"]);
+    let (ok, out) = logic(&["types", "--json", "Treppenlicht"]);
     assert!(ok, "{out}");
     assert!(out.contains("\"template\": \"Treppenlicht\""), "{out}");
-    let (ok, _) = loxl(&["types", "Nirgends"]);
+    let (ok, _) = logic(&["types", "Nirgends"]);
     assert!(!ok);
 }
 
 #[test]
 fn templates_list_and_print_the_library() {
-    let (ok, out) = loxl(&["templates"]);
+    let (ok, out) = logic(&["templates"]);
     assert!(ok);
     assert!(
         out.contains("licht.loxl") && out.contains("  Bewegungslicht(bewegung: any"),
         "{out}"
     );
-    let (ok, out) = loxl(&["templates", "MarkiseSchutz"]);
+    let (ok, out) = logic(&["templates", "MarkiseSchutz"]);
     assert!(ok);
     assert!(out.starts_with("# Beschattung"), "{out}");
-    let (ok, _) = loxl(&["templates", "nichts"]);
+    let (ok, _) = logic(&["templates", "nichts"]);
     assert!(!ok);
 }
 
 #[test]
 fn icons_lists_the_names() {
-    let (ok, out) = loxl(&["icons", "bulb"]);
+    let (ok, out) = logic(&["icons", "bulb"]);
     assert!(ok);
     assert!(out.lines().any(|l| l == "lightbulb-3"), "{out}");
-    let (ok, all) = loxl(&["icons"]);
+    let (ok, all) = logic(&["icons"]);
     assert!(ok && all.lines().count() > 600);
-    let (ok, _) = loxl(&["icons", "no such icon"]);
+    let (ok, _) = logic(&["icons", "no such icon"]);
     assert!(!ok);
 }
 
@@ -126,7 +126,7 @@ fn types_describe_a_project_template() {
          end\n",
     )
     .unwrap();
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_loxl"))
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .current_dir(&dir)
         .args(["types", "Takt"])
         .output()
@@ -158,7 +158,7 @@ fn types_describe_a_project_template() {
         "{text}"
     );
     assert!(text.contains("  Outputs: none declared\n"), "{text}");
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_loxl"))
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_loxli-logic"))
         .current_dir(&dir)
         .args(["types", "--json", "Takt"])
         .output()

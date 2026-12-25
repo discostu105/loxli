@@ -68,7 +68,7 @@ pub enum Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// The most errors `loxl check` and the editor show for one module.
+/// The most errors `loxli logic check` and the editor show for one module.
 /// Past this many, the rest are usually follow-ups of the first ones.
 pub const MAX_ERRORS: usize = 50;
 
