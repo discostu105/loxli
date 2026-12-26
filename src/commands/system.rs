@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use crate::commands::{RunContext, messages};
 use crate::config::Config;
+use crate::firmware::{self, Look, Step, UPDATE_SERVER, UpdateCheck, version_key};
 use crate::util::{abs_path, bar, kb_fmt, xml_attr};
 
 pub fn cmd_status(
@@ -926,8 +927,6 @@ pub(crate) enum UpdateCmd {
 
 /// Loxone's update server. It answers with the release, beta and test
 /// versions on offer for one Miniserver.
-const UPDATE_SERVER: &str = "https://update.loxone.com/updatecheck.xml";
-
 pub fn cmd_update(ctx: &RunContext, action: UpdateCmd) -> Result<()> {
     match action {
         UpdateCmd::Check => {
@@ -937,7 +936,7 @@ pub fn cmd_update(ctx: &RunContext, action: UpdateCmd) -> Result<()> {
             if !ctx.json {
                 println!("Current firmware: {}", ver);
             }
-            let Some(serial) = update_serial(&cfg, &client) else {
+            let Some(serial) = firmware::serial(&cfg, project().as_ref(), &client) else {
                 if ctx.json {
                     println!("{}", serde_json::json!({ "current": ver }));
                 }
@@ -946,28 +945,26 @@ pub fn cmd_update(ctx: &RunContext, action: UpdateCmd) -> Result<()> {
                 );
                 return Ok(());
             };
-            let url = format!("{UPDATE_SERVER}?serial={serial}&version={ver}");
-            let body = match reqwest::blocking::get(&url).and_then(|r| r.text()) {
-                Ok(body) => body,
+            let check = match UpdateCheck::ask(UPDATE_SERVER, &serial, &ver) {
+                Ok(check) => check,
                 Err(e) => {
                     if ctx.json {
                         println!("{}", serde_json::json!({ "current": ver }));
                     }
-                    eprintln!("Could not check for updates: {:#}", anyhow::Error::from(e));
+                    eprintln!("Could not check for updates: {e:#}");
                     return Ok(());
                 }
             };
-            let check = UpdateCheck::parse(&body, &ver);
             let program = project_config_version();
             if ctx.json {
-                let mut json = check.json(&ver);
+                let mut json = check_json(&check, &ver);
                 if let Some(p) = &program {
                     json["program_config_version"] = p.as_str().into();
                 }
                 println!("{json}");
             } else {
-                println!("{}", check.text(&ver));
-                for note in check.notes(&ver, program.as_deref(), today()) {
+                println!("{}", check_text(&check, &ver));
+                for note in check_notes(&check, &ver, program.as_deref(), &today()) {
                     println!("{note}");
                 }
             }
@@ -988,7 +985,7 @@ pub fn cmd_update(ctx: &RunContext, action: UpdateCmd) -> Result<()> {
             }
             let before = lox.value("/dev/cfg/version")?;
             // to see afterwards whether the new firmware saved the program again
-            let program_before = newest_program(&cfg);
+            let program_before = firmware::newest_program(&cfg);
             let val = lox.update_firmware()?;
             if !ctx.json {
                 println!(
@@ -1012,7 +1009,8 @@ pub fn cmd_update(ctx: &RunContext, action: UpdateCmd) -> Result<()> {
                     }
                 })?;
             let minutes = started.elapsed().as_secs() / 60;
-            let saved = saved_again(program_before.as_ref(), newest_program(&cfg));
+            let saved =
+                firmware::saved_again(program_before.as_ref(), firmware::newest_program(&cfg));
             if ctx.json {
                 let mut json =
                     serde_json::json!({ "from": before, "to": after, "minutes": minutes });
@@ -1034,151 +1032,71 @@ pub fn cmd_update(ctx: &RunContext, action: UpdateCmd) -> Result<()> {
     Ok(())
 }
 
-/// The serial for the update server: `loxli setup`, else the project's
-/// lox.toml, else the Miniserver's MAC (its serial).
-fn update_serial(cfg: &Config, client: &loxone_client::LoxClient) -> Option<String> {
-    if !cfg.serial.is_empty() {
-        return Some(cfg.serial.clone());
-    }
-    if let Some(s) = project().and_then(|p| p.serial) {
-        return Some(s);
-    }
-    mac_serial(&client.value("/dev/cfg/mac").ok()?)
-}
-
-/// The serial in a MAC address: `50:4F:94:A2:62:36` → `504F94A26236`.
-pub(super) fn mac_serial(mac: &str) -> Option<String> {
-    let serial: String = mac.chars().filter(char::is_ascii_hexdigit).collect();
-    (serial.len() == 12).then(|| serial.to_ascii_uppercase())
-}
-
 /// The Lox Logic project in the working directory, if there is one.
 fn project() -> Option<loxone_config::Project> {
     let cwd = std::env::current_dir().ok()?;
     loxone_config::Project::load(&loxone_config::Project::find(&cwd)?).ok()
 }
 
-/// The Loxone Config version that saved the project's base, e.g. `17.2.8.28`.
+/// The Loxone Config version that saved the project's base.
 fn project_config_version() -> Option<String> {
-    let base = project()?.base;
-    let mut head = vec![0u8; 4096];
-    let n = std::io::Read::read(&mut fs::File::open(base).ok()?, &mut head).ok()?;
-    let head = String::from_utf8_lossy(&head[..n]);
-    let raw = xml_attr(&head, "ConfigVersion")?;
-    // 17020828 → 17.2.8.28
-    (raw.len() == 8 && raw.bytes().all(|b| b.is_ascii_digit())).then(|| {
-        (0..4)
-            .map(|i| {
-                raw[i * 2..i * 2 + 2]
-                    .parse::<u32>()
-                    .unwrap_or(0)
-                    .to_string()
-            })
-            .collect::<Vec<_>>()
-            .join(".")
-    })
+    firmware::config_version(&project()?.base)
 }
 
 fn today() -> String {
     chrono::Local::now().format("%Y-%m-%d").to_string()
 }
 
-/// Polls until the Miniserver reports a firmware other than `before` and its
-/// program runs. The Miniserver first downloads the firmware (several
-/// minutes, still answering on the old version), then reboots.
+/// Follow an update to its end: the new firmware.
 fn wait_for_new_firmware(
     cfg: &Config,
     before: &str,
     timeout: Duration,
-    progress: impl FnMut(&str),
+    mut progress: impl FnMut(&str),
 ) -> Result<String> {
     let started = std::time::Instant::now();
-    watch_firmware(before, timeout, progress, || {
-        std::thread::sleep(Duration::from_secs(10));
-        // A fresh client per poll: the reboot drops connections and tokens.
-        let state = cfg
-            .client()
-            .ok()
-            .and_then(|c| c.system_status().ok())
-            .map(|s| (s.firmware, s.plc));
-        (started.elapsed(), state)
+    firmware::watch(
+        before,
+        |step| progress(&step_text(step)),
+        || {
+            if started.elapsed() > timeout {
+                return None;
+            }
+            std::thread::sleep(Duration::from_secs(10));
+            // A fresh client per look: the reboot drops connections and tokens.
+            let state = cfg
+                .client()
+                .ok()
+                .and_then(|c| c.system_status().ok())
+                .map(|s| (s.firmware, s.plc));
+            Some(Look {
+                elapsed: started.elapsed(),
+                state,
+            })
+        },
+    )
+    .with_context(|| {
+        format!(
+            "The Miniserver still runs {before} after {} minutes. Check `loxli log` for an \
+             update error, or run `loxli update install --yes` again.",
+            timeout.as_secs() / 60
+        )
     })
 }
 
-/// The wait of [`wait_for_new_firmware`]: `poll` returns the time since the
-/// start and the firmware and program state, `None` while the Miniserver is
-/// offline. `progress` gets each new status line once.
-fn watch_firmware(
-    before: &str,
-    timeout: Duration,
-    mut progress: impl FnMut(&str),
-    mut poll: impl FnMut() -> (Duration, Option<(String, PlcState)>),
-) -> Result<String> {
-    let mut last = String::new();
-    loop {
-        let (elapsed, state) = poll();
-        let line = match &state {
-            None => "Miniserver offline (rebooting)…".to_string(),
-            Some((v, _)) if v == before && elapsed > STUCK_AFTER => format!(
-                "Still on {v} after {} minutes. The Miniserver may have ignored the request: \
-                 stop with Ctrl+C and run `loxli update install --yes` again.",
-                STUCK_AFTER.as_secs() / 60
-            ),
-            Some((v, _)) if v == before => format!("Still on {v}, downloading…"),
-            Some((v, plc)) => format!("Firmware {v}, program {plc:?}…"),
-        };
-        if line != last {
-            progress(&line);
-            last = line;
-        }
-        if let Some((v, plc)) = state
-            && v != before
-            && plc == PlcState::Running
-        {
-            return Ok(v);
-        }
-        if elapsed > timeout {
-            bail!(
-                "The Miniserver still runs {before} after {} minutes. Check `loxli log` for an \
-                 update error, or run `loxli update install --yes` again.",
-                timeout.as_secs() / 60
-            );
+fn step_text(step: &Step) -> String {
+    match step {
+        Step::Offline => "Miniserver offline (rebooting)…".into(),
+        Step::Stuck { firmware } => format!(
+            "Still on {firmware} after {} minutes. The Miniserver may have ignored the request: \
+             stop with Ctrl+C and run `loxli update install --yes` again.",
+            firmware::STUCK_AFTER.as_secs() / 60
+        ),
+        Step::Downloading { firmware } => format!("Still on {firmware}, downloading…"),
+        Step::Starting { firmware, program } => {
+            format!("Firmware {firmware}, program {program:?}…")
         }
     }
-}
-
-/// How long the old firmware may keep answering before the wait says the
-/// request was probably ignored. A request on the house Miniserver
-/// (17.2.8.28 → 17.3.11.12) did nothing for 21 minutes; the next one
-/// downloaded, installed and rebooted in 4.
-const STUCK_AFTER: Duration = Duration::from_secs(10 * 60);
-
-/// Compares dotted versions numerically (`17.3.11.12` > `17.2.8.28`).
-fn version_key(v: &str) -> Vec<u32> {
-    v.split('.').map(|p| p.parse().unwrap_or(0)).collect()
-}
-
-/// Major and minor version, the part Loxone Config and firmware must share.
-fn major_minor(v: &str) -> Vec<u32> {
-    version_key(v).into_iter().take(2).collect()
-}
-
-/// The newest program file of /prog, if it can be listed.
-fn newest_program(cfg: &Config) -> Option<loxone_client::ftp::BackupInfo> {
-    loxone_client::ftp::list_backups(&cfg.connection())
-        .ok()?
-        .into_iter()
-        .next()
-}
-
-/// The program file the Miniserver saved on its own during an update: the
-/// newest one `after`, when it is not the newest from `before`. A new
-/// firmware saves the program on its first start and runs that file.
-fn saved_again(
-    before: Option<&loxone_client::ftp::BackupInfo>,
-    after: Option<loxone_client::ftp::BackupInfo>,
-) -> Option<loxone_client::ftp::BackupInfo> {
-    after.filter(|a| a.saved_by_miniserver() && before.is_some_and(|b| b.filename != a.filename))
 }
 
 fn saved_note(saved: &loxone_client::ftp::BackupInfo, project: bool) -> String {
@@ -1197,7 +1115,7 @@ fn saved_note(saved: &loxone_client::ftp::BackupInfo, project: bool) -> String {
 /// Loxone Config that does not match `firmware`.
 fn program_note(firmware: &str, program: Option<&str>) -> Option<String> {
     let program = program?;
-    (major_minor(program) != major_minor(firmware)).then(|| {
+    (!firmware::fits(program, firmware)).then(|| {
         format!(
             "⚠ This project's base was saved by Loxone Config {program}. For firmware {firmware}: \
              install the matching Loxone Config, load the program from the Miniserver, save it, \
@@ -1206,90 +1124,55 @@ fn program_note(firmware: &str, program: Option<&str>) -> Option<String> {
     })
 }
 
-/// The answer of Loxone's update server for one Miniserver.
-#[derive(Debug, PartialEq)]
-struct UpdateCheck {
-    /// The release version on offer.
-    available: Option<String>,
-    update_available: bool,
-    /// The Loxone Config installer for that version.
-    config_download: Option<String>,
-    /// Remote Connect stops working below this version after `deadline`.
-    remote_connect: Option<(String, String)>,
+fn check_json(check: &UpdateCheck, current: &str) -> serde_json::Value {
+    let mut json = serde_json::json!({
+        "current": current,
+        "available": check.available.as_deref().unwrap_or(current),
+        "update_available": check.update_available,
+    });
+    if let Some(url) = &check.config_download {
+        json["config_download"] = url.as_str().into();
+    }
+    if let Some((min, deadline)) = &check.remote_connect {
+        json["remote_connect"] = serde_json::json!({ "min_version": min, "deadline": deadline });
+    }
+    json
 }
 
-impl UpdateCheck {
-    fn parse(body: &str, current: &str) -> Self {
-        let available = element_attr(body, "Release", "Version");
-        let config_download = element_attr(body, "Release", "Path").map(str::to_string);
-        let remote_connect = element_attr(body, "RemoteConnect", "MinVersion")
-            .zip(element_attr(body, "RemoteConnect", "Deadline"))
-            .map(|(v, d)| (v.to_string(), d.to_string()));
-        UpdateCheck {
-            update_available: available.is_some_and(|v| version_key(v) > version_key(current)),
-            available: available.map(str::to_string),
-            config_download,
-            remote_connect,
+fn check_text(check: &UpdateCheck, current: &str) -> String {
+    match &check.available {
+        Some(v) if check.update_available => format!("Update available: {v}"),
+        Some(v) if version_key(v) < version_key(current) => {
+            format!("✓ Firmware is newer than the release ({v})")
         }
-    }
-
-    fn json(&self, current: &str) -> serde_json::Value {
-        let mut json = serde_json::json!({
-            "current": current,
-            "available": self.available.as_deref().unwrap_or(current),
-            "update_available": self.update_available,
-        });
-        if let Some(url) = &self.config_download {
-            json["config_download"] = url.as_str().into();
-        }
-        if let Some((min, deadline)) = &self.remote_connect {
-            json["remote_connect"] =
-                serde_json::json!({ "min_version": min, "deadline": deadline });
-        }
-        json
-    }
-
-    fn text(&self, current: &str) -> String {
-        match &self.available {
-            Some(v) if self.update_available => format!("Update available: {v}"),
-            Some(v) if version_key(v) < version_key(current) => {
-                format!("✓ Firmware is newer than the release ({v})")
-            }
-            Some(_) => "✓ Firmware is up to date".to_string(),
-            None => "Could not read the update server's answer".to_string(),
-        }
-    }
-
-    /// Hints after the version line: the matching Loxone Config, a Remote
-    /// Connect deadline, and program files saved by another Config version.
-    fn notes(&self, current: &str, program: Option<&str>, today: String) -> Vec<String> {
-        let mut notes = Vec::new();
-        if let (Some(v), true) = (&self.available, self.update_available) {
-            if let Some(url) = &self.config_download {
-                notes.push(format!("Loxone Config {v}: {url}"));
-            }
-            if let Some(note) = program_note(v, program) {
-                notes.push(note);
-            }
-        }
-        if let Some((min, deadline)) = &self.remote_connect
-            && version_key(current) < version_key(min)
-            && today.as_str() <= deadline.as_str()
-        {
-            notes.push(format!(
-                "⚠ Remote Connect needs firmware {min} or newer by {deadline}."
-            ));
-        }
-        notes
+        Some(_) => "✓ Firmware is up to date".to_string(),
+        None => "Could not read the update server's answer".to_string(),
     }
 }
 
-/// `attr` of the first `<element …>` in `xml`.
-fn element_attr<'a>(xml: &'a str, element: &str, attr: &str) -> Option<&'a str> {
-    let open = format!("<{element} ");
-    let start = xml.find(&open)? + 1;
-    let end = xml[start..].find('>')? + start;
-    xml_attr(&xml[start..end], attr)
+/// Hints after the version line: the matching Loxone Config, a Remote
+/// Connect deadline, and program files saved by another Config version.
+fn check_notes(
+    check: &UpdateCheck,
+    current: &str,
+    program: Option<&str>,
+    today: &str,
+) -> Vec<String> {
+    let mut notes = Vec::new();
+    if let (Some(v), true) = (&check.available, check.update_available) {
+        if let Some(url) = &check.config_download {
+            notes.push(format!("Loxone Config {v}: {url}"));
+        }
+        if let Some(note) = program_note(v, program) {
+            notes.push(note);
+        }
+    }
+    if let Some((min, deadline)) = check.remote_connect_needs(current, today) {
+        notes.push(format!(
+            "⚠ Remote Connect needs firmware {min} or newer by {deadline}."
+        ));
+    }
+    notes
 }
 
 /// `--dry-run` for a system command: what would be requested.
@@ -1461,9 +1344,12 @@ mod tests {
         let check = UpdateCheck::parse(UPDATE_ANSWER, "17.2.8.28");
         assert_eq!(check.available.as_deref(), Some("17.3.11.12"));
         assert!(check.update_available);
-        assert_eq!(check.text("17.2.8.28"), "Update available: 17.3.11.12");
         assert_eq!(
-            check.json("17.2.8.28"),
+            check_text(&check, "17.2.8.28"),
+            "Update available: 17.3.11.12"
+        );
+        assert_eq!(
+            check_json(&check, "17.2.8.28"),
             serde_json::json!({
                 "current": "17.2.8.28",
                 "available": "17.3.11.12",
@@ -1478,25 +1364,25 @@ mod tests {
     fn update_check_compares_versions_numerically() {
         let same = UpdateCheck::parse(UPDATE_ANSWER, "17.3.11.12");
         assert!(!same.update_available);
-        assert_eq!(same.text("17.3.11.12"), "✓ Firmware is up to date");
+        assert_eq!(check_text(&same, "17.3.11.12"), "✓ Firmware is up to date");
 
         // 17.10 is newer than 17.3, though "17.10" < "17.3" as text.
         let newer = UpdateCheck::parse(UPDATE_ANSWER, "17.10.1.1");
         assert!(!newer.update_available);
         assert_eq!(
-            newer.text("17.10.1.1"),
+            check_text(&newer, "17.10.1.1"),
             "✓ Firmware is newer than the release (17.3.11.12)"
         );
 
         let nothing = UpdateCheck::parse("<html/>", "17.2.8.28");
         assert!(!nothing.update_available);
-        assert_eq!(nothing.json("17.2.8.28")["available"], "17.2.8.28");
+        assert_eq!(check_json(&nothing, "17.2.8.28")["available"], "17.2.8.28");
     }
 
     #[test]
     fn update_check_notes_config_remote_connect_and_program_version() {
         let check = UpdateCheck::parse(UPDATE_ANSWER, "17.2.8.28");
-        let notes = check.notes("17.2.8.28", Some("17.2.8.28"), "2026-11-14".into());
+        let notes = check_notes(&check, "17.2.8.28", Some("17.2.8.28"), "2026-11-14");
         assert_eq!(notes.len(), 3, "{notes:?}");
         assert!(notes[0].starts_with("Loxone Config 17.3.11.12: http"));
         assert!(notes[1].contains("saved by Loxone Config 17.2.8.28"));
@@ -1506,43 +1392,25 @@ mod tests {
         );
 
         // Same major.minor: no program note. Past the deadline: no warning.
-        let notes = check.notes("17.2.8.28", Some("17.3.1.1"), "2026-12-02".into());
+        let notes = check_notes(&check, "17.2.8.28", Some("17.3.1.1"), "2026-12-02");
         assert_eq!(notes.len(), 1, "{notes:?}");
 
         let current = UpdateCheck::parse(UPDATE_ANSWER, "17.3.11.12");
-        assert!(
-            current
-                .notes("17.3.11.12", Some("17.2.8.28"), "2026-11-14".into())
-                .is_empty()
-        );
-    }
-
-    #[test]
-    fn mac_serial_strips_the_separators() {
-        assert_eq!(
-            mac_serial("50:4f:94:a2:62:36").as_deref(),
-            Some("504F94A26236")
-        );
-        assert_eq!(mac_serial("50:4F:94"), None);
+        assert!(check_notes(&current, "17.3.11.12", Some("17.2.8.28"), "2026-11-14").is_empty());
     }
 
     /// Runs the wait over scripted polls: (minutes since start, state).
-    fn watch(
-        polls: Vec<(u64, Option<(&str, PlcState)>)>,
-        timeout_min: u64,
-    ) -> (Result<String>, Vec<String>) {
+    fn watch(polls: Vec<(u64, Option<(&str, PlcState)>)>) -> (Option<String>, Vec<String>) {
         let mut polls = polls.into_iter();
         let mut lines = Vec::new();
-        let result = watch_firmware(
+        let result = firmware::watch(
             "17.2.8.28",
-            Duration::from_secs(timeout_min * 60),
-            |l| lines.push(l.to_string()),
+            |step| lines.push(step_text(step)),
             || {
-                let (min, state) = polls.next().expect("polled past the script");
-                (
-                    Duration::from_secs(min * 60),
-                    state.map(|(v, p)| (v.to_string(), p)),
-                )
+                polls.next().map(|(min, state)| Look {
+                    elapsed: Duration::from_secs(min * 60),
+                    state: state.map(|(v, p)| (v.to_string(), p)),
+                })
             },
         );
         (result, lines)
@@ -1550,16 +1418,13 @@ mod tests {
 
     #[test]
     fn firmware_wait_returns_once_the_new_version_runs() {
-        let (result, lines) = watch(
-            vec![
-                (1, Some(("17.2.8.28", PlcState::Running))),
-                (2, Some(("17.2.8.28", PlcState::Running))),
-                (3, None),
-                (4, Some(("17.3.11.12", PlcState::Booting))),
-                (5, Some(("17.3.11.12", PlcState::Running))),
-            ],
-            30,
-        );
+        let (result, lines) = watch(vec![
+            (1, Some(("17.2.8.28", PlcState::Running))),
+            (2, Some(("17.2.8.28", PlcState::Running))),
+            (3, None),
+            (4, Some(("17.3.11.12", PlcState::Booting))),
+            (5, Some(("17.3.11.12", PlcState::Running))),
+        ]);
         assert_eq!(result.unwrap(), "17.3.11.12");
         assert_eq!(
             lines,
@@ -1574,23 +1439,16 @@ mod tests {
 
     #[test]
     fn firmware_wait_says_when_nothing_happens_and_gives_up() {
-        let (result, lines) = watch(
-            vec![
-                (5, Some(("17.2.8.28", PlcState::Running))),
-                (11, Some(("17.2.8.28", PlcState::Running))),
-                (16, Some(("17.2.8.28", PlcState::Running))),
-            ],
-            15,
-        );
+        let (result, lines) = watch(vec![
+            (5, Some(("17.2.8.28", PlcState::Running))),
+            (11, Some(("17.2.8.28", PlcState::Running))),
+            (16, Some(("17.2.8.28", PlcState::Running))),
+        ]);
         assert!(
             lines[1].starts_with("Still on 17.2.8.28 after 10 minutes"),
             "{lines:?}"
         );
-        let err = result.unwrap_err().to_string();
-        assert!(
-            err.contains("still runs 17.2.8.28 after 15 minutes"),
-            "{err}"
-        );
+        assert_eq!(result, None);
     }
 
     #[test]
@@ -1598,7 +1456,7 @@ mod tests {
         let file = |n: &str| loxone_client::ftp::parse_backup_name(n, 0).unwrap();
         let zip = file("sps_0283_20261215214646.zip");
         let saved = file("sps_0288_20261215223723.LoxCC");
-        let s = saved_again(Some(&zip), Some(saved.clone())).unwrap();
+        let s = firmware::saved_again(Some(&zip), Some(saved.clone())).unwrap();
         assert_eq!(
             saved_note(&s, true),
             "The new firmware saved the program again as sps_0288_20261215223723.LoxCC \
@@ -1610,10 +1468,10 @@ mod tests {
                 .ends_with("`loxli config pull` takes it into the config repository.")
         );
         // nothing new, a ZIP, or an unknown state before: no note
-        assert!(saved_again(Some(&saved), Some(saved.clone())).is_none());
-        assert!(saved_again(Some(&zip), Some(zip.clone())).is_none());
-        assert!(saved_again(None, Some(saved)).is_none());
-        assert!(saved_again(Some(&zip), None).is_none());
+        assert!(firmware::saved_again(Some(&saved), Some(saved.clone())).is_none());
+        assert!(firmware::saved_again(Some(&zip), Some(zip.clone())).is_none());
+        assert!(firmware::saved_again(None, Some(saved)).is_none());
+        assert!(firmware::saved_again(Some(&zip), None).is_none());
     }
 
     #[test]

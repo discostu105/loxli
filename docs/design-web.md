@@ -22,7 +22,7 @@ see [Structure](#structure).
 The phone comes first. Everything that matters works there.
 
 loxli does not replace the Loxone app. It switches what its pages show, with the same risk rules as `loxli tui`.
-Firmware updates and restarts stay with Loxone Config.
+It is to replace Loxone Config, so it also makes backups, installs firmware and restarts the Miniserver.
 
 ## Structure
 
@@ -34,7 +34,7 @@ The navigation has two groups. A person always knows which one they are in.
 | | **House** | Every control, by room, category or type, with its live value. A room and a control open from here |
 | | **Activity** | What switched and what caused it |
 | | **Energy** | Where the power comes from and where it goes, now and over time |
-| | **System** | The Miniserver, its devices (also adding and replacing one), its users, bus and network, the log |
+| | **System** | The Miniserver with its messages, firmware and backups, whom it keeps out, its devices (also adding and replacing one), its users, bus and network, the log |
 | Change the program | **Config** | Wall switches, automations, moods, every block with its settings and connections, logic, source, the draft and the saves |
 
 The rules that keep the two apart:
@@ -82,6 +82,7 @@ something, `/` filters.
 | Needs a Lox Logic project to change things | One place to write to. Without a project, loxli shows the house | Writing to the Miniserver's program directly |
 | Own assistant loop, in Rust, with any model behind an OpenAI-compatible API | One binary, and only tools that we define. It has no shell | Claude Code as a child process |
 | The assistant may apply changes, within limits the server checks | Asking for every harmless change is annoying | A branch per conversation, which only a person merges |
+| Asks Loxone for a new firmware only on a click | The question carries the serial number of the Miniserver | Looking every day, and a hint on Home |
 | One password, inside the home network | It is for one household | Users and roles of its own |
 | Records activity for 30 days | The Miniserver forgets its history when its program restarts | Asking the Miniserver only |
 | Finds a pressed key from what it switched | The stream reports the states of controls, not key presses. A control's history names the key | Watching the inputs, which only works for inputs shown in the app |
@@ -105,6 +106,9 @@ something, `/` filters.
 - **Users** (`users.rs`): the rules, and what would lock somebody out, are those of `loxli user`. Passwords and codes go to
   the Miniserver and nowhere else, and the assistant has no tool for users. The source follows a new name when the change
   is taken over (`people.rs`).
+- **The Miniserver itself** (`notices.rs`, `upkeep.rs`): messages, blocked logins, backups, firmware and restarts happen at
+  once and are not part of the draft. A backup, an update or a restart is one job in the background, which goes on when
+  the page closes. Nothing is saved while it runs. The question before an update or a restart comes from the server.
 - **Save** (`save.rs`): look for changes from outside, compile, upload, restart, check, commit, push to the git server.
 - **Assistant** (`ai/`): its tools edit a copy of the draft. `redact.rs` hides secrets from the model.
 - **A simulated day** (`simulate.rs`): the program before and after a change runs through the simulator of
@@ -140,10 +144,11 @@ change them here.
 
 Small things, whenever they fit:
 
-- Switch the operating mode (Home shows it)
+- Switch the operating mode at once. Planned days in the calendar go through a save; `jdev/sps/calendarcreateentry` would
+  switch without a restart, but nobody has looked at the custom change it leaves behind
 - On Logic: compare before and after with a slider, and change the values of a block
 - Logic and source next to each other on wide screens
 - A read-only mode that switches nothing
 
-Not planned: users and roles of its own, firmware updates and restarts, and a full replacement of the Loxone app. Several
+Not planned: users and roles of its own, and a full replacement of the Loxone app. Several
 Miniservers may come as a read-only overview, as Sites in the terminal UI.

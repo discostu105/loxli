@@ -382,7 +382,7 @@ impl Hub {
         let _ = self.tx.send((event, v.to_string()));
     }
 
-    fn set_restarting(&self, yes: bool) {
+    pub(super) fn set_restarting(&self, yes: bool) {
         if std::mem::replace(&mut *self.restarting.write().unwrap(), yes) != yes {
             self.send("restarting", &yes.into());
         }

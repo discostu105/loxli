@@ -7,6 +7,7 @@
 
 mod act;
 mod ai;
+mod asking;
 mod blocks;
 mod changes;
 mod create;
@@ -22,6 +23,7 @@ mod kind_words;
 mod live;
 mod map;
 mod moods;
+mod notices;
 mod outside;
 mod pages;
 mod pairing;
@@ -44,6 +46,7 @@ use opentelemetry::logs::Severity;
 mod tiles;
 mod trace;
 mod tryout;
+mod upkeep;
 mod upstream;
 mod users;
 mod workspace;
@@ -205,6 +208,7 @@ pub fn cmd_web(ctx: &RunContext, action: WebCmd) -> Result<()> {
         trying: Default::default(),
         pairing: Default::default(),
         users: Default::default(),
+        upkeep: Default::default(),
         history: history::History::open(data.join("saves.jsonl")),
     });
 
@@ -278,6 +282,8 @@ struct App {
     pairing: pairing::Pairing,
     /// Reading the tag of a user
     users: users::Users,
+    /// The backup, update or restart that runs
+    upkeep: upkeep::Upkeep,
     /// What each save changed
     history: history::History,
 }
@@ -330,6 +336,18 @@ fn router(app: Arc<App>) -> Router {
                 .post(users::read_tag)
                 .delete(users::stop_reading),
         )
+        .route("/messages", get(notices::list))
+        .route("/messages/{uuid}", post(notices::run))
+        .route("/firewall", get(notices::firewall).post(notices::lift))
+        .route("/upkeep", get(upkeep::state).delete(upkeep::stop))
+        .route("/backups", get(upkeep::backups).post(upkeep::back_up))
+        .route(
+            "/backups/{name}",
+            get(upkeep::download).delete(upkeep::delete),
+        )
+        .route("/firmware/check", post(upkeep::check))
+        .route("/firmware/install", post(upkeep::install))
+        .route("/restart", post(upkeep::restart))
         .route("/act/{uuid}", post(act::act))
         .route("/map", get(get_map))
         .route("/pages", get(get_pages))
@@ -1436,6 +1454,9 @@ fn start_save(
     taken: Option<Outside>,
 ) -> Api {
     let project = app.project().map_err(refused)?;
+    if let Some(why) = app.upkeep.stops_saves() {
+        return Err(refused(anyhow::anyhow!(why)));
+    }
     if draft.files.is_empty() && app.kept.lock().unwrap().is_empty() && taken.is_none() {
         return Err(refused(anyhow::anyhow!("There is nothing to save.")));
     }
@@ -1840,6 +1861,7 @@ mod access_tests {
             trying: Default::default(),
             pairing: Default::default(),
             users: Default::default(),
+            upkeep: Default::default(),
             history: history::History::open(dir.path().join("saves.jsonl")),
         });
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

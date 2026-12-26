@@ -3,6 +3,7 @@
 mod ai;
 pub(super) mod english;
 pub(super) mod flex;
+mod operation;
 mod people;
 
 use super::*;
@@ -152,6 +153,7 @@ struct Fake {
     /// Commands to controls
     commands: Arc<Mutex<Vec<String>>>,
     people: people::People,
+    care: operation::Care,
     downloads: std::sync::atomic::AtomicUsize,
     slow: Duration,
 }
@@ -196,10 +198,13 @@ impl Miniserver for FakeRef {
         Ok(())
     }
     fn reboot(&self) -> Result<()> {
-        unreachable!()
+        self.0.care.sent.lock().unwrap().push("reboot".into());
+        std::thread::sleep(self.0.slow);
+        Ok(())
     }
     fn wait_until_up(&self) -> Result<()> {
-        unreachable!()
+        std::thread::sleep(self.0.slow);
+        Ok(())
     }
     fn app_catalogue(&self) -> Result<Vec<u8>> {
         bail!("none")
@@ -518,14 +523,18 @@ async fn house_traced(
     let commands = ms.commands.clone();
     let learn = Arc::new(Learn::new());
     let learns = learn.clone();
-    let managed = ms.clone();
+    let (managed, messages) = (ms.clone(), ms.clone());
+    let update_host = host.clone();
     let ll = |v: &'static str| async move { format!(r#"<LL value="{v}" Code="200"/>"#) };
     let controls = Router::new()
         .route(
             "/jdev/sps/io/{*command}",
             get(move |Path(c): Path<String>| async move {
+                if let Some(answer) = messages.care.io(&c) {
+                    return answer;
+                }
                 commands.lock().unwrap().push(c);
-                Json(json!({"LL": {"Code": "200", "value": "1"}}))
+                Json(json!({"LL": {"Code": "200", "value": "1"}})).into_response()
             }),
         )
         .route(
@@ -534,7 +543,6 @@ async fn house_traced(
         )
         .route("/dev/fsget/log/def.log", get(|| async { MS_LOG }))
         .route("/data/status", get(|| async { MS_STATUS }))
-        .route("/dev/cfg/version", get(move || ll("16.1.11.6")))
         .route("/dev/sps/state", get(move || ll("5")))
         .route("/dev/sys/heap", get(move || ll("250000/1000000kB")))
         .route("/jdev/sys/lastcpu", get(move || ll("CPU:12 SPS:3")))
@@ -554,7 +562,10 @@ async fn house_traced(
                 b
             }),
         )
-        .fallback(move |uri: Uri| async move { Json(managed.manage_users(uri.path())) });
+        .fallback(move |uri: Uri| async move {
+            let users = || Json(managed.manage_users(uri.path())).into_response();
+            managed.care.other(uri.path()).unwrap_or_else(users)
+        });
     tokio::spawn(async move { axum::serve(io, controls).await });
     let hub = tokio::task::spawn_blocking(move || hub::tests::hub_at(&host, &d, &structure))
         .await
@@ -598,6 +609,7 @@ async fn house_traced(
         trying: Default::default(),
         pairing: Default::default(),
         users: people::users(ms.clone()),
+        upkeep: operation::upkeep(ms.clone(), &update_host),
         history: history::History::open(dir.path().join("saves.jsonl")),
     });
     let l = tokio::net::TcpListener::bind(listen).await.unwrap();
@@ -2113,6 +2125,8 @@ async fn demo() {
             let h = people::house(&listen, Duration::from_secs(1), true).await;
             let tag = json!({"id": people::TAG});
             *h.ms.people.touch.lock().unwrap() = Some((Duration::from_secs(6), tag));
+            h.ms.care.fill();
+            *h.ms.care.slow_file.lock().unwrap() = Duration::from_secs(2);
             h
         }
         None => build(&listen, Duration::from_secs(1), true).await,

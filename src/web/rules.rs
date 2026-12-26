@@ -4,11 +4,11 @@
 use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{Context, Result, bail};
-use loxone_config::LoxoneDoc;
 use loxone_config::logic::{
     CmpOp, Day, Interval, Item, ModeName, RemovedDecl, RuleDecl, RuleItem, RuleStmt, RuleStmtKind,
     ScheduleItem, ScheduleLine, read_rule, rule_targets,
 };
+use loxone_config::{LoxoneDoc, form};
 use serde::{Deserialize, Serialize};
 
 use super::changes::{Group, Said};
@@ -28,7 +28,19 @@ pub struct View {
     pub pulses: Vec<Pulse>,
     /// The operating modes a rule can ask for
     pub modes: Vec<String>,
+    /// The days on which the calendar switches one on
+    pub planned: Vec<Planned>,
     pub targets: Vec<Target>,
+}
+
+/// An entry of the calendar.
+#[derive(Debug, Serialize)]
+pub struct Planned {
+    pub uuid: String,
+    pub name: String,
+    pub mode: Option<String>,
+    /// `24 December to 26 December every year`
+    pub days: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -514,6 +526,19 @@ pub fn view(
             })
             .collect(),
         modes: of("Mode").into_iter().filter_map(|o| o.title).collect(),
+        planned: of("CalendarEntry")
+            .into_iter()
+            .map(|o| {
+                let el = doc.element_at(&o.path);
+                let (mode, days) = el.map_or((None, None), |el| form::calendar(doc, el));
+                Planned {
+                    name: timer(&o.uuid),
+                    uuid: o.uuid,
+                    mode,
+                    days,
+                }
+            })
+            .collect(),
         targets: targets(doc, &logic, names),
     })
 }

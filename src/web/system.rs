@@ -13,7 +13,7 @@ use axum::response::Json;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Api, Failure, S};
+use super::{Api, Failure, S, notices};
 use crate::health::{self, LogLevel};
 use crate::{energy, energy_history};
 
@@ -149,23 +149,32 @@ pub async fn get_log(State(app): S, Query(q): Query<LogQuery>) -> Api {
     Ok(Json(v))
 }
 
+/// What Home points out, and when it was read
+static ATTENTION: Mutex<Option<(Instant, Value)>> = Mutex::new(None);
+
+/// Something Home points out may be gone.
+pub(super) fn look_again() {
+    *ATTENTION.lock().unwrap() = None;
+}
+
 /// What Home points out about the Miniserver. Devices that are offline come
 /// from `devices`.
 pub async fn get_attention(State(app): S) -> Api {
-    static LAST: Mutex<Option<(Instant, Value)>> = Mutex::new(None);
-    if let Some((at, v)) = LAST.lock().unwrap().as_ref()
+    if let Some((at, v)) = ATTENTION.lock().unwrap().as_ref()
         && at.elapsed() < ATTENTION_FOR
     {
         return Ok(Json(v.clone()));
     }
-    let (diag, devices, log) = app
+    let cfg = app.hub.cfg.clone();
+    let (diag, devices, log, messages) = app
         .hub
-        .with_client(|c| {
+        .with_client(move |c| {
             Ok((
                 health::read_diag(c).ok(),
                 health::parse_status_xml(&crate::hardware::status_xml(c)?),
                 // an administrator only
                 c.log().ok(),
+                notices::open(&mut cfg.client()?).unwrap_or_default(),
             ))
         })
         .await?;
@@ -191,6 +200,7 @@ pub async fn get_attention(State(app): S) -> Api {
     groups.truncate(ERROR_GROUPS);
     let d = diag.as_ref();
     let v = json!({
+        "messages": messages,
         "errors": errors.len(),
         "errorGroups": groups,
         "batteries": names(&|d| d.battery.is_some_and(|b| b < BATTERY_LOW)),
@@ -201,7 +211,7 @@ pub async fn get_attention(State(app): S) -> Api {
         "clock": d.and_then(|d| d.clock_drift).filter(|c| c.abs() > CLOCK_OFF),
         "program": d.and_then(|d| d.plc_running()).filter(|r| !r).and(d.and_then(|d| d.plc.clone())),
     });
-    *LAST.lock().unwrap() = Some((Instant::now(), v.clone()));
+    *ATTENTION.lock().unwrap() = Some((Instant::now(), v.clone()));
     Ok(Json(v))
 }
 

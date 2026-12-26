@@ -16,7 +16,7 @@ import { LogicPages, LogicPageView } from './logic'
 import { Atlas, AtlasContext, type Subject, type View, type Ways, type WorldMap } from './atlas'
 import { useCursor } from './cursor'
 import { loadFiles } from './language'
-import { color, inRoom, isOn, kindOf, rooms, temperature, type House, type SourceFile } from './model'
+import { color, inRoom, isOn, kindOf, rooms, temperature, today, type House, type SourceFile } from './model'
 import { ActivityPage, ControlPage, Home, RoomPage } from './pages'
 import { DevicePage, Devices } from './devices'
 import { AddDevice, ReplaceDevice } from './pairing'
@@ -444,7 +444,7 @@ function App() {
   ) : page === 'activity' ? (
     <ActivityPage {...props} room={id} />
   ) : page === 'automations' ? (
-    <AutomationsPage {...props} />
+    <AutomationsPage {...props} mode={today(props.house).mode} />
   ) : page === 'switches' ? (
     <SwitchesPage {...props} />
   ) : page === 'devices' && id === 'new' ? (

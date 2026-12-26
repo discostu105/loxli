@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLoad } from './api'
 import { useAtlas } from './atlas'
+import { useTick } from './tick'
 import { Icon, Row, Section, Wait } from './ui'
+import { Backups, Blocked, Firmware, Messages, useUpkeep, type Care } from './upkeep'
 
 export interface SysDevice {
   name: string
@@ -73,16 +75,6 @@ export interface Lint {
 /** What looks wrong in the program. It changes only with a save. */
 export const useLint = () => useLoad<Lint[]>('lint')
 
-/** Counts up every `ms` while the page is open. */
-export function useTick(ms: number): number {
-  const [n, setN] = useState(0)
-  useEffect(() => {
-    const t = setInterval(() => document.visibilityState === 'visible' && setN((n) => n + 1), ms)
-    return () => clearInterval(t)
-  }, [ms])
-  return n
-}
-
 /** Lost buffers are routine under load, not an error. */
 const routine = (name: string) => /no buffer|exhausted/i.test(name)
 
@@ -108,7 +100,7 @@ function clock(drift: number | null | undefined): string {
   return `${Math.abs(s)} s ${s > 0 ? 'ahead' : 'behind'}`
 }
 
-function Miniserver({ s, cpu, heap }: { s: SystemState; cpu: number[]; heap: number[] }) {
+function Miniserver({ s, cpu, heap, care }: { s: SystemState; cpu: number[]; heap: number[]; care: Care }) {
   const d = s.diag
   return (
     <Section title="Miniserver">
@@ -149,6 +141,7 @@ function Miniserver({ s, cpu, heap }: { s: SystemState; cpu: number[]; heap: num
           <span>Clock</span>
           <b className={Math.abs(d?.clock_drift ?? 0) > 60 ? 'bad' : ''}>{clock(d?.clock_drift)}</b>
         </div>
+        <Firmware care={care} />
       </div>
     </Section>
   )
@@ -297,6 +290,7 @@ export function Program() {
 export function SystemPage() {
   const tick = useTick(5000)
   const { data, error } = useLoad<SystemState>('system', tick)
+  const care = useUpkeep()
   const [cpu, setCpu] = useState<number[]>([])
   const [heap, setHeap] = useState<number[]>([])
   const first = useRef<Counter[]>(undefined)
@@ -313,18 +307,22 @@ export function SystemPage() {
         <h1>System</h1>
         <p className="m">How the Miniserver and its devices are</p>
       </div>
+      <Messages />
       {!data && <Wait error={error} />}
       {data && (
         <div className="cols">
-          <Miniserver s={data} cpu={cpu} heap={heap} />
+          <Miniserver s={data} cpu={cpu} heap={heap} care={care} />
           <div className="sec2">
             <DeviceHealth devices={data.devices} />
             <Network counters={data.counters} first={first.current} />
           </div>
         </div>
       )}
+      <div className="cols">
+        <Backups care={care} />
+        <Blocked />
+      </div>
       <LogView />
-      <p className="m">Firmware updates and restarts stay with Loxone Config and the Loxone app.</p>
     </>
   )
 }

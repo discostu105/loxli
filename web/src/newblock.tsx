@@ -78,7 +78,7 @@ function Make({ all, kind, on, busy }: { all: Kinds; kind: Kind; on: string; bus
     category: '',
     page: all.pages.length === 1 ? all.pages[0].title : '',
     fresh: false,
-    values: Object.fromEntries(kind.needs.map((n) => [n.key, n.value])),
+    values: Object.fromEntries(kind.needs.map((n) => [n.key, n.value || (n.is === 'date' ? new Date().toLocaleDateString('sv-SE') : '')])),
   })
   const [own, setOwn] = useState(false)
   const [error, setError] = useState('')
