@@ -31,13 +31,16 @@ env:
   TAG: ${{ inputs.tag || github.sha }}
 
 jobs:
-  demo:
-    name: Update the public demo
+  # Runs actions from others, so it may not write to the repository
+  image:
+    name: Build the demo image
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,15 +67,26 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ env.IMAGE }}
 
-      - name: Point the branch render-demo to it
-        if: github.event_name != 'pull_request'
+  deploy:
+    name: Update the public demo
+    needs: image
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Point the branch render-demo to the image
         env:
-          DIGEST: ${{ steps.image.outputs.digest }}
+          DIGEST: ${{ needs.image.outputs.digest }}
         run: bash deploy/demo/publish.sh
 
       # Only needed if Render does not follow the branch by itself
       - name: Tell Render
-        if: github.event_name != 'pull_request'
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
@@ -81,7 +95,6 @@ jobs:
           fi
 
       - name: Wait until the demo shows it
-        if: github.event_name != 'pull_request'
         run: |
           for _ in {1..60}; do
             now=$(curl -fsS --max-time 60 "$URL/version" || true)
