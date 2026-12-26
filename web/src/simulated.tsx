@@ -62,7 +62,7 @@ function Strip({ line, mark }: { line: Line; mark?: number }) {
 export function DayView({ day, links = true }: { day: Day; links?: boolean }) {
   return (
     <>
-      {!day.cases.length && !!day.tried.length && <div className="ch">The house does the same as before in all that was simulated.</div>}
+      {!day.cases.length && !!day.tried.length && <div className="ch">Nothing goes differently in what was simulated. Another setting or connection may decide here.</div>}
       {day.cases.map((c) => (
         <div className="ch dy" key={c.title}>
           <b className="b">{c.title}</b>
@@ -77,11 +77,11 @@ export function DayView({ day, links = true }: { day: Day; links?: boolean }) {
               )}
               {(
                 [
-                  ['Now', t.now],
+                  ['After', t.now],
                   ['Before', t.was],
                 ] as const
               ).map(([when, line]) => (
-                <div className={when === 'Now' ? 'dyl' : 'dyl was'} key={when}>
+                <div className={when === 'After' ? 'dyl' : 'dyl was'} key={when}>
                   <span className="m s">{when}</span>
                   <Strip line={line} mark={c.mark} />
                   <span className="s">{line.said}</span>

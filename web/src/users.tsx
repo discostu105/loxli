@@ -373,7 +373,7 @@ function Groups(part: Part) {
   if (!p.groups.length) return null
   return (
     <Section title="Groups">
-      <p className="m s">A group decides what its members see and use.</p>
+      <p className="m s">A group decides what its members see and use. A change here counts right away.</p>
       <div className="card grps">
         {p.groups.map((g) => (
           <GroupBox

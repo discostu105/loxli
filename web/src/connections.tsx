@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { send, useLoad } from './api'
+import { useAtlas } from './atlas'
 import { link, matching, portsOf, start, type End, type Named, type Port, type Side, type Wires } from './connection'
 import { Dialog } from './dialog'
 import { go } from './router'
@@ -128,6 +129,8 @@ function Connect({ data, side, ports, draft, close }: { data: BlockView; side: S
   const at = picked ?? start(theirs, far)
   const port = ports.find((p) => p.key === own)
   const name = data.title || data.kind
+  // an output may go to many, an input is best told what to do by one
+  const taken = (side === 'in' ? port : other && theirs.find((p) => p.key === at))?.ends ?? []
   return (
     <Dialog
       kind="Connect"
@@ -159,6 +162,12 @@ function Connect({ data, side, ports, draft, close }: { data: BlockView; side: S
           <Blocks not={data.uuid} room={data.room} can={side === 'in' ? 'gives' : 'takes'} draft={draft} pick={setOther} />
         )}
       </div>
+      {taken.length > 0 && (
+        <div className="note" role="status">
+          <b>Something is connected to this input already</b>
+          <p>{taken.map((e) => [e.name || e.kind, e.port, e.room].filter(Boolean).join(', ')).join(' and ')}. It stays, so both act on it then. Disconnect it if this should replace it.</p>
+        </div>
+      )}
     </Dialog>
   )
 }
@@ -271,6 +280,7 @@ function Names({ of }: { of: string[] }) {
 /** Delete a block, after a look at what goes with it. */
 export function Delete({ data, wires, busy }: { data: BlockView; wires: Wires; busy: boolean }) {
   const [open, setOpen] = useState(false)
+  const unknown = useAtlas()?.isNew(data.uuid)
   const { can, why, also = [] } = wires.delete
   const name = data.title || data.kind
   const gone = new Set(also.map((a) => a.uuid))
@@ -304,7 +314,7 @@ export function Delete({ data, wires, busy }: { data: BlockView; wires: Wires; b
               <Names of={ends.map((e) => e.name || e.kind || '')} />
             </div>
           )}
-          <p className="m">The house keeps it until you save.</p>
+          <p className="m">{unknown ? 'It was never saved, so nothing changes in the house.' : 'The house keeps it until you save.'}</p>
         </Dialog>
       )}
     </div>

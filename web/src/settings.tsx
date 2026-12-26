@@ -2,7 +2,7 @@ import { Fragment, useId, useState, type CSSProperties, type ReactNode } from 'r
 import { hm, minutes } from './autos'
 import { send, useLoad } from './api'
 import { Dialog } from './dialog'
-import { LEVELS, TIMES, fits, range, round, shown, timeUnit, typed, type BlockView, type Content, type Level, type Person, type Right, type Rights, type Setting } from './setting'
+import { LEVELS, TIMES, fits, noteOf, range, round, shown, timeUnit, typed, type BlockView, type Content, type Level, type Person, type Right, type Rights, type Setting } from './setting'
 import { Icon, Link, Section, Wait } from './ui'
 
 const TITLES: [Setting['section'], string][] = [
@@ -19,7 +19,7 @@ export function Settings({ data, busy, children }: { data: BlockView; busy: bool
   // a block that shows nothing in the app and records nothing
   const have = data.settings.filter((s) => s.value !== null || s.default !== undefined || !s.fixed)
   const can = (s: Setting) => data.editable && !s.fixed && !s.connected
-  const row = (s: Setting) => <SettingRow key={s.key} s={s} uuid={data.uuid} can={can(s)} busy={busy} open={() => setOpen(s)} />
+  const row = (s: Setting) => <SettingRow key={s.key} s={s} note={noteOf(s, data.settings)} uuid={data.uuid} can={can(s)} busy={busy} open={() => setOpen(s)} />
   const readOnly = !data.editable || have.some((s) => s.fixed)
   return (
     <>
@@ -40,7 +40,7 @@ export function Settings({ data, busy, children }: { data: BlockView; busy: bool
             {(first.length > 0 || (id === 'app' && data.rights)) && (
               <div className="card">
                 {first.map(row)}
-                {id === 'app' && data.rights && <Seen uuid={data.uuid} type={data.type} r={data.rights} busy={busy} />}
+                {id === 'app' && data.rights && <Seen uuid={data.uuid} type={data.type} r={data.rights} hidden={data.settings.some((s) => s.key === SHOWN && s.value === false)} busy={busy} />}
               </div>
             )}
             {more.length > 0 && (
@@ -63,12 +63,12 @@ export function Settings({ data, busy, children }: { data: BlockView; busy: bool
           {data.editable ? 'What has no pen can only change in Loxone Config, because the source of the project does not have this block.' : 'This can only change in the source or in Loxone Config.'}
         </p>
       )}
-      {open && <SettingEditor key={open.key} uuid={data.uuid} s={open} close={() => setOpen(undefined)} />}
+      {open && <SettingEditor key={open.key} uuid={data.uuid} s={open} all={data.settings} close={() => setOpen(undefined)} />}
     </>
   )
 }
 
-function SettingRow({ s, uuid, can, busy, open }: { s: Setting; uuid: string; can: boolean; busy: boolean; open: () => void }) {
+function SettingRow({ s, note, uuid, can, busy, open }: { s: Setting; note?: string; uuid: string; can: boolean; busy: boolean; open: () => void }) {
   const [wait, setWait] = useState(false)
   const [error, setError] = useState('')
   const id = useId()
@@ -76,6 +76,7 @@ function SettingRow({ s, uuid, can, busy, open }: { s: Setting; uuid: string; ca
     <div>
       <b id={id}>{s.name}</b>
       {s.connected ? <span className="m">The program decides this</span> : s.help && <span className="m">{s.help}</span>}
+      {note && <span className="wasv">{note}</span>}
       {s.was !== undefined && <span className="wasv">Was: {shown(s, s.was)}. Not saved yet.</span>}
       {error && (
         <span className="err" role="alert">
@@ -226,7 +227,7 @@ function IconPicker({ value, set }: { value: string; set: (v: string) => void })
   )
 }
 
-export function SettingEditor({ uuid, s, close }: { uuid: string; s: Setting; close: () => void }) {
+export function SettingEditor({ uuid, s, all: others = [], close }: { uuid: string; s: Setting; all?: Setting[]; close: () => void }) {
   const [value, setValue] = useState<Content | undefined>(s.value ?? undefined)
   const [all, setAll] = useState<boolean>()
   // a new field for another start value
@@ -242,6 +243,11 @@ export function SettingEditor({ uuid, s, close }: { uuid: string; s: Setting; cl
       {s.help && <p className="m">{s.help}</p>}
       <Field key={String(from.value)} s={from} value={value} set={setValue} />
       {limits && <p className={ok || value === undefined ? 'm' : 'err'}>{limits}</p>}
+      {noteOf(s, others, value) && (
+        <p className="wasv" role="status">
+          {noteOf(s, others, value)}
+        </p>
+      )}
       {s.kind === 'text' && !s.empty && value === '' && <p className="err">It needs a text.</p>}
       {[
         ['Before', s.was],
@@ -249,7 +255,8 @@ export function SettingEditor({ uuid, s, close }: { uuid: string; s: Setting; cl
       ].map(
         ([word, v]) =>
           v !== undefined &&
-          v !== value && (
+          v !== value &&
+          fits(s, v) && (
             <p className="m" key={String(word)}>
               {String(word)}: {shown(s, v)}{' '}
               <button type="button" className="lk" onClick={() => use(v)}>
@@ -269,11 +276,17 @@ export function SettingEditor({ uuid, s, close }: { uuid: string; s: Setting; cl
             <input type="radio" name="all" checked={all === true} onChange={() => setAll(true)} />
             Change all {s.shared}
           </label>
+          {all === undefined && value !== s.value && <p className="m">Pick one of the two, then you are done.</p>}
         </fieldset>
       )}
       {!s.key.startsWith('.') && (
         <p className="m src">
           In the source: <code>{s.key}</code>
+          {s.loxone && s.loxone !== s.key && (
+            <>
+              . In Loxone Config: <code>{s.loxone}</code>
+            </>
+          )}
         </p>
       )}
     </Dialog>
@@ -285,13 +298,19 @@ export function SettingEditor({ uuid, s, close }: { uuid: string; s: Setting; cl
 const words = (l: Level) => LEVELS.find(([x]) => x === l)![1].toLowerCase()
 const list = (rights: Right[]) => rights.map((r) => (r.level === 'everywhere' ? r.name : `${r.name} (${words(r.level)})`)).join(', ')
 
+/** The setting that shows a block in the app at all. */
+const SHOWN = 'Visu'
+
 /** Who sees a block in the app. */
-function Seen({ uuid, type, r, busy }: { uuid: string; type: string; r: Rights; busy: boolean }) {
+function Seen({ uuid, type, r, hidden, busy }: { uuid: string; type: string; r: Rights; hidden: boolean; busy: boolean }) {
   const [open, setOpen] = useState(false)
-  const from = r.inherited.filter((i) => i.rights.length)
+  // "Never" takes somebody away whom the room or the category lets see it
+  const not = r.own.filter((o) => o.level === 'never')
+  const seeing = r.own.filter((o) => o.level !== 'never')
+  const from = r.inherited.map((i) => ({ ...i, rights: i.rights.filter((x) => !not.some((n) => id(n) === id(x))) })).filter((i) => i.rights.length)
   const place = type === 'Place' ? 'what is in this room' : type === 'Category' ? 'what is in this category' : 'it'
   const lines: ReactNode[] = [
-    r.own.length > 0 && list(r.own),
+    seeing.length > 0 && list(seeing),
     ...from.map((i) => (
       <>
         From the {i.kind} <Link to={`/config/${i.uuid}`} className="lk">{i.name}</Link>: {list(i.rights)}
@@ -309,6 +328,8 @@ function Seen({ uuid, type, r, busy }: { uuid: string; type: string; r: Rights; 
           </span>
         ))}
         {!lines.length && <span className="m">Nobody</span>}
+        {not.length > 0 && <span className="m">Not: {not.map((n) => n.name).join(', ')}</span>}
+        {hidden && <span className="wasv">The app does not show it to anybody: “Show in the app” is off.</span>}
       </div>
       {r.editable && (
         <button className="btn sm" disabled={busy} onClick={() => setOpen(true)}>

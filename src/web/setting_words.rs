@@ -188,12 +188,17 @@ const LIGHT: &[Said] = &[
         "When it is brighter, motion does not switch the light on",
     )
     .range(0.0, 10000.0),
-    say("MotionExtend", "Stays on after motion", "").range(0.0, 14400.0),
+    say(
+        "MotionExtend",
+        "Stays on after motion",
+        "Starts again with every motion",
+    )
+    .range(0.0, 14400.0),
     say("PresenceTimeout", "Ignores motion after switching off", "").range(0.0, 14400.0),
     say(
         "ManualTimeout",
         "Switches off by itself after",
-        "Also when somebody switched it on by hand",
+        "The longest it is on, also when somebody switched it on by hand",
     )
     .range(0.0, 86400.0),
     say("FadingTime", "Fades for", "When the mood changes")

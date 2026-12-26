@@ -376,7 +376,8 @@ pre .removed { color: var(--del); }
 .tr[aria-expanded='false'] svg { rotate: -90deg; }
 .tr > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ide :focus-visible { outline-offset: -2px; }
-.mk { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; margin-left: auto; position: relative; }
+.mk { display: inline-flex; color: var(--warn); flex: none; margin-left: auto; position: relative; }
+.mk svg.i { width: 14px; height: 14px; color: inherit; }
 .ih .mk { margin-left: 2px; }
 .sf { color: var(--mute); font-size: 13px; padding: 4px 18px 8px; }
 .hits { padding-bottom: 16px; }
@@ -626,7 +627,7 @@ h3.lab { margin-bottom: 8px; }
   .tr { min-height: 26px; font-size: 13px; gap: 6px; border-radius: 5px; color: var(--ink2); padding: 0 8px 0 calc(6px + (var(--l) - 1) * 14px); }
   .tr svg.i { width: 15px; height: 15px; }
   .tr:hover, .tr[aria-expanded] { color: var(--ink); }
-  .mk { width: 7px; height: 7px; }
+  .mk svg.i { width: 12px; height: 12px; }
   .sf { font-size: 12px; padding: 2px 12px 7px; }
   .hits h3 { font-size: 12.5px; padding: 7px 10px 3px; }
   .hits a { min-height: 24px; padding: 0 10px; }
@@ -708,7 +709,7 @@ h3.lab { margin-bottom: 8px; }
 .abt span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .abt .ib { min-height: 30px; min-width: 30px; width: 30px; height: 30px; }
 .abt svg.i { width: 14px; height: 14px; }
-.room .mk, .win .mk { display: inline-block; margin: 0 0 1px 8px; vertical-align: middle; }
+.room .mk, .win .mk, .ky .mk, .pn .mk { margin: 0 0 1px 8px; vertical-align: middle; }
 .lv + .mk { margin-left: 8px; }
 .ask .ib + .ib { margin-left: -6px; }
 .cf > .ib { margin-left: -10px; }
@@ -888,6 +889,7 @@ kbd { font-family: 'Mono', monospace; }
 .msg + .msg { border-top: 1px solid var(--edge); }
 .msg > div { flex: 1; min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
 .msg b { font-weight: 560; }
+.msg p { white-space: pre-line; }
 .msgh { display: flex; align-items: center; gap: 12px; text-align: left; margin: -13px -15px -13px 0; padding: 13px 15px 13px 0; }
 .msgh > span { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .msgh svg { flex: none; color: var(--mute); transition: rotate 0.15s; }

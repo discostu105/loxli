@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useLoad } from './api'
 import { useAtlas } from './atlas'
-import { count, type Draft, type Saving } from './changes'
+import { count, things, type Draft, type Saving } from './changes'
 import type { Wires } from './connection'
 import { Adds, Connections, Delete } from './connections'
 import { Day } from './daypic'
 import { ChangedHere } from './history'
+import { calledAlso } from './loxone'
 import { byName, fold, kindOf, type House, type Why } from './model'
 import { Moods } from './moods'
 import { open as unsettled, type Outside } from './outside'
@@ -29,7 +30,7 @@ export function ConfigHome({ draft, outside, saving }: { draft?: Draft; outside?
       </div>
       <div className={n ? 'card pad cdr open' : 'card pad cdr'}>
         <div>
-          <b>{saving?.running ? saving.step : n ? (n === 1 ? '1 change is not saved' : `${n} changes are not saved`) : 'Nothing is unsaved'}</b>
+          <b>{saving?.running ? saving.step : n ? `${things(n)} changed, not saved` : 'Nothing is unsaved'}</b>
           <p className="m">
             {n
               ? 'The house still runs the program as it was saved last.'
@@ -81,7 +82,8 @@ const SHELVES: [Shelf, string][] = [
 export function ConfigBlocks({ house, again }: { house: House; again: string }) {
   const { data, error } = useLoad<{ blocks: Block[] }>('blocks', again)
   const atlas = useAtlas()
-  const [query, setQuery] = useState('')
+  // a link may ask for a room
+  const [query, setQuery] = useState(() => decodeURIComponent(location.hash.slice(1)))
   const [shelf, setShelf] = useState<Shelf>((stored('shelf') as Shelf) ?? 'app')
   const controls = useMemo(() => new Map(house.controls.map((c) => [c.uuid, c])), [house.controls])
   const pick = (s: Shelf) => {
@@ -90,7 +92,7 @@ export function ConfigBlocks({ house, again }: { house: House; again: string }) 
   }
   const on = (b: Block): Shelf => (controls.has(b.uuid) ? 'app' : b.group)
   const words = fold(query).split(/\s+/).filter(Boolean)
-  const found = (data?.blocks ?? []).filter((b) => words.every((w) => fold(`${b.name} ${b.kind} ${b.room ?? ''} ${b.device ?? ''}`).includes(w)))
+  const found = (data?.blocks ?? []).filter((b) => words.every((w) => fold(`${b.name} ${b.kind} ${b.room ?? ''} ${b.device ?? ''} ${calledAlso(b.type)}`).includes(w)))
   // a device has so many inputs and outputs that they only show when somebody looks for them
   const part = (b: Block) => !words.length && atlas !== undefined && ![undefined, b.uuid].includes(atlas.deviceOf(b.uuid)?.uuid)
   const here = found.filter((b) => on(b) === shelf && !part(b)).sort((a, b) => byName(a, b) || a.kind.localeCompare(b.kind))
@@ -208,12 +210,31 @@ export function BlockConfig({ house, uuid, draft, busy, fresh }: { house: House;
       <div className="cols">
         {why.data?.wiring && <SwitchedBy why={why.data} uuid={uuid} house={house} edit={edit} />}
         {device?.uuid === uuid && <Parts of={uuid} parts={device.parts} />}
+        {data.type === 'Place' && <InRoom room={data.title} again={`${draft} ${busy}`} />}
         {wires.data && <Adds data={data} wires={wires.data} />}
         <ChangedHere uuid={uuid} again={`${draft} ${busy}`} />
       </div>
       {wires.data && <Delete data={data} wires={wires.data} busy={busy} />}
       {edit.dialog}
     </>
+  )
+}
+
+/** What is in a room, to change it. */
+function InRoom({ room, again }: { room: string; again: string }) {
+  const { data } = useLoad<{ blocks: Block[] }>('blocks', again)
+  const atlas = useAtlas()
+  const own = (data?.blocks ?? []).filter((b) => b.room === room && b.group !== 'place' && [undefined, b.uuid].includes(atlas?.deviceOf(b.uuid)?.uuid))
+  if (!own.length) return null
+  const list = (['logic', 'hardware'] as const).map((g) => own.filter((b) => b.group === g).sort((a, b) => byName(a, b))).flat()
+  return (
+    <Section title="In this room">
+      <div className="card">
+        {list.map((b) => (
+          <Row key={b.uuid} to={`/config/${b.uuid}`} lead={<Icon name={b.group === 'logic' ? 'logic' : 'device'} />} title={b.name || b.kind} sub={b.kind} end={b.changed && <Mark />} />
+        ))}
+      </div>
+    </Section>
   )
 }
 

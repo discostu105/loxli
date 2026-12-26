@@ -3,6 +3,7 @@
 
 import { createContext, useContext } from 'react'
 import { base, grep, linesAt, sourcePath, type Lines } from './files'
+import { calledAlso } from './loxone'
 import { fold, search, type House, type Kind, type SourceFile } from './model'
 
 /** As /api/map sends it. */
@@ -25,6 +26,8 @@ export interface MapDevice {
 
 export interface Thing {
   uuid: string
+  /** The type of block, as the program calls it */
+  type?: string
   title: string
   /** The room's name */
   room?: string
@@ -195,6 +198,9 @@ export class Atlas {
   /** Whether something has unsaved changes. */
   changed = (uuid: string) => !!this.byId.get(uuid)?.status
 
+  /** Whether the house does not know it yet. */
+  isNew = (uuid: string) => this.byId.get(uuid)?.status === 'new'
+
   /** Whether something in a room has. */
   changedIn = (room: string) => this.of(room).some((t) => t.status)
 
@@ -214,11 +220,15 @@ export class Atlas {
       const t = this.byId.get(uuid)
       if (t) seen.push(t)
     }
-    const names = search(house, query, MOST.names).map((f): Found => {
+    const called = (uuid: string) => calledAlso(this.byId.get(uuid)?.type ?? '')
+    // of several with one name, the device tells them apart
+    const device = (t: Thing) => (this.deviceOf(t.uuid)?.title !== t.title ? this.deviceOf(t.uuid)?.title : undefined)
+    const names = search(house, query, MOST.names, called).map((f): Found => {
       const [, kind, id] = f.path.split('/')
       known(id)
       const ways = this.ways({ kind: kind === 'room' ? 'room' : 'thing', id })
-      return { ...f, path: ways[view] ?? f.path, other: view === 'config' ? ways.control : ways.config }
+      const t = this.byId.get(id)
+      return { ...f, sub: [f.sub, t && device(t)].filter(Boolean).join(', '), path: ways[view] ?? f.path, other: view === 'config' ? ways.control : ways.config }
     })
     const pages = first(this.map.pages.filter((p) => fits(p.title)))
       .slice(0, MOST.pages)
@@ -234,16 +244,16 @@ export class Atlas {
       })
     const blocks = first(
       this.map.things
-        .filter((t) => !this.controls.has(t.uuid) && this.deviceOf(t.uuid)?.uuid !== t.uuid && fits(t.title, t.room, this.page(t)))
+        .filter((t) => !this.controls.has(t.uuid) && this.deviceOf(t.uuid)?.uuid !== t.uuid && fits(t.title, t.room, this.page(t), called(t.uuid)))
         // the words may all be in the name of its page
-        .filter((t) => words.some((w) => fold(t.title).includes(w))),
+        .filter((t) => words.some((w) => fold(`${t.title} ${called(t.uuid)}`).includes(w))),
     )
       .slice(0, MOST.blocks)
       .map((t): Found => {
         const ways = this.ways({ kind: 'thing', id: t.uuid })
         seen.push(t)
         const path = (view === 'logic' || view === 'source' ? ways[view] : undefined) ?? ways.config!
-        return { title: t.title, sub: [t.room, this.page(t)].filter(Boolean).join(', ') || base(t.file ?? ''), path, kind: 'other' }
+        return { title: t.title, sub: [t.room, device(t), this.page(t)].filter(Boolean).join(', ') || base(t.file ?? ''), path, kind: 'other' }
       })
     const shown = (file: string, line: number) => seen.some((t) => t.file === file && t.lines?.some(([a, b]) => line >= a && line <= b))
     const lines =
@@ -253,7 +263,9 @@ export class Atlas {
             .found.flatMap(({ file, hits }) => hits.filter((h) => !shown(file, h.line)).map((h) => ({ file, ...h })))
             .slice(0, MOST.lines)
             .map((h): Found => ({ title: h.parts.join('').trim(), sub: `${base(h.file)}, line ${h.line}`, path: sourcePath(h.file, [h.line, h.line]), kind: 'code' }))
-    return [...names, ...devices, ...pages, ...blocks, ...lines]
+    // somebody who types a whole name wants that one
+    const whole = (f: Found) => Number(fold(f.title) !== words.join(' '))
+    return [...[...names, ...devices, ...pages, ...blocks].sort((a, b) => whole(a) - whole(b)), ...lines]
   }
 
   private page = (t: Thing) => this.map.pages.find((p) => p.uuid === t.page)?.title

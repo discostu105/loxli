@@ -79,7 +79,7 @@ export const useLint = () => useLoad<Lint[]>('lint')
 const routine = (name: string) => /no buffer|exhausted/i.test(name)
 
 export const trouble = (d: SysDevice) =>
-  !d.online ? 'offline' : d.battery !== null && d.battery < 20 ? `battery ${d.battery}%` : d.signal !== null && d.signal <= 1 ? 'weak radio signal' : ''
+  !d.online ? 'not reachable' : d.battery !== null && d.battery < 20 ? `battery ${d.battery}%` : d.signal !== null && d.signal <= 1 ? 'weak radio signal' : ''
 
 const SAMPLES = 60
 

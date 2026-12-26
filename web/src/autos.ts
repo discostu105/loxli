@@ -1,3 +1,5 @@
+import { fold } from './model'
+
 export type Cond =
   | { kind: 'time'; at: number }
   | { kind: 'weekday'; days: string[] }
@@ -169,3 +171,53 @@ export const span = (s: number) => {
   const n = Math.abs(s)
   return n >= 7200 && n % 3600 === 0 ? `${s / 3600} h` : n >= 120 && n % 60 === 0 ? `${s / 60} min` : `${s} s`
 }
+
+// ── Picking what a rule controls ──────────────────────────────────────────────
+
+/** All the lights, or all the blinds, of a room. */
+export interface Together {
+  name: string
+  kind: 'light' | 'blind'
+  targets: RuleTarget[]
+}
+
+/** The rooms with more than one light or blind that fit what was typed. */
+export function together(targets: RuleTarget[], query: string): Together[] {
+  const words = fold(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  const rooms = [...new Set(targets.map((t) => t.room))].filter((r) => r !== null).sort((a, b) => a.localeCompare(b))
+  return rooms
+    .flatMap((room) => (['light', 'blind'] as const).map((kind) => ({ room, kind, targets: targets.filter((t) => t.room === room && t.kind === kind) })))
+    .filter((g) => g.targets.length > 1 && words.every((w) => fold(`all ${g.kind}s in ${g.room}`).includes(w)))
+    .map((g) => ({ name: `All ${g.targets.length} ${g.kind}s in ${g.room}`, kind: g.kind, targets: g.targets }))
+}
+
+/** With new things to control. They do what the last one like them does; else somebody has to say it. */
+export function addAll(then: Do[], list: RuleTarget[], targets: RuleTarget[]): Do[] {
+  const kind = (uuid: string) => targets.find((t) => t.uuid === uuid)?.kind
+  const like = (t: RuleTarget) => then.findLast((d) => d.kind === 'control' && kind(d.target) === t.kind)
+  return [
+    ...then,
+    ...list
+      .filter((t) => t.commands.length)
+      .map((t): Do => {
+        const last = like(t)
+        const same = last?.kind === 'control' && t.commands.some((c) => c.id === last.command)
+        return { kind: 'control', target: t.uuid, command: same ? last.command : '' }
+      }),
+  ]
+}
+
+/** What one does, and all of its kind that nobody has said it for. */
+export function choose(then: Do[], n: number, command: string, targets: RuleTarget[]): Do[] {
+  const target = (d: Do) => (d.kind === 'control' ? targets.find((t) => t.uuid === d.target) : undefined)
+  const kind = target(then[n])?.kind
+  return then.map((d, i) => {
+    const t = target(d)
+    const open = d.kind === 'control' && !d.command && t?.kind === kind && t?.commands.some((c) => c.id === command)
+    return d.kind === 'control' && (i === n || open) ? { ...d, command } : d
+  })
+}
+
+/** Everything it controls has been told what to do. */
+export const chosen = (then: Do[]) => then.every((d) => d.kind !== 'control' || d.command)

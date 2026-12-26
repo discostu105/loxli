@@ -3,8 +3,9 @@ import { ApiError, send } from './api'
 import { SourceLink } from './compare'
 import { DraftDay } from './simulated'
 import { base, sourcePath } from './files'
-import { Saved, UNSURE, useSaves, Words } from './history'
+import { Saved, UndoWords, UNSURE, useSaves, Words } from './history'
 import { Confirm, List, open as unsettled, OutsideChanges, type MoodChange, type Outside } from './outside'
+import type { Save } from './saves'
 import { when } from './time'
 import { Icon, Link, Section, Wait } from './ui'
 
@@ -36,12 +37,14 @@ export interface Saving {
   warning: string | null
 }
 
-/** How many things a draft changes. */
+/** How many things a draft changes, as Changes lists them: a block with two new settings is one. */
 export function count(d: Draft | undefined): number {
   if (!d || !Object.keys(d.files).length) return 0
-  const n = (d.changes?.lights.reduce((n, l) => n + l.moods.length, 0) ?? 0) + (d.changes?.groups.reduce((n, g) => n + g.lines.length, 0) ?? 0) + (d.changes?.other.length ?? 0)
+  const n = (d.changes?.lights.length ?? 0) + (d.changes?.groups.length ?? 0) + (d.changes?.other.length ?? 0)
   return Math.max(1, n)
 }
+
+export const things = (n: number) => (n === 1 ? '1 thing' : `${n} things`)
 
 function Pending({ draft }: { draft: Draft }) {
   return (
@@ -71,17 +74,18 @@ export function ChangesPage({ draft, saving, fresh, outside }: { draft?: Draft; 
   const [shown, setShown] = useState(PAGE)
   const saves = useSaves(`?limit=${shown}`, `${fresh} ${saving?.running}`)
   const [error, setError] = useState('')
-  const [ask, setAsk] = useState(false)
-  const [undoing, setUndoing] = useState<string>()
+  const [ask, setAsk] = useState<'save' | 'discard'>()
+  const [undoing, setUndoing] = useState<{ save: Save; sure?: boolean }>()
   const run = (method: string, path: string, body?: unknown) => {
     setError('')
-    setAsk(false)
+    setAsk(undefined)
     setUndoing(undefined)
     return send(method, path, body).catch((e: Error) => setError(e.message))
   }
-  const undo = (commit: string) => {
+  const undo = (save: Save, sure?: boolean) => {
     setError('')
-    send('POST', `saves/${commit}/undo`).catch((e: Error) => (e.message === UNSURE ? setUndoing(commit) : setError(e.message)))
+    setUndoing(undefined)
+    send('POST', `saves/${save.commit}/undo`, sure ? { confirmed: true } : undefined).catch((e: Error) => (e.message === UNSURE ? setUndoing({ save, sure: true }) : setError(e.message)))
   }
   const [checking, setChecking] = useState(false)
   const look = (auto: boolean) => {
@@ -98,7 +102,7 @@ export function ChangesPage({ draft, saving, fresh, outside }: { draft?: Draft; 
   const open = count(draft) > 0
   const kept = outside?.kept ?? []
   const delicate = (open && draft?.delicate) || []
-  const save = () => (kept.length || delicate.length ? setAsk(true) : run('POST', 'save'))
+  const save = () => (kept.length || delicate.length ? setAsk('save') : run('POST', 'save'))
   const running = saving?.running ?? false
   const problem = error || draft?.error || (!running && saving?.error) || ''
   return (
@@ -179,8 +183,12 @@ export function ChangesPage({ draft, saving, fresh, outside }: { draft?: Draft; 
           {open && draft && <Pending draft={draft} />}
           {open && draft && !draft.error && <DraftDay again={fresh} />}
           {!running &&
-            (ask ? (
-              <Confirm yes="Save" done={() => run('POST', 'save', { confirmed: true })} cancel={() => setAsk(false)}>
+            (ask === 'discard' ? (
+              <Confirm yes="Discard" done={() => run('DELETE', 'draft')} cancel={() => setAsk(undefined)}>
+                <b>{things(count(draft))} will be as before. You cannot get the changes back.</b>
+              </Confirm>
+            ) : ask ? (
+              <Confirm yes="Save" done={() => run('POST', 'save', { confirmed: true })} cancel={() => setAsk(undefined)}>
                 {kept.length > 0 && (
                   <>
                     <b>This overwrites what somebody changed on the Miniserver:</b>
@@ -198,8 +206,8 @@ export function ChangesPage({ draft, saving, fresh, outside }: { draft?: Draft; 
               <>
                 <div className="acts">
                   {open && (
-                    <button className="btn" onClick={() => run('DELETE', 'draft')}>
-                      Discard
+                    <button className="btn" onClick={() => setAsk('discard')}>
+                      Discard all
                     </button>
                   )}
                   <button className="btn pri sp" disabled={!!draft?.error || checking || unsettled(outside)} onClick={save}>
@@ -215,15 +223,15 @@ export function ChangesPage({ draft, saving, fresh, outside }: { draft?: Draft; 
       {saves.error && <Wait error={saves.error} />}
       {!!saves.data?.length && (
         <Section title="Saved">
-          <Saved list={saves.data} undo={!open && !kept.length && !running ? undo : undefined} />
+          <Saved list={saves.data} undo={!open && !kept.length && !running ? (save) => setUndoing({ save }) : undefined} />
           {saves.data.length >= shown && (
             <button className="lk" onClick={() => setShown(shown * 4)}>
               Show older saves
             </button>
           )}
           {undoing && (
-            <Confirm yes="Undo" done={() => run('POST', `saves/${undoing}/undo`, { confirmed: true })} cancel={() => setUndoing(undefined)}>
-              <b>This may be about doors, alarms, access or heating. Undo it?</b>
+            <Confirm key={undoing.save.commit + undoing.sure} yes="Undo" done={() => undo(undoing.save, undoing.sure)} cancel={() => setUndoing(undefined)}>
+              <UndoWords save={undoing.save} sure={undoing.sure} />
             </Confirm>
           )}
         </Section>
@@ -258,7 +266,7 @@ export function DraftBar({ draft, saving, outside, review = 'Review' }: { draft?
     )
   return (
     <Link to="/changes" className="draft">
-      {n === 1 ? '1 change' : `${n} changes`} not saved
+      {things(n)} changed, not saved
       <span className="btn sm">{review}</span>
     </Link>
   )

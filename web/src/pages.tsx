@@ -63,7 +63,7 @@ function Events({ list, house, named }: { list: (Activity | Happened)[]; house: 
           <Row
             key={`${a.control} ${a.ts} ${a.what} ${a.trigger}`}
             className="ev"
-            to={named && c ? `/control/${c.uuid}` : undefined}
+            to={c ? `/control/${c.uuid}#why-${a.ts}` : undefined}
             lead={<Icon name={causeIcon(a)} />}
             title={named ? (c?.name ?? 'Removed control') : what}
             sub={named ? `${what}. ${cause(a)}` : cause(a)}
@@ -77,6 +77,9 @@ function Events({ list, house, named }: { list: (Activity | Happened)[]; house: 
 
 /** As many events as the server sends at once. */
 const EVENTS = 300
+
+// outside of the page: it scrolls once, when the room is chosen
+const inView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', inline: 'center' })
 
 export function ActivityPage({ house, fresh, draft, busy, room }: Page & { room?: string }) {
   const { data: events, error } = useLoad<Activity[]>(`activity?limit=${EVENTS}${room ? `&room=${encodeURIComponent(room)}` : ''}`, fresh)
@@ -98,9 +101,11 @@ export function ActivityPage({ house, fresh, draft, busy, room }: Page & { room?
         {rooms(house)
           .filter((r) => withHistory.has(r.uuid))
           .map((r) => (
-            <Link key={r.uuid} to={`/activity/${r.uuid}`} className={`chip ${r.uuid === room ? 'on' : ''}`}>
-              {r.name}
-            </Link>
+            <span key={r.uuid} ref={r.uuid === room ? inView : undefined}>
+              <Link to={`/activity/${r.uuid}`} className={`chip ${r.uuid === room ? 'on' : ''}`}>
+                {r.name}
+              </Link>
+            </span>
           ))}
       </div>
       {!data ? (
@@ -385,17 +390,20 @@ const WORDS: Partial<Record<Kind, string>> = { light: 'Light', blind: 'Blind', c
 /** A control, to see and to switch: now, its history, and why. Changing it is in Config. */
 export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: string }) {
   const c = house.controls.find((c) => c.uuid === uuid)
-  const activity = useLoad<Activity[]>(c?.history ? `activity?limit=20&control=${encodeURIComponent(uuid)}` : null, fresh)
+  const hash = useHash()
+  // an older event may be asked about
+  const asked = Number(/^#why-(\d+)$/.exec(hash)?.[1])
+  const activity = useLoad<Activity[]>(c?.history ? `activity?limit=${asked ? 1000 : 20}&control=${encodeURIComponent(uuid)}` : null, fresh)
   const changed = useAtlas()?.changed(uuid)
   const why = useLoad<Why>(c ? `why/${uuid}` : null, fresh)
   const edit = useWays(draft, busy, `/config/${uuid}`)
   const pinned = usePins().includes(uuid)
-  const hash = useHash()
   if (!c) return <p className="m">This control does not exist.</p>
-  const lens: Lens = hash === '#history' ? 'history' : hash === '#why' ? 'why' : 'now'
+  const lens: Lens = hash === '#history' ? 'history' : hash.startsWith('#why') ? 'why' : 'now'
   const room = house.rooms.find((r) => r.uuid === c.room)
   const kind = kindOf(c)
   const last = activity.data?.[0]
+  const event = (asked && activity.data?.find((a) => a.ts === asked)) || last
   const since = (kind === 'light' || kind === 'switch') && isOn(c, house.values) && activity.data ? onSince(activity.data) : undefined
   const tab = (l: Lens, title: string) =>
     l === lens ? (
@@ -475,8 +483,15 @@ export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: 
         <>
           {c.history && (
             <Section title="Why?">
-              {last ? (
-                <Because a={last} why={why.data} uuid={uuid} settings={c.type === 'LightControllerV2' || c.type === 'Jalousie'} edit={edit} />
+              {event ? (
+                <>
+                  <Because a={event} why={why.data} uuid={uuid} settings={c.type === 'LightControllerV2' || c.type === 'Jalousie'} edit={edit} />
+                  {event !== last && (
+                    <Link to={`/control/${uuid}#why`} className="lk" replace>
+                      Show the last event
+                    </Link>
+                  )}
+                </>
               ) : activity.data ? (
                 <p className="m">Nothing has happened since loxli started recording.</p>
               ) : (

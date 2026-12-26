@@ -21,7 +21,7 @@ import { color, inRoom, isOn, kindOf, rooms, temperature, today, type House, typ
 import { ActivityPage, ControlPage, Home, RoomPage } from './pages'
 import { DevicePage, Devices } from './devices'
 import { AddDevice, ReplaceDevice } from './pairing'
-import { above, findPlaces, MENU, nameOf, partOf, sectionOf, type MenuItem, type Place, type SectionId, type Step } from './places'
+import { about, above, findPlaces, MENU, nameOf, partOf, sectionOf, type MenuItem, type Place, type SectionId, type Step } from './places'
 import { SystemPage } from './system'
 import { AddUser, UserPage, Users } from './users'
 import type { Outside } from './outside'
@@ -105,14 +105,18 @@ function Search(p: { house: House; atlas: Atlas; menu: MenuItem[]; view: View | 
       gone = true
     }
   }, [typed, again])
-  const things = useMemo(() => atlas.find(house, files, query, view), [atlas, house, files, query, view])
   const found = useMemo(() => {
     if (!typed) return recent.filter((f) => f.path !== here).slice(0, 5).map(hit)
-    const places = findPlaces(query).filter((x) => x.place.to !== '/energy' || menu.some((m) => m.id === 'energy'))
-    const by = (named: boolean) => places.filter((x) => x.named === named).map((x) => goal(x.place))
-    // a place with this name, then the house, then what may be meant
-    return [...by(true), ...things.map(hit), ...by(false)]
-  }, [typed, recent, here, query, things, menu])
+    const look = (query: string) => {
+      const places = findPlaces(query).filter((x) => x.place.to !== '/energy' || menu.some((m) => m.id === 'energy'))
+      const by = (named: boolean) => places.filter((x) => x.named === named).map((x) => goal(x.place))
+      // a place with this name, then the house, then what may be meant
+      return [...by(true), ...atlas.find(house, files, query, view).map(hit), ...by(false)]
+    }
+    const all = look(query)
+    const less = about(query)
+    return all.length || !less ? all : look(less)
+  }, [typed, recent, here, query, atlas, house, files, view, menu])
   const rows = found.length + (ask && typed ? 1 : 0)
   const at = pick ?? (!typed ? undefined : ask && isWish(query, found.length) ? found.length : 0)
   const label = ask ? 'Find or ask something' : 'Find something'

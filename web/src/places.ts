@@ -26,7 +26,7 @@ export interface MenuItem extends Place {
 const SYSTEM: Place[] = [
   { to: '/system', title: 'Miniserver', icon: 'health', sub: 'Messages, firmware, backups and the log', words: 'status zustand' },
   { to: '/devices', title: 'Devices', icon: 'device', sub: 'What is connected, and what does not answer', words: 'periphery peripherie geräte hardware tree air extension offline battery batterie status' },
-  { to: '/users', title: 'Users', icon: 'user', sub: 'Who may use the house, in the app and at the door', words: 'benutzer people groups gruppen password passwort nfc code access zutritt login' },
+  { to: '/users', title: 'Users', icon: 'user', sub: 'Who may use the house, in the app and at the door', words: 'benutzer people groups gruppen password passwort kennwort nfc tag code codes door tür access zutritt login' },
 ]
 
 const CONFIG: Place[] = [
@@ -138,4 +138,16 @@ export function findPlaces(query: string, max = 4): { place: Place; named: boole
     .sort((a, b) => a.at - b.at)
     .slice(0, max)
     .map(({ place, at }) => ({ place, named: at === 0 }))
+}
+
+// What people type to do something, which is in no name.
+const DOING = new Set(
+  'on off up down open close switch turn change set make how to the a my in of and an aus ein auf zu schalten einschalten ausschalten ändern einstellen machen der die das im wie warmer cooler colder brighter darker wärmer kälter heller dunkler höher'.split(' ').map(fold),
+)
+
+/** A query without what somebody wants to do with it: "all lights off" is about all lights. */
+export function about(query: string): string | undefined {
+  const words = query.split(/\s+/).filter(Boolean)
+  const left = words.filter((w) => !DOING.has(fold(w)))
+  return left.length && left.length < words.length ? left.join(' ') : undefined
 }

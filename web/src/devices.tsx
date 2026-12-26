@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { send, useLoad } from './api'
 import { useAtlas, type MapDevice } from './atlas'
+import { stamp, type Message } from './care'
 import { inUse, type Switches } from './keys'
 import { byName, kindOf, type Block, type Device, type House } from './model'
 import { Panels } from './switches'
@@ -12,6 +13,32 @@ const PROBLEM: Record<Device['status'], string> = {
   missing: 'the Miniserver does not find it',
   'not-in-program': 'not in the program yet',
   'serial-changed': 'replaced by another device',
+}
+
+/** What to look at first when a device does not answer. */
+export function advice(type: string): string {
+  if (/Air/.test(type)) return 'Check its battery or its power first. If those are fine, it may be too far from the next Air device.'
+  if (/Tree/.test(type)) return 'Check its power and its Tree cable. If more devices of the same branch are missing, look at the cable of the branch.'
+  if (/Extension/.test(type)) return 'Check its power and the cable that links it to the Miniserver.'
+  return 'Check its power and its network connection.'
+}
+
+/** What to do about a device that does not answer, and when that was reported. */
+function Missed({ uuid, type }: { uuid: string; type: string }) {
+  const { data } = useLoad<{ now: Message[] } | null>('messages')
+  const m = data?.now.find((m) => m.about.includes(uuid))
+  return (
+    <div className="note">
+      <p>
+        {advice(type)} {m?.time && `The Miniserver last reported it: ${stamp(m.time)}.`}
+      </p>
+      {m && (
+        <Link to="/system#messages" className="lk">
+          Show the message
+        </Link>
+      )}
+    </div>
+  )
 }
 
 /** The Miniserver does not tell the type of every device. */
@@ -199,6 +226,7 @@ export function DevicePage({ house, uuid, draft, busy }: { house: House; uuid: s
           <span className="m">{typeOf(live?.type ?? data.type)}</span>
         </div>
       </div>
+      {live && (live.status === 'offline' || live.status === 'missing') && <Missed uuid={uuid} type={live.type} />}
       {data.flash && (
         <div className="acts btns">
           <Flash uuid={uuid} />

@@ -55,7 +55,8 @@ export const Icon = ({ name }: { name: IconName }) => (
 
 /** Something here is not saved yet. */
 export const Mark = () => (
-  <i className="mk" title="Not saved">
+  <i className="mk" title="Changed in Config, not saved">
+    <Icon name="pen" />
     <span className="vh">not saved</span>
   </i>
 )

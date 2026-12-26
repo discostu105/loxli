@@ -58,6 +58,8 @@ struct Shown {
     name: String,
     title: String,
     text: String,
+    /// What it is about: blocks and devices
+    about: Vec<String>,
     place: Option<String>,
     time: Option<String>,
     /// How often it happened
@@ -98,6 +100,7 @@ fn shown(m: MessageInfo) -> Shown {
         name: m.name,
         title: m.title,
         text: m.description,
+        about: m.affected_uuids,
         time: m.time_text,
         times: m.timestamps.len(),
         actions,

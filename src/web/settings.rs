@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 use anyhow::{Context, Result, bail};
 use loxone_config::form::{self, Content, Field, Kind};
 use loxone_config::logic::{Attr, RightKind, Value};
+use loxone_config::port_meta::port_meta;
 use loxone_config::port_names::{key_or_raw, name_of};
 use loxone_config::xml::{Element, Node};
 use loxone_config::{LoxoneDoc, blockdoc, connectors, kinds};
@@ -38,6 +39,9 @@ pub struct Setting {
     /// Its name in the source
     pub key: String,
     pub name: String,
+    /// What Loxone Config calls it
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loxone: Option<&'static str>,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub help: String,
     pub section: Section,
@@ -164,6 +168,7 @@ fn shown((f, w): &(Field, Words)) -> Setting {
     Setting {
         key: f.name.clone(),
         name: w.name.clone(),
+        loxone: None,
         help: w.help.clone(),
         section: w.section,
         kind,
@@ -223,6 +228,7 @@ fn place(doc: &LoxoneDoc, el: &Element) -> Vec<Setting> {
     let one = |key: &str, name: &str, help: &str, kind, value: Option<String>| Setting {
         key: key.into(),
         name: name.into(),
+        loxone: None,
         help: help.into(),
         section: Section::Place,
         kind,
@@ -285,6 +291,7 @@ pub fn view(
     let mut settings: Vec<Setting> = Vec::new();
     for f in worded(&typ, el) {
         let mut s = shown(&f);
+        s.loxone = port_meta(&typ, &s.key).and_then(|m| m.label);
         if let Some(p) = &parts {
             let origin = p.origin(uuid, &s.key);
             s.connected |= origin == Origin::Connected;

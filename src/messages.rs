@@ -152,7 +152,7 @@ impl MessageInfo {
             severity_text: m.severity().name().into(),
             name: m.affected_name.clone(),
             title: m.title.clone(),
-            description: m.description.clone(),
+            description: plain(&m.description),
             room: m.room_uuid.as_ref().and_then(|u| rooms.get(u)).cloned(),
             room_uuid: m.room_uuid.clone(),
             place: m.installation_place.clone(),
@@ -198,6 +198,15 @@ impl MessageInfo {
             .collect();
         (!parts.is_empty()).then(|| clean(&parts.join(", ")))
     }
+}
+
+/// The Miniserver writes some line breaks as HTML.
+fn plain(text: &str) -> String {
+    let mut out = text.to_string();
+    for tag in ["<br>", "<br/>", "<br />", "<BR>"] {
+        out = out.replace(tag, "\n");
+    }
+    out
 }
 
 /// Unix seconds as local time.

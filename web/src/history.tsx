@@ -91,7 +91,7 @@ function Brief({ save, max = 2 }: { save: Save; max?: number }) {
 }
 
 /** The saves, by day. `undo` is there while nothing else is going on. */
-export function Saved({ list, undo }: { list: Save[]; undo?: (commit: string) => void }) {
+export function Saved({ list, undo }: { list: Save[]; undo?: (save: Save) => void }) {
   const days = [...new Set(list.map((s) => day(s.ts)))]
   return days.map((d) => (
     <div className="svd" key={d}>
@@ -107,7 +107,7 @@ export function Saved({ list, undo }: { list: Save[]; undo?: (commit: string) =>
                 <Brief save={s} />
               </Link>
               {undo && s.can_undo && (
-                <button className="btn sm" onClick={() => undo(s.commit)} aria-label={`Undo ${s.subject}`}>
+                <button className="btn sm" onClick={() => undo(s)} aria-label={`Undo ${s.subject}`}>
                   Undo
                 </button>
               )}
@@ -169,20 +169,32 @@ interface Whole {
 
 const useSave = (commit: string, again: unknown) => usePending<Whole>(`saves/${commit}`, again, (w) => w.save.pending)
 
+/** What undo does, before it does it. */
+export function UndoWords({ save, sure }: { save: Save; sure?: boolean }) {
+  if (sure) return <b>This may be about doors, alarms, access or heating. Undo it anyway?</b>
+  return (
+    <>
+      <b>Undo “{save.subject}”?</b>
+      <p>This saves at once and restarts the program of the Miniserver. That takes a few seconds.</p>
+    </>
+  )
+}
+
 /** One save: what it changed, and the way to its source. `idle`: nothing is unsaved or being saved. */
 export function SavePage({ commit, idle, again }: { commit: string; idle: boolean; again: unknown }) {
   const { data, error } = useSave(commit, again)
   const [problem, setProblem] = useState('')
-  const [ask, setAsk] = useState(false)
+  /** `sure`: the server asked, too */
+  const [ask, setAsk] = useState<{ sure?: boolean }>()
   if (!data) return <Wait error={error} />
   const { save, files } = data
   const undo = (confirmed: boolean) => {
     setProblem('')
-    setAsk(false)
+    setAsk(undefined)
     send('POST', `saves/${commit}/undo`, confirmed ? { confirmed } : undefined).then(
       // where the save shows how far it is
       () => go('/changes'),
-      (e: Error) => (e.message === UNSURE ? setAsk(true) : setProblem(e.message)),
+      (e: Error) => (e.message === UNSURE ? setAsk({ sure: true }) : setProblem(e.message)),
     )
   }
   const words = save.changes && lines(save.changes).length > 0
@@ -218,18 +230,18 @@ export function SavePage({ commit, idle, again }: { commit: string; idle: boolea
         </div>
       )}
       {ask ? (
-        <Confirm yes="Undo" done={() => undo(true)} cancel={() => setAsk(false)}>
-          <b>This may be about doors, alarms, access or heating. Undo it?</b>
+        <Confirm key={String(ask.sure)} yes="Undo" done={() => undo(!!ask.sure)} cancel={() => setAsk(undefined)}>
+          <UndoWords save={save} sure={ask.sure} />
         </Confirm>
       ) : (
         save.can_undo && (
           <>
             <div className="acts">
-              <button className="btn" disabled={!idle} onClick={() => undo(false)}>
+              <button className="btn" disabled={!idle} onClick={() => setAsk({})}>
                 Undo this save
               </button>
             </div>
-            <p className="m s">{idle ? 'Undo is a save too. It restarts the program of the Miniserver.' : 'Save or discard your changes first.'}</p>
+            <p className="m s">{idle ? 'Undo takes back what this save changed, and keeps the later ones. It does not go through the draft.' : 'Save or discard your changes first.'}</p>
           </>
         )
       )}

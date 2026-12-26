@@ -310,24 +310,28 @@ export function cause(a: Activity, trigger?: Block): string {
 }
 
 /** The controls, rooms that match every word typed. */
-export function search(h: House, query: string, max = 6): { title: string; sub: string; path: string; kind: Kind | 'room' }[] {
+export function search(h: House, query: string, max = 6, also: (uuid: string) => string = () => ''): { title: string; sub: string; path: string; kind: Kind | 'room' }[] {
   const words = fold(query).split(/\s+/).filter(Boolean)
   if (!words.length) return []
   const room = new Map(h.rooms.map((r) => [r.uuid, r.name]))
   const all = [
-    ...rooms(h).map((r) => ({ title: r.name, sub: 'Room', path: `/room/${r.uuid}`, kind: 'room' as const })),
+    ...rooms(h).map((r) => ({ title: r.name, sub: 'Room', path: `/room/${r.uuid}`, kind: 'room' as const, also: '' })),
     ...h.controls.map((c) => ({
       title: c.name,
       sub: room.get(c.room ?? '') ?? '',
       path: `/control/${c.uuid}`,
       kind: kindOf(c),
+      also: also(c.uuid),
     })),
   ]
   const first = fold(query).trim()
+  const at = (x: (typeof all)[0]) => (fold(x.title) === first ? 0 : fold(x.title).startsWith(first) ? 1 : 2)
+  const named = (x: (typeof all)[0]) => words.every((w) => fold(`${x.title} ${x.sub}`).includes(w))
   return all
-    .filter((x) => words.every((w) => fold(`${x.title} ${x.sub}`).includes(w)))
-    .sort((a, b) => Number(fold(b.title).startsWith(first)) - Number(fold(a.title).startsWith(first)))
+    .filter((x) => words.every((w) => fold(`${x.title} ${x.sub} ${x.also}`).includes(w)))
+    .sort((a, b) => at(a) - at(b) || Number(named(b)) - Number(named(a)))
     .slice(0, max)
+    .map(({ title, sub, path, kind }) => ({ title, sub, path, kind }))
 }
 
 export const fold = (s: string) =>

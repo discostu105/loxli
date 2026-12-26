@@ -24,6 +24,8 @@ pub struct Map {
 #[derive(Debug, Serialize)]
 struct Thing {
     uuid: String,
+    #[serde(rename = "type")]
+    typ: String,
     title: String,
     /// The room's name
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -112,6 +114,7 @@ pub fn build(
             };
             Some(Thing {
                 uuid: b.uuid.clone(),
+                typ: b.typ.clone(),
                 title: b.title.clone(),
                 room: b.room.clone(),
                 page,
