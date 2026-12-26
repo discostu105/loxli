@@ -8,6 +8,9 @@
 //! group (`RightGroup`, named by `RGR=`) and every room a node in the
 //! folder's sort tree (`<nd>`), and keeps the group's title equal to the
 //! object's (oracle session 95).
+//!
+//! What a setting takes and how it is stored is here for user groups as well
+//! ([`groups`]).
 
 use crate::doc::LoxoneDoc;
 use crate::error::{Error, Result};
@@ -15,7 +18,7 @@ use crate::lock::Lockfile;
 use crate::xml::{Element, Node};
 use std::collections::BTreeSet;
 
-use super::Value;
+use super::{Value, groups};
 
 /// The block types of rooms and categories.
 pub const TYPES: [&str; 2] = ["Place", "Category"];
@@ -89,6 +92,9 @@ pub(crate) const NO_ICON: &str = "00000000-0000-0000-0000000000000000";
 /// What a setting takes whose value is not simply the attribute's, `None`
 /// for any other.
 pub fn takes(block_type: &str, param: &str) -> Option<&'static str> {
+    if block_type == groups::TYPE {
+        return groups::takes(param);
+    }
     if !TYPES.contains(&block_type) {
         return None;
     }
@@ -103,6 +109,7 @@ pub fn takes(block_type: &str, param: &str) -> Option<&'static str> {
 /// The stored form of such a value, or what the setting takes.
 pub(crate) fn encode(param: &str, value: &Value) -> std::result::Result<String, String> {
     match param {
+        groups::GRANTED | groups::DENIED => groups::encode(value),
         "Icon" => crate::app_entry::encode(param, value).map(|v| match v.is_empty() {
             true => NO_ICON.to_string(),
             false => v,
@@ -142,6 +149,7 @@ pub(crate) fn encode(param: &str, value: &Value) -> std::result::Result<String, 
 /// symbol of the project as icon, a group the list does not have).
 pub(crate) fn decode(param: &str, stored: &str) -> Option<Value> {
     let value = match param {
+        groups::GRANTED | groups::DENIED => return groups::decode(stored).map(Value::Str),
         "Group" => {
             let (word, _) = GROUPS.iter().find(|(_, n)| *n == stored)?;
             return Some(Value::Str(word.to_string()));
@@ -303,7 +311,7 @@ pub(crate) fn apply(doc: &mut LoxoneDoc, base: &LoxoneDoc, lock: &Lockfile) -> R
         let title = el.attr("Title").unwrap_or_default().to_string();
         let group = el.attr("RGR").map(str::to_string);
         if let Some(el) = find_mut(&mut doc.xml.root, &|e| is_c(e, &o.uuid)) {
-            order_settings(el);
+            order_attrs(el, ORDER, ORDER);
         }
         // The version it was saved at, a fresh one its folder's: Loxone
         // Config writes the folders' objects at its own version (17.3
@@ -461,16 +469,16 @@ const ORDER: &[&str] = &[
     "Icon", "First", "Rating", "UseFav", "CatGroup", "PGroup", "PType", "Sqm", "BkColor", "RGR",
 ];
 
-/// A setting the source added to a room or category goes where Loxone
-/// Config writes it.
-fn order_settings(el: &mut Element) {
-    for name in ORDER {
+/// The settings `names`, which the source may have added, go where Loxone
+/// Config writes them.
+pub(super) fn order_attrs(el: &mut Element, order: &[&str], names: &[&str]) {
+    for name in names {
         let Some(at) = el.attrs.iter().position(|a| a.name == *name) else {
             continue;
         };
         let attr = el.attrs.remove(at);
         let names: Vec<&str> = el.attrs.iter().map(|a| a.name.as_str()).collect();
-        let at = crate::settings::insert_position_in(ORDER, &names, name);
+        let at = crate::settings::insert_position_in(order, &names, name);
         el.attrs.insert(at, attr);
     }
 }
@@ -480,18 +488,21 @@ fn groups_folder(e: &Element) -> bool {
     e.name == "C" && e.attr("Type") == Some("LoxCaption") && e.attr("CaptionType") == Some("13")
 }
 
-fn is_c(e: &Element, uuid: &str) -> bool {
+pub(super) fn is_c(e: &Element, uuid: &str) -> bool {
     e.name == "C" && e.attr("U") == Some(uuid)
 }
 
-fn find<'a>(el: &'a Element, pred: &dyn Fn(&Element) -> bool) -> Option<&'a Element> {
+pub(super) fn find<'a>(el: &'a Element, pred: &dyn Fn(&Element) -> bool) -> Option<&'a Element> {
     if pred(el) {
         return Some(el);
     }
     el.child_elements().find_map(|c| find(c, pred))
 }
 
-fn find_mut<'a>(el: &'a mut Element, pred: &dyn Fn(&Element) -> bool) -> Option<&'a mut Element> {
+pub(super) fn find_mut<'a>(
+    el: &'a mut Element,
+    pred: &dyn Fn(&Element) -> bool,
+) -> Option<&'a mut Element> {
     if pred(el) {
         return Some(el);
     }

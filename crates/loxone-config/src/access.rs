@@ -179,8 +179,11 @@ pub struct Group {
     pub members: Vec<String>,
     /// `UserGroups=`: the member groups.
     pub subgroups: Vec<String>,
-    /// `Rights=`: the group rights bit mask (`-1` = all).
+    /// `Rights=`: the group rights bit mask (`-1` = all). The bits are in
+    /// [`crate::logic::groups::RIGHTS`].
     pub rights: Option<String>,
+    /// `Denies=`: the rights the group denies its members, the same bits.
+    pub denied: Option<String>,
     /// `UgType=`: `3` the "nobody" group, `4` full access; absent on
     /// ordinary groups.
     pub kind: Option<String>,
@@ -264,6 +267,7 @@ impl AccessModel {
                     members: uuid_list(el, "User"),
                     subgroups: uuid_list(el, "UserGroups"),
                     rights: attr(el, "Rights"),
+                    denied: attr(el, "Denies"),
                     kind: attr(el, "UgType"),
                     last_edit: attr(el, "LEd"),
                     permissions: permissions(el),
@@ -791,6 +795,14 @@ impl Titles<'_> {
         }
     }
 
+    /// The rights on blocks, rooms and categories: those on the Miniserver
+    /// are in the bits of a group already.
+    fn on_blocks(&self, permissions: &[Permission]) -> Vec<Permission> {
+        let is_block =
+            |p: &&Permission| self.obj(&p.target).block_type.as_deref() != Some("Permission");
+        permissions.iter().filter(is_block).cloned().collect()
+    }
+
     /// A schedule or group: the type is implied, so only the title.
     fn named(&self, uuid: &str) -> ObjRef {
         ObjRef {
@@ -884,15 +896,12 @@ pub fn changes(
         found.extend(membership(&titles, a, b, &gb.uuid, ga.is_none()));
         if let Some(ga) = ga {
             found.extend(edits(&ga.last_edit, &gb.last_edit));
-            found.extend(property("rights", &ga.rights, &gb.rights));
+            found.extend(group_rights("rights", &ga.rights, &gb.rights));
+            found.extend(group_rights("denied rights", &ga.denied, &gb.denied));
             found.extend(property("group type", &ga.kind, &gb.kind));
         }
-        let none = Vec::new();
-        found.extend(rights(
-            &titles,
-            ga.map_or(&none, |g| &g.permissions),
-            &gb.permissions,
-        ));
+        let was = ga.map_or(Vec::new(), |g| titles.on_blocks(&g.permissions));
+        found.extend(rights(&titles, &was, &titles.on_blocks(&gb.permissions)));
         out.extend(found.into_iter().map(|change| AccessChange {
             subject: Subject::Group,
             uuid: gb.uuid.clone(),
@@ -1048,6 +1057,19 @@ fn property(name: &'static str, from: &Option<String>, to: &Option<String>) -> O
         name,
         from: from.clone(),
         to: to.clone(),
+    })
+}
+
+/// The rights of a group on the Miniserver, by their names.
+fn group_rights(name: &'static str, from: &Option<String>, to: &Option<String>) -> Option<Change> {
+    let names = |stored: &Option<String>| {
+        let bits = stored.as_deref().unwrap_or("0");
+        Some(crate::logic::groups::describe(bits))
+    };
+    (from != to).then(|| Change::Property {
+        name,
+        from: names(from),
+        to: names(to),
     })
 }
 

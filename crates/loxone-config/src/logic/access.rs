@@ -250,7 +250,7 @@ fn by_title<'a>(
         [] => {
             let hint = super::validate::suggest(title, candidates.iter().filter_map(|(_, t)| *t));
             Err(Error::Compile(format!(
-                "{ctx}: no {what} titled \"{title}\" in the config{hint}. Create users, groups and access schedules in Loxone Config or the app."
+                "{ctx}: no {what} titled \"{title}\" in the config{hint}. Create users and access schedules in Loxone Config or the app, and a group here with `UserGroup(\"…\")`."
             )))
         }
         many => Err(Error::Compile(format!(

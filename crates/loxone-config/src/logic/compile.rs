@@ -405,6 +405,7 @@ fn build(
     owned::apply_owned(&mut doc, lock, &cx)?;
 
     super::taxonomy::apply(&mut doc, base, lock)?;
+    super::groups::apply(&mut doc, base, lock)?;
 
     super::gone::apply(&mut doc, base)?;
 

@@ -391,6 +391,10 @@ fn kept(needed: Needed, name: &str) -> anyhow::Error {
 fn gives(g: &Group, name: &str) -> Option<String> {
     match Gives::of(g) {
         Gives::Nothing => None,
+        Gives::Files => Some(format!(
+            "{} also lets {name} read the program of the Miniserver, with the hashes of everyone's passwords.",
+            g.name
+        )),
         Gives::Users => Some(format!(
             "{} also lets {name} add, change and delete other users.",
             g.name

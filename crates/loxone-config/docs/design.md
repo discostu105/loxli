@@ -204,7 +204,7 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D67 | [Deleting a rule from source](decisions/0067-deleting-rules.md) | accepted |
 | D68 | [`loxli logic test` runs in a simulator of its own](decisions/0068-own-simulator.md) | accepted, supersedes the simulator part of [D36](decisions/0036-tests-in-module.md), amended by [D106](decisions/0106-simulator-readings.md) |
 | D69 | [Operating modes from source](decisions/0069-operating-modes.md) | accepted, amended by [D110](decisions/0110-mode-reference-spelling.md) |
-| D70 | [Users stay the Miniserver's](decisions/0070-users-stay-miniserver.md) | accepted |
+| D70 | [Users stay the Miniserver's](decisions/0070-users-stay-miniserver.md) | accepted, narrowed by [D162](decisions/0162-user-groups.md) |
 | D71 | [Several objects in one statement, device settings, Air serials](decisions/0071-multi-object-statements.md) | accepted |
 | D72 | [Light controllers in the app catalogue](decisions/0072-light-controllers-catalogue.md) | accepted |
 | D73 | [Rule conditions on states and modes, OR groups](decisions/0073-rule-conditions.md) | accepted, amended by [D76](decisions/0076-weather-date-message-rules.md) and [D110](decisions/0110-mode-reference-spelling.md) |
@@ -280,3 +280,4 @@ decision, so `grep -r D42` finds it. A new decision takes the next number and a 
 | D159 | [Permissions on blocks, rooms and categories from source](decisions/0159-permissions.md) | accepted, extends [D83](decisions/0083-access-recipients-sets.md) |
 | D160 | [One command line, `loxli logic`](decisions/0160-one-command-line.md) | accepted |
 | D161 | [The number of an Intercom or a 1-Wire device is a setting](decisions/0161-device-numbers.md) | accepted, extends [D154](decisions/0154-replaced-devices.md) |
+| D162 | [User groups from source, without their members](decisions/0162-user-groups.md) | accepted, narrows [D70](decisions/0070-users-stay-miniserver.md) |

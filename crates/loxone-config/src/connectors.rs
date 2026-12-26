@@ -2811,6 +2811,7 @@ const DESC_TYPES: &[&str] = &[
     // Message targets (oracle session 129).
     "Notification",
     "Tracker",
+    "UserGroup",
 ];
 
 /// The names of a radio button block's outputs (`Name1:`) and of its
@@ -2910,6 +2911,7 @@ pub fn attr_name<'a>(block_type: &str, param: &'a str) -> &'a str {
         ("HeatIRoomController2", "Surplus") => "ExT",
         ("Alarm" | "SmokeAlarm" | "Tracker", "Messages") => "Entries",
         ("Tracker", "Remanence") => "Rem",
+        ("UserGroup", "NoStatusPush") => "SL",
         ("CSysM", "Severity") => "sev",
         ("Mailer", "Recipient") => "SmtpReceiver",
         ("Mailer", "Subject") => "SmtpSubject",
@@ -3235,6 +3237,14 @@ pub fn unclaimed_reason(block_type: &str, attr: &str) -> Option<&'static str> {
             "a mail server and its password are set in Loxone Config; a mailer created from \
              source is a LOXONE Cloud Mailer, which needs none"
         }
+        ("UserGroup", "User") => {
+            "users and their groups are the Miniserver's; use `loxli user group` or the app"
+        }
+        ("UserGroup", "UserGroups") => "a group in a group is set in Loxone Config",
+        ("UserGroup", "TwSL") => {
+            "Loxone Config sets the Multi-Factor login of a group: its members can no longer use \
+             FTP and the web services, and loxli is one of those"
+        }
         ("Code16" | "Code8", "Task") => "every save writes `Task=\"1\"`; there is nothing to set",
         _ => return None,
     })
@@ -3300,6 +3310,7 @@ pub fn bool_params(block_type: &str) -> &'static [&'static str] {
         }
         "VirtualOut" => &["CloseAfterSend"],
         "Place" | "Category" => &["UseFav"],
+        "UserGroup" => &["NoStatusPush"],
         "AlarmClock" => &["AckRequired"],
         "Ventilation" | "Leaf" => &["Extract"],
         "HeatIRoomController2" => &["AllSources", "PwmOutputs", "SingleComfort", "NoMonitoring"],
@@ -3365,6 +3376,9 @@ const OMITTED_WHEN_ZERO: &[&str] = &[
     "Rating",
     "Sqm",
     "CatGroup",
+    // A user group's rights.
+    "Rights",
+    "Denies",
     "SourceValLow",
     "DestValLow",
     "SourceValHigh",

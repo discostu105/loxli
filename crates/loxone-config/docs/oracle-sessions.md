@@ -1768,6 +1768,23 @@ twice: once as opened, once after typing a new *Serial number* and *Network addr
   checksum.*
 - *Intercom Search* and *1-Wire Learn* need a connection to the Miniserver and were not tried.
 
+## User groups (session of 2026-12-26, D162) — passed
+
+Loxone Config 17.3.12.11 on a private prefix and display, offline, with a public example project. After each step the
+project was saved and compared with the save before.
+
+- A new group is one element without children. Every right was granted once: a bit in `Rights=` and a `<PRM>`. The bits
+  are in [loxone-format.md](loxone-format.md#users-groups-and-access-rights).
+- **Finding — *LOXONE Config* brings two rights along**, *Miniserver Backup* and *Miniserver Update*. Their boxes cannot
+  be cleared while it is set.
+- Denying a granted right moves the bit from `Rights=` to `Denies=` and changes the `<PRM>` in place. Clearing the denial
+  removes the `<PRM>`: the right is not granted again.
+- **Finding — `Rights=` is the effective mask.** A group put into another one got its bits, without a `<PRM>`, and lost
+  them when the outer group was deleted.
+- A display name, a new name and the push switch leave `LEd=` alone. Members and *Multi-Factor Authentication* do not.
+- Deleting a group removed its element only.
+- The dialog does not offer *Access Credentials* (`PT="12"`), and no denial in a nested group was tried.
+
 ## The first scripted run
 
 First scripted run 2026-08-26: the full r50 rebuild (1929 objects,

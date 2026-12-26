@@ -41,6 +41,7 @@ mod decompile;
 mod defaults;
 mod desugar;
 mod gone;
+pub mod groups;
 mod hardware;
 mod lint;
 mod lower;

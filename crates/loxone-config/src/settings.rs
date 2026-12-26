@@ -149,7 +149,8 @@ fn one_wire_checksum(bytes: &[u8]) -> u8 {
     })
 }
 
-/// The claimable device settings and whether a missing one may be added.
+/// The claimable settings of a device or a user group, and whether a missing
+/// one may be added.
 fn device_settings(block_type: &str) -> &'static [(&'static str, bool)] {
     match block_type {
         "LoxAIRDevice" => &[
@@ -174,6 +175,14 @@ fn device_settings(block_type: &str) -> &'static [(&'static str, bool)] {
         ],
         "NetworkDevice" => &[("MAC", false), ("Addr", false)],
         "Lox1wireDevice" => &[("ROMID", false)],
+        // What a group may do. Its entries follow the bits, see
+        // `logic::groups`.
+        crate::logic::groups::TYPE => &[
+            ("Rights", true),
+            ("Denies", true),
+            ("NoStatusPush", true),
+            ("Desc", true),
+        ],
         _ => &[],
     }
 }

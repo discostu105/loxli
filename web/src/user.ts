@@ -13,7 +13,7 @@ export interface Group {
   name: string
   description: string
   /** What its members may do besides using the house */
-  gives: 'nothing' | 'users' | 'everything'
+  gives: 'nothing' | 'files' | 'users' | 'everything'
 }
 
 /** Why somebody has to stay as they are. */
@@ -74,6 +74,7 @@ export function access(p: Pick<Person, 'state' | 'from' | 'until' | 'over'>): st
 
 export const GIVES: Record<Group['gives'], string> = {
   nothing: '',
+  files: 'Members also read the program of the Miniserver, with the hashes of everyone’s passwords.',
   users: 'Members also add, change and delete users.',
   everything: 'Members are administrators: they may do everything.',
 }

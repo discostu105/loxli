@@ -175,9 +175,12 @@ pub fn coverage(doc: &LoxoneDoc, lock: &Lockfile, module: Option<&Module>) -> Co
         if on_page && parent.is_some_and(|p| p.name == "C" && p.attr("Type") != Some("Page")) {
             continue;
         }
-        // Off the pages, only objects a wire can reach count: rooms,
-        // categories, users and folders have no connectors.
+        // Off the pages, only objects a wire can reach count, and what the
+        // source can take over: users and folders are neither.
         let el = doc.element_at(&o.path).expect("path from objects()");
+        if o.block_type == crate::logic::groups::TYPE && crate::logic::groups::is_built_in(el) {
+            continue;
+        }
         let device = crate::periphery::periphery(&o.block_type).is_some()
             || crate::hardware::is_hardware(&o.block_type);
         if !on_page && !device && !el.child_elements().any(|c| c.name == "Co") {

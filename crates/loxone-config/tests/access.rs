@@ -400,7 +400,7 @@ fn group_rights_type_and_last_edit() {
         lines,
         [
             r#"group "Residents": last edit 562300000 (2026-10-27 02:26) -> 562300100 (2026-10-27 02:28)"#,
-            r#"group "Residents": rights 129 -> 161"#,
+            r#"group "Residents": rights Web Interface/Apps, Edit User Interface -> Web Interface/Apps, Operating Times, Edit User Interface"#,
         ]
     );
 }

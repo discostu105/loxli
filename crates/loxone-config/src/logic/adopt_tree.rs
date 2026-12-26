@@ -62,8 +62,12 @@ fn verify(el: &Element, block_type: &str) -> std::result::Result<(), String> {
             spec.len()
         ));
     }
-    // A room or category keeps the version it was saved at (taxonomy).
+    if block_type == crate::logic::groups::TYPE && crate::logic::groups::is_built_in(el) {
+        return Err("it comes with Loxone Config and stays there".into());
+    }
+    // A room, a category or a group keeps the version it was saved at.
     if !crate::logic::taxonomy::TYPES.contains(&block_type)
+        && block_type != crate::logic::groups::TYPE
         && !crate::connectors::VERIFIED_BLOCK_VERSIONS.contains(&el.attr("V").unwrap_or(""))
     {
         return Err(format!(

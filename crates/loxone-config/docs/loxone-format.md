@@ -1643,8 +1643,9 @@ objects (196 in the corpus, among them the built-in *Always* and
 API all write this tree. Lox Logic reads it (`loxone_config::access`, the users/access
 section of `loxli logic diff`) and writes only access rights on NFC Code
 Touches, for an `access` claim ([D49](decisions/0049-nfc-access-rights.md)), the recipients of push
-notifications, for a `recipients` claim ([D51](decisions/0051-push-notifications.md)), and the UI rights on blocks,
-rooms and categories, for a `permissions` claim ([D159](decisions/0159-permissions.md)).
+notifications, for a `recipients` claim ([D51](decisions/0051-push-notifications.md)), the UI rights on blocks,
+rooms and categories, for a `permissions` claim ([D159](decisions/0159-permissions.md)), and user groups with their
+rights on the Miniserver ([D162](decisions/0162-user-groups.md)).
 
 ```xml
 <C Type="User" … Title="alice" UsR="-1" LastEdit="562500000"
@@ -1708,6 +1709,47 @@ rooms and categories, for a `permissions` claim ([D159](decisions/0159-permissio
   are bit masks (`-1` = all). `UgType="3"` marks the *Nobody* group
   (131), `UgType="4"` *Full access* (80); `1` and `2` occur 51 times
   each, meaning unverified.
+- **A new group** (Loxone Config 17.3.12.11, see *User groups* in [oracle-sessions.md](oracle-sessions.md)) goes last
+  into the `UserGroupCaption`, as one element without children:
+
+  ```xml
+  <C Type="UserGroup" V="179" U="…" Title="User group 1" WF="16384" User="" UserGroups="" TMR="<SwitchingTimer Always>"/>
+  ```
+
+  `TMR=` is the schedule *Always*, as on every other group: the `SwitchingTimer` with `M="3"` and `FIX="1"` in the
+  `LoxCaption CaptionType="11"`. Attribute order: `Type Desc V U Title WF Rights Denies UgType User UserGroups SL TwSL
+  LEd TMR`.
+- **The rights of a group on the Miniserver** are the table *Permissions* of its dialog. Each is a bit in `Rights=` and
+  a `<PRM>` on the `Permission` object with that `PT=`, in the `LoxCaption CaptionType="12"`:
+
+  | Right in Loxone Config | Bit | `PT=` |
+  |---|---|---|
+  | *Web Interface/Apps* | 0x1 | 3 |
+  | *LOXONE Config* | 0x4 | 1 |
+  | *FTP* | 0x8 | 2 |
+  | *Operating Times* | 0x20 | 4 |
+  | *Automatic Designer and Scenes* | 0x40 | 5 |
+  | *Edit User Interface* | 0x80 | 6 |
+  | *User Management* | 0x100 | 7 |
+  | *Miniserver Update* | 0x200 | 8 |
+  | *Change Own Passwords* | 0x400 | 9 |
+  | *Miniserver Backup* | 0x800 | 10 |
+  | *System Messages* | 0x1000 | 11 |
+
+  - **Granted**: the bit in `Rights=` and `REF= ACT="3"`. **Denied**: the bit in `Denies=` and
+    `REF= ACT="16" DENY="true"`, which replaces a grant in place. Neither attribute is written at 0.
+  - *LOXONE Config* grants *Miniserver Update* and *Miniserver Backup* too, each with its own `<PRM>`. They cannot be
+    taken away while it is granted.
+  - A file can hold a `Permission` with `PT="12"` (*Access Credentials*). The dialog does not offer it, and its bit is
+    unknown.
+  - A user's `UsR=` has other bits: a user with only *Change Own Passwords* has 16416.
+- **A group in a group** has the rights of the outer one as well. Its `Rights=` is the sum, its `<PRM>` list only holds
+  its own. Taking it out, or deleting the outer group, takes those bits away again. **Unverified:** what a right denied
+  by the outer group does to it.
+- **Other settings of a group**: `Desc=` is the display name, `SL="true"` *Disable system status push notifications*
+  and `TwSL="1"` *Multi-Factor Authentication*. Only the last one, and a change of the members, writes a new `LEd=`.
+  A user does not change when they join a group.
+- **Deleting a group** removes its element and nothing else.
 - **Granting access in Loxone Config** appends `<PRM REF="<Code
   Touch>" TIM="<schedule>"/>` to the user's list and raises `NUM=`.
   Nothing else in the users tree changes, the user's `LastEdit=`

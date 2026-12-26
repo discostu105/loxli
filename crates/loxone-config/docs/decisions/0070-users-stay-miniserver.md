@@ -1,6 +1,6 @@
 # D70: Users stay the Miniserver's
 
-Status: accepted (2026-10-31)
+Status: accepted (2026-10-31), narrowed by [D162](0162-user-groups.md)
 
 ## Context
 
