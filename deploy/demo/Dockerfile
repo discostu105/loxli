@@ -1,2 +1,2 @@
-# loxli v0.120.0. Written by .github/workflows/demo.yml, do not edit.
-FROM ghcr.io/discostu105/loxli:demo@sha256:8666e2174362b3bde99da8c192bcda34941444ae6f6ebafe51f6181f69dfad5c
+# loxli v0.121.0. Written by .github/workflows/demo.yml, do not edit.
+FROM ghcr.io/discostu105/loxli:demo@sha256:53ea635991bf3b829b3ec6a78720ae5f0c543b23cea1b58720a2adfc10b48474
