@@ -558,7 +558,7 @@ of a user changes:
 |:--|:--|
 | **Rename** | They log in with the new name from then on. Your source follows when you take it over |
 | **Access** | At any time, only for a time, or not at all. A disabled user keeps everything and can come back |
-| **Groups** | What the members of a group see and use. New groups come from Loxone Config |
+| **Groups** | What the members of a group see and use. See [Groups](#groups) |
 | **Passwords** | The one to log in, and the visualization password for secured blocks. loxli never shows them |
 | **NFC tags** | Hold the tag to a Code Touch, or type its ID |
 | **Access code** | 2 to 8 digits, for a Code Touch |
@@ -579,6 +579,32 @@ Not tried on a real Miniserver yet: setting a visualization password, removing a
 user.
 
 [`loxli user`](../../COMMANDS.md#creating-changing-and-deleting-users) does the same in the terminal.
+
+### Groups
+
+Below the users are the groups. What a group may do, all its members may do. The page of a group has two parts, which
+work differently:
+
+- **Members** change at once on the Miniserver, like everything about a user.
+- **What members may do** is part of your program. A change waits in the draft until you save, and the save asks again.
+
+The rights are those of Loxone Config in plain words, from *Use the app and the website* to *Make backups of the
+Miniserver*. The end of the page lists the names Loxone Config uses. loxli warns about the rights to manage users, to
+change the program, and to read files or backups with the hashes of all passwords.
+
+- Two rights bring others along, as in Loxone Config: who changes the program may also update the Miniserver and make
+  backups, and who manages users may change their own password.
+- **What members never may** is stronger than any other group. Somebody in two groups may do what either allows, but
+  nothing that one of them forbids.
+- **Add a group** starts with the right to use the app. Save it, then add the members.
+- **Delete** works for a group made with loxli, once nobody is in it. Loxone Config deletes the others.
+- Full access comes with every Miniserver and cannot be changed.
+- A group inside another one, and *Multi-Factor Authentication*, are set in Loxone Config.
+
+loxli refuses a change that would take a right it needs from its own user, or after which nobody could change the
+program or manage users. The assistant cannot change groups.
+
+Not tried on a real Miniserver yet.
 
 ## System
 

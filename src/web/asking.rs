@@ -42,7 +42,7 @@ impl Question {
         }
     }
 
-    pub fn and(mut self, more: Option<String>) -> Question {
+    pub fn and(mut self, more: impl IntoIterator<Item = String>) -> Question {
         self.text.extend(more);
         self
     }

@@ -455,7 +455,9 @@ select.field option { color: #111; background: #fff; }
 .ctl p { margin-top: -6px; }
 .dlg .btn svg.i { width: 18px; margin-right: 6px; }
 .db { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
-.fold > summary { cursor: pointer; min-height: 46px; display: flex; align-items: center; color: var(--ink2); font-weight: 560; }
+.fold > summary { cursor: pointer; min-height: 46px; display: flex; align-items: center; gap: 10px; color: var(--ink2); font-weight: 560; }
+.fold > summary::before { content: ''; flex: none; width: 7px; height: 7px; margin: 0 2px; border: solid; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.fold[open] > summary::before { transform: rotate(45deg); }
 .fold .cols { margin-top: 10px; }
 
 .sg .lv { white-space: nowrap; }
@@ -513,9 +515,21 @@ h3.lab { margin-bottom: 8px; }
 .grp span { min-width: 0; overflow-wrap: anywhere; }
 .grp b { font-weight: 560; }
 .grp .m { display: block; font-size: 14px; font-weight: 400; }
+.grps > div + div { border-top: 1px solid var(--edge); }
+.grps > div > .note { margin: 0 15px 12px 47px; }
+.grps > div > :is(.err, .m, .ok, .note.ask2) { margin: 0 15px 12px; }
+.mk1.wide { max-width: none; }
+.mk1.wide > .lab { max-width: 560px; }
+.mk1.wide > * { min-width: 0; }
+.mk1.wide > section > .m { margin: 2px 0 10px; }
+.fold > .m { margin-bottom: 10px; }
+.lab.over { margin: 16px 0 8px; }
+.names div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 7px 0; }
+.names div + div { border-top: 1px solid var(--edge); }
+.names dd { margin: 0; }
 .btn.del { color: var(--warn); }
 .chk, .pickone label { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-.chk input, .pickone input { width: 20px; height: 20px; accent-color: var(--acc); }
+.chk input, .pickone input { flex: none; width: 20px; height: 20px; accent-color: var(--acc); }
 .pickone { border: 0; padding: 0; margin: 0; }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .days button { min-height: 44px; border-radius: 10px; border: 1px solid var(--edge2); background: var(--field); color: var(--ink2); font-size: 13px; padding: 0; text-align: center; }

@@ -107,7 +107,7 @@ Error codes:
 | `ambiguous_user` | Multiple users match: use the full name or the UUID |
 | `group_not_found` | No user group matches the name |
 | `ambiguous_group` | Multiple user groups match: use the full name or the UUID |
-| `would_lock_out` | Refused: the change would lock out loxli's own user or the last administrator |
+| `would_lock_out` | Refused: the change would lock out loxli's own user or the last administrator, also `loxli config push` with other rights of a group |
 | `change_not_verified` | The Miniserver accepted a user change, but reading it back shows something else |
 | `tag_not_found` | The user has no NFC tag with that name or ID |
 | `code_in_use` | Another user has this access code already |

@@ -799,7 +799,7 @@ pub(crate) fn categorize_error(e: &anyhow::Error) -> &'static str {
         "group_not_found"
     } else if lower.contains("ambiguous group") {
         "ambiguous_group"
-    } else if e.downcast_ref::<usermgmt::edit::LocksOut>().is_some() {
+    } else if e.is::<usermgmt::edit::LocksOut>() || e.is::<push_users::LockedOut>() {
         "would_lock_out"
     } else if e.downcast_ref::<usermgmt::edit::Unverified>().is_some() {
         "change_not_verified"

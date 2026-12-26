@@ -142,7 +142,8 @@ end
 garten.permissions = familie_garten
 ```
 
-Users and groups come from Loxone Config or the app. Whoever the set leaves out loses the right on that room.
+Users come from Loxone Config or the app, groups also from the source. Whoever the set leaves out loses the right on
+that room.
 
 The full language: [language.md](https://github.com/discostu105/loxli/blob/main/crates/loxone-config/docs/language.md).
 Worked examples: [crates/loxone-config/examples](https://github.com/discostu105/loxli/tree/main/crates/loxone-config/examples).

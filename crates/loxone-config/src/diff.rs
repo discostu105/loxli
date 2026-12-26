@@ -39,6 +39,8 @@ fn diff_attrs_v(block_type: &str, version: u8) -> impl Iterator<Item = &'static 
         // A room's or category's app settings (`Rating`, `UseFav`,
         // `PType`, #324) joined in v16.
         || (version < 16 && crate::logic::taxonomy::TYPES.contains(&block_type))
+        // A user group's rights and texts joined in v25.
+        || (version < 25 && block_type == crate::logic::groups::TYPE)
         // A PulseAt's fire time (`At:` → `Sec=`, #248) joined in v10.
         || (version < 10 && !clock_params(block_type).is_empty())
     {
@@ -79,6 +81,9 @@ fn diff_attrs_v(block_type: &str, version: u8) -> impl Iterator<Item = &'static 
         } else {
             Vec::new()
         }
+    } else if block_type == crate::logic::groups::TYPE {
+        // They are among its parameters.
+        Vec::new()
     } else if (version >= 9 && (version >= 11 || !extension))
         || (version == 8 && !crate::settings::DEVICE_TYPES.contains(&block_type))
     {
@@ -222,7 +227,7 @@ fn since_v21(block_type: &str, param: &str) -> bool {
     }
 }
 
-const FINGERPRINT_VERSION: u8 = 24;
+const FINGERPRINT_VERSION: u8 = 25;
 
 /// One compared attribute of an object: its own, or `Unit` on its
 /// `<Display>` for a physical input or output.
@@ -277,12 +282,13 @@ fn shown_attr(block_type: &str, attr: &str, value: Option<String>) -> (String, O
                 .and_then(|v| v.parse().ok().and_then(crate::logic::clock_text));
             (p.to_string(), clock.or(value))
         }
-        // An icon, a color or a group of a room or category, by its name.
-        Some(p) if crate::logic::taxonomy::TYPES.contains(&block_type) => {
+        // An icon, a color or a group of a room or category, by its name, and
+        // the rights of a user group.
+        Some(p) if crate::logic::taxonomy::decodes(block_type, p) => {
             use crate::logic::{Value, taxonomy};
             let name = match value.as_deref() {
-                Some(v) if taxonomy::decodes(block_type, p) => taxonomy::decode(p, v),
-                _ => None,
+                Some(v) => taxonomy::decode(p, v),
+                None => None,
             };
             let name = name.map(|v| match v {
                 Value::Str(s) => s,

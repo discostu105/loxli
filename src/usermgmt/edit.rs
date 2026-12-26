@@ -75,11 +75,15 @@ impl std::fmt::Display for Interrupted {
 
 // ── Rights ────────────────────────────────────────────────────────────────────
 
-/// Bits of a group's `userRights` (reference `communicating-1700`, *List of
-/// permission bit-flags*). Bit 0x1 is called "Admin" there, but ordinary
-/// groups have it too, so it says nothing here.
-const RIGHT_CONFIG: i64 = 0x8;
-const RIGHT_USER_MGMT: i64 = 0x800;
+/// Bits of a group's `userRights`: "LOXONE Config", "User Management", "FTP" and
+/// "Miniserver Backup". It is the `Rights=` of the program file, whose bits are
+/// listed in `crates/loxone-config/docs/loxone-format.md`. The *List of permission
+/// bit-flags* in the reference `communicating-1700` has other bits: those of a
+/// token.
+const RIGHT_CONFIG: i64 = 0x4;
+const RIGHT_USER_MGMT: i64 = 0x100;
+const RIGHT_FTP: i64 = 0x8;
+const RIGHT_BACKUP: i64 = 0x800;
 
 /// Whether members of the group are administrators: the full-access group
 /// (type 4), the old admin group (type 1) and a group with the right "Loxone
@@ -92,12 +96,19 @@ fn grants_user_management(g: &Group) -> bool {
     grants_admin(g) || g.user_rights & RIGHT_USER_MGMT != 0
 }
 
+/// Whether members get the program file, which holds the hashes of every
+/// password, tag and access code: over FTP or in a backup.
+fn grants_files(g: &Group) -> bool {
+    grants_admin(g) || g.user_rights & (RIGHT_FTP | RIGHT_BACKUP) != 0
+}
+
 /// What a group lets its members do beyond using the house.
 #[cfg(feature = "web")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Gives {
-    Nothing,
+    /// Read the program and everyone's password hashes
+    Files,
     /// Add, change and delete other users
     Users,
     /// Everything: its members are administrators
@@ -106,14 +117,18 @@ pub enum Gives {
 
 #[cfg(feature = "web")]
 impl Gives {
-    pub fn of(g: &Group) -> Gives {
+    /// All of it that needs a warning, one does not hide the other.
+    pub fn of(g: &Group) -> Vec<Gives> {
         if grants_admin(g) {
-            Gives::Everything
-        } else if grants_user_management(g) {
-            Gives::Users
-        } else {
-            Gives::Nothing
+            return vec![Gives::Everything];
         }
+        [
+            (grants_user_management(g), Gives::Users),
+            (grants_files(g), Gives::Files),
+        ]
+        .into_iter()
+        .filter_map(|(yes, what)| yes.then_some(what))
+        .collect()
     }
 }
 
@@ -927,9 +942,18 @@ impl UserChange {
         }
         if groups.iter().any(|g| grants_admin(g)) {
             self.grants_admin = true;
-        } else if let Some(g) = groups.iter().find(|g| grants_user_management(g)) {
+            return;
+        }
+        if let Some(g) = groups.iter().find(|g| grants_user_management(g)) {
             self.warnings.push(format!(
                 "the group {} lets {} add, change and delete other users",
+                g.name, name
+            ));
+        }
+        if let Some(g) = groups.iter().find(|g| grants_files(g)) {
+            self.warnings.push(format!(
+                "the group {} lets {} read the program of the Miniserver, with the hashes of \
+                 everyone's passwords",
                 g.name, name
             ));
         }
@@ -1325,6 +1349,42 @@ mod tests {
         for bad in ["", "tomorrow", "15.7.2030", "2030-13-01", "2008-01-01"] {
             let e = parse_valid_until(bad).unwrap_err().to_string();
             assert!(e.starts_with("--until"), "{e}");
+        }
+    }
+
+    #[test]
+    fn rights_of_a_group_are_those_of_the_program_file() {
+        let group = |typ, user_rights| Group {
+            name: "Family".into(),
+            uuid: "x".into(),
+            description: String::new(),
+            typ,
+            user_rights,
+        };
+        // web interface, edit user interface, change own passwords
+        for rights in [0, 0x1 | 0x80, 0x1 | 0x80 | 0x400] {
+            assert!(!grants_user_management(&group(0, rights)), "{rights}");
+        }
+        // FTP, operating times, scenes, a backup and system messages
+        assert!(!grants_user_management(&group(
+            0,
+            0x8 | 0x20 | 0x40 | 0x800 | 0x1000
+        )));
+        let users = group(0, 0x1 | 0x100 | 0x400);
+        assert!(grants_user_management(&users) && !grants_admin(&users));
+        assert!(grants_admin(&group(0, 0x1 | 0x4)));
+        assert!(grants_admin(&group(4, -1)));
+        // FTP and a backup hand out the program file
+        for (rights, files) in [(0x8, true), (0x800, true), (0x1 | 0x80 | 0x400, false)] {
+            assert_eq!(grants_files(&group(0, rights)), files, "{rights}");
+        }
+        #[cfg(feature = "web")]
+        for (rights, gives) in [
+            (0x1, vec![]),
+            (0x100 | 0x800, vec![Gives::Users, Gives::Files]),
+            (0x4 | 0x100, vec![Gives::Everything]),
+        ] {
+            assert_eq!(Gives::of(&group(0, rights)), gives, "{rights}");
         }
     }
 

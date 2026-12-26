@@ -49,6 +49,8 @@ The rules that keep the two apart:
   System. Taking it over into the program happens on Changes, like everything from outside.
   Replacing an Intercom or a 1-Wire device is the exception: the Miniserver has no search for them, so their new number
   is a change to the draft. The button stands on the same page of the device, and says so before.
+  What a group of users may do is the other exception: it is in the program and nowhere else. The members of the group
+  are on the same page and change at once. Each part says which it is.
 - **The draft follows you.** While something is unsaved, a bar says so on every page, and leads to Config.
 - **Activity and System link, they do not edit.** A save shows in the activity. The program's mistakes show on Home.
   Both lead into Config.
@@ -128,6 +130,8 @@ something, `/` filters, `?` lists them all.
 - **Users** (`users.rs`): the rules, and what would lock somebody out, are those of `loxli user`. Passwords and codes go to
   the Miniserver and nowhere else, and the assistant has no tool for users. The source follows a new name when the change
   is taken over (`people.rs`).
+- **Groups** (`groups.rs`): their rights, name and push messages change in the source. Who is in a group is up to
+  `users.rs`. `push_users.rs` refuses a program that takes loxli's own rights, here and in `loxli config push`.
 - **The Miniserver itself** (`notices.rs`, `upkeep.rs`): messages, blocked logins, backups, firmware and restarts happen at
   once and are not part of the draft. A backup, an update or a restart is one job in the background, which goes on when
   the page closes. Nothing is saved while it runs. The question before an update or a restart comes from the server.

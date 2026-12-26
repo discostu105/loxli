@@ -482,7 +482,7 @@ Exit codes: 0 ok, 1 a finding (check errors, a diff, drift, a failed test), 2 a 
 
 Access rights on an NFC Code Touch can live in the module too: an `access` set lists the users and groups
 that may open it, by title, each with its access schedule, and takes the right away from everyone else. Users,
-groups, schedules, tags and codes stay with Loxone Config and the app. `decompile` and `adopt` lift the rights the
+schedules, tags and codes stay with Loxone Config and the app. `decompile` and `adopt` lift the rights the
 config has. Spec: the `access` section of the [language spec](crates/loxone-config/docs/language.md).
 
 ```text

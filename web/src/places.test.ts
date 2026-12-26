@@ -27,6 +27,7 @@ test('the way back up', () => {
   expect(up('/device/d')).toEqual(['System', 'Devices'])
   expect(up('/device/d/replace', { title: 'Fan' })).toEqual(['System', 'Devices', 'Fan'])
   expect(up('/users/new')).toEqual(['System', 'Users'])
+  expect(up('/users/groups/0f1a')).toEqual(['System', 'Users'])
   expect(up('/config/b')).toEqual(['Config', 'Blocks'])
   expect(up('/config/new/Switch')).toEqual(['Config', 'Blocks', 'New block'])
   expect(up('/logic/x')).toEqual(['Config', 'Pages'])
@@ -43,6 +44,7 @@ test('a page lights up the one of the menu it belongs to', () => {
   expect(at('/save/abc')).toBe('/changes')
   expect(at('/device/d/replace')).toBe('/devices')
   expect(at('/users/new')).toBe('/users')
+  expect(at('/users/groups/new')).toBe('/users')
   expect(at('/control/c')).toBe('/house')
 })
 

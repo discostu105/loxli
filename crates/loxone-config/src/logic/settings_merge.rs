@@ -164,6 +164,9 @@ fn constant<'a>(d: &'a BlockDecl, port: &str) -> Option<&'a Value> {
 
 /// `v` as the program holds it: a device's number has no colons there.
 fn stored(p: &ParamChange, v: &Value) -> Option<String> {
+    if super::taxonomy::decodes(&p.block_type, &p.port_key) {
+        return super::taxonomy::encode(&p.port_key, v).ok();
+    }
     let text = v.literal()?.into_owned();
     if crate::settings::is_identity(&p.block_type, &p.port_key) {
         return crate::settings::encode_identity(&p.port_key, &text).ok();
@@ -318,10 +321,13 @@ impl Cx<'_> {
             return Ok(());
         };
         let Some(to) = &p.to else { return Ok(()) };
-        let new = duration_value(&p.block_type, &p.port_key, to)
+        let new = (super::taxonomy::decodes(&p.block_type, &p.port_key))
+            .then(|| super::taxonomy::decode(&p.port_key, to))
+            .flatten()
+            .or_else(|| duration_value(&p.block_type, &p.port_key, to))
             .unwrap_or_else(|| Value::from_literal(to));
         let says = stored(p, &set.value);
-        if new.literal().as_deref() != says.as_deref() {
+        if stored(p, &new).as_deref() != says.as_deref() {
             if says != p.from {
                 return Err(conflict(&format!("`{slug}.{port}`")));
             }

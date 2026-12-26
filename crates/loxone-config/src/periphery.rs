@@ -201,6 +201,25 @@ pub const PERIPHERY: &[PeripheryType] = &[
         ],
         mint_children: &[],
     },
+    // A user group. Its rights and its schedule (`TMR=`) are finished by
+    // `logic::groups`; who is in it is the Miniserver's (D70, D162).
+    PeripheryType {
+        block_type: "UserGroup",
+        home: Home::Folder("UserGroupCaption"),
+        ports: &[],
+        iname: None,
+        settings: &["Rights", "Denies", "NoStatusPush"],
+        required: &[],
+        mint_attrs: &[
+            ("WF", Some("16384")),
+            ("Rights", None),
+            ("Denies", None),
+            ("User", Some("")),
+            ("UserGroups", Some("")),
+            ("SL", None),
+        ],
+        mint_children: &[],
+    },
     // A user-defined operating mode. Its `Mode=` number is minted
     // by the compiler: one below the lowest in the document (the GUI
     // numbers user-defined modes -1, -2, … in creation order).

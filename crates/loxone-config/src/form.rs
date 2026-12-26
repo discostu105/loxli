@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::LoxoneDoc;
 use crate::connectors::{self as con, PortDir};
-use crate::logic::{Value, attr_source, clock_text, duration_value};
+use crate::logic::{Value, attr_source, clock_text, duration_value, groups};
 use crate::xml::Element;
 
 /// The settings that say which physical device an Intercom or a 1-Wire device
@@ -407,6 +407,7 @@ fn attributes(el: &Element, block_type: &str, out: &mut Vec<Field>) {
             let stored = read(el, attr);
             // The high end of the correction shows that a value is analog.
             let digital = addable.is_some()
+                && block_type != groups::TYPE
                 && !matches!(name, "Desc" | "Installation")
                 && el.attr("SourceValHigh").is_none();
             if stored.is_none() && (addable == Some(false) || (addable.is_some() && digital)) {
@@ -478,6 +479,16 @@ fn statistics(el: &Element, choices: Vec<Value>, field: &mut Field) {
 
 /// A setting that is an attribute of the element or of one of its rows.
 fn attribute(el: &Element, block_type: &str, name: &str, stored: Option<&str>, field: &mut Field) {
+    if block_type == groups::TYPE && groups::takes(name).is_some() {
+        let words = |raw| groups::decode(name, raw).map(Content::Text);
+        field.kind = Kind::Text {
+            empty: false,
+            max: None,
+        };
+        field.default = words("0");
+        field.content = words(stored.unwrap_or("0"));
+        return;
+    }
     let attr = con::attr_name(block_type, name);
     let meta = crate::port_meta::port_meta(block_type, name);
     field.unit = meta.and_then(|m| m.unit);
@@ -621,6 +632,10 @@ impl Field {
                 }
                 Value::Str(if crate::settings::is_identity(block_type, &self.name) {
                     crate::settings::encode_identity(&self.name, t)?
+                } else if block_type == groups::TYPE && groups::takes(&self.name).is_some() {
+                    // in the order it has when it is read again
+                    let bits = groups::encode(&self.name, &Value::Str(t.clone()))?;
+                    groups::decode(&self.name, &bits).unwrap_or_default()
                 } else {
                     t.clone()
                 })

@@ -233,9 +233,22 @@ pub fn edit(ws: &mut Workspace, c: &Compiled, uuid: &str, rights: &[Right]) -> R
 
 /// What a draft changes about who sees what.
 pub fn changes(c: &Compiled, names: &HashMap<String, String>, covered: &mut Said) -> Vec<Group> {
-    let (a, b) = (AccessModel::read(&c.base), AccessModel::read(&c.doc));
+    let (mut a, mut b) = (AccessModel::read(&c.base), AccessModel::read(&c.doc));
     if a == b {
         return Vec::new();
+    }
+    // a new name is no new right
+    for g in &mut a.groups {
+        if let Some(now) = b.group(&g.uuid) {
+            g.title = now.title.clone();
+        }
+    }
+    // what a group may do on the Miniserver is up to `groups`
+    for m in [&mut a, &mut b] {
+        let own: Vec<_> = m.groups.iter().map(|g| m.beyond_bits(g)).collect();
+        for (g, own) in m.groups.iter_mut().zip(own) {
+            g.permissions = own;
+        }
     }
     // by what they are on
     type Seen = BTreeMap<String, Vec<Right>>;

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Result, bail};
-use loxone_config::access::Change;
+use loxone_config::access::{AccessChange, Change, Subject};
 use loxone_config::{LoxoneDoc, diff};
 
 use crate::logic::Logic;
@@ -31,6 +31,8 @@ pub struct Meant {
     pub access: BTreeSet<String>,
     /// Objects that may come or go, with everything on them
     pub free: BTreeSet<String>,
+    /// Groups of users whose own rights may change
+    pub groups: BTreeSet<String>,
 }
 
 fn wires(doc: &LoxoneDoc) -> Result<BTreeSet<Wire>> {
@@ -88,16 +90,20 @@ pub fn only(before: &LoxoneDoc, after: &LoxoneDoc, meant: &Meant) -> Result<()> 
     {
         return refuse(&format!("the room of {}", title(&p.object_uuid)));
     }
-    let allowed = |c: &Change| match c {
+    let allowed = |a: &AccessChange| match &a.change {
         Change::UiRights {
             added,
             removed,
             changed,
         } => ([added, removed, changed].into_iter().flatten())
             .all(|r| meant.access.contains(&r.on.uuid) || meant.free.contains(&r.on.uuid)),
+        _ if a.subject != Subject::Group => false,
+        Change::Added | Change::Removed => meant.free.contains(&a.uuid),
+        Change::Renamed { .. } => meant.renamed.contains(&a.uuid),
+        Change::Property { .. } => meant.groups.contains(&a.uuid) || meant.free.contains(&a.uuid),
         _ => false,
     };
-    if d.access.iter().any(|a| !allowed(&a.change)) {
+    if d.access.iter().any(|a| !allowed(a)) {
         return refuse("who may do what");
     }
     let (a, b) = (wires(before)?, wires(after)?);

@@ -1189,6 +1189,60 @@ the app catalogue.
   `adopt` writes no `Icon:` for it and it stays.
 - A page's `room:` must name a room the config already has: pages are made before rooms are minted.
 
+### User groups — minted into "Benutzergruppen"
+
+```text
+kinder = UserGroup("Kinder", Rights: "apps, own password", Desc: "Die beiden Kleinen")
+gaeste = UserGroup("Gäste", Rights: "apps", Denies: "own password", NoStatusPush: on)
+
+permissions wohnzimmer_licht
+	group "Kinder"                               # by title, like any group
+end
+```
+
+A user group (`UserGroup`) is an object of the object tree, like a room. **Who is in it is not part of the source**:
+the Miniserver keeps its users and says who is in which group. Add somebody with
+`loxli user group add` or in the app.
+
+| Setting | Values | Default |
+|---|---|---|
+| `Rights` | what members may do on the Miniserver, a list of the words below, or `"none"` | `"none"` |
+| `Denies` | what they may not do, whatever another group grants them, the same words | `"none"` |
+| `NoStatusPush` | `on` / `off`: members get no push notifications about the state of the system | `off` |
+| `Desc` | the display name | none |
+
+| Word | Right in Loxone Config |
+|---|---|
+| `apps` | *Web Interface/Apps*: log in at all |
+| `config` | *LOXONE Config*: change the program. It includes `update` and `backup` |
+| `ftp` | *FTP*: read and write the Miniserver's files |
+| `operating times` | *Operating Times* |
+| `scenes` | *Automatic Designer and Scenes* |
+| `edit interface` | *Edit User Interface* |
+| `users` | *User Management*. It includes `own password`, unless the group denies that |
+| `update` | *Miniserver Update* |
+| `own password` | *Change Own Passwords* |
+| `backup` | *Miniserver Backup* |
+| `system messages` | *System Messages* |
+
+- **What members see and use** in the app is a right on the block, room or category: see `permissions`.
+- **`config`, `users`, `ftp` and `backup` are powerful.** The first two let members change the house and its users. With
+  the last two, they can read the program file with the hashes of all passwords.
+- **One title per group.** A new group may not repeat one: the error names the existing one's UUID.
+- **Existing groups** are named by their title. To change one, set the same settings on an `extern`: see the example
+  below. Removing the statement gives the group back what it had. `adopt --uuid <group> --as <slug>` takes the whole
+  group over. Bulk `adopt` leaves them in the config. *Full access* and *Nobody* stay Loxone Config's.
+- **A setting left out** keeps what the config has.
+- **Remove** a group by deleting its declaration (with `--allow-removals`), once nobody is in it. The rights it gave go
+  with it.
+- **A group in a group** and *Multi-Factor Authentication* are set in Loxone Config. The compile refuses new rights for a
+  group that is in another one.
+
+```text
+extern familie = UserGroup(title: "Familie")
+familie.Rights = "apps, own password, scenes"
+```
+
 ### `<-` — wire onto a port
 
 ```text

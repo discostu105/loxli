@@ -4,10 +4,11 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{Context, Result, bail};
+use loxone_config::access::PrincipalKind;
 use loxone_config::logic::{
     AccessClaim, AccessDecl, AccessGrant, AccessItem, ArgItem, Attr, AttrDecl, Binding,
     BindingKind, BlockDecl, ExternDecl, Item, MatchSpec, Module, PortRef, RemovedDecl, RightKind,
-    SetDecl, SetKind, TemplateDecl, TemplateParam, Value, ValueKind, WireDecl,
+    SetDecl, SetKind, TemplateDecl, TemplateParam, Value, ValueKind, WireDecl, groups,
 };
 use loxone_config::port_names::{default_output, key_or_raw, name_of};
 
@@ -1129,6 +1130,9 @@ impl Parts<'_> {
                 }
             }
         }
+        if self.type_of(uuid) == groups::TYPE {
+            self.rename_in_sets(PrincipalKind::Group, old, Some(new));
+        }
         // what is in a room by its name follows it by its slug
         let attr = match self.type_of(uuid) {
             "Place" => Attr::Room,
@@ -1163,6 +1167,32 @@ impl Parts<'_> {
             self.pin(&found.context("The source is not compiled")?, &decl, attr);
         }
         Ok(())
+    }
+
+    /// Let the sets that name a user or a group call them `new`, or name them
+    /// no longer.
+    pub fn rename_in_sets(&mut self, kind: PrincipalKind, old: &str, new: Option<&str>) {
+        let is = |line: &AccessItem| matches!(line, AccessItem::Grant(g) if g.kind == kind && g.principal == old);
+        for f in 0..self.files.len() {
+            for i in 0..self.files[f].1.items.len() {
+                match &self.files[f].1.items[i] {
+                    Item::Access(set) if set.body.iter().any(is) => {}
+                    _ => continue,
+                }
+                let Item::Access(set) = &mut self.touch(f).items[i] else {
+                    unreachable!("it was one")
+                };
+                let Some(new) = new else {
+                    set.body.retain(|line| !is(line));
+                    continue;
+                };
+                for line in set.body.iter_mut().filter(|line| is(line)) {
+                    if let AccessItem::Grant(g) = line {
+                        g.principal = new.into();
+                    }
+                }
+            }
+        }
     }
 
     /// Put an object into a room or category.

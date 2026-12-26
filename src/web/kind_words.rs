@@ -486,6 +486,11 @@ const GROUPS: &[(&str, &[Row])] = &[
             ),
             ("Mode", "", ""),
             (
+                "UserGroup",
+                "User group",
+                "People who may do the same, such as the children or guests.",
+            ),
+            (
                 "CalendarEntry",
                 "Days in the calendar",
                 "Switches an operating mode on by itself, on one day or a range of days. For holidays and vacations.",

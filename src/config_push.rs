@@ -32,6 +32,10 @@ use std::time::{Duration, Instant};
 pub(crate) trait Miniserver {
     /// The serial from the connection settings, if known.
     fn serial(&self) -> Option<String>;
+    /// The user loxli connects as, if known.
+    fn user(&self) -> Option<String> {
+        None
+    }
     /// Every user of the user management, with details.
     fn live_users(&self) -> Result<Vec<crate::usermgmt::User>>;
     /// The program the Miniserver runs: the name of its newest program file,
@@ -160,6 +164,9 @@ impl Miniserver for Seen<'_> {
     fn serial(&self) -> Option<String> {
         self.ms.serial()
     }
+    fn user(&self) -> Option<String> {
+        self.ms.user()
+    }
     fn live_users(&self) -> Result<Vec<crate::usermgmt::User>> {
         self.ms.live_users()
     }
@@ -231,6 +238,10 @@ impl LiveMiniserver {
 impl Miniserver for LiveMiniserver {
     fn serial(&self) -> Option<String> {
         Some(self.cfg.serial.clone()).filter(|s| !s.is_empty())
+    }
+
+    fn user(&self) -> Option<String> {
+        Some(self.cfg.user.clone()).filter(|u| !u.is_empty())
     }
 
     fn live_users(&self) -> Result<Vec<crate::usermgmt::User>> {
@@ -594,6 +605,7 @@ pub(crate) fn push_saying(
         None => load_lock(&project)?,
     };
     let compiled_doc = compile_project(&project, &compile_base, &mut lock, opts)?;
+    crate::push_users::check_rights(&parse(&compile_base)?, &compiled_doc, ms.user().as_deref())?;
     for slug in loxone_config::logic::unpaired_created(&compiled_doc, &lock) {
         say(&format!(
             "Note: `{slug}` is a Tree device the source created, not paired yet. Pair it with a \
@@ -2034,6 +2046,8 @@ mod tests {
     /// `sps_new.zip` does.
     struct FakeMiniserver {
         serial: Option<String>,
+        /// Whom loxli connects as
+        user: Option<String>,
         current: RefCell<Vec<u8>>,
         /// The user management; `None` refuses to show it.
         users: Option<Vec<crate::usermgmt::User>>,
@@ -2057,6 +2071,7 @@ mod tests {
             FakeMiniserver {
                 serial: Some("504F94112233".into()),
                 current: RefCell::new(zip),
+                user: None,
                 users: Some(Vec::new()),
                 uploaded: RefCell::new(None),
                 reboots: RefCell::new(0),
@@ -2091,6 +2106,9 @@ mod tests {
     impl Miniserver for FakeMiniserver {
         fn serial(&self) -> Option<String> {
             self.serial.clone()
+        }
+        fn user(&self) -> Option<String> {
+            self.user.clone()
         }
         fn live_users(&self) -> Result<Vec<crate::usermgmt::User>> {
             self.users.clone().ok_or_else(|| {
@@ -2616,6 +2634,62 @@ mod tests {
 
         assert_eq!(report.outcome, "pushed");
         assert!(report.user_changes_pending.is_empty());
+    }
+
+    #[test]
+    fn push_does_not_take_loxlis_own_rights() {
+        let (dir, mut ms) = project_with_users();
+        // alice is in Family, and nobody in Guests
+        let all: String = (1..12)
+            .map(|n| {
+                format!("<C Type=\"Permission\" U=\"0f3e1a20-01{n:02}-1a2b-ffff112233445566\" PT=\"{n}\"/>")
+            })
+            .collect();
+        let with_rights = |xml: String| {
+            let groups = "<C Type=\"UserGroupCaption\"";
+            xml.replace("Title=\"Family\"", "Title=\"Family\" Rights=\"269\"")
+                .replace("Title=\"Guests\"", "Title=\"Guests\" Rights=\"1\"")
+                .replace(groups, &format!("{all}{groups}"))
+        };
+        let xml = with_rights(String::from_utf8(base(dir.path())).unwrap());
+        fs::write(dir.path().join("pool.Loxone"), &xml).unwrap();
+        *ms.current.borrow_mut() = config_zip(xml.as_bytes());
+        let module = dir.path().join("pages/pool.loxl");
+        let source = fs::read_to_string(&module).unwrap();
+        let rights = |of: &str, words: &str| {
+            let family = push_users::tests::FAMILY;
+            let guests = push_users::tests::GUESTS;
+            let uuid = if of == "Family" { family } else { guests };
+            let more = format!("extern g = UserGroup(uuid: \"{uuid}\")\ng.Rights = \"{words}\"");
+            fs::write(&module, format!("{source}\n{more}\n")).unwrap();
+        };
+        let refused = |ms: &FakeMiniserver| {
+            let err = push(ms, &options(dir.path(), true), true).unwrap_err();
+            assert_eq!(crate::categorize_error(&err), "would_lock_out", "{err:#}");
+            assert!(ms.uploaded.borrow().is_none());
+            assert_eq!(ms.applies(), 0);
+            err.to_string()
+        };
+
+        rights("Family", "apps, config, users");
+        ms.user = Some("Alice".into());
+        let msg = refused(&ms);
+        assert!(msg.contains("connects as alice"), "{msg}");
+        assert!(msg.contains("that loxli needs: FTP."), "{msg}");
+        // for anybody else it is only that nobody could change the program
+        ms.user = Some("bob".into());
+        rights("Family", "apps, ftp, users");
+        let msg = refused(&ms);
+        assert!(msg.starts_with("Nobody would have"), "{msg}");
+        assert!(msg.contains("LOXONE Config"), "{msg}");
+
+        ms.user = Some("alice".into());
+        rights("Family", "apps, config, ftp, users, scenes");
+        let report = push(&ms, &options(dir.path(), true), true).unwrap();
+        assert_eq!(report.outcome, "pushed");
+        rights("Guests", "none");
+        let report = push(&ms, &options(dir.path(), true), true).unwrap();
+        assert_eq!(report.outcome, "pushed");
     }
 
     #[test]

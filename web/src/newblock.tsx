@@ -19,7 +19,8 @@ function Pick({ kinds }: { kinds: Kind[] }) {
   const [query, setQuery] = useState('')
   const found = kindsFor(kinds, query)
   const groups = [...new Set(kinds.map((k) => k.group))]
-  const row = (k: Kind) => <Row key={k.type} to={`/config/new/${k.type}`} lead={<Icon name="plus" />} title={k.name} sub={k.help} />
+  // a group of users has a form of its own, with the rights
+  const row = (k: Kind) => <Row key={k.type} to={k.type === 'UserGroup' ? '/users/groups/new' : `/config/new/${k.type}`} lead={<Icon name="plus" />} title={k.name} sub={k.help} />
   return (
     <>
       <div>

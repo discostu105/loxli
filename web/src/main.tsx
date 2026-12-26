@@ -23,6 +23,7 @@ import { DevicePage, Devices } from './devices'
 import { AddDevice, ReplaceDevice } from './pairing'
 import { about, above, findPlaces, MENU, nameOf, partOf, sectionOf, type MenuItem, type Place, type SectionId, type Step } from './places'
 import { SystemPage } from './system'
+import { AddGroup, GroupPage } from './groups'
 import { AddUser, UserPage, Users } from './users'
 import type { Outside } from './outside'
 import { NewBlock } from './newblock'
@@ -557,10 +558,14 @@ function App() {
     <Devices />
   ) : page === 'users' && id === 'new' ? (
     <AddUser outside={outside} />
-  ) : page === 'users' && id ? (
+  ) : page === 'users' && id === 'groups' && sub === 'new' ? (
+    <AddGroup />
+  ) : page === 'users' && id === 'groups' && sub ? (
+    <GroupPage key={sub} uuid={sub} draft={live.draft} outside={outside} />
+  ) : page === 'users' && id && id !== 'groups' ? (
     <UserPage key={id} uuid={id} outside={outside} />
   ) : page === 'users' ? (
-    <Users outside={outside} />
+    <Users outside={outside} draft={live.draft} />
   ) : page === 'system' ? (
     <SystemPage />
   ) : page === 'device' && id && sub === 'replace' ? (

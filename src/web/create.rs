@@ -4,10 +4,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{Context, Result, bail};
 use chrono::NaiveDate;
+use loxone_config::access::PrincipalKind;
 use loxone_config::connectors;
 use loxone_config::kinds::{self, Place};
 use loxone_config::logic::{
-    Attr, AttrDecl, BlockDecl, Item, Module, RemovedDecl, Value, calendar_mode,
+    Attr, AttrDecl, BlockDecl, Item, Module, RemovedDecl, Value, calendar_mode, groups,
 };
 use loxone_config::xml::Element;
 use loxone_config::{LoxoneDoc, logic::ExternDecl};
@@ -197,10 +198,12 @@ fn needs(typ: &str) -> impl Iterator<Item = &'static Need> {
     NEEDS.iter().filter(move |n| n.types.contains(&typ))
 }
 
-/// Types that belong to no room and no category.
 /// Whether it can be in a room and in a category.
 pub(super) fn placed(typ: &str) -> bool {
-    !matches!(typ, "Place" | "Category" | "CalendarEntry" | "Constant")
+    !matches!(
+        typ,
+        "Place" | "Category" | "CalendarEntry" | "Constant" | groups::TYPE
+    )
 }
 
 /// Types that come with a group for the rights on them.
@@ -513,6 +516,16 @@ fn file_of_thing(ws: &Workspace, parts: &mut Parts, typ: &str, on: Option<&str>)
 
 /// Make a block, in the source. Returns its UUID.
 pub fn create(ws: &mut Workspace, c: &Compiled, new: &New) -> Result<String> {
+    create_with(ws, c, new, Vec::new())
+}
+
+/// The same, with more that its declaration says: `Key: value`.
+pub(super) fn create_with(
+    ws: &mut Workspace,
+    c: &Compiled,
+    new: &New,
+    settings: Vec<String>,
+) -> Result<String> {
     let kind = kinds::kind(&new.typ).context("loxli cannot make this")?;
     let typ = kind.block_type;
     let name = title(typ, &new.name)?;
@@ -521,7 +534,7 @@ pub fn create(ws: &mut Workspace, c: &Compiled, new: &New) -> Result<String> {
     if parts.files.is_empty() {
         bail!("The project has no source");
     }
-    if grouped(typ) && titles(&c.doc, typ).values().any(|t| *t == name) {
+    if (grouped(typ) || typ == groups::TYPE) && titles(&c.doc, typ).values().any(|t| *t == name) {
         bail!("There is one with this name already");
     }
     let on = new
@@ -551,6 +564,7 @@ pub fn create(ws: &mut Workspace, c: &Compiled, new: &New) -> Result<String> {
         let text = new.values.get(need.key).map_or("", String::as_str);
         args.push(format!("{}: {}", need.key, written(need, text)?));
     }
+    args.extend(settings);
     let slug = parts.free(&name);
     let block = Module::parse_fragment(&format!("{slug} = {typ}({})\n", args.join(", ")))?;
     let mut items: Vec<Item> = block.items;
@@ -819,6 +833,16 @@ fn take_out(
         }
     }
     let mut doomed = doomed(parts, &c.doc, uuid)?;
+    if typ == groups::TYPE {
+        let full = |attr| {
+            let (_, el) = element(&c.doc, uuid)?;
+            el.attr(attr).filter(|list| !list.trim().is_empty())
+        };
+        if full("User").or_else(|| full("UserGroups")).is_some() {
+            bail!("Somebody is still in it. Take the members out first.");
+        }
+        parts.rename_in_sets(PrincipalKind::Group, &logic.blocks[uuid].title, None);
+    }
 
     // what is connected loses it
     let gone = |s: &super::parts::Site| {

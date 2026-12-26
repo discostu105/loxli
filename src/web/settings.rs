@@ -5,6 +5,7 @@
 //! from `setting_words`. Name, room and category are settings here as well.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use loxone_config::form::{self, Content, Field, Kind};
@@ -423,13 +424,24 @@ fn range(s: &Setting) -> String {
 
 /// Change settings of a block, in the source.
 pub fn edit(ws: &mut Workspace, c: &Compiled, uuid: &str, edits: &[SettingEdit]) -> Result<()> {
+    edit_meaning(ws, c, uuid, edits, Meant::default()).map(drop)
+}
+
+/// The same, when something else than the settings may change as well. Returns
+/// the program after it.
+pub(super) fn edit_meaning(
+    ws: &mut Workspace,
+    c: &Compiled,
+    uuid: &str,
+    edits: &[SettingEdit],
+    mut allowed: Meant,
+) -> Result<Arc<Compiled>> {
     let (typ, el) = element(&c.doc, uuid).context("The Miniserver does not have this")?;
     let logic = Logic::parse(&c.doc.to_bytes())?;
     let mut parts = Parts::new(ws, c, &logic)?;
     if !parts.reachable(uuid) {
         bail!("loxli cannot change this here. Change it in the source.");
     }
-    let mut allowed = Meant::default();
     let mut expected: Vec<(String, Content)> = Vec::new();
     let fields = worded(&typ, el);
     let places = place(&c.doc, el);
@@ -508,7 +520,7 @@ pub fn edit(ws: &mut Workspace, c: &Compiled, uuid: &str, edits: &[SettingEdit])
             bail!("loxli cannot set this here. Change it in the source.");
         }
     }
-    Ok(())
+    Ok(after)
 }
 
 /// The objects in another.

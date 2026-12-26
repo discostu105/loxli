@@ -66,11 +66,19 @@ pub(super) fn apply_sets(
             let value = module
                 .resolve_value_for(&s.value, &e.block_type, &s.target.slug, &s.target.port)?
                 .into_owned();
-            let name = s.target.port.as_str();
+            let name = crate::connectors::attr_name(&e.block_type, &s.target.port);
             let original = read_setting(doc, owner, name);
             // A 0 a save leaves out adds nothing.
             let omitted = crate::connectors::is_zero(&value)
                 && crate::connectors::omitted_when_zero(&e.block_type, &s.target.port);
+            if e.block_type == crate::logic::groups::TYPE {
+                let kept = !crate::connectors::omitted_value(&e.block_type, name, &value);
+                write_setting(doc, owner, name, kept.then_some(&value));
+                lock.set_originals
+                    .entry(crate::settings::key(owner, name))
+                    .or_insert(original);
+                continue;
+            }
             if original.is_none() && !addable && !omitted {
                 return Err(Error::Compile(format!(
                     "`{}.{}`: the object ({owner}) has no `{}` setting. Lox Logic changes \

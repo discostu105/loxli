@@ -232,9 +232,9 @@ fn fake() -> Fake {
         groups: vec![
             group("Full Access", FULL, 4, 0xffff_ffff),
             group("Family", FAMILY, 0, 1),
-            group("Staff Office", STAFF, 0, 0x801),
+            group("Staff Office", STAFF, 0, 0x101),
             group("All Users", ALL, 2, 0),
-            group("Installers", CONFIG, 0, 0x8),
+            group("Installers", CONFIG, 0, 0x4),
         ],
         ..State::default()
     }));

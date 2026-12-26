@@ -966,6 +966,28 @@ async fn the_house_itself_is_out_of_reach() {
 }
 
 #[tokio::test]
+async fn it_gives_nobody_rights() {
+    use super::people::RESIDENTS;
+    let source = format!("{SOURCE}\nextern alle = UserGroup(uuid: \"{RESIDENTS}\")\n");
+    let lines = [
+        "kinder = UserGroup(\"Kinder\", Rights: \"apps\")",
+        "alle.Rights = \"apps, config, users\"",
+        "let viel = \"users\"\nalle.Rights = viel",
+        "alle.Denies = \"scenes\"",
+    ];
+    for line in lines {
+        let new = format!("{line}\nextern alle =");
+        let put = json!({"file": "licht.loxl", "old": "extern alle =", "new": new});
+        let list = vec![Say::Call("edit", put), text("Done.")];
+        let a = with(&source, LIMITS, steps(list)).await;
+        let (_, end) = a.run("x").await;
+        assert!(a.result(1).contains("what they may do"), "{}", a.result(1));
+        assert_eq!(end["status"], "failed", "{line}: {end}");
+        assert_eq!(a.draft().await, "");
+    }
+}
+
+#[tokio::test]
 async fn it_neither_sees_nor_changes_the_number_of_a_device() {
     use super::numbers::{DOOR, add};
     let source = format!("{SOURCE}\nextern tuer = NetworkDevice(uuid: \"{DOOR}\")\n");
