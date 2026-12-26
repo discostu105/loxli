@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { clash, faults, inner, nets, pathOf, plan, straight, thumbnail, type LogicPage, type PageBlock } from './plan'
+import { clash, densest, faults, inner, nets, pathOf, plan, straight, thumbnail, type LogicPage, type PageBlock } from './plan'
 
 const block = (title: string, x: number, y: number, more: Partial<PageBlock> = {}): PageBlock => ({
   uuid: title,
@@ -105,4 +105,12 @@ test('lines', () => {
   expect(pathOf([[0, 0], [1, 0]], 10)).toBe('M0 0L10 0')
   expect(inner([[0, 0], [10, 0]])).toEqual([[8, 0], [2, 0]])
   expect(inner([[0, 0], [3, 0]])).toEqual([])
+})
+
+test('a page too large for the screen opens where the most blocks are', () => {
+  const at = (x: number, y: number) => ({ x, y, w: 4, h: 4 })
+  expect(densest([at(0, 0), at(100, 50), at(106, 50), at(100, 56)], 20, 20)).toEqual([105, 55])
+  expect(densest([], 20, 20)).toBeUndefined()
+  // one that is larger than the screen
+  expect(densest([{ x: 0, y: 0, w: 40, h: 4 }], 20, 20)).toBeUndefined()
 })

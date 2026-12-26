@@ -65,6 +65,7 @@ export function AutomationsPage({ draft, busy, mode }: Props) {
     if (!data || !wanted) return
     const r = data.rules.find((r) => r.uuid === wanted)
     if (r?.id && !r.unclear && !busy) setRule(r)
+    if (wanted === 'new' && data.editable && !busy) setRule(NEW)
     if (data.editable && !busy) setPulse(data.pulses.find((p) => p.uuid === wanted))
     go('/automations', true)
   }, [data, wanted, busy])
@@ -89,22 +90,25 @@ export function AutomationsPage({ draft, busy, mode }: Props) {
     )
   return (
     <>
-      <div>
-        <h1>Automations</h1>
-        <p className="m">What the house does by itself.</p>
+      <div className="chd2">
+        <div>
+          <h1>Automations</h1>
+          <p className="m">What the house does by itself.</p>
+        </div>
+        {data?.editable && (
+          <div className="acts">
+            <button className="btn sm" disabled={busy} onClick={() => setRule(NEW)}>
+              <Icon name="plus" />
+              New automation
+            </button>
+          </div>
+        )}
       </div>
       {!data && <Wait error={error} />}
       {failed && (
         <p className="err" role="alert">
           {failed}
         </p>
-      )}
-      {data?.editable && (
-        <div>
-          <button className="btn" disabled={busy} onClick={() => setRule(NEW)}>
-            New automation
-          </button>
-        </div>
       )}
       {own.length > 0 && (
         <div className="card">

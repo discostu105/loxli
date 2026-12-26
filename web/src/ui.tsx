@@ -13,7 +13,7 @@ const PATHS = {
   other: 'M6 6h12v12H6z',
   room: 'M4 11l8-7 8 7v9H4z',
   back: 'M15 5l-7 7 7 7',
-  theme: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2',
+  theme: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 4v16M14.700 4.700v14.600M17.400 6.200v11.600',
   activity: 'M3 12h4l3-7 4 14 3-7h4',
   device: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
   code: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
@@ -39,6 +39,8 @@ const PATHS = {
   list: 'M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1',
   check: 'M5 12.500l4.500 4.500L19 7.500',
   health: 'M3 12h4l2-4 3 8 2-4h7',
+  keys: 'M3 6h18v12H3zM7 10v.1M11 10v.1M15 10v.1M8 14h8',
+  server: 'M4 5h16v6H4zM4 13h16v6H4zM7.500 8v.1M7.500 16v.1M11 8h6M11 16h6',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1-4 4-6 8-6s7 2 8 6',
 } satisfies Record<Kind | string, string>

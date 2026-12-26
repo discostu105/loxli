@@ -72,7 +72,12 @@ export interface Found {
   sub: string
   path: string
   kind: Kind | 'room' | 'logic' | 'code' | 'device'
+  /** The same in the other half of loxli: its settings, or the thing itself */
+  other?: string
 }
+
+/** How many of each the search shows. */
+const MOST = { names: 6, devices: 3, pages: 2, blocks: 5, lines: 2 }
 
 export class Atlas {
   private byId: Map<string, Thing>
@@ -194,51 +199,59 @@ export class Atlas {
   changedIn = (room: string) => this.of(room).some((t) => t.status)
 
   /** Everything that fits what was typed: in the app, in Loxone Config, in the
-   * source. Things open the way the user looks at things now. */
-  find(house: House, files: SourceFile[], query: string, view: View = 'control'): Found[] {
+   * source. Things open the way the user looks at things now: `config` is their settings. */
+  find(house: House, files: SourceFile[], query: string, view: View | 'config' = 'control'): Found[] {
     const words = fold(query).split(/\s+/).filter(Boolean)
     if (!words.length) return []
     const fits = (...text: (string | undefined)[]) => words.every((w) => fold(text.join(' ')).includes(w))
+    // whose name starts with it comes first
+    const first = <T extends { title: string }>(list: T[]) => {
+      const at = (x: T) => (fold(x.title) === words.join(' ') ? 0 : fold(x.title).startsWith(words[0]) ? 1 : 2)
+      return list.sort((a, b) => at(a) - at(b))
+    }
     const seen: Thing[] = []
-    const names = search(house, query, 4).map((f): Found => {
-      const [, kind, id] = f.path.split('/')
-      const t = this.byId.get(id)
+    const known = (uuid: string) => {
+      const t = this.byId.get(uuid)
       if (t) seen.push(t)
+    }
+    const names = search(house, query, MOST.names).map((f): Found => {
+      const [, kind, id] = f.path.split('/')
+      known(id)
       const ways = this.ways({ kind: kind === 'room' ? 'room' : 'thing', id })
-      return { ...f, path: ways[view] ?? f.path }
+      return { ...f, path: ways[view] ?? f.path, other: view === 'config' ? ways.control : ways.config }
     })
-    const pages = this.map.pages
-      .filter((p) => fits(p.title))
-      .slice(0, 1)
+    const pages = first(this.map.pages.filter((p) => fits(p.title)))
+      .slice(0, MOST.pages)
       .map((p): Found => ({ title: p.title, sub: 'Page of Loxone Config', path: `/logic/${p.uuid}`, kind: 'logic' }))
-    const devices = (this.map.devices ?? [])
-      .filter((d) => fits(d.title, d.room))
-      .slice(0, 2)
+    const devices = first((this.map.devices ?? []).filter((d) => fits(d.title, d.room)))
+      .slice(0, MOST.devices)
       .map((d): Found => {
-        const t = this.byId.get(d.uuid)
-        if (t) seen.push(t)
-        const path = (view !== 'control' && this.ways({ kind: 'thing', id: d.uuid })[view]) || `/device/${d.uuid}`
-        return { title: d.title, sub: ['Device', d.room].filter(Boolean).join(', '), path, kind: 'device' }
+        known(d.uuid)
+        const live = `/device/${d.uuid}`
+        const config = `/config/${d.uuid}`
+        const path = view === 'control' ? live : (this.ways({ kind: 'thing', id: d.uuid })[view] ?? live)
+        return { title: d.title, sub: ['Device', d.room].filter(Boolean).join(', '), path, kind: 'device', other: view === 'config' ? live : config }
       })
-    const blocks = this.map.things
-      .filter((t) => !this.controls.has(t.uuid) && this.deviceOf(t.uuid)?.uuid !== t.uuid && fits(t.title, t.room, this.page(t)))
-      // the words may all be in the name of its page
-      .filter((t) => words.some((w) => fold(t.title).includes(w)))
-      .slice(0, 2)
-      .flatMap((t): Found[] => {
+    const blocks = first(
+      this.map.things
+        .filter((t) => !this.controls.has(t.uuid) && this.deviceOf(t.uuid)?.uuid !== t.uuid && fits(t.title, t.room, this.page(t)))
+        // the words may all be in the name of its page
+        .filter((t) => words.some((w) => fold(t.title).includes(w))),
+    )
+      .slice(0, MOST.blocks)
+      .map((t): Found => {
         const ways = this.ways({ kind: 'thing', id: t.uuid })
-        const path = view === 'source' ? (ways.source ?? ways.logic) : (ways.logic ?? ways.source)
-        if (!path) return []
         seen.push(t)
-        return [{ title: t.title, sub: [this.page(t), t.room].filter(Boolean).join(', ') || base(t.file ?? ''), path, kind: 'other' }]
+        const path = (view === 'logic' || view === 'source' ? ways[view] : undefined) ?? ways.config!
+        return { title: t.title, sub: [t.room, this.page(t)].filter(Boolean).join(', ') || base(t.file ?? ''), path, kind: 'other' }
       })
-    const known = (file: string, line: number) => seen.some((t) => t.file === file && t.lines?.some(([a, b]) => line >= a && line <= b))
+    const shown = (file: string, line: number) => seen.some((t) => t.file === file && t.lines?.some(([a, b]) => line >= a && line <= b))
     const lines =
       query.trim().length < 3
         ? []
         : grep(files, query.trim(), 60)
-            .found.flatMap(({ file, hits }) => hits.filter((h) => !known(file, h.line)).map((h) => ({ file, ...h })))
-            .slice(0, 2)
+            .found.flatMap(({ file, hits }) => hits.filter((h) => !shown(file, h.line)).map((h) => ({ file, ...h })))
+            .slice(0, MOST.lines)
             .map((h): Found => ({ title: h.parts.join('').trim(), sub: `${base(h.file)}, line ${h.line}`, path: sourcePath(h.file, [h.line, h.line]), kind: 'code' }))
     return [...names, ...devices, ...pages, ...blocks, ...lines]
   }

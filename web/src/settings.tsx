@@ -75,7 +75,7 @@ function SettingRow({ s, uuid, can, busy, open }: { s: Setting; uuid: string; ca
   const about = (
     <div>
       <b id={id}>{s.name}</b>
-      {s.connected ? <span className="m">Logic decides this</span> : s.help && <span className="m">{s.help}</span>}
+      {s.connected ? <span className="m">The program decides this</span> : s.help && <span className="m">{s.help}</span>}
       {s.was !== undefined && <span className="wasv">Was: {shown(s, s.was)}. Not saved yet.</span>}
       {error && (
         <span className="err" role="alert">

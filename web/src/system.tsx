@@ -103,7 +103,7 @@ function clock(drift: number | null | undefined): string {
 function Miniserver({ s, cpu, heap, care }: { s: SystemState; cpu: number[]; heap: number[]; care: Care }) {
   const d = s.diag
   return (
-    <Section title="Miniserver">
+    <Section title="Miniserver" id="firmware">
       <div className="card">
         <div className="kv">
           <span>Firmware</span>
@@ -203,7 +203,7 @@ function LogView() {
   const groups = data?.groups ?? []
   const shown = grouped ? groups.reduce((n, g) => n + g.count, 0) : lines.length
   return (
-    <Section title="Log">
+    <Section title="Log" id="log">
       <div className="lgf">
         <input className="field" value={find} placeholder="Find in the log" aria-label="Find in the log" onChange={(e) => setFind(e.target.value)} />
         <div className="seg" role="group" aria-label="Level">
@@ -220,7 +220,7 @@ function LogView() {
       {!data ? (
         <Wait error={error} />
       ) : (
-        <div className="card lg">
+        <div className="card logs">
           {data.found === 0 && <p className="m pad">No line fits.</p>}
           {grouped
             ? groups.map((g, i) => (

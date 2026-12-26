@@ -11,35 +11,13 @@ import { Moods } from './moods'
 import { open as unsettled, type Outside } from './outside'
 import type { BlockView } from './setting'
 import { Settings } from './settings'
+import { MENU } from './places'
 import { stored } from './stored'
 import { Program } from './system'
 import { Icon, Link, Mark, Row, Section, Wait, type IconName } from './ui'
 import { SwitchedBy, useWays } from './why'
 
 // Config: the one section that changes the Miniserver's program.
-
-const PARTS: [string, string, IconName, string][] = [
-  ['/switches', 'Wall switches', 'switch', 'What each key does'],
-  ['/automations', 'Automations', 'clock', 'What the house does by itself'],
-  ['/config/controls', 'Blocks', 'gear', 'Every light, blind, sensor, device and room: change, connect, create'],
-  ['/logic', 'Logic', 'logic', 'The pages of Loxone Config'],
-  ['/source', 'Source', 'code', 'The program as Lox Logic'],
-  ['/changes', 'Changes', 'check', 'Your draft, the saves, and undo'],
-]
-
-/** The parts of Config, above each of their pages. */
-export function ConfigTabs({ at, unsaved }: { at: string; unsaved: number }) {
-  return (
-    <nav className="ctabs" aria-label="Config">
-      {[['/config', 'Overview'], ...PARTS].map(([to, title]) => (
-        <Link key={to} to={to} current={to === at} className={to === at ? 'on' : ''}>
-          {title}
-          {to === '/changes' && unsaved > 0 && <em>{unsaved}</em>}
-        </Link>
-      ))}
-    </nav>
-  )
-}
 
 export function ConfigHome({ draft, outside, saving }: { draft?: Draft; outside?: Outside; saving?: Saving }) {
   const n = count(draft) + (outside?.kept.length ?? 0)
@@ -66,7 +44,7 @@ export function ConfigHome({ draft, outside, saving }: { draft?: Draft; outside?
         )}
       </div>
       <div className="card">
-        {PARTS.map(([to, title, icon, sub]) => (
+        {MENU.find((m) => m.id === 'config')!.parts!.slice(1).map(({ to, title, icon, sub }) => (
           <Row key={to} to={to} lead={<Icon name={icon} />} title={title} sub={sub} />
         ))}
       </div>
@@ -94,7 +72,7 @@ type Shelf = 'app' | Group
 
 const SHELVES: [Shelf, string][] = [
   ['app', 'In the app'],
-  ['logic', 'Logic'],
+  ['logic', 'Logic blocks'],
   ['hardware', 'Devices, inputs, modes'],
   ['place', 'Rooms and categories'],
 ]
@@ -125,16 +103,20 @@ export function ConfigBlocks({ house, again }: { house: House; again: string }) 
   }
   return (
     <>
-      <div>
-        <h1>Blocks</h1>
-        <p className="m">Everything in the program: its settings, what it is connected to, and who sees it in the app. To switch something, open it in House.</p>
+      <div className="chd2">
+        <div>
+          <h1>Blocks</h1>
+          <p className="m">What the program is made of: settings, connections, and who sees it in the app.</p>
+        </div>
+        <div className="acts">
+          <Link to="/config/new" className="btn sm">
+            <Icon name="plus" />
+            New block
+          </Link>
+        </div>
       </div>
       <div className="lgf">
         <input id="flt" className="field" value={query} placeholder="Filter by name, room or kind" aria-label="Filter the blocks" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} />
-        <Link to="/config/new" className="btn">
-          <Icon name="plus" />
-          New block
-        </Link>
       </div>
       <div className="chips" role="group" aria-label="Which blocks">
         {SHELVES.map(([s, title]) => (

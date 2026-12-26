@@ -1,0 +1,1 @@
+- **`loxli web serve`** lists its keyboard shortcuts when you press `?`.

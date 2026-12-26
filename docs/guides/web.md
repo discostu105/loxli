@@ -16,7 +16,7 @@ loxli web serve      # open http://127.0.0.1:8480
 
 The web UI works on phone and desktop. It has two parts, and it always shows which one you are in:
 
-- **See and switch**: Home, House, Activity, Energy and System. Here you look at the house and switch it. Nothing
+- **See and switch**: Home, Rooms, Activity, Energy and System. Here you look at the house and switch it. Nothing
   you do here changes the program.
 - **Change the program**: Config. Only here you change what the Miniserver does. Its top bar is amber and says
   *You edit the draft, not the house*. The number next to Config counts what you changed and have not saved.
@@ -26,7 +26,7 @@ The pages to see and switch:
 - **Home**: the operating mode, sunrise and sunset, what needs attention (smoke, stale air, devices with problems,
   messages of the Miniserver, low batteries, errors in its log, mistakes in the program), your pinned controls, the rooms, where
   the power goes now, and what switched just now. With the assistant on, it suggests questions to ask.
-- **House**: every control, with a switch in its row. Type to filter, show only what is on, and group by room,
+- **Rooms**: every control, with a switch in its row. Type to filter, show only what is on, and group by room,
   category or kind.
 - **A room**: its lights, blinds and sensors, live, and its devices. Temperature, humidity and CO₂ sensors that record
   statistics show their day as small curves, one under the other.
@@ -43,7 +43,7 @@ The pages to see and switch:
   tab of it: which ones work and which do not, what a device switches and what uses its sensors. *Make it flash*
   helps to find it, and it is where you [add or replace one](#devices).
 
-Config has tabs:
+Config has these pages:
 
 - **Overview**: what you changed and have not saved, whether somebody else changed the program, and
   [what looks wrong in it](#system).
@@ -52,18 +52,27 @@ Config has tabs:
 - **Blocks**: every light, blind, sensor, device, room and logic block with [its settings](#changing-settings) and
   [connections](#connecting-blocks), the moods of a light, and when a blind moves. [*New block*](#creating-a-block)
   creates one.
-- **Logic**: the pages of Loxone Config, to look at. Tap a block to see its wires and settings. A wire lights up
+- **Pages**: the pages of Loxone Config, to look at. Tap a block to see its wires and settings. A wire lights up
   when its value is on, as far as the app shows that value. Your unsaved changes are marked.
 - **Source**: the program as Lox Logic.
 - **Changes**: what you changed and have not saved, what that does over a day, and [the saves](#what-was-saved).
   *Source* compares all changed files with what they were. F7 goes to the next change.
 
-In Config, *Settings*, *Logic* and *Source* at the top show the same thing in another way: as you use it, on its page
+In Config, *Settings*, *Page* and *Source* at the top show the same thing in another way: as you use it, on its page
 of Loxone Config, or as Lox Logic. Select another block, or put the cursor somewhere else in the source, and they
 follow.
 
-The search at the bottom finds rooms, controls, devices, blocks, pages and lines of source. What you changed and have
-not saved has a dot. **Changes** links to its block and its lines.
+### Finding your way
+
+- **The menu**: on a wide screen on the left, on a phone at the bottom. When System or Config is open, its pages are
+  below it. On a phone they are tabs in System, and a list on the Overview of Config.
+- **The path** at the top says where a page is, such as *Rooms › Kitchen*. Tap a part to go there.
+- **The search** at the bottom finds rooms, controls, devices, blocks, pages and lines of source. It also finds what
+  you want to do: type *backup*, *add user* or *new automation*. The words of Loxone Config and German ones work too, such
+  as *periphery* or *Sicherung*. In Config a thing opens with its settings, elsewhere as it is now. The button in its
+  row opens the other one. Before you type, the search lists what you looked at last.
+
+What you changed and have not saved has a dot. **Changes** links to its block and its lines.
 
 ## Switching the house
 
@@ -74,7 +83,7 @@ command line and the terminal UI.
 Pinned controls are remembered by the browser, so each phone has its own.
 
 On a keyboard: `1` to `6` open the six sections and `/` goes to the search. On a control, `n`, `c` and `w` show Now,
-History and Why, and `e` opens it in Config.
+History and Why, and `e` opens it in Config. `Ctrl+K` goes to the search from everywhere, and `?` lists all keys.
 
 ## Changing moods
 

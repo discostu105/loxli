@@ -61,7 +61,7 @@ export function Dialog(p: {
           {p.extra}
           <span className="sp" />
           <button type="button" className="btn" onClick={p.close}>
-            Cancel
+            {p.done ? 'Cancel' : 'Close'}
           </button>
           {p.done && (
             <button className="btn pri" disabled={busy || p.ready === false}>

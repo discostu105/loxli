@@ -1,19 +1,47 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
-import { isNew } from './router'
+import { isNew, useHash } from './router'
 
 const places = new Map<string, number>()
 
-/** The part of a page that scrolls. It comes back where it was. */
-export function Scroll({ path, children }: { path: string; children: ReactNode }) {
+/** The part of a page that scrolls. It comes back where it was. `past` hears the
+ * heading once it is out of sight. */
+export function Scroll({ path, past, children }: { path: string; past: (heading: string) => void; children: ReactNode }) {
   const el = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const e = el.current
     if (!e) return
     if (!isNew()) e.scrollTop = places.get(path) ?? 0
-    return () => void places.set(path, e.scrollTop)
-  }, [path])
+    return () => {
+      places.set(path, e.scrollTop)
+      past('')
+    }
+  }, [path, past])
+  // a link to a part of the page. What is above it may still load, until somebody scrolls
+  const part = useHash().slice(1)
+  useEffect(() => {
+    const e = el.current
+    if (!e || !part || !isNew()) return
+    const jump = () => {
+      const to = document.getElementById(part)
+      if (to && e.contains(to)) to.scrollIntoView()
+    }
+    const watch = new MutationObserver(jump)
+    const stop = () => watch.disconnect()
+    jump()
+    watch.observe(e, { childList: true, subtree: true })
+    const later = setTimeout(stop, 6000)
+    for (const by of ['wheel', 'touchstart', 'pointerdown', 'keydown']) e.addEventListener(by, stop, { once: true, passive: true })
+    return () => {
+      stop()
+      clearTimeout(later)
+    }
+  }, [part])
+  const scrolled = () => {
+    const h = el.current?.querySelector('h1')
+    past(h && h.getBoundingClientRect().bottom < el.current!.getBoundingClientRect().top ? (h.textContent ?? '') : '')
+  }
   return (
-    <div className="page" ref={el}>
+    <div className="page" ref={el} onScroll={scrolled}>
       {children}
     </div>
   )
