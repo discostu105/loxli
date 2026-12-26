@@ -75,11 +75,13 @@ impl std::fmt::Display for Interrupted {
 
 // ── Rights ────────────────────────────────────────────────────────────────────
 
-/// Bits of a group's `userRights` (reference `communicating-1700`, *List of
-/// permission bit-flags*). Bit 0x1 is called "Admin" there, but ordinary
-/// groups have it too, so it says nothing here.
-const RIGHT_CONFIG: i64 = 0x8;
-const RIGHT_USER_MGMT: i64 = 0x800;
+/// Bits of a group's `userRights`: "LOXONE Config" and "User Management". It is
+/// the `Rights=` of the program file, whose bits are listed in
+/// `crates/loxone-config/docs/loxone-format.md`. The *List of permission
+/// bit-flags* in the reference `communicating-1700` has other bits: those of a
+/// token.
+const RIGHT_CONFIG: i64 = 0x4;
+const RIGHT_USER_MGMT: i64 = 0x100;
 
 /// Whether members of the group are administrators: the full-access group
 /// (type 4), the old admin group (type 1) and a group with the right "Loxone
@@ -1326,6 +1328,30 @@ mod tests {
             let e = parse_valid_until(bad).unwrap_err().to_string();
             assert!(e.starts_with("--until"), "{e}");
         }
+    }
+
+    #[test]
+    fn rights_of_a_group_are_those_of_the_program_file() {
+        let group = |typ, user_rights| Group {
+            name: "Family".into(),
+            uuid: "x".into(),
+            description: String::new(),
+            typ,
+            user_rights,
+        };
+        // web interface, edit user interface, change own passwords
+        for rights in [0, 0x1 | 0x80, 0x1 | 0x80 | 0x400] {
+            assert!(!grants_user_management(&group(0, rights)), "{rights}");
+        }
+        // operating times and scenes, a backup and system messages
+        assert!(!grants_user_management(&group(
+            0,
+            0x8 | 0x20 | 0x40 | 0x800 | 0x1000
+        )));
+        let users = group(0, 0x1 | 0x100 | 0x400);
+        assert!(grants_user_management(&users) && !grants_admin(&users));
+        assert!(grants_admin(&group(0, 0x1 | 0x4)));
+        assert!(grants_admin(&group(4, -1)));
     }
 
     #[test]
