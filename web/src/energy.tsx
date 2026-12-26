@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react'
 import { useLoad } from './api'
 import { kilo, power } from './energytime'
 import { EnergyOverTime } from './overtime'
+import { stored } from './stored'
 import { useTick } from './tick'
 import { Link, Section, Wait } from './ui'
 
@@ -34,8 +36,25 @@ export interface Energy {
 /** Where the power goes now: a few numbers, no dashboard. */
 export function EnergyNow() {
   const tick = useTick(15_000)
-  const { data } = useLoad<Energy>('energy', tick)
-  if (!data || (!data.flow && !data.top.length)) return null
+  const { data, error } = useLoad<Energy>('energy', tick)
+  const open = (
+    <Link to="/energy" className="lk">
+      Open
+    </Link>
+  )
+  const none = !data || (!data.flow && !data.top.length)
+  // as high as last time until it is there, so that nothing below moves
+  const seen = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (data) stored('energy', none ? '0' : String(seen.current?.offsetHeight ?? 0))
+  }, [data, none])
+  if (!data && !error && Number(stored('energy')))
+    return (
+      <Section title="Energy now" end={open}>
+        <div style={{ height: Number(stored('energy')) }} />
+      </Section>
+    )
+  if (none) return null
   const f = data.flow
   const u = f?.unit ?? null
   // the meters of the flow are its totals, not consumers
@@ -44,13 +63,9 @@ export function EnergyNow() {
   return (
     <Section
       title="Energy now"
-      end={
-        <Link to="/energy" className="lk">
-          Open
-        </Link>
-      }
+      end={open}
     >
-      <div className="card en">
+      <div className="card en" ref={seen}>
         {f && (
           <div className="enf">
             {f.consumption != null && (

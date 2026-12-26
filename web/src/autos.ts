@@ -181,6 +181,11 @@ export interface Together {
   targets: RuleTarget[]
 }
 
+const ALL = {
+  light: 'all lights lamps alle lichter lampen beleuchtung',
+  blind: 'all blinds shutters alle jalousien rollläden raffstores beschattung',
+}
+
 /** The rooms with more than one light or blind that fit what was typed. */
 export function together(targets: RuleTarget[], query: string): Together[] {
   const words = fold(query).split(/\s+/).filter(Boolean)
@@ -188,7 +193,7 @@ export function together(targets: RuleTarget[], query: string): Together[] {
   const rooms = [...new Set(targets.map((t) => t.room))].filter((r) => r !== null).sort((a, b) => a.localeCompare(b))
   return rooms
     .flatMap((room) => (['light', 'blind'] as const).map((kind) => ({ room, kind, targets: targets.filter((t) => t.room === room && t.kind === kind) })))
-    .filter((g) => g.targets.length > 1 && words.every((w) => fold(`all ${g.kind}s in ${g.room}`).includes(w)))
+    .filter((g) => g.targets.length > 1 && words.every((w) => fold(`${ALL[g.kind]} in ${g.room}`).includes(w)))
     .map((g) => ({ name: `All ${g.targets.length} ${g.kind}s in ${g.room}`, kind: g.kind, targets: g.targets }))
 }
 

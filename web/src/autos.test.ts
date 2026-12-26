@@ -50,6 +50,7 @@ const house = [
 test('all blinds of a room at once', () => {
   expect(together(house, '')).toEqual([])
   expect(together(house, 'kitchen').map((g) => [g.name, g.targets.length])).toEqual([['All 2 blinds in Kitchen', 2]])
+  expect(together(house, 'Jalousie kitch')).toHaveLength(1)
   // one blind is not "all blinds"
   expect(together(house, 'blinds bath')).toEqual([])
 })
