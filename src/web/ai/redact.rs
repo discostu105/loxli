@@ -28,6 +28,7 @@ const KEYS: &[&str] = &[
     "mail",
     "phone",
     "post",
+    "romid",
     "serial",
     "street",
     "town",

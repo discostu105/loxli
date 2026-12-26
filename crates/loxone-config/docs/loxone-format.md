@@ -1445,6 +1445,14 @@ element matched):
 
 `loxli hw status` compares the two by these serials.
 
+**Another number for the same device.** In the properties of a `NetworkDevice` (`SubType="2"`, an Intercom),
+*Serial number* writes `MAC=` and *Network address* writes `Addr=`. For a `Lox1wireDevice`, *1-Wire serial*
+writes `ROMID=`. The rest of the element stays (17.3.12.11, two saves compared). `MAC=` is 12 hex digits in
+capital letters without separators. `Addr=` is the typed text. `ROMID=` is 16 hex digits: the product family
+(`28` = `FamC="40"`), the number, and the CRC-8 of the seven bytes before it (polynomial 0x31, lowest bit
+first). Loxone Config refuses a number of another family or with a wrong checksum. Four of 17 numbers in the
+corpus have a wrong one, so a file can hold it ([D161](decisions/0161-device-numbers.md)).
+
 A device's own attributes: an Air device always carries `Installation`,
 `SwitchBoard`, `SwitchBoardRow`, `SwitchBoardPos` (103 of 103 in the
 corpus); a Tree device `Installation`, the board only where it is

@@ -913,7 +913,7 @@ states. They are written on every compile.
   `LoxAIR`, `LoxREL` (Relay Extension) and `LoxDigin` (DI Extension), and
   a `NetworkDevice` such as an Intercom. A device is matched by `serial:`
   (an Air device's is the one `/data/status` lists, from its `IP=`) or
-  by `uuid:`.
+  by `uuid:`. A `NetworkDevice` takes `uuid:` only.
 - **Inputs and outputs:** `TreeSensor`, `TreeAsensor`, `TreeActor`,
   `TreeAactor` and `ApiActor` below a `TreeDevice`; `LoxAIRsensor`,
   `LoxAIRAsensor`, `LoxAIRactor`, `LoxAIRAactor`, `OvertempShutdown`
@@ -957,6 +957,32 @@ states. They are written on every compile.
 - A `defaults` statement the adopt writes covers only types the module
   declares nowhere yet, so adopting devices one at a time never puts a
   `defaults` in front of declarations written without one.
+
+#### Replacing an Intercom or a 1-Wire device
+
+```text
+extern klingel = NetworkDevice(uuid: "1f0e2a4b-0101-0001-ffff504f94112233")
+klingel.MAC = "50:4F:94:00:00:01"
+klingel.Addr = "intercom.local"
+extern pool = Lox1wireDevice(uuid: "1f0e2a4b-0102-0001-ffff504f94112233")
+pool.ROMID = "28.AA.BB.CC.DD.EE.01.67"
+```
+
+No device search replaces these. The new device takes the place of the old one when the program has its
+number. The UUID, title, room and wires stay.
+
+- **`MAC`** has 12 digits, **`ROMID`** 16. Colons, dots and small letters are fine. The last two digits of a
+  `ROMID` are its checksum, and a number that does not fit it is an error. **`Addr`** is an IP address or a
+  host name.
+- Two devices with the same number are an error. So is a `ROMID` that starts with other digits than the old
+  one: they name the kind of 1-Wire device.
+- A declared `NetworkDevice` has them in its argument list: `NetworkDevice("Klingel", uuid: "…", MAC: "…")`.
+- **Leave the statement in the source.** Like every setting of an extern, the number goes back to the old one
+  when the statement leaves. For the next new device, change the number.
+- `adopt` does not write the numbers. `config merge` writes one that changed in Loxone Config into the
+  statement, if the source has it.
+- Loxone Config finds the number of a new 1-Wire device with *1-Wire Learn*. loxli cannot do that. The number
+  may be printed on the device.
 
 #### Creating a Tree device
 

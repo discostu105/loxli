@@ -1,3 +1,5 @@
+import type { Setting } from './setting'
+
 /** A device a search found. */
 export interface Found {
   serial: string
@@ -60,3 +62,13 @@ export const sorted = (found: Found[]) => ({ fit: found.filter((f) => !f.against
 export const ends = (left: number) => (left > 90 ? `Ends in ${Math.round(left / 60)} minutes` : left > 0 ? `Ends in ${left} seconds` : 'Ending')
 
 export const pageOf = (base: string, f: Found) => `${base}#${encodeURIComponent(f.serial)}`
+
+/** A new device can keep the address of the old one, but never its number. */
+export const STAYS = new Set(['Addr'])
+
+/** What somebody typed for the new device, as changes of its settings. Empty as long as a number is missing. */
+export function numbersOf(fields: Setting[], typed: Record<string, string>): { key: string; value: string }[] {
+  const all = fields.map((s) => ({ key: s.key, value: (typed[s.key] ?? (STAYS.has(s.key) ? String(s.value ?? '') : '')).trim(), old: s.value }))
+  if (all.some((x) => !x.value && !(STAYS.has(x.key) && !x.old))) return []
+  return all.filter((x) => x.value && x.value !== x.old).map(({ key, value }) => ({ key, value }))
+}

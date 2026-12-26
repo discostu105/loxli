@@ -1837,6 +1837,47 @@ fn read_setting(doc: &LoxoneDoc, owner: &str, name: &str) -> Option<String> {
     el.attr_decoded(name).map(|v| v.into_owned())
 }
 
+/// Whether the device `owner` may get the number `value`
+/// ([`crate::settings::IDENTITY`]): no other device has it, and a 1-Wire
+/// device stays one of its product family, as Loxone Config wants it.
+fn check_identity(doc: &LoxoneDoc, owner: &str, slug: &str, name: &str, value: &str) -> Result<()> {
+    let block_type = |c: &Element| c.attr("Type").unwrap_or("").to_string();
+    let Some(ty) = find_c(&doc.xml.root, owner).map(block_type) else {
+        return Ok(());
+    };
+    // two devices may share an address, one behind the other
+    if !crate::settings::is_identity(&ty, name) || name == "Addr" {
+        return Ok(());
+    }
+    let hex = |s: &str| s.replace([':', '.'], "").to_ascii_uppercase();
+    let other = doc.objects().into_iter().find(|o| {
+        o.block_type == ty
+            && o.uuid != owner
+            && (doc.element_at(&o.path))
+                .and_then(|c| c.attr(name))
+                .is_some_and(|n| hex(n) == value)
+    });
+    if let Some(o) = other {
+        return Err(Error::Compile(format!(
+            "`{slug}.{name}`: \"{}\" ({}) has the number {value} already.",
+            o.title.as_deref().unwrap_or(""),
+            o.uuid
+        )));
+    }
+    let old = read_setting(doc, owner, name).map(|o| hex(&o));
+    if name == "ROMID"
+        && let Some(family) = old.as_deref().and_then(|o| o.get(..2))
+        && !value.starts_with(family)
+        && family != "00"
+    {
+        return Err(Error::Compile(format!(
+            "`{slug}.{name}`: {value} is another kind of 1-Wire device. The number has to start \
+             with {family}, like the old one. Add a device of another kind in Loxone Config."
+        )));
+    }
+    Ok(())
+}
+
 /// Write (or, with `None`, remove) a setting; an added attribute goes
 /// where Loxone Config writes it.
 fn write_setting(doc: &mut LoxoneDoc, owner: &str, name: &str, value: Option<&str>) {

@@ -79,7 +79,75 @@ pub const DEVICE_TYPES: &[&str] = &[
     // The Tree and Air extensions: the place and the board.
     "LoxTree",
     "LoxAIR",
+    // An Intercom or another device of the network, and a 1-Wire device:
+    // only the numbers of [`IDENTITY`].
+    "NetworkDevice",
+    "Lox1wireDevice",
 ];
+
+/// The settings that say which physical device an element stands for. An
+/// Intercom and a 1-Wire device have no search that replaces them, so the new
+/// one goes in by its number. Loxone Config changes just these attributes when
+/// somebody types another number into the properties pane.
+pub const IDENTITY: [(&str, &str); 3] = [
+    ("NetworkDevice", "MAC"),
+    ("NetworkDevice", "Addr"),
+    ("Lox1wireDevice", "ROMID"),
+];
+
+pub fn is_identity(block_type: &str, name: &str) -> bool {
+    IDENTITY.contains(&(block_type, name))
+}
+
+/// A number of [`IDENTITY`] as a save writes it, or what is wrong with it.
+/// Colons, dots, dashes and small letters are fine.
+pub fn encode_identity(name: &str, text: &str) -> Result<String, String> {
+    let text = text.trim();
+    if name == "Addr" {
+        if text.is_empty() {
+            return Err("needs an address or a host name".into());
+        }
+        if text.contains(|c: char| c.is_whitespace() || c.is_control()) {
+            return Err(format!("takes an address without spaces, not `{text}`"));
+        }
+        return Ok(text.to_string());
+    }
+    let hex: String = text
+        .chars()
+        .filter(|c| !matches!(c, ':' | '.' | '-' | ' '))
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    let (digits, example) = match name {
+        "MAC" => (12, "50:4F:94:00:00:01"),
+        _ => (16, "28.FF.64.1E.0F.00.00.34"),
+    };
+    if hex.len() != digits || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!(
+            "takes a number of {digits} digits (0 to 9, A to F) such as `{example}`, not `{text}`"
+        ));
+    }
+    if name == "ROMID" {
+        let bytes: Vec<u8> = (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex digits"))
+            .collect();
+        if one_wire_checksum(&bytes[..7]) != bytes[7] {
+            return Err(format!(
+                "has a wrong digit: the checksum of `{text}` does not fit. Compare it with the \
+                 number of the device"
+            ));
+        }
+    }
+    Ok(hex)
+}
+
+/// The checksum in the last byte of a 1-Wire number (CRC-8, polynomial 0x31,
+/// lowest bit first). Loxone Config refuses a number whose checksum is wrong.
+fn one_wire_checksum(bytes: &[u8]) -> u8 {
+    bytes.iter().fold(0, |crc, b| {
+        (0..8).fold(crc ^ b, |c, _| (c >> 1) ^ if c & 1 == 1 { 0x8C } else { 0 })
+    })
+}
 
 /// The claimable device settings and whether a missing one may be added.
 fn device_settings(block_type: &str) -> &'static [(&'static str, bool)] {
@@ -104,6 +172,8 @@ fn device_settings(block_type: &str) -> &'static [(&'static str, bool)] {
             ("SwitchBoardRow", false),
             ("SwitchBoardPos", false),
         ],
+        "NetworkDevice" => &[("MAC", false), ("Addr", false)],
+        "Lox1wireDevice" => &[("ROMID", false)],
         _ => &[],
     }
 }
@@ -456,6 +526,32 @@ mod tests {
         assert_eq!(setting("LoxAIRDevice", "MinTime"), None);
         assert!(is_setting("Installation"));
         assert_eq!(names("TreeDevice").len(), 5);
+    }
+
+    #[test]
+    fn a_number_is_written_as_a_save_writes_it() {
+        for mac in ["50:4F:94:00:00:01", "504f94000001", "50-4f-94-00-00-01"] {
+            assert_eq!(encode_identity("MAC", mac).unwrap(), "504F94000001");
+        }
+        for bad in ["", "504F9400000", "504F9400000G", "intercom"] {
+            let e = encode_identity("MAC", bad).unwrap_err();
+            assert!(e.contains("12 digits"), "{e}");
+        }
+        assert_eq!(encode_identity("Addr", " door:8080 ").unwrap(), "door:8080");
+        assert!(encode_identity("Addr", " ").is_err());
+        assert!(encode_identity("Addr", "the door").is_err());
+    }
+
+    #[test]
+    fn a_1_wire_number_needs_its_checksum() {
+        // The example of Maxim's application note 27.
+        assert_eq!(one_wire_checksum(&[2, 0x1C, 0xB8, 1, 0, 0, 0]), 0xA2);
+        let good = encode_identity("ROMID", "28.aa.bb.cc.dd.ee.01.67").unwrap();
+        assert_eq!(good, "28AABBCCDDEE0167");
+        let e = encode_identity("ROMID", "28AABBCCDDEE0168").unwrap_err();
+        assert!(e.contains("checksum"), "{e}");
+        let e = encode_identity("ROMID", "28AABBCCDDEE01").unwrap_err();
+        assert!(e.contains("16 digits"), "{e}");
     }
 
     #[test]

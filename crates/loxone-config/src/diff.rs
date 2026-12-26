@@ -82,7 +82,11 @@ fn diff_attrs_v(block_type: &str, version: u8) -> impl Iterator<Item = &'static 
     } else if (version >= 9 && (version >= 11 || !extension))
         || (version == 8 && !crate::settings::DEVICE_TYPES.contains(&block_type))
     {
+        // The numbers of Intercoms and 1-Wire devices joined in v24.
         crate::settings::names(block_type)
+            .into_iter()
+            .filter(|n| version >= 24 || !crate::settings::is_identity(block_type, n))
+            .collect()
     } else {
         Vec::new()
     };
@@ -218,7 +222,7 @@ fn since_v21(block_type: &str, param: &str) -> bool {
     }
 }
 
-const FINGERPRINT_VERSION: u8 = 23;
+const FINGERPRINT_VERSION: u8 = 24;
 
 /// One compared attribute of an object: its own, or `Unit` on its
 /// `<Display>` for a physical input or output.
@@ -901,7 +905,11 @@ pub fn semantic_fingerprint(doc: &LoxoneDoc) -> String {
 /// comparison later. `None` when `doc` differs in every form.
 pub fn matches_older_form(doc: &LoxoneDoc, recorded: &str) -> Option<&'static str> {
     type Form = fn(&LoxoneDoc) -> String;
-    let older: [(Form, &'static str); 22] = [
+    let older: [(Form, &'static str); 23] = [
+        (
+            semantic_fingerprint_v23,
+            "the numbers of Intercoms and 1-Wire devices",
+        ),
         (
             semantic_fingerprint_v22,
             "the trees of energy flow monitors and wallbox managers",
@@ -952,7 +960,15 @@ pub fn matches_older_form(doc: &LoxoneDoc, recorded: &str) -> Option<&'static st
         .map(|(_, blind_to)| *blind_to)
 }
 
-/// Fingerprint version 22: the current version without the trees of energy
+/// Fingerprint version 23: the current version without the numbers of
+/// Intercoms and 1-Wire devices. Accepted by `loxli logic drift` like
+/// [`semantic_fingerprint_v20`].
+#[doc(hidden)] // older forms, for drift checks against old locks
+pub fn semantic_fingerprint_v23(doc: &LoxoneDoc) -> String {
+    fingerprint(doc, 23)
+}
+
+/// Fingerprint version 22: version 23 without the trees of energy
 /// flow monitors and wallbox managers. Accepted by `loxli logic drift` like
 /// [`semantic_fingerprint_v20`].
 #[doc(hidden)] // older forms, for drift checks against old locks

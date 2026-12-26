@@ -1006,6 +1006,10 @@ decides whether it worked; the pairing is never sent twice.
 - `-o json` needs `--yes` and prints `{device, found, sent, answer, warnings, next}`, plus `replaced` for
   `hw replace`.
 
+**An Intercom or a 1-Wire device** has no search. `hw replace` changes nothing then and prints the lines for your
+project, with the number checked. OLD and NEW are the MAC of an Intercom or the 1-Wire number. See [Replacing an
+Intercom or a 1-Wire device](crates/loxone-config/docs/language.md#replacing-an-intercom-or-a-1-wire-device).
+
 **Before the next `loxli config push`**, run `loxli config merge` in your project. The Miniserver keeps the pairing
 as a custom change, which an upload would delete. The merge takes it over, and the push refuses until then.
 

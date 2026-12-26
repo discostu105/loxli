@@ -22,7 +22,7 @@ use super::ast::{
     ArgItem, BindingKind, Item, MatchSpec, Module, RULE_BLOCK_TYPE, RuleDecl, RuleItem, Value,
 };
 use super::compile::{CompileOptions, compile};
-use super::settings_merge::{TIMES, Written, claimed_timers, write_settings};
+use super::settings_merge::{TIMES, Written, claimed_timers, said_numbers, write_settings};
 use crate::diff::DocDiff;
 use crate::doc::LoxoneDoc;
 use crate::error::{Error, Result};
@@ -193,11 +193,12 @@ fn merge(
     let changes = crate::diff::diff(base, live);
     let whole = Module::from_fragments(fragments.iter().map(|(_, _, m)| m.clone()));
     let timers = claimed_timers(&whole, lock);
+    let numbers = said_numbers(&whole, lock);
     let written = match source_wins {
         true => Written::default(),
         false => write_settings(&mut fragments, base, live, lock, &changes)?,
     };
-    let (kept_live, mut owned) = live_changes(&changes, base, lock, &timers, &written);
+    let (kept_live, mut owned) = live_changes(&changes, base, lock, &timers, &numbers, &written);
     if !owned.is_empty() && !source_wins {
         let n = owned.len();
         owned.truncate(5);
@@ -501,6 +502,7 @@ fn live_changes(
     base: &LoxoneDoc,
     lock: &Lockfile,
     timers: &BTreeSet<String>,
+    numbers: &BTreeSet<(String, String)>,
     written: &Written,
 ) -> (Vec<String>, Vec<String>) {
     let is_rule = |t: &str| t == RULE_BLOCK_TYPE;
@@ -534,6 +536,12 @@ fn live_changes(
         lock.extern_wires
             .iter()
             .any(|l| l.from == w.from_port && l.to == w.to_port)
+    };
+
+    let title_of = |u: &str| {
+        (base.objects().into_iter())
+            .find(|o| o.uuid == u)
+            .and_then(|o| o.title)
     };
 
     let mut kept = Vec::new();
@@ -577,15 +585,30 @@ fn live_changes(
         let u = p.object_uuid.as_str();
         if p.port_key == crate::diff::SERIAL {
             // The source finds the device by it and cannot set it.
-            let title = (base.objects().into_iter())
-                .find(|o| o.uuid == u)
-                .and_then(|o| o.title);
             sort(
                 false,
                 format!(
                     "{} {}: serial {} → {}",
                     p.block_type,
-                    name(&title, u),
+                    name(&title_of(u), u),
+                    p.from.as_deref().unwrap_or("none"),
+                    p.to.as_deref().unwrap_or("none")
+                ),
+            );
+            continue;
+        }
+        // The number of a device in the source is one it was replaced by
+        // earlier. Without one the live number stays.
+        if crate::settings::is_identity(&p.block_type, &p.port_key)
+            && !written.covers(u, &p.port_key)
+        {
+            sort(
+                numbers.contains(&(u.to_string(), p.port_key.clone())),
+                format!(
+                    "{} {}: {} {} → {}",
+                    p.block_type,
+                    name(&title_of(u), u),
+                    p.port_key,
                     p.from.as_deref().unwrap_or("none"),
                     p.to.as_deref().unwrap_or("none")
                 ),

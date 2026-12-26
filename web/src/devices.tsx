@@ -129,6 +129,8 @@ interface View {
   serial: string | null
   through: Block | null
   flash: boolean
+  /** The settings that say which device it is, if no search finds it */
+  numbers: string[]
   uses: { uuid: string; title: string; output: boolean; with: Block[] }[]
 }
 
@@ -227,9 +229,9 @@ export function DevicePage({ house, uuid, draft, busy }: { house: House; uuid: s
         </div>
       </div>
       {live && (live.status === 'offline' || live.status === 'missing') && <Missed uuid={uuid} type={live.type} />}
-      {data.flash && (
+      {(data.flash || data.numbers.length > 0) && (
         <div className="acts btns">
-          <Flash uuid={uuid} />
+          {data.flash && <Flash uuid={uuid} />}
           <Link to={`/device/${uuid}/replace`} className="btn">
             Replace it
           </Link>

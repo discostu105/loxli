@@ -47,6 +47,8 @@ The rules that keep the two apart:
   draft.
 - **Pairing a device or changing a user is not a change to the draft.** The Miniserver does it at once, so it belongs to
   System. Taking it over into the program happens on Changes, like everything from outside.
+  Replacing an Intercom or a 1-Wire device is the exception: the Miniserver has no search for them, so their new number
+  is a change to the draft. The button stands on the same page of the device, and says so before.
 - **The draft follows you.** While something is unsaved, a bar says so on every page, and leads to Config.
 - **Activity and System link, they do not edit.** A save shows in the activity. The program's mistakes show on Home.
   Both lead into Config.

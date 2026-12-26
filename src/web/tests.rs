@@ -3,6 +3,7 @@
 mod ai;
 pub(super) mod english;
 pub(super) mod flex;
+mod numbers;
 mod operation;
 mod people;
 
@@ -2128,6 +2129,9 @@ async fn demo() {
             h.ms.care.fill();
             *h.ms.care.slow_file.lock().unwrap() = Duration::from_secs(2);
             h
+        }
+        None if std::env::var("LOX_DEMO").as_deref() == Ok("numbers") => {
+            numbers::house(&listen).await
         }
         None => build(&listen, Duration::from_secs(1), true).await,
     };

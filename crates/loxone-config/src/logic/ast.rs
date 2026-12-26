@@ -3075,6 +3075,11 @@ impl Module {
         slug: &str,
         port: &str,
     ) -> Result<Cow<'m, str>> {
+        if crate::settings::is_identity(block_type, port) {
+            return crate::settings::encode_identity(port, &self.resolve_value(value)?)
+                .map(Cow::Owned)
+                .map_err(|why| Error::Compile(format!("`{slug}.{port}` {why}")));
+        }
         let app = crate::app_entry::applies(block_type, port);
         let room = super::taxonomy::takes(block_type, port).is_some();
         if app || room || crate::statistics::applies(block_type, port) {

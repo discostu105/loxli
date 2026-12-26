@@ -251,6 +251,11 @@ pub(super) fn adopt(
             };
         }
         for name in crate::settings::names(&o.block_type) {
+            // The number of the device is what the app and `loxli hw replace`
+            // change. The source says it only to replace the device.
+            if crate::settings::is_identity(&o.block_type, name) {
+                continue;
+            }
             if let Some(v) = read_setting(el, name) {
                 args.push(param(name, value_of(&v)));
             }

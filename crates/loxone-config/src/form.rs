@@ -11,6 +11,22 @@ use crate::connectors::{self as con, PortDir};
 use crate::logic::{Value, attr_source, clock_text, duration_value};
 use crate::xml::Element;
 
+/// The settings that say which physical device an Intercom or a 1-Wire device
+/// is. Another device takes its place when they get its numbers. Empty for
+/// every other type.
+pub fn device_numbers(block_type: &str) -> Vec<&'static str> {
+    (crate::settings::IDENTITY.iter())
+        .filter(|(typ, _)| *typ == block_type)
+        .map(|(_, name)| *name)
+        .collect()
+}
+
+/// A number of [`device_numbers`] as the program file has it: without colons
+/// and dots, in capital letters. The error says what is wrong with it.
+pub fn device_number(setting: &str, text: &str) -> Result<String, String> {
+    crate::settings::encode_identity(setting, text)
+}
+
 /// What a field holds: `on`, a number in the field's unit, or a text.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -521,6 +537,7 @@ fn is_text(block_type: &str, name: &str) -> bool {
             "Desc" | "Unit" | "Installation" | "SwitchBoard" | "SwitchBoardRow" | "SwitchBoardPos"
         );
     of_hardware
+        || crate::settings::is_identity(block_type, name)
         || matches!(
             (block_type, name),
             ("Formula", "Formula")
@@ -587,7 +604,11 @@ impl Field {
                 if let Some(c) = t.chars().find(|c| c.is_control()) {
                     return Err(format!("cannot contain {}", c.escape_default()));
                 }
-                Value::Str(t.clone())
+                Value::Str(if crate::settings::is_identity(block_type, &self.name) {
+                    crate::settings::encode_identity(&self.name, t)?
+                } else {
+                    t.clone()
+                })
             }
             _ => {
                 return Err(match &self.kind {

@@ -1,6 +1,6 @@
 # D154: The serial of a device is compared, and a merge takes over a new one
 
-Status: accepted (2026-12-23), extends [D21](0021-drift-baseline.md)
+Status: accepted (2026-12-23), extends [D21](0021-drift-baseline.md), extended by [D161](0161-device-numbers.md)
 
 ## Context
 
