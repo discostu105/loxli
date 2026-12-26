@@ -10,6 +10,37 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.121.0] — 2026-12-26 — replace an Intercom or a 1-Wire sensor; groups of users
+
+A new Intercom or 1-Wire sensor takes the place of a broken one, by its number. Name, room and connections stay.
+
+Create groups of users and choose what their members may do, in the browser or in the source.
+
+### Added
+- **`loxli web`, `loxli logic`, `loxli hw replace`: put a new Intercom or 1-Wire device in the place of a broken one.**
+  Its number is part of the program, so **Replace it** on the page of the device asks for the new number and changes the
+  draft. In the source it is `door.MAC = "50:4F:94:00:00:01"`, `door.Addr` and `pool.ROMID`. loxli checks the number.
+  `loxli hw replace` prints the lines to write. Not tried on a Miniserver yet.
+- **`loxli web`: create groups of users and say what their members may do**, under **System › Users**. The rights have
+  plain names, and loxli warns about the powerful ones. Members change on the same page, at once. Not tried on a real
+  Miniserver yet.
+- **`loxli logic`** knows user groups in the source: `kinder = UserGroup("Kinder", Rights: "apps, own password")`.
+  Existing groups change through an `extern`. `loxli logic diff` names the rights a change gives or takes.
+- **`loxli config push`** and **`loxli web`** refuse a program that takes a right from the groups of loxli's own user
+  that loxli needs, or after which nobody could change the program or manage users.
+
+### Fixed
+- **`loxli user`, `loxli web`** tell again which groups make someone an administrator. loxli looked at the wrong rights: a
+  group with **LOXONE Config** counted as an ordinary one, and a group with **FTP** as one of administrators. So the
+  warning before the last administrator goes was missing or came for nothing. For a group with **FTP** or **Miniserver
+  Backup**, loxli now warns that its members can read the program and with it the hashes of all passwords.
+
+### Security
+- **`loxli web`** loads the program of a program block only from the folder of the source. A draft could name any file on
+  the server, and an endless one such as `/dev/zero` stopped loxli. Files that the saved source loads still work.
+- **`loxli web`**: the assistant can no longer change an address, a phone number or the password question of a block
+  through a constant.
+
 ## [0.120.0] — 2026-12-26 — finding your way in the web UI
 
 The menu shows the pages of each section, the path says where you are, and the search knows what you want to do, in
