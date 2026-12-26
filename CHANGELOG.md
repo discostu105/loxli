@@ -10,6 +10,34 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.119.0] — 2026-12-26 — users in the browser; messages, backups and firmware in the browser
+
+The web UI now manages the users of your house: who gets in and when, with which groups, passwords, NFC tags and codes.
+
+The web UI now looks after the Miniserver itself: its messages, blocked logins, backups, new firmware and restarts.
+
+### Added
+- **Users in the web UI**: *System › Users* adds, renames, disables and deletes users, and changes their groups, access
+  times, passwords, NFC tags and access code. A Code Touch can read a tag right on the page
+  - loxli asks before it changes who gets in, and refuses what would lock you out
+  - *Take over* puts the change into your program, also a deleted user, and your source follows a new name
+- **`loxli user code rm`** removes a user's access code
+- **Looking after the Miniserver in the web UI**: *System* now shows the messages of the Miniserver and confirms them, lets
+  blocked logins in again, makes backups to download, installs new firmware and restarts the Miniserver
+  - loxli asks before everything that changes something in the house or keeps it from working for some minutes
+  - Home points out open messages
+- **Operating modes in the web UI**: *Automations* shows which mode is on and the days the calendar plans for one, and
+  adds more
+
+### Changed
+- **`loxli config push`** carries deleted users over instead of refusing. The program loses the user, their registered
+  phones and their place in groups, as when Loxone Config deletes them. `loxli config merge` no longer stops at them
+
+### Fixed
+- **The assistant** no longer gets the names of users and groups when it looks at saves and changes from outside
+- **NFC tags**: the `-v` log and errors of `loxli user nfc` show `****` instead of the ID of the tag
+- **`loxli logic diff`** shows a renamed user or group as `"alice" -> "cleo"`, no longer as `Some("alice") -> Some("cleo")`
+
 ## [0.118.0] — 2026-12-25 — add and replace devices in the browser
 
 The web UI searches for new Tree and Air devices, pairs them, and replaces broken ones.

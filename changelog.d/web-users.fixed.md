@@ -1,3 +1,0 @@
-- **The assistant** no longer gets the names of users and groups when it looks at saves and changes from outside
-- **NFC tags**: the `-v` log and errors of `loxli user nfc` show `****` instead of the ID of the tag
-- **`loxli logic diff`** shows a renamed user or group as `"alice" -> "cleo"`, no longer as `Some("alice") -> Some("cleo")`
