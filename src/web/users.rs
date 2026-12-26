@@ -388,22 +388,22 @@ fn kept(needed: Needed, name: &str) -> anyhow::Error {
 }
 
 /// What the members of a group may do besides using the house.
-fn gives(g: &Group, name: &str) -> Option<String> {
-    match Gives::of(g) {
-        Gives::Nothing => None,
-        Gives::Files => Some(format!(
+fn gives(g: &Group, name: &str) -> Vec<String> {
+    let said = |what| match what {
+        Gives::Files => format!(
             "{} also lets {name} read the program of the Miniserver, with the hashes of everyone's passwords.",
             g.name
-        )),
-        Gives::Users => Some(format!(
+        ),
+        Gives::Users => format!(
             "{} also lets {name} add, change and delete other users.",
             g.name
-        )),
-        Gives::Everything => Some(format!(
+        ),
+        Gives::Everything => format!(
             "{} makes {name} an administrator with access to everything: the whole house, its program and all users.",
             g.name
-        )),
-    }
+        ),
+    };
+    Gives::of(g).into_iter().map(said).collect()
 }
 
 fn name_of(given: &str) -> Result<&str> {
@@ -462,7 +462,7 @@ fn plan_new(dir: &Directory, new: &New) -> Result<Plan> {
         )],
         yes: "Add",
     });
-    let more: Vec<String> = groups.iter().filter_map(|g| gives(g, name)).collect();
+    let more: Vec<String> = groups.iter().flat_map(|g| gives(g, name)).collect();
     let question = question.map(|mut q| {
         q.text.extend(more);
         q
@@ -514,7 +514,11 @@ fn plan(dir: &Directory, target: &Target, change: Change) -> Result<Plan> {
                 format!("Add {name} to {}?", g.name),
                 format!("{name} gets everything that members may see and use."),
             )
-            .and(if user.is_admin { None } else { gives(g, name) });
+            .and(if user.is_admin {
+                Vec::new()
+            } else {
+                gives(g, name)
+            });
             (dir.plan_group(target, &g.uuid, true)?, Some(question))
         }
         Change::Leave { group } => {
@@ -522,7 +526,7 @@ fn plan(dir: &Directory, target: &Target, change: Change) -> Result<Plan> {
             if let Some(why) = dir.needed_in(user, g) {
                 return Err(kept(why, name));
             }
-            let admin = user.is_admin && Gives::of(g) == Gives::Everything;
+            let admin = user.is_admin && Gives::of(g).contains(&Gives::Everything);
             let question = Question::new(
                 "Take out",
                 format!("Take {name} out of {}?", g.name),

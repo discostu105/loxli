@@ -467,11 +467,14 @@ async fn shows_the_users_and_their_groups() {
     assert_eq!(v["users"][1]["me"], false);
     // nobody joins the built-in group of nobody
     let groups: Vec<_> = (v["groups"].as_array().unwrap().iter())
-        .map(|g| (g["name"].as_str().unwrap(), g["gives"].as_str().unwrap()))
+        .map(|g| (g["name"].as_str().unwrap(), g["gives"].clone()))
         .collect();
     assert_eq!(
         groups,
-        [("Benutzer", "nothing"), ("Vollzugriff", "everything")]
+        [
+            ("Benutzer", json!([])),
+            ("Vollzugriff", json!(["everything"]))
+        ]
     );
 
     let v = h.user(ALICE).await;

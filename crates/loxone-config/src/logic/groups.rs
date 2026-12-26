@@ -201,6 +201,14 @@ fn permission_objects(doc: &LoxoneDoc) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// The bit of the right each `Permission` object stands for, by its UUID.
+pub(crate) fn right_objects(doc: &LoxoneDoc) -> BTreeMap<String, i64> {
+    let objects = permission_objects(doc);
+    (RIGHTS.iter())
+        .filter_map(|r| Some((objects.get(r.kind)?.clone(), r.bit)))
+        .collect()
+}
+
 /// After the managed objects are rebuilt: what a new group needs besides its
 /// own settings, and the entries that go with the rights the source gives or
 /// takes. A group the source leaves alone stays as it is, but for the rights

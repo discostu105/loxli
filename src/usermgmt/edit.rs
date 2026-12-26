@@ -107,7 +107,6 @@ fn grants_files(g: &Group) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Gives {
-    Nothing,
     /// Read the program and everyone's password hashes
     Files,
     /// Add, change and delete other users
@@ -118,16 +117,18 @@ pub enum Gives {
 
 #[cfg(feature = "web")]
 impl Gives {
-    pub fn of(g: &Group) -> Gives {
+    /// All of it that needs a warning, one does not hide the other.
+    pub fn of(g: &Group) -> Vec<Gives> {
         if grants_admin(g) {
-            Gives::Everything
-        } else if grants_user_management(g) {
-            Gives::Users
-        } else if grants_files(g) {
-            Gives::Files
-        } else {
-            Gives::Nothing
+            return vec![Gives::Everything];
         }
+        [
+            (grants_user_management(g), Gives::Users),
+            (grants_files(g), Gives::Files),
+        ]
+        .into_iter()
+        .filter_map(|(yes, what)| yes.then_some(what))
+        .collect()
     }
 }
 
@@ -1376,6 +1377,14 @@ mod tests {
         // FTP and a backup hand out the program file
         for (rights, files) in [(0x8, true), (0x800, true), (0x1 | 0x80 | 0x400, false)] {
             assert_eq!(grants_files(&group(0, rights)), files, "{rights}");
+        }
+        #[cfg(feature = "web")]
+        for (rights, gives) in [
+            (0x1, vec![]),
+            (0x100 | 0x800, vec![Gives::Users, Gives::Files]),
+            (0x4 | 0x100, vec![Gives::Everything]),
+        ] {
+            assert_eq!(Gives::of(&group(0, rights)), gives, "{rights}");
         }
     }
 

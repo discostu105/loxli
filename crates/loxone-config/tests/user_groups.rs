@@ -2,6 +2,8 @@
 //! Loxone Config 17.3 gives one it creates, its rights are written as the bits
 //! and the entries a save writes, and its members stay the Miniserver's.
 
+use loxone_config::access::Change;
+use loxone_config::diff::diff;
 use loxone_config::logic::{CompileOptions, Module, adopt_one, compile};
 use loxone_config::uuid::parse_serial;
 use loxone_config::xml::Element;
@@ -463,4 +465,51 @@ fn a_claim_follows_the_same_rules() {
     // off and an empty text are what a save leaves out
     let src = "extern x = UserGroup(title: \"Gäste\")\nx.NoStatusPush = off\nx.Desc = \"\"\n";
     assert_eq!(text(&build(src)), base_text());
+}
+
+/// What the diff says about the group with this title.
+fn told(before: &LoxoneDoc, after: &LoxoneDoc, title: &str) -> Vec<Change> {
+    (diff(before, after).access.into_iter())
+        .filter(|a| a.title.as_deref() == Some(title))
+        .map(|a| a.change)
+        .collect()
+}
+
+fn property(name: &'static str, from: &str, to: &str) -> Change {
+    Change::Property {
+        name,
+        from: Some(from.into()),
+        to: Some(to.into()),
+    }
+}
+
+#[test]
+fn the_diff_names_the_rights_of_a_new_group() {
+    let out = build("x = UserGroup(\"Technik\", Rights: \"users, backup\", Denies: \"ftp\")\n");
+    assert_eq!(
+        told(&base(), &out, "Technik"),
+        [
+            Change::Added,
+            property("rights", "none", "User Management, Miniserver Backup"),
+            property("denied rights", "none", "FTP"),
+        ]
+    );
+}
+
+#[test]
+fn the_diff_tells_an_entry_that_the_bits_do_not_have() {
+    let with = |entries: &str| {
+        let own = format!("\t\t\t\t\t\t<PRM REF=\"{}\" ACT=\"3\"/>\r\n", right(9));
+        let text = base_text().replacen(&own, &format!("{own}{entries}"), 1);
+        LoxoneDoc::parse(text.as_bytes()).unwrap()
+    };
+    // LOXONE Config, which `Rights=` does not say
+    let odd = with(&format!("<PRM REF=\"{}\" ACT=\"3\"/>\r\n", right(1)));
+    let changes = told(&base(), &odd, "Familie");
+    assert!(
+        matches!(&changes[..], [Change::UiRights { added, .. }] if added[0].on.uuid == right(1)),
+        "{changes:?}"
+    );
+    let same = told(&base(), &with(""), "Familie");
+    assert_eq!(same, []);
 }

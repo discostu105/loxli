@@ -121,7 +121,7 @@ function GroupBox({ g, on, set, off, why }: { g: Group; on: boolean; set: (on: b
       <input type="checkbox" checked={on} disabled={off} onChange={(e) => set(e.target.checked)} />
       <span>
         <b>{g.name}</b>
-        {[g.description, GIVES[g.gives], why].filter(Boolean).map((t) => (
+        {[g.description, ...g.gives.map((x) => GIVES[x]), why].filter(Boolean).map((t) => (
           <span className="m" key={t}>
             {t}
           </span>

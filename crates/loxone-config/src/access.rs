@@ -249,11 +249,16 @@ pub struct AccessModel {
     pub groups: Vec<Group>,
     pub credentials: Vec<NamedCredential>,
     pub schedules: Vec<Schedule>,
+    /// The `Permission` objects by UUID: the bit of the right each stands for.
+    right_objects: BTreeMap<String, i64>,
 }
 
 impl AccessModel {
     pub fn read(doc: &LoxoneDoc) -> AccessModel {
-        let mut m = AccessModel::default();
+        let mut m = AccessModel {
+            right_objects: crate::logic::groups::right_objects(doc),
+            ..AccessModel::default()
+        };
         for o in doc.objects() {
             let Some(el) = doc.element_at(&o.path) else {
                 continue;
@@ -297,6 +302,31 @@ impl AccessModel {
 
     pub fn group(&self, uuid: &str) -> Option<&Group> {
         self.groups.iter().find(|g| g.uuid == uuid)
+    }
+
+    /// The entries of a group that its bits do not say already: rights on
+    /// blocks, rooms and categories, and an entry for a right on the
+    /// Miniserver that `Rights=` or `Denies=` does not have.
+    fn beyond_bits(&self, g: &Group) -> Vec<Permission> {
+        let has = |stored: &Option<String>, bit: i64| {
+            let bits: i64 = stored.as_deref().and_then(|b| b.parse().ok()).unwrap_or(0);
+            bits & bit != 0
+        };
+        let said = |p: &&Permission| {
+            let Some(bit) = self.right_objects.get(&p.target) else {
+                return false;
+            };
+            let by_bit = match p.ui.as_deref() {
+                Some("3") => has(&g.rights, *bit),
+                Some("16") => has(&g.denied, *bit),
+                _ => false,
+            };
+            by_bit && p.schedule.is_none()
+        };
+        (g.permissions.iter())
+            .filter(|p| !said(p))
+            .cloned()
+            .collect()
     }
 
     /// The groups that list `member` (a user or a group) directly.
@@ -795,14 +825,6 @@ impl Titles<'_> {
         }
     }
 
-    /// The rights on blocks, rooms and categories: those on the Miniserver
-    /// are in the bits of a group already.
-    fn on_blocks(&self, permissions: &[Permission]) -> Vec<Permission> {
-        let is_block =
-            |p: &&Permission| self.obj(&p.target).block_type.as_deref() != Some("Permission");
-        permissions.iter().filter(is_block).cloned().collect()
-    }
-
     /// A schedule or group: the type is implied, so only the title.
     fn named(&self, uuid: &str) -> ObjRef {
         ObjRef {
@@ -896,12 +918,18 @@ pub fn changes(
         found.extend(membership(&titles, a, b, &gb.uuid, ga.is_none()));
         if let Some(ga) = ga {
             found.extend(edits(&ga.last_edit, &gb.last_edit));
-            found.extend(group_rights("rights", &ga.rights, &gb.rights));
-            found.extend(group_rights("denied rights", &ga.denied, &gb.denied));
-            found.extend(property("group type", &ga.kind, &gb.kind));
         }
-        let was = ga.map_or(Vec::new(), |g| titles.on_blocks(&g.permissions));
-        found.extend(rights(&titles, &was, &titles.on_blocks(&gb.permissions)));
+        // A new group had none of them.
+        let was = |of: fn(&Group) -> &Option<String>| ga.and_then(|g| of(g).clone());
+        found.extend(group_rights("rights", &was(|g| &g.rights), &gb.rights));
+        found.extend(group_rights(
+            "denied rights",
+            &was(|g| &g.denied),
+            &gb.denied,
+        ));
+        found.extend(property("group type", &was(|g| &g.kind), &gb.kind));
+        let was = ga.map_or(Vec::new(), |g| a.beyond_bits(g));
+        found.extend(rights(&titles, &was, &b.beyond_bits(gb)));
         out.extend(found.into_iter().map(|change| AccessChange {
             subject: Subject::Group,
             uuid: gb.uuid.clone(),
