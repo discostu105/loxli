@@ -65,6 +65,20 @@ pub(super) fn claimed_timers(module: &Module, lock: &Lockfile) -> BTreeSet<Strin
         .collect()
 }
 
+/// The device numbers the source says ([`crate::settings::IDENTITY`]), each
+/// with the UUID of its device.
+pub(super) fn said_numbers(module: &Module, lock: &Lockfile) -> BTreeSet<(String, String)> {
+    let expanded = module.expand();
+    let module = expanded.as_ref().unwrap_or(module);
+    let sets = module.sets().map(|s| (&s.target.slug, &s.target.port));
+    let args = (module.blocks()).flat_map(|b| b.params().map(move |(port, _)| (&b.slug, port)));
+    let ports = crate::settings::IDENTITY.map(|(_, name)| name);
+    (sets.map(|(slug, port)| (slug, port.as_str())).chain(args))
+        .filter(|(_, port)| ports.contains(port))
+        .filter_map(|(slug, port)| Some((uuid_of(lock, slug)?, port.to_string())))
+        .collect()
+}
+
 fn uuid_of(lock: &Lockfile, slug: &str) -> Option<String> {
     (lock.objects.get(slug).map(|o| &o.uuid))
         .or_else(|| lock.externals.get(slug).map(|e| &e.uuid))
@@ -99,6 +113,9 @@ pub(super) fn write_settings(
     for p in &changes.param_changes {
         if !p.port_key.starts_with(TIMES) {
             cx.assignment(fragments, p, &mut out)?;
+        }
+        if crate::settings::is_identity(&p.block_type, &p.port_key) {
+            cx.identity(fragments, p, &mut out)?;
         }
     }
     for p in &changes.placements {
@@ -143,6 +160,15 @@ fn constant<'a>(d: &'a BlockDecl, port: &str) -> Option<&'a Value> {
     d.params()
         .find(|(p, v)| *p == port && !matches!(v, Value::Ref(_) | Value::Port(_)))
         .map(|(_, v)| v)
+}
+
+/// `v` as the program holds it: a device's number has no colons there.
+fn stored(p: &ParamChange, v: &Value) -> Option<String> {
+    let text = v.literal()?.into_owned();
+    if crate::settings::is_identity(&p.block_type, &p.port_key) {
+        return crate::settings::encode_identity(&p.port_key, &text).ok();
+    }
+    Some(text)
 }
 
 fn shown(v: Option<&Value>) -> String {
@@ -294,13 +320,55 @@ impl Cx<'_> {
         let Some(to) = &p.to else { return Ok(()) };
         let new = duration_value(&p.block_type, &p.port_key, to)
             .unwrap_or_else(|| Value::from_literal(to));
-        if new.literal() != set.value.literal() {
-            if set.value.literal().as_deref() != p.from.as_deref() {
+        let says = stored(p, &set.value);
+        if new.literal().as_deref() != says.as_deref() {
+            if says != p.from {
                 return Err(conflict(&format!("`{slug}.{port}`")));
             }
             out.note(slug, format!("{port}: {} → {new}", set.value));
             set.value = new;
             set.bulk = None;
+        }
+        out.done
+            .insert((p.object_uuid.clone(), Some(p.port_key.clone())));
+        Ok(())
+    }
+
+    /// The number of a device in its declaration
+    /// ([`crate::settings::IDENTITY`]).
+    fn identity(
+        &self,
+        fragments: &mut Fragments,
+        p: &ParamChange,
+        out: &mut Written,
+    ) -> Result<()> {
+        let (Some(slug), Some(to)) = (self.slugs.get(p.object_uuid.as_str()), &p.to) else {
+            return Ok(());
+        };
+        let decl = fragments
+            .iter_mut()
+            .flat_map(|(_, _, m)| &mut m.items)
+            .find_map(|i| match i {
+                Item::Block(b) if b.slug == *slug => Some(b),
+                _ => None,
+            });
+        let value = decl.and_then(|d| {
+            d.args.iter_mut().find_map(|a| match a {
+                ArgItem::Binding(b) if b.port == p.port_key => match &mut b.kind {
+                    BindingKind::Param(v) => Some(v),
+                    _ => None,
+                },
+                _ => None,
+            })
+        });
+        let Some(value) = value else { return Ok(()) };
+        let says = stored(p, value);
+        if says.as_ref() != Some(to) {
+            if says != p.from {
+                return Err(conflict(&format!("`{}` of `{slug}`", p.port_key)));
+            }
+            out.note(slug, format!("{}: {value} → {to:?}", p.port_key));
+            *value = Value::Str(to.clone());
         }
         out.done
             .insert((p.object_uuid.clone(), Some(p.port_key.clone())));

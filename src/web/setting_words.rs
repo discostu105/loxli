@@ -291,6 +291,34 @@ fn of_type(typ: &str) -> &'static [Said] {
             }
         }
         "And" => const { &[say("Q", "Output", "On while every connected input is on")] },
+        "NetworkDevice" => {
+            const {
+                &[
+                    say(
+                        "MAC",
+                        "Serial number",
+                        "12 digits and letters. It is on the device",
+                    )
+                    .more(),
+                    say(
+                        "Addr",
+                        "Network address",
+                        "Its IP address or its name in your network",
+                    )
+                    .more(),
+                ]
+            }
+        }
+        "Lox1wireDevice" => {
+            const {
+                &[say(
+                    "ROMID",
+                    "1-Wire number",
+                    "16 digits and letters. The first two say what kind of device it is",
+                )
+                .more()]
+            }
+        }
         "Monoflop" | "PButtonT" => {
             const {
                 &[
@@ -1169,6 +1197,8 @@ pub fn kind_name(typ: &str) -> String {
         "Actor" => "Relay",
         "VoltageOut" => "Analog output",
         "Lox1wireAsensor" | "Lox1wireSensor" => "1-Wire input",
+        "Lox1wireDevice" => "1-Wire device",
+        "NetworkDevice" => "Network device",
         "Online" => "Is it online",
         "SysVar" => "System value",
         "WeatherData" => "Weather",

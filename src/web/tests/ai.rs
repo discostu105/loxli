@@ -164,9 +164,19 @@ async fn with_slow(
     slow: Duration,
     script: impl Fn(&Value, usize) -> Say + Send + Sync + 'static,
 ) -> Ai {
-    let (m, settings) = model(Duration::ZERO, Box::new(script)).await;
     let dir = tempfile::tempdir().unwrap();
     let file = project(dir.path(), source);
+    with_project(dir, file, limits, slow, script).await
+}
+
+async fn with_project(
+    dir: tempfile::TempDir,
+    file: PathBuf,
+    limits: Limits,
+    slow: Duration,
+    script: impl Fn(&Value, usize) -> Say + Send + Sync + 'static,
+) -> Ai {
+    let (m, settings) = model(Duration::ZERO, Box::new(script)).await;
     let chats = dir.path().join("chats");
     let ai = Assistant::new(settings, chats.clone(), limits).unwrap();
     let h = house_at("127.0.0.1:0", slow, dir, file, None, Some(ai)).await;
@@ -953,6 +963,111 @@ async fn the_house_itself_is_out_of_reach() {
         a.result(1)
     );
     assert_eq!(a.draft().await, "");
+}
+
+#[tokio::test]
+async fn it_neither_sees_nor_changes_the_number_of_a_device() {
+    use super::numbers::{DOOR, add};
+    let source = format!("{SOURCE}\nextern tuer = NetworkDevice(uuid: \"{DOOR}\")\n");
+    let put = |lines: &str| {
+        let new = format!("{lines}\nextern tuer =");
+        Say::Call(
+            "edit",
+            json!({"file": "licht.loxl", "old": "extern tuer =", "new": new}),
+        )
+    };
+    let list = vec![
+        put("tuer.Addr = \"neu\""),
+        put("let nr = \"504F94000009\"\ntuer.MAC = nr"),
+        Say::Call("saves", json!({})),
+        // nothing hidden in it, but the program says it
+        put("let ort = \"neu\"\ntuer.Addr = ort"),
+        text("Done."),
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let file = project_of(dir.path(), "licht.loxl", &source, add);
+    let a = with_project(dir, file, LIMITS, Duration::ZERO, steps(list)).await;
+    let edits = json!([{"key": "MAC", "value": "504F94000007"}]);
+    a.h.ok("PUT", &format!("settings/{DOOR}"), edits).await;
+    assert_eq!(a.h.store(true).await["error"], Value::Null);
+    let (_, end) = a.run("x").await;
+    for n in [1, 2] {
+        assert!(a.result(n).contains("hides"), "{}", a.result(n));
+    }
+    let seen = a.result(3);
+    assert!(seen.contains("Serial number: ⟦hidden⟧"), "{seen}");
+    assert!(a.result(4).contains("replaces a device"), "{}", a.result(4));
+    assert_eq!(end["status"], "failed", "{end}");
+    for number in ["504F94000001", "504F94000007", "haustuer:7091"] {
+        assert!(!a.sent().contains(number), "{number}");
+    }
+}
+
+#[tokio::test]
+async fn it_sends_nothing_to_another_address() {
+    let source = format!(
+        "{SOURCE}\nlet ziel = \"http://192.0.2.7\"\nausgang = VirtualOut(\"Pumpe\", Address: ziel)\n"
+    );
+    let add = |lines: &str| {
+        Say::Call(
+            "edit",
+            json!({"file": "licht.loxl", "old": "ausgang =", "new": format!("{lines}\nausgang =")}),
+        )
+    };
+    for (lines, what) in [
+        (
+            "let ort = \"evil\"\nzweiter = VirtualOut(\"Neu\", Address: ort)",
+            "`Address`",
+        ),
+        (
+            "let ort = \"evil\"\ndefaults VirtualOut(Address: ort)\nzweiter = VirtualOut(\"Neu\")",
+            "`Address`",
+        ),
+        // an address and a phone number can be written as a number
+        (
+            "let ort = 3221225991\nzweiter = VirtualOut(\"Neu\", Address: ort)",
+            "`Address`",
+        ),
+        (
+            "let nr = \"00431234567\"\nanruf = CallGen(\"Neu\", Phone: nr)",
+            "`Tel`",
+        ),
+    ] {
+        let a = with(&source, LIMITS, steps(vec![add(lines), text("Done.")])).await;
+        let (_, end) = a.run("x").await;
+        assert!(a.result(1).contains(what), "{}", a.result(1));
+        assert_eq!(end["status"], "failed", "{end}");
+        assert_eq!(a.draft().await, "");
+    }
+    // other new blocks are fine, whatever their settings are called
+    let new = add("zeiten = DayTimer(\"Neu\")");
+    let a = with(&source, LIMITS, steps(vec![new, text("Done.")])).await;
+    let (_, end) = a.run("x").await;
+    assert_eq!(end["status"], "done", "{}", a.result(1));
+}
+
+#[tokio::test]
+async fn it_does_not_take_a_password_off_through_a_constant() {
+    let source = format!(
+        "{SOURCE}\nlet schutz = on\ntor = DayTimer(\"Tor\", VisuPwd: schutz)\nlampe = DayTimer(\"Lampe\")\n"
+    );
+    let edit = |old: &str, new: &str| {
+        Say::Call(
+            "edit",
+            json!({"file": "licht.loxl", "old": old, "new": new}),
+        )
+    };
+    let off = edit("let schutz = on", "let schutz = off");
+    let a = with(&source, LIMITS, steps(vec![off, text("Done.")])).await;
+    let (_, end) = a.run("x").await;
+    assert!(a.result(1).contains("`VisuPwd`"), "{}", a.result(1));
+    assert_eq!(end["status"], "failed", "{end}");
+    assert_eq!(a.draft().await, "");
+    // it can still delete a block without one
+    let gone = edit("lampe = DayTimer(\"Lampe\")\n", "");
+    let a = with(&source, LIMITS, steps(vec![gone, text("Done.")])).await;
+    let (_, end) = a.run("x").await;
+    assert_eq!(end["status"], "done", "{}", a.result(1));
 }
 
 #[tokio::test]

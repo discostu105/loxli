@@ -376,7 +376,7 @@ The assistant's model gets what it asks for: names of rooms and devices, their v
 loxli hides the following, and the assistant cannot change it:
 
 - users, groups, and who may open which door
-- addresses, keys, passwords, serial numbers, and the location of the house
+- addresses, keys, passwords, serial numbers, and the location of the house. So it cannot replace a device either
 - all texts in C programs
 
 loxli recognizes keys and passwords by their names and looks. A password that looks like a plain word, in a place that
@@ -505,7 +505,8 @@ pages, until you fix it. loxli does not check C programs, except for brackets wi
 ## Devices
 
 **System › Devices** adds and replaces Tree and Air devices. It uses the Miniserver's device search, so loxli's user
-needs the rights Device management and Expert mode.
+needs the rights Device management and Expert mode. It also [replaces an Intercom or a 1-Wire
+device](#an-intercom-or-a-1-wire-device).
 
 **Add a device** searches, by cable (Tree) or by radio (Air), for devices that are not paired yet.
 
@@ -531,6 +532,15 @@ When a device does not show up:
 
 A search ends after 5 minutes, when you leave the page, or when somebody saves. The Miniserver runs one search at a
 time, so it also ends a search in the Loxone app.
+
+### An Intercom or a 1-Wire device
+
+No search finds these. **Replace it** asks for the number of the new device instead, and for an Intercom also for its
+address in the network. The number is on the device. This is a change of your program: it is in the draft, and counts
+once you save.
+
+If a 1-Wire sensor has no number on it, Loxone Config can find it with *1-Wire Learn*. loxli cannot do that yet.
+Replacing these devices has not been tried on a Miniserver yet.
 
 Pairing was tested with Tree devices. An Air device has not been tried yet. `loxli hw` does the same in the
 [terminal](../../COMMANDS.md#pairing-and-replacing-a-device), and has two more options: the light group, and basic

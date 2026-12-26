@@ -190,14 +190,24 @@ pub type Compiler<'a> = &'a dyn Fn(&LoxoneDoc, &Module, &Lockfile) -> crate::Res
 pub struct Workspace {
     open: BTreeMap<PathBuf, String>,
     cache: Cache,
+    reader: Option<Reader>,
 }
+
+/// Reads the file of a `file("…")` value.
+pub type Reader = Arc<dyn Fn(&Path) -> std::io::Result<String> + Send + Sync>;
 
 impl Workspace {
     pub fn new(cache: Cache) -> Workspace {
         Workspace {
-            open: BTreeMap::new(),
             cache,
+            ..Default::default()
         }
+    }
+
+    /// Read the files of `file("…")` values with `reader`, which may refuse
+    /// some. Without it, every file that the process can read is allowed.
+    pub fn read_files_with(&mut self, reader: Reader) {
+        self.reader = Some(reader);
     }
 
     pub fn open(&mut self, path: PathBuf, text: String) {
@@ -381,7 +391,10 @@ impl Workspace {
                     f.parent().unwrap_or(Path::new(".")),
                     &|p| match self.open.get(p) {
                         Some(t) => Ok(t.clone()),
-                        None => std::fs::read_to_string(p),
+                        None => match &self.reader {
+                            Some(read) => read(p),
+                            None => crate::logic::read_program(p),
+                        },
                     },
                 )?;
                 Ok(m)

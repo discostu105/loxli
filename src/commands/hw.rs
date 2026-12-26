@@ -1,9 +1,11 @@
 //! `loxli hw ls`, `search`, `identify`, `pair` and `replace`: the Miniserver's
 //! device search (see [`crate::livelearn`] and [`crate::pairing`]).
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use clap::ValueEnum;
 use loxone_client::client::LoxClient;
+use loxone_config::LoxoneDoc;
+use loxone_config::form::{device_number, device_numbers};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,6 +14,7 @@ use std::time::Duration;
 
 use crate::commands::RunContext;
 use crate::config::Config;
+use crate::hardware;
 use crate::livelearn::{self, Base, Found, LiveClock, LiveHttp, PairedDevice};
 use crate::pairing::{self, Answer, Change, Plan, Settings};
 
@@ -680,22 +683,27 @@ pub fn cmd_replace(
     yes: bool,
 ) -> Result<()> {
     let duration = check_seconds(seconds, MAX_SEARCH_SECONDS)?;
+    // a 1-Wire number is often written with dots
+    let (old, new) = (&*old.replace('.', ""), &*new.replace('.', ""));
     livelearn::check_serial(old)?;
     livelearn::check_serial(new)?;
     check_confirmable(ctx, yes)?;
 
-    let mut lox = Config::load()?.client()?;
+    let cfg = Config::load()?;
+    let mut lox = cfg.client()?;
     let rooms = lox
         .get_structure()
         .map(livelearn::room_names)
         .unwrap_or_default();
     let devs = livelearn::paired(&lox, &livelearn::TECHS)?;
     let key = livelearn::normalize_serial(old);
-    let old = devs
-        .iter()
-        .find(|d| livelearn::normalize_serial(&d.serial) == key)
-        .cloned()
-        .with_context(|| not_paired(old))?;
+    let found = (devs.iter()).find(|d| livelearn::normalize_serial(&d.serial) == key);
+    let Some(old) = found.cloned() else {
+        let doc = (crate::snapshot::current(&cfg).ok())
+            .and_then(|snap| LoxoneDoc::parse(&snap.bytes).ok());
+        let how = doc.and_then(|doc| by_number(&doc, old, new));
+        return Err(how.unwrap_or_else(|| anyhow!(not_paired(old))));
+    };
     check_not_paired(&devs, new)?;
     loxone_client::client::validate_uuid(&old.uuid)
         .with_context(|| format!("the Miniserver lists {} without a UUID", old.serial))?;
@@ -708,6 +716,36 @@ pub fn cmd_replace(
         firmware: None,
     };
     pair(ctx, &lox, &plan, &rooms, yes)
+}
+
+/// How to replace a device that no search finds: its number stands in the
+/// program. `None` when the program has no such device with the number `old`.
+fn by_number(doc: &LoxoneDoc, old: &str, new: &str) -> Option<anyhow::Error> {
+    let key = livelearn::normalize_serial(old);
+    let device = (hardware::program_devices(doc).into_iter())
+        .find(|d| d.serial.as_ref() == Some(&key) && !device_numbers(&d.block_type).is_empty())?;
+    let typ = &device.block_type;
+    let setting = *device_numbers(typ).first()?;
+    let number = match device_number(setting, new) {
+        Ok(n) => n,
+        Err(why) => return Some(anyhow!("the new number {why}")),
+    };
+    let slug = loxone_config::logic::slugify(&device.title);
+    let mut lines = format!(
+        "\"{}\" is not paired with a search. Its number is part of the program. Write the new \
+         one into your project and run `loxli config push`:\n\n\
+         extern {slug} = {typ}(uuid: \"{}\")\n\
+         {slug}.{setting} = \"{number}\"\n",
+        device.title, device.uuid
+    );
+    if typ == "NetworkDevice" {
+        lines += &format!("{slug}.Addr = \"...\"  # only if its address changed too\n");
+    }
+    lines += &format!(
+        "\nIf the project has the device already, use its name there. If it declares the device, \
+         `{setting}:` goes into the declaration."
+    );
+    Some(anyhow!(lines))
 }
 
 #[cfg(test)]
@@ -752,6 +790,36 @@ mod tests {
         assert_eq!(f(r#","capabilities":81"#), "81 (place, autoconfig, room)");
         assert_eq!(f(r#","capabilities":0"#), "0");
         assert_eq!(f(""), "—");
+    }
+
+    #[test]
+    fn a_device_without_a_search_is_replaced_in_the_project() {
+        let doc = LoxoneDoc::parse(
+            r#"<ControlList><C Type="Document" U="d">
+<C Type="NetworkDevice" U="u1" Title="Haustür" MAC="504F94000001" Addr="door:7091"/>
+<C Type="Lox1wireDevice" U="u2" Title="Pool" ROMID="28AABBCCDDEE0167"/>
+<C Type="TreeDevice" U="u3" Title="Touch" Serial="B0000001"/>
+</C></ControlList>"#
+                .as_bytes(),
+        )
+        .unwrap();
+        let said = |old: &str, new: &str| by_number(&doc, old, new).map(|e| e.to_string());
+        let door = said("50:4F:94:00:00:01", "50:4f:94:00:00:09").unwrap();
+        for line in [
+            "extern haustuer = NetworkDevice(uuid: \"u1\")\n",
+            "haustuer.MAC = \"504F94000009\"\n",
+            "haustuer.Addr",
+        ] {
+            assert!(door.contains(line), "{door}");
+        }
+        let pool = said("28AABBCCDDEE0167", "2802000000000070").unwrap();
+        assert!(pool.contains("pool.ROMID = \"2802000000000070\""), "{pool}");
+        assert!(!pool.contains("Addr"), "{pool}");
+        let wrong = said("28AABBCCDDEE0167", "2802000000000071").unwrap();
+        assert!(wrong.contains("wrong digit"), "{wrong}");
+        // a search finds these
+        assert!(said("B0000001", "B0000009").is_none());
+        assert!(said("28000000000000FF", "2802000000000070").is_none());
     }
 
     #[test]

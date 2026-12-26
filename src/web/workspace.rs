@@ -1,12 +1,14 @@
 //! The project's source with the draft's edits on top, and what it compiles to.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result, bail};
-use loxone_config::logic::{Item, Module};
+use loxone_config::logic::{self, Item, Module};
+use loxone_config::lsp::analysis;
 use loxone_config::{Lockfile, LoxoneDoc, Project};
 use serde::{Deserialize, Serialize};
 
@@ -213,12 +215,68 @@ impl Workspace {
             .collect()
     }
 
+    /// The files that the source on disk loads. A comment that says
+    /// `file("…")` loads nothing.
+    fn named(&self) -> BTreeSet<PathBuf> {
+        let named = RefCell::new(BTreeSet::new());
+        for (name, text) in self.disk.iter() {
+            if source::is_program(name) {
+                continue;
+            }
+            let path = self.path(name);
+            if let Ok(mut m) = Module::parse_fragment(text) {
+                let dir = path.parent().unwrap_or(Path::new(""));
+                let _ = m.load_files_with(dir, &|p| {
+                    named.borrow_mut().insert(lexical(p));
+                    Ok(String::new())
+                });
+            }
+        }
+        named.into_inner()
+    }
+
+    /// Reads the files of `file("…")` values. A draft can only name files in
+    /// the folder of the source, so nobody reads other files of the computer
+    /// in the browser. What the source on disk names is fine.
+    pub fn reader(&self) -> analysis::Reader {
+        let dir = lexical(&source::module_dir(&self.project));
+        let named = self.named();
+        Arc::new(move |p| {
+            let p = lexical(p);
+            let inside = |p: &Path, dir: &Path| {
+                p.strip_prefix(dir).is_ok_and(|rest| {
+                    rest.components()
+                        .all(|c| !c.as_os_str().to_string_lossy().starts_with('.'))
+                })
+            };
+            let refused = || {
+                std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "not in the folder of the source",
+                )
+            };
+            if named.contains(&p) {
+                return logic::read_program(&p);
+            }
+            if !inside(&p, &dir) {
+                return Err(refused());
+            }
+            // nor through a link that leads out of it
+            let real = p.canonicalize()?;
+            if !inside(&real, &dir.canonicalize()?) {
+                return Err(refused());
+            }
+            logic::read_program(&real)
+        })
+    }
+
     pub fn module(&self) -> Result<Module> {
         let edited: BTreeMap<PathBuf, &String> = self
             .files
             .iter()
             .map(|(name, text)| (lexical(&self.path(name)), text))
             .collect();
+        let read = self.reader();
         let mut fragments = Vec::new();
         for (name, mut m) in self.fragments()? {
             let path = self.path(&name);
@@ -226,7 +284,7 @@ impl Workspace {
                 .get(&lexical(p))
             {
                 Some(text) => Ok((*text).clone()),
-                None => std::fs::read_to_string(p),
+                None => read(p),
             })
             .with_context(|| name)?;
             fragments.push(m);

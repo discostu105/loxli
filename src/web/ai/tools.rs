@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 
 use super::super::workspace::{Compiled, Draft, Workspace};
 use super::super::{App, changes, moods, outside, rules, settings, source, switches};
-use super::redact::{HIDDEN, Redactor, closed};
+use super::redact::{self, HIDDEN, Redactor, closed};
 use super::{ask, switch};
 use crate::logic::Logic;
 
@@ -493,6 +493,22 @@ impl Turn {
         if outside::house_settings(&before.doc) != outside::house_settings(&after.doc) {
             bail!("This changes settings of the house or the Miniserver. You cannot do that.");
         }
+        let devices = loxone_config::form::devices_by_number;
+        if devices(&before.doc) != devices(&after.doc) {
+            bail!(
+                "This replaces a device. You cannot do that. Tell the user to press \"Replace it\" on the page of the device."
+            );
+        }
+        // a constant can carry them past [`Redactor::edit`]
+        let had = redact::closed_settings(&before.doc);
+        let now = redact::closed_settings(&after.doc);
+        let changed = (had.keys().chain(now.keys())).find(|k| had.get(*k) != now.get(*k));
+        if let Some((_, name)) = changed {
+            let name = name.trim_start_matches('.');
+            bail!(
+                "This changes an address, a key, a password or an account (`{name}`). You cannot do that. Tell the user to do it in Source."
+            );
+        }
         Ok((before, after))
     }
 
@@ -771,13 +787,7 @@ fn loaded(ws: &Workspace) -> HashSet<String> {
     ws.files
         .iter()
         .filter(|(name, _)| !source::is_program(name))
-        .flat_map(|(_, t)| {
-            let t: String = t.split_whitespace().collect();
-            t.split("file(\"")
-                .skip(1)
-                .map(|r| r.split('"').next().unwrap_or_default().to_string())
-                .collect::<Vec<_>>()
-        })
+        .flat_map(|(_, t)| source::loaded(t).map(str::to_string))
         .collect()
 }
 

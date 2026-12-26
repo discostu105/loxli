@@ -1755,6 +1755,19 @@ and unticked options in the panes and saved again. The facts are in [loxone-form
   A save drops `ValOT="0"`, `Idx="0"` and `MinVal="0"`, and forces a digital input's `MinChange=` to 0.5.
 - A Program block's pane has no field for `Task=`.
 
+## Another number for a device (session of 2026-12-26, D161) — passed
+
+Loxone Config 17.3.12.11 on a private prefix and display, offline, with a copy of the house's program. It was saved
+twice: once as opened, once after typing a new *Serial number* and *Network address* for an Intercom and a new
+*1-Wire serial* for a temperature sensor.
+
+- Both files have the same 8708 elements and UUIDs. Only `MAC=`, `Addr=` and `ROMID=` of the two devices differ,
+  plus the date of the document and `UserModes=` of one `SwitchingTimer`, which a save fills in.
+- **Finding — a 1-Wire number is checked.** A number with a wrong checksum is refused with *1-Wire device serial number
+  incorrect! The serial number of a 1-Wire device must start with the code of the product family and contain a valid
+  checksum.*
+- *Intercom Search* and *1-Wire Learn* need a connection to the Miniserver and were not tried.
+
 ## The first scripted run
 
 First scripted run 2026-08-26: the full r50 rebuild (1929 objects,

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { load, send, useLoad } from './api'
-import { EMPTY, ends, pageOf, runs, sorted, told, type Fields, type Found, type Job } from './pair'
+import { EMPTY, ends, numbersOf, pageOf, runs, sorted, STAYS, told, type Fields, type Found, type Job } from './pair'
 import { go, useHash } from './router'
+import type { BlockView } from './setting'
 import { Icon, Link, Row, Section, Wait } from './ui'
 
 interface Base {
@@ -406,14 +407,28 @@ interface Old {
   title: string
   type: string
   serial: string | null
+  /** The settings that say which device it is, if no search finds it */
+  numbers: string[]
 }
+
+const Instead = ({ old }: { old: Old }) => (
+  <div>
+    <h1>Replace {old.title}</h1>
+    <p className="m">For a device that is broken. A new one of the same kind takes its place: name, room and connections stay.</p>
+  </div>
+)
 
 /** Put a new device in the place of one that is broken. */
 export function ReplaceDevice({ uuid, draft }: { uuid: string; draft: number }) {
   const { data: old, error } = useLoad<Old>(`devices/${uuid}`, draft)
+  if (!old) return <Wait error={error} />
+  return old.numbers.length ? <NewNumber old={old} draft={draft} /> : <SearchNew old={old} />
+}
+
+function SearchNew({ old }: { old: Old }) {
+  const { uuid } = old
   const s = useJob(uuid)
   const hash = useHash()
-  if (!old) return <Wait error={error} />
   const page = `/device/${uuid}/replace`
   const tech = old.type === 'LoxAIRDevice' ? 'air' : 'tree'
   const start = () => s.start({ replaces: uuid })
@@ -430,10 +445,7 @@ export function ReplaceDevice({ uuid, draft }: { uuid: string; draft: number }) 
   if (job && chosen) return <Swap s={s} job={job} f={chosen} old={old} />
   return (
     <>
-      <div>
-        <h1>Replace {old.title}</h1>
-        <p className="m">For a device that is broken. A new one of the same kind takes its place: name, room and connections stay.</p>
-      </div>
+      <Instead old={old} />
       {job ? (
         <Finding s={s} page={page} tech={tech} restart={start} />
       ) : (
@@ -486,4 +498,97 @@ function Swap({ s, job, f, old }: { s: Search1; job: Job; f: Found; old: Old }) 
       </div>
     </>
   )
+}
+
+/** A new Intercom or 1-Wire device goes in by its number. That is a change of the program. */
+function NewNumber({ old, draft }: { old: Old; draft: number }) {
+  const { data, error } = useLoad<BlockView>(`settings/${old.uuid}`, draft)
+  const [typed, setTyped] = useState<Record<string, string>>({})
+  const [failed, setFailed] = useState('')
+  const [step, setStep] = useState<'type' | 'wait' | 'done'>('type')
+  if (!data) return <Wait error={error} />
+  const fields = data.settings.filter((s) => old.numbers.includes(s.key))
+  const edits = numbersOf(fields, typed)
+  const submit = () => {
+    if (!edits.length || step === 'wait') return
+    setStep('wait')
+    setFailed('')
+    send('PUT', `settings/${old.uuid}`, edits).then(
+      () => setStep('done'),
+      (e: Error) => {
+        setFailed(e.message)
+        setStep('type')
+      },
+    )
+  }
+  if (step === 'done')
+    return (
+      <>
+        <Instead old={old} />
+        <div className="card nowc" role="status">
+          <Icon name="check" />
+          <div>
+            <b>The new device is in your draft</b>
+            <span className="m">Connect it, then save. From then on the Miniserver talks to the new one.</span>
+          </div>
+        </div>
+        <div className="acts">
+          <Link to="/changes" className="btn pri">
+            Review and save
+          </Link>
+          <Link to={`/device/${old.uuid}`} className="btn">
+            Back to the device
+          </Link>
+        </div>
+      </>
+    )
+  if (!data.editable || !fields.length || fields.some((s) => s.fixed))
+    return (
+      <>
+        <Instead old={old} />
+        <p className="note">loxli cannot change the number of this device. Change it in Loxone Config.</p>
+      </>
+    )
+  return (
+    <>
+      <Instead old={old} />
+      <form
+        className="mk1"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        {fields.map((s, i) => (
+          <label className="lab" key={s.key}>
+            {s.name}
+            <input
+              className="field"
+              autoFocus={i === 0}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              value={typed[s.key] ?? (STAYS.has(s.key) ? String(s.value ?? '') : '')}
+              onChange={(e) => setTyped({ ...typed, [s.key]: e.target.value })}
+            />
+            <span className="m">{HINT[s.key] ?? s.help}</span>
+            {!STAYS.has(s.key) && s.value && <span className="m">The old one has {String(s.value)}.</span>}
+          </label>
+        ))}
+        <Problem text={failed} />
+        <div className="acts">
+          <button className="btn pri" disabled={!edits.length || step === 'wait'}>
+            {step === 'wait' ? 'Checking…' : 'Replace'}
+          </button>
+          <span className="m">This is a change of your program. Nothing happens before you save it.</span>
+        </div>
+      </form>
+    </>
+  )
+}
+
+const HINT: Record<string, string> = {
+  MAC: '12 digits and letters. It is on the device, sometimes as its MAC address.',
+  Addr: 'Its IP address or its name in your network. It stays if the new device gets the same one.',
+  ROMID: '16 digits and letters. Look on the sensor or on its bag. If it is not there, Loxone Config can find it: “1-Wire Learn” on the 1-Wire Extension.',
 }

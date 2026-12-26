@@ -47,6 +47,8 @@ The rules that keep the two apart:
   draft.
 - **Pairing a device or changing a user is not a change to the draft.** The Miniserver does it at once, so it belongs to
   System. Taking it over into the program happens on Changes, like everything from outside.
+  Replacing an Intercom or a 1-Wire device is the exception: the Miniserver has no search for them, so their new number
+  is a change to the draft. The button stands on the same page of the device, and says so before.
 - **The draft follows you.** While something is unsaved, a bar says so on every page, and leads to Config.
 - **Activity and System link, they do not edit.** A save shows in the activity. The program's mistakes show on Home.
   Both lead into Config.
@@ -130,6 +132,8 @@ something, `/` filters, `?` lists them all.
   once and are not part of the draft. A backup, an update or a restart is one job in the background, which goes on when
   the page closes. Nothing is saved while it runs. The question before an update or a restart comes from the server.
 - **Save** (`save.rs`): look for changes from outside, compile, upload, restart, check, commit, push to the git server.
+- **Files of a program block** (`workspace.rs`): a draft loads `file("…")` only from the folder of the source, or what the
+  source on disk names already. Whoever can edit in the browser cannot read the server's files.
 - **Assistant** (`ai/`): its tools edit a copy of the draft. `redact.rs` hides secrets from the model.
 - **A simulated day** (`simulate.rs`): the program before and after a change runs through the simulator of
   loxone-config: a week by the clock, and each key or sensor behind the change. Only what differs is shown.

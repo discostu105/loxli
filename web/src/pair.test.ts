@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { EMPTY, ends, pageOf, runs, sorted, told, type Found, type Job } from './pair'
+import { EMPTY, ends, numbersOf, pageOf, runs, sorted, told, type Found, type Job } from './pair'
+import type { Setting } from './setting'
 
 const spot: Found = { serial: 'B0000009', kind: 'Ceiling Spot WW Tree', name: null, via: 'Tree', takes: ['room', 'place'], against: null }
 
@@ -27,4 +28,18 @@ test('a search says when it ends', () => {
 
 test('a found device has a page', () => {
   expect(pageOf('/devices/new', { ...spot, serial: '50:4F' })).toBe('/devices/new#50%3A4F')
+})
+
+test('a new intercom needs its number, the address may stay', () => {
+  const fields = [
+    { key: 'MAC', value: '504F94000001' },
+    { key: 'Addr', value: 'door:7091' },
+  ] as Setting[]
+  expect(numbersOf(fields, {})).toEqual([])
+  expect(numbersOf(fields, { Addr: 'new' })).toEqual([])
+  expect(numbersOf(fields, { MAC: ' 504F94000009 ' })).toEqual([{ key: 'MAC', value: '504F94000009' }])
+  expect(numbersOf(fields, { MAC: '504F94000009', Addr: '' })).toEqual([])
+  expect(numbersOf(fields, { MAC: '504F94000009', Addr: 'new' })).toHaveLength(2)
+  // one that never had an address
+  expect(numbersOf([fields[0], { ...fields[1], value: '' }], { MAC: '504F94000009' })).toHaveLength(1)
 })

@@ -60,6 +60,7 @@ How it was collected:
 | Identify a device ° | yes | `hw identify` |
 | **Pair a device** ° | yes | `loxli hw pair`. Air devices untested, see [Pairing](#pairing) |
 | **Replace a broken device** ° | yes | `loxli hw replace`. Air devices untested, see [Pairing](#pairing) |
+| Replace an Intercom or a 1-Wire device | yes | By its number, from source or in the web UI. Untested on a Miniserver. Finding the number of a new 1-Wire device (*1-Wire Learn*): no |
 | Device settings | part | From source for paired Tree and Air devices, the Relay and DI extensions and the Miniserver's own I/O |
 | Plan devices before they exist | part | 4 of about 40 Tree kinds, no Air and Link kinds (#341, #359) |
 | Device status ° | yes | `hw status`, `health` |
@@ -68,7 +69,7 @@ How it was collected:
 | Modbus, virtual inputs and outputs, UDP, HTTP | yes | With the range check and the receive timeout |
 | MQTT | no | #206 |
 | Network Periphery plugins (about 25) | part | MCP Server and Matter can be created, any other taken over |
-| Audioserver setup, Intercom setup | no | Control works |
+| Audioserver setup, Intercom setup | no | Control works. An existing Intercom can be replaced |
 | Weather Server | yes | |
 
 ## Users and access

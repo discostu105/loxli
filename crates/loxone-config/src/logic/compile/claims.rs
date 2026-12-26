@@ -95,6 +95,7 @@ pub(super) fn apply_sets(
                 }
                 write_statistics(doc, owner, &s.target.slug, &value)?;
             } else {
+                check_identity(doc, owner, &s.target.slug, name, &value)?;
                 write_setting(doc, owner, name, Some(&value));
             }
             lock.set_originals

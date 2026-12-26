@@ -775,6 +775,11 @@ pub(crate) enum HwCmd {
     /// Then run `loxli config merge` in your project: it writes the new serial
     /// into the source, and the next `loxli config push` keeps the device.
     ///
+    /// An Intercom (OLD and NEW are its MAC) and a 1-Wire device have no
+    /// search: their number is part of the program. For these the command
+    /// changes nothing and prints what to write into your project. This has
+    /// not been tried on a Miniserver yet.
+    ///
     /// JSON fields: as for `loxli hw pair`, and `replaced`.
     Replace {
         /// Serial of the paired device, as `loxli hw ls` shows it

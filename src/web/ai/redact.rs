@@ -4,9 +4,11 @@
 //! It works line by line. The model sees [`HIDDEN`] instead of the value, and
 //! [`Redactor::edit`] refuses to change, move, add or remove such a line.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, bail};
+use loxone_config::xml::Element;
+use loxone_config::{LoxoneDoc, connectors};
 
 pub const HIDDEN: &str = "⟦hidden⟧";
 
@@ -28,6 +30,7 @@ const KEYS: &[&str] = &[
     "mail",
     "phone",
     "post",
+    "romid",
     "serial",
     "street",
     "town",
@@ -53,6 +56,13 @@ const SECRET: &[&str] = &[
     "geheim",
     "zugangscode",
 ];
+
+/// These have a name like the [`KEYS`], but hold plain numbers.
+const NUMBERS: &[&str] = &["CycleUserProt", "ModbusAddress", "ModbusCmd", "UserModes"];
+
+/// What the lists of changes call the number and the address of a device. The
+/// rest of such a line is hidden.
+const LABELS: &[&str] = &["Serial number: ", "1-Wire number: ", "Network address: "];
 
 /// The house's own settings that say where it is.
 const PLACE: &[&str] = &["Street", "Town", "PostCode", "Latitude", "Longitude"];
@@ -123,6 +133,7 @@ impl Redactor {
             text = text.replace(&format!("\"{p}\""), &format!("\"{HIDDEN}\""));
             text = text.replace(&format!("`{p}`"), &format!("`{HIDDEN}`"));
         }
+        let text: String = text.split_inclusive('\n').map(unlabelled).collect();
         text.split_inclusive(char::is_whitespace)
             .map(|w| {
                 let word = w.trim_end();
@@ -184,6 +195,18 @@ impl Redactor {
             bail!(NO);
         }
         Ok(out)
+    }
+}
+
+/// A line without what follows one of [`LABELS`].
+fn unlabelled(line: &str) -> String {
+    let ends = LABELS.iter().filter_map(|l| Some(line.find(l)? + l.len()));
+    match ends.min() {
+        Some(at) => {
+            let end = &line[line.trim_end_matches('\n').len()..];
+            format!("{}{HIDDEN}{end}", &line[..at])
+        }
+        None => line.to_string(),
     }
 }
 
@@ -429,6 +452,40 @@ pub fn closed(key: &str, value: &str) -> bool {
         || !value.is_empty() && (hidden_key(key) || suspicious(value))
 }
 
+/// The [`closed`] settings of all objects in a program, by the UUID of the
+/// object, the element and the name.
+pub fn closed_settings(doc: &LoxoneDoc) -> BTreeMap<(String, String), String> {
+    fn read(el: &Element, typ: &str, uuid: &str, out: &mut BTreeMap<(String, String), String>) {
+        // the value of a connector is a setting with the connector's name
+        let port = el.attr("K").unwrap_or_default();
+        for a in el.attrs.iter().filter(|a| a.name != "U") {
+            let value = el.attr_decoded(&a.name).unwrap_or_default();
+            // the source has another name for some: `Phone` is `Tel=`
+            let source = connectors::attr_param(typ, &a.name).unwrap_or(&a.name);
+            let names = match port {
+                "" => [a.name.as_str(), source],
+                _ if a.name == "K" => ["K", "K"],
+                _ => [port, port],
+            };
+            let harmless = !value.contains(char::is_alphanumeric)
+                || NUMBERS.contains(&a.name.as_str()) && !value.contains(char::is_alphabetic);
+            if !harmless && names.iter().any(|n| closed(n, &value)) {
+                out.insert((uuid.into(), format!("{port}.{}", a.name)), value.into());
+            }
+        }
+        for child in el.child_elements().filter(|c| c.name != "C") {
+            read(child, typ, uuid, out);
+        }
+    }
+    let mut out = BTreeMap::new();
+    for o in doc.objects() {
+        if let Some(el) = doc.element_at(&o.path) {
+            read(el, &o.block_type, &o.uuid, &mut out);
+        }
+    }
+    out
+}
+
 /// Whether a text looks like an address, a key or the like.
 fn suspicious(s: &str) -> bool {
     let low = s.to_lowercase();
@@ -460,12 +517,25 @@ fn suspicious_word(w: &str) -> bool {
         return true;
     }
     w.split(|c: char| !c.is_ascii_alphanumeric() && !"_-+=".contains(c))
-        .any(|t| t.len() >= 16 && !is_uuid(t) && random(t))
-        // colons or dashes between hex pairs: the number of a tag or a network card
-        || [':', '-'].iter().any(|sep| {
+        .any(|t| t.len() >= 16 && !is_uuid(t) && random(t) || device_number(t))
+        // colons, dashes or dots between hex pairs: the number of a tag, a
+        // network card or a 1-Wire device
+        || [(':', 4), ('-', 4), ('.', 6)].iter().any(|(sep, least)| {
             let p: Vec<&str> = w.trim_matches(['"', ',', '.']).split(*sep).collect();
-            p.len() >= 4 && p.iter().all(|x| x.len() == 2 && x.bytes().all(|b| b.is_ascii_hexdigit()))
+            p.len() >= *least && p.iter().all(|x| x.len() == 2 && x.bytes().all(|b| b.is_ascii_hexdigit()))
         })
+}
+
+/// The number of a network card or a 1-Wire device, without separators.
+fn device_number(t: &str) -> bool {
+    let letters = t.bytes().any(|b| b.is_ascii_alphabetic());
+    let digits = t.bytes().any(|b| b.is_ascii_digit());
+    let is = |name| loxone_config::form::device_number(name, t).is_ok();
+    match t.len() {
+        12 => letters && digits && is("MAC"),
+        16 => is("ROMID") || letters && digits && t.bytes().all(|b| b.is_ascii_hexdigit()),
+        _ => false,
+    }
 }
 
 fn is_uuid(t: &str) -> bool {
@@ -621,6 +691,18 @@ int speed = 4;
         assert_eq!(
             t,
             "No user \"⟦hidden⟧\". ⟦hidden⟧ and ⟦hidden⟧\nmail ⟦hidden⟧ tag ⟦hidden⟧ Hall light 21.5°, 50000009-0000-0090-ffff504f94112233/AI1"
+        );
+    }
+
+    #[test]
+    fn nor_are_the_numbers_of_devices() {
+        let r = redactor();
+        let t = r.text(
+            "Haustür: Serial number: 504194000001 → 504194000002\nHaustür: Network address: haustuer → tuer\n504F94000001 28AABBCCDDEE0167 28.AA.BB.CC.DD.EE.01.67 stay 123456789012 17.03.2026",
+        );
+        assert_eq!(
+            t,
+            "Haustür: Serial number: ⟦hidden⟧\nHaustür: Network address: ⟦hidden⟧\n⟦hidden⟧ ⟦hidden⟧ ⟦hidden⟧ stay 123456789012 17.03.2026"
         );
     }
 

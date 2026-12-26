@@ -120,6 +120,7 @@ fn write_owned(
             write_statistics(doc, uuid, &o.slug, &value)?;
             continue;
         }
+        check_identity(doc, uuid, &o.slug, name, &value)?;
         write_setting(doc, uuid, name, Some(&value));
     }
     Ok(())

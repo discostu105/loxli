@@ -466,6 +466,11 @@ pub fn edit(ws: &mut Workspace, c: &Compiled, uuid: &str, edits: &[SettingEdit])
         let content = meant(field, by, &e.value);
         let value =
             (field.value(&typ, &content)).map_err(|why| anyhow::anyhow!("{name}: {why}"))?;
+        // the number of a device is stored without its colons
+        let content = match (&field.kind, &value) {
+            (Kind::Text { .. }, Value::Str(text)) => Content::Text(text.clone()),
+            _ => content,
+        };
         if field.wired {
             bail!("{name}: something else decides this");
         }

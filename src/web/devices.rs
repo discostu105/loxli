@@ -10,6 +10,7 @@ use axum::extract::{Path, State};
 use axum::response::Json;
 use loxone_client::client::LoxClient;
 use loxone_config::LoxoneDoc;
+use loxone_config::form::device_numbers;
 use serde::Serialize;
 use serde_json::json;
 
@@ -46,6 +47,8 @@ pub struct View {
     through: Option<BlockRef>,
     /// It can be made to flash
     flash: bool,
+    /// The settings that say which device it is. A new one goes in by these.
+    numbers: Vec<&'static str>,
     /// What of it is in use
     uses: Vec<Use>,
 }
@@ -135,6 +138,7 @@ pub fn view(doc: &LoxoneDoc, names: &Names, uuid: &str) -> Result<Option<View>> 
         device,
         serial: p.serial,
         flash: can_flash(&p.block_type),
+        numbers: device_numbers(&p.block_type),
         typ: p.block_type,
         through: through.map(|o| logic.block_ref(&o.uuid, None)),
         uses,
