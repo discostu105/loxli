@@ -1014,19 +1014,58 @@ async fn it_sends_nothing_to_another_address() {
             json!({"file": "licht.loxl", "old": "ausgang =", "new": format!("{lines}\nausgang =")}),
         )
     };
-    for lines in [
-        "let ort = \"evil\"\nzweiter = VirtualOut(\"Neu\", Address: ort)",
-        "let ort = \"evil\"\ndefaults VirtualOut(Address: ort)\nzweiter = VirtualOut(\"Neu\")",
+    for (lines, what) in [
+        (
+            "let ort = \"evil\"\nzweiter = VirtualOut(\"Neu\", Address: ort)",
+            "`Address`",
+        ),
+        (
+            "let ort = \"evil\"\ndefaults VirtualOut(Address: ort)\nzweiter = VirtualOut(\"Neu\")",
+            "`Address`",
+        ),
+        // an address and a phone number can be written as a number
+        (
+            "let ort = 3221225991\nzweiter = VirtualOut(\"Neu\", Address: ort)",
+            "`Address`",
+        ),
+        (
+            "let nr = \"00431234567\"\nanruf = CallGen(\"Neu\", Phone: nr)",
+            "`Tel`",
+        ),
     ] {
         let a = with(&source, LIMITS, steps(vec![add(lines), text("Done.")])).await;
         let (_, end) = a.run("x").await;
-        assert!(a.result(1).contains("an address"), "{}", a.result(1));
+        assert!(a.result(1).contains(what), "{}", a.result(1));
         assert_eq!(end["status"], "failed", "{end}");
         assert_eq!(a.draft().await, "");
     }
     // other new blocks are fine, whatever their settings are called
     let new = add("zeiten = DayTimer(\"Neu\")");
     let a = with(&source, LIMITS, steps(vec![new, text("Done.")])).await;
+    let (_, end) = a.run("x").await;
+    assert_eq!(end["status"], "done", "{}", a.result(1));
+}
+
+#[tokio::test]
+async fn it_does_not_take_a_password_off_through_a_constant() {
+    let source = format!(
+        "{SOURCE}\nlet schutz = on\ntor = DayTimer(\"Tor\", VisuPwd: schutz)\nlampe = DayTimer(\"Lampe\")\n"
+    );
+    let edit = |old: &str, new: &str| {
+        Say::Call(
+            "edit",
+            json!({"file": "licht.loxl", "old": old, "new": new}),
+        )
+    };
+    let off = edit("let schutz = on", "let schutz = off");
+    let a = with(&source, LIMITS, steps(vec![off, text("Done.")])).await;
+    let (_, end) = a.run("x").await;
+    assert!(a.result(1).contains("`VisuPwd`"), "{}", a.result(1));
+    assert_eq!(end["status"], "failed", "{end}");
+    assert_eq!(a.draft().await, "");
+    // it can still delete a block without one
+    let gone = edit("lampe = DayTimer(\"Lampe\")\n", "");
+    let a = with(&source, LIMITS, steps(vec![gone, text("Done.")])).await;
     let (_, end) = a.run("x").await;
     assert_eq!(end["status"], "done", "{}", a.result(1));
 }

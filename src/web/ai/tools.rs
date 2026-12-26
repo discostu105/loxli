@@ -502,10 +502,11 @@ impl Turn {
         // a constant can carry them past [`Redactor::edit`]
         let had = redact::closed_settings(&before.doc);
         let now = redact::closed_settings(&after.doc);
-        if let Some(((_, name), _)) = now.iter().find(|(k, v)| had.get(*k) != Some(*v)) {
+        let changed = (had.keys().chain(now.keys())).find(|k| had.get(*k) != now.get(*k));
+        if let Some((_, name)) = changed {
             let name = name.trim_start_matches('.');
             bail!(
-                "This changes an address, a key or an account (`{name}`). You cannot do that. Tell the user to do it in Source."
+                "This changes an address, a key, a password or an account (`{name}`). You cannot do that. Tell the user to do it in Source."
             );
         }
         Ok((before, after))

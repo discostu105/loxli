@@ -7,8 +7,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, bail};
-use loxone_config::LoxoneDoc;
 use loxone_config::xml::Element;
+use loxone_config::{LoxoneDoc, connectors};
 
 pub const HIDDEN: &str = "⟦hidden⟧";
 
@@ -56,6 +56,9 @@ const SECRET: &[&str] = &[
     "geheim",
     "zugangscode",
 ];
+
+/// These have a name like the [`KEYS`], but hold plain numbers.
+const NUMBERS: &[&str] = &["CycleUserProt", "ModbusAddress", "ModbusCmd", "UserModes"];
 
 /// What the lists of changes call the number and the address of a device. The
 /// rest of such a line is hidden.
@@ -450,31 +453,34 @@ pub fn closed(key: &str, value: &str) -> bool {
 }
 
 /// The [`closed`] settings of all objects in a program, by the UUID of the
-/// object, the element and the name. As in the source, a number is none.
+/// object, the element and the name.
 pub fn closed_settings(doc: &LoxoneDoc) -> BTreeMap<(String, String), String> {
-    fn read(el: &Element, uuid: &str, out: &mut BTreeMap<(String, String), String>) {
+    fn read(el: &Element, typ: &str, uuid: &str, out: &mut BTreeMap<(String, String), String>) {
         // the value of a connector is a setting with the connector's name
         let port = el.attr("K").unwrap_or_default();
-        for a in &el.attrs {
-            let name = if a.name == "K" || port.is_empty() {
-                &a.name
-            } else {
-                port
-            };
+        for a in el.attrs.iter().filter(|a| a.name != "U") {
             let value = el.attr_decoded(&a.name).unwrap_or_default();
-            let plain = value.parse::<f64>().is_ok() || !value.contains(char::is_alphanumeric);
-            if a.name != "U" && !plain && closed(name, &value) {
+            // the source has another name for some: `Phone` is `Tel=`
+            let source = connectors::attr_param(typ, &a.name).unwrap_or(&a.name);
+            let names = match port {
+                "" => [a.name.as_str(), source],
+                _ if a.name == "K" => ["K", "K"],
+                _ => [port, port],
+            };
+            let harmless = !value.contains(char::is_alphanumeric)
+                || NUMBERS.contains(&a.name.as_str()) && !value.contains(char::is_alphabetic);
+            if !harmless && names.iter().any(|n| closed(n, &value)) {
                 out.insert((uuid.into(), format!("{port}.{}", a.name)), value.into());
             }
         }
         for child in el.child_elements().filter(|c| c.name != "C") {
-            read(child, uuid, out);
+            read(child, typ, uuid, out);
         }
     }
     let mut out = BTreeMap::new();
     for o in doc.objects() {
         if let Some(el) = doc.element_at(&o.path) {
-            read(el, &o.uuid, &mut out);
+            read(el, &o.block_type, &o.uuid, &mut out);
         }
     }
     out
