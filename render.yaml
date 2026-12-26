@@ -5,7 +5,7 @@ services:
     plan: free
     region: frankfurt
     branch: render-demo
-    autoDeployTrigger: "off"
+    autoDeployTrigger: commit
     dockerfilePath: ./deploy/demo/Dockerfile
     dockerContext: .
     healthCheckPath: /api/house

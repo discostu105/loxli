@@ -1,9 +1,0 @@
-page "Küche"
-
-extern co2 = VirtualIn(iname: "VI4")
-extern lueftung = StateV(title: "Steckdose")
-
-hoch = Greater("CO2 über 800", In1: co2.AQ, In2: 800)
-verzoegert = OnDelay("Delay 5 min", Trigger: hoch.Q, Time: 5min)
-
-lueftung.In <- verzoegert.Q

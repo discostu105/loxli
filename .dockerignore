@@ -1,7 +1,0 @@
-target/
-.git/
-.github/
-k8s/
-Formula/
-docs/
-*.md

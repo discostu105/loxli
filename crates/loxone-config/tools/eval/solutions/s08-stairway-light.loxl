@@ -1,8 +1,0 @@
-page "Garage"
-
-extern tor = VirtualIn(iname: "VI5")
-extern licht = LightController2(title: "Garagenlicht")
-
-treppe = StairwayLS("Garagenlicht 5 min", Trigger: tor.Q, Time: 5min)
-
-licht.In1 <- treppe.Q

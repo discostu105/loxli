@@ -1,8 +1,0 @@
-page "Logik"
-
-extern taster = VirtualIn(title: "Taster Flur")
-extern licht = VirtualOutCmd(title: "Licht Flur")
-
-schalter = PushButton("Licht Flur", Toggle: taster.Q)
-
-licht.In <- schalter.Q

@@ -1,5 +1,0 @@
-FROM scratch
-ARG TARGETARCH
-COPY docker/linux/${TARGETARCH}/loxli /loxli
-ENV HOME=/root
-ENTRYPOINT ["/loxli"]

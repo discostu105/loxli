@@ -1,6 +1,0 @@
-/target
-
-# External references, downloaded by tools/fetch-refs.py (links only, never committed)
-/refs
-__pycache__/
-/web/node_modules

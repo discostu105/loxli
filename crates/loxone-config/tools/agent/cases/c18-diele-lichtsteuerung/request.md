@@ -1,1 +1,0 @@
-Das Licht in der Diele („Licht Diele“, ein Schaltaktor) soll von einer Lichtsteuerung geschaltet werden: Bei Bewegung geht es an, aber nur, wenn die „Helligkeit Diele“ unter 50 Lux liegt, und 2 Minuten nach der letzten Bewegung wieder aus. Der „Taster Diele aus“ schaltet das Licht sofort aus.
