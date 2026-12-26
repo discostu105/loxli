@@ -347,6 +347,40 @@ fn the_groups_inside_follow_the_rights_of_the_outer_one() {
 }
 
 #[test]
+fn managing_users_brings_the_own_password_along() {
+    let bits = |out: &LoxoneDoc, title: &str| {
+        let el = group(out, title);
+        let get = |a| el.attr(a).map_or(0, |v: &str| v.parse::<i64>().unwrap());
+        (get("Rights"), get("Denies"))
+    };
+    let out = build("neu = UserGroup(\"Neu\", Rights: \"users\")\n");
+    assert_eq!(bits(&out, "Neu"), (256 | 1024, 0));
+    let own = |act| pair("9", act);
+    assert_eq!(
+        entries(group(&out, "Neu")).0,
+        [pair("7", "ACT=3"), own("ACT=3")]
+    );
+    // denied, a group has the one without the other, and it stays so
+    let src = "neu = UserGroup(\"Neu\", Rights: \"users\", Denies: \"own password\")\n";
+    let mut lock = Lockfile::default();
+    let module = Module::parse(src).unwrap();
+    let out = compile(&base(), &module, &mut lock, &opts()).unwrap();
+    assert_eq!(bits(&out, "Neu"), (256, 1024));
+    assert_eq!(
+        entries(group(&out, "Neu")).0,
+        [pair("7", "ACT=3"), own("ACT=16 DENY=true")]
+    );
+    let again = compile(&out, &module, &mut lock, &opts()).unwrap();
+    assert_eq!(text(&again), text(&out));
+    // no longer denied, it comes along again
+    let uuid = group(&out, "Neu").attr("U").unwrap().to_string();
+    let src = format!("extern neu = UserGroup(uuid: \"{uuid}\")\nneu.Denies = \"none\"\n");
+    let module = Module::parse(&src).unwrap();
+    let out = compile(&out, &module, &mut Lockfile::default(), &opts()).unwrap();
+    assert_eq!(bits(&out, "Neu"), (256 | 1024, 0));
+}
+
+#[test]
 fn what_is_not_known_is_refused() {
     let new = |args: &str| format!("neu = UserGroup(\"Neu\", {args})\n");
     let err = refused(&new("Rights: \"apps, bakup\""));
@@ -490,7 +524,11 @@ fn the_diff_names_the_rights_of_a_new_group() {
         told(&base(), &out, "Technik"),
         [
             Change::Added,
-            property("rights", "none", "User Management, Miniserver Backup"),
+            property(
+                "rights",
+                "none",
+                "User Management, Change Own Passwords, Miniserver Backup"
+            ),
             property("denied rights", "none", "FTP"),
         ]
     );

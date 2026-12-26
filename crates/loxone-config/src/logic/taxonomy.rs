@@ -109,7 +109,7 @@ pub fn takes(block_type: &str, param: &str) -> Option<&'static str> {
 /// The stored form of such a value, or what the setting takes.
 pub(crate) fn encode(param: &str, value: &Value) -> std::result::Result<String, String> {
     match param {
-        groups::GRANTED | groups::DENIED => groups::encode(value),
+        groups::GRANTED | groups::DENIED => groups::encode(param, value),
         "Icon" => crate::app_entry::encode(param, value).map(|v| match v.is_empty() {
             true => NO_ICON.to_string(),
             false => v,
@@ -149,7 +149,9 @@ pub(crate) fn encode(param: &str, value: &Value) -> std::result::Result<String, 
 /// symbol of the project as icon, a group the list does not have).
 pub(crate) fn decode(param: &str, stored: &str) -> Option<Value> {
     let value = match param {
-        groups::GRANTED | groups::DENIED => return groups::decode(stored).map(Value::Str),
+        groups::GRANTED | groups::DENIED => {
+            return groups::decode(param, stored).map(Value::Str);
+        }
         "Group" => {
             let (word, _) = GROUPS.iter().find(|(_, n)| *n == stored)?;
             return Some(Value::Str(word.to_string()));

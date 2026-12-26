@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { load, send, useLoad } from './api'
-import { Asked, post, useChange, type Answer, type Change } from './change'
+import { Asked, post, TakeOver, useChange, type Answer, type Change } from './change'
+import { GroupList } from './groups'
 import type { Outside } from './outside'
 import { go } from './router'
 import { Icon, Link, Row, Section, Wait } from './ui'
@@ -11,25 +12,9 @@ interface All {
   groups: Group[]
 }
 
-/** The Miniserver has users the program does not have yet. */
-function TakeOver({ outside }: { outside?: Outside }) {
-  if (!outside?.app.some((a) => a.people)) return null
-  return (
-    <div className="note cdr">
-      <div>
-        <b>One more step</b>
-        <p>The Miniserver works with the changed users already, but your program does not have them yet. Take them over, and they stay. Until then nothing can be saved.</p>
-      </div>
-      <Link to="/changes" className="btn sm">
-        Take them over
-      </Link>
-    </div>
-  )
-}
-
 // ── The list ──────────────────────────────────────────────────────────────────
 
-export function Users({ outside }: { outside?: Outside }) {
+export function Users({ outside, draft }: { outside?: Outside; draft: number }) {
   const { data, error } = useLoad<All>('users')
   const off = data?.users.filter((u) => u.state === 'off') ?? []
   const row = (u: User) => <Row key={u.uuid} to={`/users/${u.uuid}`} className={u.state === 'off' ? 'offr' : ''} lead={<Icon name="user" />} title={u.name} sub={about(u)} />
@@ -55,6 +40,7 @@ export function Users({ outside }: { outside?: Outside }) {
           <div className="card">{off.map(row)}</div>
         </Section>
       )}
+      <GroupList draft={draft} />
     </>
   )
 }

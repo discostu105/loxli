@@ -1740,6 +1740,8 @@ rights on the Miniserver ([D162](decisions/0162-user-groups.md)).
     `REF= ACT="16" DENY="true"`, which replaces a grant in place. Neither attribute is written at 0.
   - *LOXONE Config* grants *Miniserver Update* and *Miniserver Backup* too, each with its own `<PRM>`. They cannot be
     taken away while it is granted.
+  - *User Management* grants *Change Own Passwords* too, unless the group denies that. A save adds it to a group that
+    lacks it.
   - A file can hold a `Permission` with `PT="12"` (*Access Credentials*). The dialog does not offer it, and its bit is
     unknown.
   - A user's `UsR=` has other bits: a user with only *Change Own Passwords* has 16416.

@@ -43,6 +43,7 @@ const PATHS = {
   server: 'M4 5h16v6H4zM4 13h16v6H4zM7.500 8v.1M7.500 16v.1M11 8h6M11 16h6',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1-4 4-6 8-6s7 2 8 6',
+  users: 'M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM2.500 19c.8-3.500 3.200-5 6.500-5s5.700 1.500 6.500 5M15.500 5.300a3.500 3.500 0 0 1 0 6.400M17.500 14.400c2.200.6 3.500 2.200 4 4.600',
 } satisfies Record<Kind | string, string>
 
 export type IconName = keyof typeof PATHS

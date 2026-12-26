@@ -68,6 +68,11 @@ pub const RIGHTS: [Right; 11] = [
 const CONFIG: i64 = 0x4;
 const WITH_CONFIG: i64 = 0x200 | 0x800;
 
+/// "User Management", and the right it brings along unless the group denies
+/// it.
+const USERS: i64 = 0x100;
+const WITH_USERS: i64 = 0x400;
+
 /// The bits the source knows.
 const KNOWN: i64 = 0x1fed;
 
@@ -93,8 +98,8 @@ pub fn takes(param: &str) -> Option<&'static str> {
     )
 }
 
-/// The bits of a list of rights. LOXONE Config brings its two along.
-pub(crate) fn encode(value: &Value) -> std::result::Result<String, String> {
+/// The bits of a list of rights, with those another one brings along.
+pub(crate) fn encode(param: &str, value: &Value) -> std::result::Result<String, String> {
     let expected = || {
         format!(
             "takes {}, not `{value}`",
@@ -121,18 +126,26 @@ pub(crate) fn encode(value: &Value) -> std::result::Result<String, String> {
     if bits & CONFIG != 0 {
         bits |= WITH_CONFIG;
     }
+    if param == GRANTED && bits & USERS != 0 {
+        bits |= WITH_USERS;
+    }
     Ok(bits.to_string())
 }
 
-/// The list of rights for its bits, `None` for all of them (`-1`). A bit no
-/// right of the table has stays out of it.
-pub fn decode(stored: &str) -> Option<String> {
+/// The list of rights for its bits, `None` for all of them (`-1`). What comes
+/// along with another right and a bit no right of the table has stay out of it.
+pub fn decode(param: &str, stored: &str) -> Option<String> {
     let bits: i64 = stored.parse().ok().filter(|b| *b >= 0)?;
-    let implied = if bits & CONFIG != 0 { WITH_CONFIG } else { 0 };
+    let mut implied = 0;
+    if bits & CONFIG != 0 && bits & WITH_CONFIG == WITH_CONFIG {
+        implied |= WITH_CONFIG;
+    }
+    if param == GRANTED && bits & USERS != 0 {
+        implied |= WITH_USERS;
+    }
     let words: Vec<&str> = RIGHTS
         .iter()
-        .filter(|r| bits & r.bit != 0)
-        .filter(|r| bits & WITH_CONFIG != WITH_CONFIG || implied & r.bit == 0)
+        .filter(|r| bits & !implied & r.bit != 0)
         .map(|r| r.word)
         .collect();
     Some(match words.is_empty() {
@@ -350,7 +363,10 @@ fn set_rights(doc: &mut LoxoneDoc, slug: &str, uuid: &str, base: Option<&Element
         )));
     }
     let was = |attr| base.map_or(0, |b| bits(b, attr));
-    let (granted, denied) = (bits(el, GRANTED), bits(el, DENIED));
+    let (mut granted, denied) = (bits(el, GRANTED), bits(el, DENIED));
+    if granted & USERS != 0 {
+        granted &= !(denied & WITH_USERS);
+    }
     if granted & KNOWN == was(GRANTED) & KNOWN && denied & KNOWN == was(DENIED) & KNOWN {
         // a bit the source has no word for, lost with the setting
         write_bits(doc, uuid, GRANTED, granted | was(GRANTED) & !KNOWN);
@@ -385,6 +401,9 @@ fn set_rights(doc: &mut LoxoneDoc, slug: &str, uuid: &str, base: Option<&Element
             "`{slug}`: the group {} has groups in it. Change what it denies in Loxone Config.",
             title(el)
         )));
+    }
+    if granted & USERS != 0 {
+        granted |= WITH_USERS & !denied;
     }
     let objects = permission_objects(doc);
     let mut plan = Vec::new();
@@ -526,15 +545,18 @@ mod tests {
     #[test]
     fn a_list_of_rights_is_a_sum_of_bits() {
         assert_eq!(RIGHTS.iter().fold(0, |s, r| s | r.bit), KNOWN);
-        assert_eq!(encode(&text("none")).unwrap(), "0");
-        assert_eq!(encode(&text("apps, own password")).unwrap(), "1025");
-        assert_eq!(decode("1025").unwrap(), "apps, own password");
-        assert_eq!(decode("0").unwrap(), "none");
+        assert_eq!(encode(GRANTED, &text("none")).unwrap(), "0");
+        assert_eq!(
+            encode(GRANTED, &text("apps, own password")).unwrap(),
+            "1025"
+        );
+        assert_eq!(decode(GRANTED, "1025").unwrap(), "apps, own password");
+        assert_eq!(decode(GRANTED, "0").unwrap(), "none");
         // every group a new project has, and all of them
-        assert_eq!(decode("129").unwrap(), "apps, edit interface");
-        assert_eq!(decode("-1"), None);
+        assert_eq!(decode(GRANTED, "129").unwrap(), "apps, edit interface");
+        assert_eq!(decode(GRANTED, "-1"), None);
         // a right the table does not offer
-        assert_eq!(decode("16385").unwrap(), "apps");
+        assert_eq!(decode(GRANTED, "16385").unwrap(), "apps");
         assert_eq!(describe("16385"), "Web Interface/Apps, 0x4000");
         assert_eq!(
             (describe("0"), describe("-1")),
@@ -545,21 +567,32 @@ mod tests {
     #[test]
     fn config_brings_backup_and_update_along() {
         let all = (4 | 512 | 2048).to_string();
-        assert_eq!(encode(&text("config")).unwrap(), all);
-        assert_eq!(encode(&text("backup, config")).unwrap(), all);
-        assert_eq!(decode(&all).unwrap(), "config");
+        assert_eq!(encode(GRANTED, &text("config")).unwrap(), all);
+        assert_eq!(encode(GRANTED, &text("backup, config")).unwrap(), all);
+        assert_eq!(decode(GRANTED, &all).unwrap(), "config");
         // a file that has it without them says so
-        assert_eq!(decode("2052").unwrap(), "config, backup");
+        assert_eq!(decode(GRANTED, "2052").unwrap(), "config, backup");
+    }
+
+    #[test]
+    fn managing_users_brings_the_own_password_along() {
+        assert_eq!(encode(GRANTED, &text("users")).unwrap(), "1280");
+        assert_eq!(decode(GRANTED, "1280").unwrap(), "users");
+        // a group that denies it has the one without the other
+        assert_eq!(decode(GRANTED, "256").unwrap(), "users");
+        // and denying the one does not deny the other
+        assert_eq!(encode(DENIED, &text("users")).unwrap(), "256");
+        assert_eq!(decode(DENIED, "1280").unwrap(), "users, own password");
     }
 
     #[test]
     fn an_unknown_right_names_the_closest() {
-        let e = encode(&text("apps, bakup")).unwrap_err();
+        let e = encode(GRANTED, &text("apps, bakup")).unwrap_err();
         assert!(
             e.contains("`bakup` is none of them") && e.contains("backup"),
             "{e}"
         );
-        assert!(encode(&Value::Bool(true)).is_err());
-        assert!(encode(&text("")).is_err());
+        assert!(encode(GRANTED, &Value::Bool(true)).is_err());
+        assert!(encode(GRANTED, &text("")).is_err());
     }
 }

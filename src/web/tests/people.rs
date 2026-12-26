@@ -392,7 +392,7 @@ pub fn users(ms: Arc<Fake>) -> users::Users {
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
-async fn start() -> House {
+pub(super) async fn start() -> House {
     house("127.0.0.1:0", Duration::ZERO, false).await
 }
 
@@ -401,7 +401,7 @@ impl House {
         self.get(&format!("users/{uuid}")).await
     }
 
-    async fn change_user(&self, uuid: &str, change: Value) -> (u16, Value) {
+    pub(super) async fn change_user(&self, uuid: &str, change: Value) -> (u16, Value) {
         self.send("POST", &format!("users/{uuid}"), Some(change))
             .await
     }
@@ -419,7 +419,7 @@ impl House {
         v
     }
 
-    fn sent(&self) -> Vec<String> {
+    pub(super) fn sent(&self) -> Vec<String> {
         self.ms.people.sent.lock().unwrap().clone()
     }
 
@@ -445,7 +445,7 @@ impl House {
         }
     }
 
-    async fn take_users(&self) {
+    pub(super) async fn take_users(&self) {
         self.app_changes().await;
         let checked = self.looked().await["checked"].clone();
         let body = json!({"checked": checked, "confirmed": true});

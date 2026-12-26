@@ -307,7 +307,7 @@ impl AccessModel {
     /// The entries of a group that its bits do not say already: rights on
     /// blocks, rooms and categories, and an entry for a right on the
     /// Miniserver that `Rights=` or `Denies=` does not have.
-    fn beyond_bits(&self, g: &Group) -> Vec<Permission> {
+    pub fn beyond_bits(&self, g: &Group) -> Vec<Permission> {
         let has = |stored: &Option<String>, bit: i64| {
             let bits: i64 = stored.as_deref().and_then(|b| b.parse().ok()).unwrap_or(0);
             bits & bit != 0

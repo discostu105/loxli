@@ -1777,6 +1777,9 @@ project was saved and compared with the save before.
   are in [loxone-format.md](loxone-format.md#users-groups-and-access-rights).
 - **Finding — *LOXONE Config* brings two rights along**, *Miniserver Backup* and *Miniserver Update*. Their boxes cannot
   be cleared while it is set.
+- **Finding — *User Management* brings *Change Own Passwords* along.** Groups that loxli made, one for each right, were
+  opened and saved. The save added that right to every group with *User Management*, except where the group denies it.
+  loxli adds it as well since then. All other groups came back as loxli wrote them.
 - Denying a granted right moves the bit from `Rights=` to `Denies=` and changes the `<PRM>` in place. Clearing the denial
   removes the `<PRM>`: the right is not granted again.
 - **Finding — `Rights=` is the effective mask.** A group put into another one got its bits, without a `<PRM>`, and lost

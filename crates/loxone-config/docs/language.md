@@ -1219,7 +1219,7 @@ the Miniserver keeps its users and says who is in which group. Add somebody with
 | `operating times` | *Operating Times* |
 | `scenes` | *Automatic Designer and Scenes* |
 | `edit interface` | *Edit User Interface* |
-| `users` | *User Management* |
+| `users` | *User Management*. It includes `own password`, unless the group denies that |
 | `update` | *Miniserver Update* |
 | `own password` | *Change Own Passwords* |
 | `backup` | *Miniserver Backup* |

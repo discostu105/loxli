@@ -16,7 +16,8 @@ kept users, groups and credentials out of the source.
   `loxli user group` change them, so the reasons of D70 still hold for them, and for users and credentials.
 - **Rights are lists of words**, `Rights` and `Denies`, as `MultiFactorMethods` is. A word Lox Logic does not know is an
   error. A bit of the file without a word stays.
-- **`config` includes `update` and `backup`**, as in Loxone Config. The source does not repeat them.
+- **`config` includes `update` and `backup`, and `users` includes `own password`**, as in Loxone Config. The source does
+  not repeat them. A group may deny `own password` and keep `users`.
 - **The compile writes only what changed.** It leaves the entries of a group alone whose rights are the base's. The
   groups inside a changed one get their new effective mask.
 - **The compile refuses** a built-in group, a second group with a title, removing a group that has members or is in

@@ -26,7 +26,7 @@ export interface MenuItem extends Place {
 const SYSTEM: Place[] = [
   { to: '/system', title: 'Miniserver', icon: 'health', sub: 'Messages, firmware, backups and the log', words: 'status zustand' },
   { to: '/devices', title: 'Devices', icon: 'device', sub: 'What is connected, and what does not answer', words: 'periphery peripherie geräte hardware tree air extension offline battery batterie status' },
-  { to: '/users', title: 'Users', icon: 'user', sub: 'Who may use the house, in the app and at the door', words: 'benutzer people groups gruppen password passwort kennwort nfc tag code codes door tür access zutritt login' },
+  { to: '/users', title: 'Users', icon: 'user', sub: 'Who may use the house, and what each group may do', words: 'benutzer people groups gruppen rights rechte permissions password passwort kennwort nfc tag code codes door tür access zutritt login' },
 ]
 
 const CONFIG: Place[] = [
@@ -58,6 +58,7 @@ const MORE: Place[] = [
   { to: '/system#log', title: 'Log', icon: 'file', sub: 'What the Miniserver writes down', words: 'errors fehler protokoll def.log' },
   { to: '/devices/new', title: 'Add a device', icon: 'plus', sub: 'Search for it and pair it', words: 'pairing learn tree air new gerät anlernen einlernen gerätesuche koppeln neu' },
   { to: '/users/new', title: 'Add a user', icon: 'plus', sub: 'A login for the app and the door', words: 'new people benutzer anlegen neu' },
+  { to: '/users/groups/new', title: 'Add a group', icon: 'plus', sub: 'What its members may do', words: 'new rights permissions gruppe benutzergruppe rechte anlegen neu' },
   { to: '/config/new', title: 'New block', icon: 'plus', sub: 'Pick what it should do, name it, connect it', words: 'add create insert baustein anlegen einfügen neu' },
   { to: '/automations#new', title: 'New automation', icon: 'plus', sub: 'At a time, or when something happens', words: 'add create rule schedule timer regel zeitschaltuhr anlegen neu' },
   { to: '/automations#modes', title: 'Operating modes', icon: 'clock', sub: 'Holidays, and which mode is on when', words: 'betriebsarten betriebsmodus betriebszeiten urlaub feiertag vacation calendar kalender' },

@@ -28,6 +28,9 @@ impl Miniserver for Live {
     fn serial(&self) -> Option<String> {
         self.ms.serial()
     }
+    fn user(&self) -> Option<String> {
+        self.ms.user()
+    }
     fn live_users(&self) -> Result<Vec<crate::usermgmt::User>> {
         self.ms.live_users()
     }

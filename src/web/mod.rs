@@ -15,6 +15,7 @@ mod day;
 mod devices;
 mod editor;
 mod finder;
+mod groups;
 mod guard;
 mod history;
 mod hub;
@@ -330,6 +331,9 @@ fn router(app: Arc<App>) -> Router {
         .route("/pairing/{id}/{serial}/flash", post(pairing::flash))
         .route("/users", get(users::list).post(users::create))
         .route("/users/{uuid}", get(users::show).post(users::update))
+        .route("/groups", get(get_groups).post(post_group))
+        .route("/groups/{uuid}", get(get_group).put(put_group))
+        .route("/groups/{uuid}/members", get(users::members))
         .route(
             "/tag",
             get(users::reading)
@@ -1249,6 +1253,24 @@ async fn post_block(State(app): S, Json(new): Json<create::New>) -> Api {
 
 async fn delete_block(State(app): S, Path(uuid): Path<String>) -> Api {
     change(&app, move |ws, c| create::delete(ws, c, &uuid)).await
+}
+
+async fn get_groups(State(app): S) -> Api {
+    looked(&app, |doc, source| Ok(groups::list(doc, source))).await
+}
+
+async fn get_group(State(app): S, Path(uuid): Path<String>) -> Api {
+    looked(&app, move |doc, source| groups::view(doc, source, &uuid)).await
+}
+
+async fn post_group(State(app): S, Json(new): Json<groups::Edit>) -> Api {
+    let uuid = changed(&app, move |ws, c| groups::create(ws, c, &new)).await?;
+    Ok(Json(json!({"ok": true, "uuid": uuid})))
+}
+
+async fn put_group(State(app): S, Path(uuid): Path<String>, Json(edit): Json<groups::Edit>) -> Api {
+    let me = app.hub.cfg.user.clone();
+    change(&app, move |ws, c| groups::edit(ws, c, &uuid, &edit, &me)).await
 }
 
 async fn get_automations(State(app): S) -> Api {

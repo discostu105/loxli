@@ -135,6 +135,33 @@ fn group(g: &Group) -> Value {
     json!({"uuid": g.uuid, "name": g.name, "description": g.description, "gives": Gives::of(g)})
 }
 
+/// Who is in a group, and who could be. The Miniserver has it, not the draft.
+pub async fn members(State(app): S, Path(uuid): Path<String>) -> Api {
+    let users = ask_ms(&app, move |lox| {
+        let dir = Directory::load(lox)?;
+        let there = |g: &&Group| g.uuid.eq_ignore_ascii_case(&uuid) && edit::is_joinable(g);
+        let Some(group) = dir.groups().iter().find(there) else {
+            return Ok(None);
+        };
+        let one = |u: &UserSummary| -> Result<Value> {
+            let user = dir.target(lox, &u.uuid)?.user;
+            let member = (user.groups.iter()).any(|g| g.uuid.eq_ignore_ascii_case(&uuid));
+            Ok(json!({
+                "uuid": user.uuid, "name": user.name, "state": state(user.state),
+                "admin": user.is_admin, "me": dir.is_loxlis(&user.name), "member": member,
+                "needed": member.then(|| dir.needed_in(&user, group)).flatten(),
+            }))
+        };
+        let users: Result<Vec<Value>> = dir.users().iter().map(one).collect();
+        users.map(Some)
+    })
+    .await?;
+    // a new group is not there before it is saved, and nobody joins Nobody
+    Ok(Json(
+        json!({"there": users.is_some(), "users": users.unwrap_or_default()}),
+    ))
+}
+
 /// A Code Touch that can read a tag.
 #[derive(Serialize)]
 struct Reader {

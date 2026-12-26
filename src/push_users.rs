@@ -11,6 +11,7 @@
 use crate::loxone_xml::{AccessModel, parse_access_model};
 use crate::usermgmt::User;
 use anyhow::{Context, Result};
+use loxone_config::LoxoneDoc;
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::fmt;
@@ -53,6 +54,86 @@ impl fmt::Display for UserChangesPending {
 }
 
 impl std::error::Error for UserChangesPending {}
+
+/// The push refuses: afterwards loxli's own user, or nobody at all, has the
+/// rights to manage the house.
+#[derive(Debug, PartialEq)]
+pub(crate) struct LockedOut {
+    /// loxli's user. None when the last one with a right loses it.
+    pub user: Option<String>,
+    /// What gets lost, as Loxone Config names it
+    pub rights: Vec<&'static str>,
+}
+
+impl fmt::Display for LockedOut {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let rights = self.rights.join(", ");
+        match &self.user {
+            Some(user) => write!(
+                f,
+                "loxli connects as {user}, and the source takes a right from this user's groups \
+                 that loxli needs: {rights}. Give it back in the source, or connect as another \
+                 administrator first (`loxli setup set --user <admin>`)"
+            ),
+            None => write!(
+                f,
+                "Nobody would have this right any more: {rights}. Give it to another group first"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for LockedOut {}
+
+/// Whether the groups of `after` take rights that loxli's user or the house
+/// cannot do without. Who is in a group is the same in both.
+pub(crate) fn check_rights(
+    before: &LoxoneDoc,
+    after: &LoxoneDoc,
+    me: Option<&str>,
+) -> std::result::Result<(), LockedOut> {
+    use loxone_config::access::{AccessModel, User};
+    use loxone_config::logic::groups::RIGHTS;
+    let (was, is) = (AccessModel::read(before), AccessModel::read(after));
+    if was.groups == is.groups {
+        return Ok(());
+    }
+    // `-1` has every bit
+    let bits = |s: &Option<String>| s.as_deref().map_or(0, |s| s.parse::<i64>().unwrap_or(0));
+    let may = |m: &AccessModel, u: &User| {
+        let groups = m.groups_of_transitive(&u.uuid);
+        let own = if bits(&u.rights) == -1 { -1 } else { 0 };
+        let granted = groups.iter().fold(own, |sum, g| sum | bits(&g.rights));
+        let denied = groups.iter().fold(0, |sum, g| sum | bits(&g.denied));
+        granted & !denied
+    };
+    let lost = |words: &[&str], was: i64, is: i64| -> Vec<&'static str> {
+        (RIGHTS.iter())
+            .filter(|r| words.contains(&r.word) && was & r.bit != 0 && is & r.bit == 0)
+            .map(|r| r.label)
+            .collect()
+    };
+    let mine = |u: &&User| {
+        let title = u.title.as_deref().unwrap_or_default();
+        me.is_some_and(|me| title.to_lowercase() == me.to_lowercase())
+    };
+    if let Some(u) = was.users.iter().find(mine) {
+        let needs = ["apps", "config", "ftp", "users"];
+        let rights = lost(&needs, may(&was, u), may(&is, u));
+        if !rights.is_empty() {
+            return Err(LockedOut {
+                user: u.title.clone(),
+                rights,
+            });
+        }
+    }
+    let anybody = |m: &AccessModel| m.users.iter().fold(0, |sum, u| sum | may(m, u));
+    let rights = lost(&["config", "users"], anybody(&was), anybody(&is));
+    match rights.is_empty() {
+        true => Ok(()),
+        false => Err(LockedOut { user: None, rights }),
+    }
+}
 
 /// The hint when the live users cannot be read.
 pub(crate) const UNREADABLE: &str = "Cannot read the Miniserver's users to check for changes \

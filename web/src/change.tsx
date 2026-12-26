@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { load } from './api'
-import { Confirm } from './outside'
-import { Icon } from './ui'
+import { Confirm, type Outside } from './outside'
+import { Icon, Link } from './ui'
 
 /** What the server asks before it changes something. */
 export interface Question {
@@ -87,3 +87,19 @@ export const Asked = ({ c }: { c: Change }) => (
     )}
   </>
 )
+
+/** The Miniserver has users the program does not have yet. */
+export function TakeOver({ outside }: { outside?: Outside }) {
+  if (!outside?.app.some((a) => a.people)) return null
+  return (
+    <div className="note cdr">
+      <div>
+        <b>One more step</b>
+        <p>The Miniserver works with the changed users already, but your program does not have them yet. Take them over, and they stay. Until then nothing can be saved.</p>
+      </div>
+      <Link to="/changes" className="btn sm">
+        Take them over
+      </Link>
+    </div>
+  )
+}
