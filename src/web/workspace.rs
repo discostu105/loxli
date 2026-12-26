@@ -6,7 +6,8 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result, bail};
-use loxone_config::logic::{Item, Module};
+use loxone_config::logic::{self, Item, Module};
+use loxone_config::lsp::analysis;
 use loxone_config::{Lockfile, LoxoneDoc, Project};
 use serde::{Deserialize, Serialize};
 
@@ -213,12 +214,42 @@ impl Workspace {
             .collect()
     }
 
+    /// Reads the files of `file("…")` values. A draft can only name files in
+    /// the folder of the source, so nobody reads other files of the computer
+    /// in the browser. What the source on disk names is fine.
+    pub fn reader(&self) -> analysis::Reader {
+        let dir = lexical(&source::module_dir(&self.project));
+        let named: BTreeSet<PathBuf> = (self.disk.iter())
+            .filter(|(name, _)| !source::is_program(name))
+            .flat_map(|(name, text)| {
+                let path = self.path(name);
+                let from = path.parent().unwrap_or(Path::new("")).to_path_buf();
+                source::loaded(text).map(move |f| lexical(&from.join(f)))
+            })
+            .collect();
+        Arc::new(move |p| {
+            let p = lexical(p);
+            let visible = |rest: &Path| {
+                rest.components()
+                    .all(|c| !c.as_os_str().to_string_lossy().starts_with('.'))
+            };
+            if !named.contains(&p) && !p.strip_prefix(&dir).is_ok_and(visible) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "not in the folder of the source",
+                ));
+            }
+            logic::read_program(&p)
+        })
+    }
+
     pub fn module(&self) -> Result<Module> {
         let edited: BTreeMap<PathBuf, &String> = self
             .files
             .iter()
             .map(|(name, text)| (lexical(&self.path(name)), text))
             .collect();
+        let read = self.reader();
         let mut fragments = Vec::new();
         for (name, mut m) in self.fragments()? {
             let path = self.path(&name);
@@ -226,7 +257,7 @@ impl Workspace {
                 .get(&lexical(p))
             {
                 Some(text) => Ok((*text).clone()),
-                None => std::fs::read_to_string(p),
+                None => read(p),
             })
             .with_context(|| name)?;
             fragments.push(m);

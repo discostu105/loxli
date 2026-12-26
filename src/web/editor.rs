@@ -212,6 +212,7 @@ impl Desk {
             open.push(name.into());
         }
         let mut language = analysis::Workspace::new(CACHE.clone());
+        language.read_files_with(ws.reader());
         for name in open {
             language.open(ws.path(&name), ws.files[&name].clone());
         }

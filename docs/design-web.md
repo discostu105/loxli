@@ -132,6 +132,8 @@ something, `/` filters, `?` lists them all.
   once and are not part of the draft. A backup, an update or a restart is one job in the background, which goes on when
   the page closes. Nothing is saved while it runs. The question before an update or a restart comes from the server.
 - **Save** (`save.rs`): look for changes from outside, compile, upload, restart, check, commit, push to the git server.
+- **Files of a program block** (`workspace.rs`): a draft loads `file("…")` only from the folder of the source, or what the
+  source on disk names already. Whoever can edit in the browser cannot read the server's files.
 - **Assistant** (`ai/`): its tools edit a copy of the draft. `redact.rs` hides secrets from the model.
 - **A simulated day** (`simulate.rs`): the program before and after a change runs through the simulator of
   loxone-config: a week by the clock, and each key or sensor behind the change. Only what differs is shown.

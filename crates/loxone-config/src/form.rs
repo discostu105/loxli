@@ -7,6 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::LoxoneDoc;
 use crate::connectors::{self as con, PortDir};
 use crate::logic::{Value, attr_source, clock_text, duration_value};
 use crate::xml::Element;
@@ -25,6 +26,20 @@ pub fn device_numbers(block_type: &str) -> Vec<&'static str> {
 /// and dots, in capital letters. The error says what is wrong with it.
 pub fn device_number(setting: &str, text: &str) -> Result<String, String> {
     crate::settings::encode_identity(setting, text)
+}
+
+/// The [`device_numbers`] of all devices in a program: the UUID of the device,
+/// the setting and its value.
+pub fn devices_by_number(doc: &LoxoneDoc) -> Vec<(String, &'static str, String)> {
+    let mut out = Vec::new();
+    let numbered = |el: &Element| (el.attr("Type")).is_some_and(|t| !device_numbers(t).is_empty());
+    for o in doc.objects_where(&numbered) {
+        for name in device_numbers(&o.block_type) {
+            let value = doc.element_at(&o.path).and_then(|el| el.attr(name));
+            out.push((o.uuid.clone(), name, value.unwrap_or_default().to_string()));
+        }
+    }
+    out
 }
 
 /// What a field holds: `on`, a number in the field's unit, or a text.

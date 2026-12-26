@@ -745,7 +745,9 @@ hue = Code16("Philipps Hue Steuerung", Code: file("hue.c"), In1: rgb.AQ)
 
 - The path is relative to the `.loxl` file that names it. The file is
   read when the module loads; a missing file is an error that names the
-  full path.
+  full path. It is a regular file of at most 1 MB.
+- In `loxli web`, a draft can only name files in the folder of the source,
+  and files the saved source names already.
 - CRLF line endings are normalized to LF, and the text is written the way
   Loxone Config writes it: raw line breaks and the five named entities,
   never `&#xA;` (see [loxone-format.md](loxone-format.md)).

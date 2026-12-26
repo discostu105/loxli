@@ -3,11 +3,11 @@
 
 use super::*;
 
-const DOOR: &str = "4f1e0000-0000-0040-ffff504f94112233";
+pub const DOOR: &str = "4f1e0000-0000-0040-ffff504f94112233";
 const POOL: &str = "4f1e0000-0000-0041-ffff504f94112233";
 const ROOF: &str = "4f1e0000-0000-0042-ffff504f94112233";
 
-fn add(mut xml: String) -> String {
+pub fn add(mut xml: String) -> String {
     let sensor = |uuid: &str, title: &str, number: &str, n: u8| {
         format!(
             "<C Type=\"Lox1wireDevice\" V=\"178\" U=\"{uuid}\" Title=\"{title}\" WF=\"16384\" ROMID=\"{number}\" FamC=\"40\">\

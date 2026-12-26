@@ -2670,6 +2670,26 @@ impl NameKind {
     }
 }
 
+/// The most a `file("…")` value may have. Real programs have a few KB.
+const PROGRAM_MAX: u64 = 1024 * 1024;
+
+/// The text of a `file("…")` value. Not a device, a pipe or a huge file:
+/// reading those may never end.
+pub fn read_program(path: &std::path::Path) -> std::io::Result<String> {
+    use std::io::{Error, ErrorKind::InvalidInput, Read};
+    let meta = std::fs::metadata(path)?;
+    if !meta.is_file() {
+        return Err(Error::new(InvalidInput, "not a file"));
+    }
+    let mut text = String::new();
+    let file = std::fs::File::open(path)?;
+    file.take(PROGRAM_MAX + 1).read_to_string(&mut text)?;
+    if text.len() as u64 > PROGRAM_MAX {
+        return Err(Error::new(InvalidInput, "larger than 1 MB"));
+    }
+    Ok(text)
+}
+
 impl Module {
     pub fn parse(src: &str) -> Result<Module> {
         let module = super::parser::parse(src)?;
@@ -2757,7 +2777,7 @@ impl Module {
     /// own program text carries bare LF (502 LF and no CR in a real program),
     /// so an editor's line endings never reach the config.
     pub fn load_files(&mut self, dir: &std::path::Path) -> Result<()> {
-        self.load_files_with(dir, &|p| std::fs::read_to_string(p))
+        self.load_files_with(dir, &read_program)
     }
 
     /// [`Module::load_files`] with the files' text from `read`, for an
@@ -3881,6 +3901,23 @@ fn bulk_run<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_is_a_file_of_a_sane_size() {
+        let dir = std::env::temp_dir().join(format!("loxl-program-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.c");
+        std::fs::write(&file, "int a;").unwrap();
+        assert_eq!(read_program(&file).unwrap(), "int a;");
+        let e = read_program(&dir).unwrap_err();
+        assert_eq!(e.to_string(), "not a file");
+        std::fs::write(&file, " ".repeat(PROGRAM_MAX as usize + 1)).unwrap();
+        let e = read_program(&file).unwrap_err();
+        assert_eq!(e.to_string(), "larger than 1 MB");
+        std::fs::remove_dir_all(&dir).unwrap();
+        #[cfg(unix)]
+        assert!(read_program(std::path::Path::new("/dev/zero")).is_err());
+    }
 
     #[test]
     fn divide_exact_terminates_or_refuses() {

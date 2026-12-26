@@ -376,7 +376,7 @@ The assistant's model gets what it asks for: names of rooms and devices, their v
 loxli hides the following, and the assistant cannot change it:
 
 - users, groups, and who may open which door
-- addresses, keys, passwords, serial numbers, and the location of the house
+- addresses, keys, passwords, serial numbers, and the location of the house. So it cannot replace a device either
 - all texts in C programs
 
 loxli recognizes keys and passwords by their names and looks. A password that looks like a plain word, in a place that

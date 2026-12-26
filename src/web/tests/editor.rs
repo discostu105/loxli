@@ -203,6 +203,44 @@ impl House {
     }
 }
 
+#[tokio::test]
+async fn a_draft_loads_only_files_of_the_source_folder() {
+    let h = house("127.0.0.1:0", Duration::ZERO).await;
+    std::fs::write(h.root.join("pages/mine.c"), "int a;").unwrap();
+    std::fs::write(h.root.join("pages/.hidden"), "int a;").unwrap();
+    let outside = h.root.join("base.Loxone");
+    let code = |file: &str| {
+        format!("{SOURCE}\nx = Code16(\"X\", Code: file({file:?}))\n").replace("\\\\", "/")
+    };
+    let problems = async |text: &str| {
+        let q = json!({"file": "licht.loxl", "text": text});
+        h.ask("check", q).await["problems"].to_string()
+    };
+    let refused = "not in the folder of the source";
+    assert!(!problems(&code("mine.c")).await.contains("mine.c"));
+    for file in [
+        "../base.Loxone",
+        "x/../../lox.toml",
+        ".hidden",
+        outside.to_str().unwrap(),
+        "/dev/zero",
+        "/no/such/file",
+    ] {
+        let p = problems(&code(file)).await;
+        assert!(p.contains(refused), "{file}: {p}");
+    }
+    // nor when it compiles
+    h.edit("licht.loxl", SOURCE, &code("../lox.toml")).await;
+    let v = h.get("draft").await;
+    assert!(v.to_string().contains(refused), "{v}");
+    h.edit("licht.loxl", &code("../lox.toml"), SOURCE).await;
+    // what the source on disk names is the choice of its owner
+    let file = h.root.join("pages/licht.loxl");
+    std::fs::write(&file, code("../lox.toml")).unwrap();
+    let p = problems(&format!("{} ", code("../lox.toml"))).await;
+    assert!(!p.contains(refused), "{p}");
+}
+
 /// A question about the first `|` in a text.
 fn at(text: &str) -> Value {
     let at = text.find('|').unwrap();

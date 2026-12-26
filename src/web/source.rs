@@ -49,6 +49,15 @@ pub fn is_program(name: &str) -> bool {
     name.ends_with(".c")
 }
 
+/// The files that a source text loads with `file("…")`.
+pub fn loaded(text: &str) -> impl Iterator<Item = &str> {
+    text.split("file").skip(1).filter_map(|rest| {
+        let rest = rest.trim_start().strip_prefix('(')?;
+        let rest = rest.trim_start().strip_prefix('"')?;
+        rest.split('"').next()
+    })
+}
+
 fn files_named(p: &Project, ending: &str) -> Result<Vec<File>> {
     fn walk(dir: &Path, ending: &str, out: &mut Vec<PathBuf>) -> Result<()> {
         for e in std::fs::read_dir(dir).with_context(|| format!("Cannot read {}", dir.display()))? {

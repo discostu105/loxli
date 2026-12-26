@@ -493,6 +493,12 @@ impl Turn {
         if outside::house_settings(&before.doc) != outside::house_settings(&after.doc) {
             bail!("This changes settings of the house or the Miniserver. You cannot do that.");
         }
+        let devices = loxone_config::form::devices_by_number;
+        if devices(&before.doc) != devices(&after.doc) {
+            bail!(
+                "This replaces a device. You cannot do that. Tell the user to press \"Replace it\" on the page of the device."
+            );
+        }
         Ok((before, after))
     }
 
@@ -771,13 +777,7 @@ fn loaded(ws: &Workspace) -> HashSet<String> {
     ws.files
         .iter()
         .filter(|(name, _)| !source::is_program(name))
-        .flat_map(|(_, t)| {
-            let t: String = t.split_whitespace().collect();
-            t.split("file(\"")
-                .skip(1)
-                .map(|r| r.split('"').next().unwrap_or_default().to_string())
-                .collect::<Vec<_>>()
-        })
+        .flat_map(|(_, t)| source::loaded(t).map(str::to_string))
         .collect()
 }
 

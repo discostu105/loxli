@@ -73,7 +73,7 @@ pub use ast::{
     RuleItem, RuleStmt, RuleStmtKind, ScheduleClaim, ScheduleDecl, ScheduleItem, ScheduleLine,
     SetDecl, SetKind, SignalDecl, TemplateDecl, TemplateOutput, TemplateParam, TestCmp, TestDecl,
     TestItem, TickDecl, TickKind, TileDecl, TilesClaim, TilesDecl, TilesItem, TreeClaim, Unit,
-    Value, ValueKind, WireDecl, clock_seconds, clock_text,
+    Value, ValueKind, WireDecl, clock_seconds, clock_text, read_program,
 };
 pub(crate) use ast::{duration_value, quote};
 pub use calendar::spelling as calendar_mode;
