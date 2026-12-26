@@ -156,6 +156,8 @@ struct Fake {
     commands: Arc<Mutex<Vec<String>>>,
     people: people::People,
     care: operation::Care,
+    /// `/data/status`, if not [`MS_STATUS`]
+    status: Mutex<Option<String>>,
     downloads: std::sync::atomic::AtomicUsize,
     slow: Duration,
 }
@@ -525,7 +527,7 @@ async fn house_traced(
     let commands = ms.commands.clone();
     let learn = Arc::new(Learn::new());
     let learns = learn.clone();
-    let (managed, messages) = (ms.clone(), ms.clone());
+    let (managed, messages, status) = (ms.clone(), ms.clone(), ms.clone());
     let update_host = host.clone();
     let ll = |v: &'static str| async move { format!(r#"<LL value="{v}" Code="200"/>"#) };
     let controls = Router::new()
@@ -544,7 +546,13 @@ async fn house_traced(
             get(move |Path(c): Path<String>| async move { learns.answer(&c) }),
         )
         .route("/dev/fsget/log/def.log", get(|| async { MS_LOG }))
-        .route("/data/status", get(|| async { MS_STATUS }))
+        .route(
+            "/data/status",
+            get(|| async move {
+                let own = status.status.lock().unwrap().clone();
+                own.unwrap_or_else(|| MS_STATUS.into())
+            }),
+        )
         .route("/dev/sps/state", get(move || ll("5")))
         .route("/dev/sys/heap", get(move || ll("250000/1000000kB")))
         .route("/jdev/sys/lastcpu", get(move || ll("CPU:12 SPS:3")))
@@ -2137,6 +2145,33 @@ async fn demo() {
         None => build(&listen, Duration::from_secs(1), true).await,
     };
     println!("{}", h.root.display());
+    // every device of the program works, each with its own serial number
+    let mut program = h.program();
+    let none = "Serial=\"00000000\"";
+    for n in 1..=program.matches(none).count() {
+        program = program.replacen(none, &format!("Serial=\"B00000{n:02}\""), 1);
+    }
+    let doc = loxone_config::LoxoneDoc::parse(program.as_bytes()).unwrap();
+    let devices = crate::hardware::program_devices(&doc).into_iter().map(|d| {
+        let (tag, id) = match d.block_type.as_str() {
+            "LoxLIVE" => ("Miniserver", "MAC"),
+            "LoxTree" => ("TreeBranch", "Serial"),
+            _ => ("TreeDevice", "Serial"),
+        };
+        let serial = d.serial.unwrap_or_default();
+        let name = d.title;
+        format!("<{tag} Name=\"{name}\" {id}=\"{serial}\" Version=\"17.3.12.11\"/>")
+    });
+    let status = format!("<Status>{}</Status>", devices.collect::<String>());
+    *h.ms.status.lock().unwrap() = Some(status);
+    // this Miniserver has no FTP: the list of devices reads the cache
+    let cfg = Config {
+        data_dir: h._dir.path().to_path_buf(),
+        ..Default::default()
+    };
+    let cache = crate::snapshot::cache_path(&cfg);
+    std::fs::create_dir_all(cache.parent().unwrap()).unwrap();
+    std::fs::write(&cache, program).unwrap();
     match std::env::var("LOX_DEMO").as_deref() {
         Ok("git") => {
             let other = h.other();

@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: loxli-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: render-demo
+    autoDeployTrigger: commit
+    dockerfilePath: ./deploy/demo/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/house

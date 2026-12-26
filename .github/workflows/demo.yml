@@ -1,0 +1,95 @@
+name: Demo
+
+# Keeps https://loxli-demo.onrender.com/ at the released version. Render's
+# free plan counts the minutes of a build, so the image is built here. The
+# branch render-demo then only names that image, and Render deploys each
+# commit of the branch. See deploy/demo/README.md.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The released tag (vX.Y.Z) to show
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to show, e.g. v0.121.0
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - "deploy/demo/**"
+      - ".github/workflows/demo.yml"
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}:demo
+  URL: https://loxli-demo.onrender.com
+  TAG: ${{ inputs.tag || github.sha }}
+
+jobs:
+  demo:
+    name: Update the public demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The build starts the demo and tries its pages (smoke.sh)
+      - name: Build and push the image
+        id: image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/demo/Dockerfile
+          build-args: VERSION=${{ env.TAG }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ env.IMAGE }}
+
+      - name: Point the branch render-demo to it
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: bash deploy/demo/publish.sh
+
+      # Only needed if Render does not follow the branch by itself
+      - name: Tell Render
+        if: github.event_name != 'pull_request'
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$HOOK" ]; then
+            curl -fsS -o /dev/null -X POST "$HOOK"
+          fi
+
+      - name: Wait until the demo shows it
+        if: github.event_name != 'pull_request'
+        run: |
+          for _ in {1..60}; do
+            now=$(curl -fsS --max-time 60 "$URL/version" || true)
+            if [ "$now" = "$TAG" ]; then
+              echo "::notice::$URL shows $TAG"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$URL does not show $TAG yet. Look at the deploys of loxli-demo in the Render dashboard. If there is no new one, follow \"Render does not deploy\" in deploy/demo/README.md."
+          exit 1

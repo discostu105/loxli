@@ -1,9 +1,10 @@
 name: Release
 
 # Builds and publishes a tagged version: binaries on the GitHub release,
-# the Docker image, the Homebrew formula, and loxone-config and loxone-client on
-# crates.io when their version is new. Runs for a pushed vX.Y.Z tag, when auto-release.yml calls
-# it after tagging, or by hand for an existing tag (to retry a failed run).
+# the Docker image, the Homebrew formula, the public demo (demo.yml), and
+# loxone-config and loxone-client on crates.io when their version is new. Runs
+# for a pushed vX.Y.Z tag, when auto-release.yml calls it after tagging, or by
+# hand for an existing tag (to retry a failed run).
 on:
   push:
     tags:
@@ -301,6 +302,17 @@ jobs:
           # A PR merged meanwhile must not fail the release
           git pull --rebase origin main
           git push origin main
+
+  demo:
+    name: Demo
+    needs: release
+    uses: ./.github/workflows/demo.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+    secrets: inherit
+    permissions:
+      contents: write
+      packages: write
 
   publish-crates:
     name: Publish the library crates to crates.io (new versions only)
