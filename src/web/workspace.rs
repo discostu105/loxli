@@ -1,5 +1,6 @@
 //! The project's source with the draft's edits on top, and what it compiles to.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Component, Path, PathBuf};
@@ -214,32 +215,58 @@ impl Workspace {
             .collect()
     }
 
+    /// The files that the source on disk loads. A comment that says
+    /// `file("…")` loads nothing.
+    fn named(&self) -> BTreeSet<PathBuf> {
+        let named = RefCell::new(BTreeSet::new());
+        for (name, text) in self.disk.iter() {
+            if source::is_program(name) {
+                continue;
+            }
+            let path = self.path(name);
+            if let Ok(mut m) = Module::parse_fragment(text) {
+                let dir = path.parent().unwrap_or(Path::new(""));
+                let _ = m.load_files_with(dir, &|p| {
+                    named.borrow_mut().insert(lexical(p));
+                    Ok(String::new())
+                });
+            }
+        }
+        named.into_inner()
+    }
+
     /// Reads the files of `file("…")` values. A draft can only name files in
     /// the folder of the source, so nobody reads other files of the computer
     /// in the browser. What the source on disk names is fine.
     pub fn reader(&self) -> analysis::Reader {
         let dir = lexical(&source::module_dir(&self.project));
-        let named: BTreeSet<PathBuf> = (self.disk.iter())
-            .filter(|(name, _)| !source::is_program(name))
-            .flat_map(|(name, text)| {
-                let path = self.path(name);
-                let from = path.parent().unwrap_or(Path::new("")).to_path_buf();
-                source::loaded(text).map(move |f| lexical(&from.join(f)))
-            })
-            .collect();
+        let named = self.named();
         Arc::new(move |p| {
             let p = lexical(p);
-            let visible = |rest: &Path| {
-                rest.components()
-                    .all(|c| !c.as_os_str().to_string_lossy().starts_with('.'))
+            let inside = |p: &Path, dir: &Path| {
+                p.strip_prefix(dir).is_ok_and(|rest| {
+                    rest.components()
+                        .all(|c| !c.as_os_str().to_string_lossy().starts_with('.'))
+                })
             };
-            if !named.contains(&p) && !p.strip_prefix(&dir).is_ok_and(visible) {
-                return Err(std::io::Error::new(
+            let refused = || {
+                std::io::Error::new(
                     std::io::ErrorKind::PermissionDenied,
                     "not in the folder of the source",
-                ));
+                )
+            };
+            if named.contains(&p) {
+                return logic::read_program(&p);
             }
-            logic::read_program(&p)
+            if !inside(&p, &dir) {
+                return Err(refused());
+            }
+            // nor through a link that leads out of it
+            let real = p.canonicalize()?;
+            if !inside(&real, &dir.canonicalize()?) {
+                return Err(refused());
+            }
+            logic::read_program(&real)
         })
     }
 

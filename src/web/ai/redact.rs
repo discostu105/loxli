@@ -4,9 +4,11 @@
 //! It works line by line. The model sees [`HIDDEN`] instead of the value, and
 //! [`Redactor::edit`] refuses to change, move, add or remove such a line.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, bail};
+use loxone_config::LoxoneDoc;
+use loxone_config::xml::Element;
 
 pub const HIDDEN: &str = "⟦hidden⟧";
 
@@ -445,6 +447,37 @@ pub fn closed(key: &str, value: &str) -> bool {
     let low = key.to_lowercase();
     SECRET.iter().any(|s| low.contains(s))
         || !value.is_empty() && (hidden_key(key) || suspicious(value))
+}
+
+/// The [`closed`] settings of all objects in a program, by the UUID of the
+/// object, the element and the name. As in the source, a number is none.
+pub fn closed_settings(doc: &LoxoneDoc) -> BTreeMap<(String, String), String> {
+    fn read(el: &Element, uuid: &str, out: &mut BTreeMap<(String, String), String>) {
+        // the value of a connector is a setting with the connector's name
+        let port = el.attr("K").unwrap_or_default();
+        for a in &el.attrs {
+            let name = if a.name == "K" || port.is_empty() {
+                &a.name
+            } else {
+                port
+            };
+            let value = el.attr_decoded(&a.name).unwrap_or_default();
+            let plain = value.parse::<f64>().is_ok() || !value.contains(char::is_alphanumeric);
+            if a.name != "U" && !plain && closed(name, &value) {
+                out.insert((uuid.into(), format!("{port}.{}", a.name)), value.into());
+            }
+        }
+        for child in el.child_elements().filter(|c| c.name != "C") {
+            read(child, uuid, out);
+        }
+    }
+    let mut out = BTreeMap::new();
+    for o in doc.objects() {
+        if let Some(el) = doc.element_at(&o.path) {
+            read(el, &o.uuid, &mut out);
+        }
+    }
+    out
 }
 
 /// Whether a text looks like an address, a key or the like.

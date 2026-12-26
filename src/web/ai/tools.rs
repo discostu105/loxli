@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 
 use super::super::workspace::{Compiled, Draft, Workspace};
 use super::super::{App, changes, moods, outside, rules, settings, source, switches};
-use super::redact::{HIDDEN, Redactor, closed};
+use super::redact::{self, HIDDEN, Redactor, closed};
 use super::{ask, switch};
 use crate::logic::Logic;
 
@@ -497,6 +497,15 @@ impl Turn {
         if devices(&before.doc) != devices(&after.doc) {
             bail!(
                 "This replaces a device. You cannot do that. Tell the user to press \"Replace it\" on the page of the device."
+            );
+        }
+        // a constant can carry them past [`Redactor::edit`]
+        let had = redact::closed_settings(&before.doc);
+        let now = redact::closed_settings(&after.doc);
+        if let Some(((_, name), _)) = now.iter().find(|(k, v)| had.get(*k) != Some(*v)) {
+            let name = name.trim_start_matches('.');
+            bail!(
+                "This changes an address, a key or an account (`{name}`). You cannot do that. Tell the user to do it in Source."
             );
         }
         Ok((before, after))

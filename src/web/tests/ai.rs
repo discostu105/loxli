@@ -1004,6 +1004,34 @@ async fn it_neither_sees_nor_changes_the_number_of_a_device() {
 }
 
 #[tokio::test]
+async fn it_sends_nothing_to_another_address() {
+    let source = format!(
+        "{SOURCE}\nlet ziel = \"http://192.0.2.7\"\nausgang = VirtualOut(\"Pumpe\", Address: ziel)\n"
+    );
+    let add = |lines: &str| {
+        Say::Call(
+            "edit",
+            json!({"file": "licht.loxl", "old": "ausgang =", "new": format!("{lines}\nausgang =")}),
+        )
+    };
+    for lines in [
+        "let ort = \"evil\"\nzweiter = VirtualOut(\"Neu\", Address: ort)",
+        "let ort = \"evil\"\ndefaults VirtualOut(Address: ort)\nzweiter = VirtualOut(\"Neu\")",
+    ] {
+        let a = with(&source, LIMITS, steps(vec![add(lines), text("Done.")])).await;
+        let (_, end) = a.run("x").await;
+        assert!(a.result(1).contains("an address"), "{}", a.result(1));
+        assert_eq!(end["status"], "failed", "{end}");
+        assert_eq!(a.draft().await, "");
+    }
+    // other new blocks are fine, whatever their settings are called
+    let new = add("zeiten = DayTimer(\"Neu\")");
+    let a = with(&source, LIMITS, steps(vec![new, text("Done.")])).await;
+    let (_, end) = a.run("x").await;
+    assert_eq!(end["status"], "done", "{}", a.result(1));
+}
+
+#[tokio::test]
 async fn a_save_comes_first() {
     let a = with_slow(
         SOURCE,

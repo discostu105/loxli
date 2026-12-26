@@ -234,8 +234,19 @@ async fn a_draft_loads_only_files_of_the_source_folder() {
     let v = h.get("draft").await;
     assert!(v.to_string().contains(refused), "{v}");
     h.edit("licht.loxl", &code("../lox.toml"), SOURCE).await;
-    // what the source on disk names is the choice of its owner
+    #[cfg(unix)]
+    {
+        let link = h.root.join("pages/link.c");
+        std::os::unix::fs::symlink(h.root.join("lox.toml"), link).unwrap();
+        let p = problems(&code("link.c")).await;
+        assert!(p.contains(refused), "{p}");
+    }
     let file = h.root.join("pages/licht.loxl");
+    // a comment names nothing
+    std::fs::write(&file, format!("{SOURCE}# file(\"../lox.toml\")\n")).unwrap();
+    let p = problems(&code("../lox.toml")).await;
+    assert!(p.contains(refused), "{p}");
+    // what the source on disk loads is the choice of its owner
     std::fs::write(&file, code("../lox.toml")).unwrap();
     let p = problems(&format!("{} ", code("../lox.toml"))).await;
     assert!(!p.contains(refused), "{p}");
