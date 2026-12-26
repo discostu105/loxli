@@ -101,11 +101,9 @@ export function ActivityPage({ house, fresh, draft, busy, room }: Page & { room?
         {rooms(house)
           .filter((r) => withHistory.has(r.uuid))
           .map((r) => (
-            <span key={r.uuid} ref={r.uuid === room ? inView : undefined}>
-              <Link to={`/activity/${r.uuid}`} className={`chip ${r.uuid === room ? 'on' : ''}`}>
-                {r.name}
-              </Link>
-            </span>
+            <Link key={r.uuid} ref={r.uuid === room ? inView : undefined} to={`/activity/${r.uuid}`} className={`chip ${r.uuid === room ? 'on' : ''}`}>
+              {r.name}
+            </Link>
           ))}
       </div>
       {!data ? (

@@ -633,6 +633,16 @@ mod tests {
         assert_eq!(code(i.find("1f0000").unwrap_err()), "message_not_found");
     }
 
+    #[test]
+    fn line_breaks_are_line_breaks() {
+        let text = json!({ "desc": "No answer.<br>Check the power.<br />Then the cable." });
+        let i = inbox(&[message(1, "Lamp", "Offline", text)]);
+        assert_eq!(
+            i.messages[0].description,
+            "No answer.\nCheck the power.\nThen the cable."
+        );
+    }
+
     /// The title must not pick the code of the error.
     #[test]
     fn errors_keep_their_code_whatever_the_title_says() {

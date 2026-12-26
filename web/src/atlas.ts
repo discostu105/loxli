@@ -28,6 +28,8 @@ export interface Thing {
   uuid: string
   /** The type of block, as the program calls it */
   type?: string
+  /** The same in plain words */
+  kind?: string
   title: string
   /** The room's name */
   room?: string
@@ -220,7 +222,11 @@ export class Atlas {
       const t = this.byId.get(uuid)
       if (t) seen.push(t)
     }
-    const called = (uuid: string) => calledAlso(this.byId.get(uuid)?.type ?? '')
+    const called = (uuid: string) => {
+      const t = this.byId.get(uuid)
+      return `${t?.kind ?? ''} ${calledAlso(t?.type ?? '')}`
+    }
+    const some = (...text: (string | undefined)[]) => [...new Set(text.filter(Boolean))].join(', ')
     // of several with one name, the device tells them apart
     const device = (t: Thing) => (this.deviceOf(t.uuid)?.title !== t.title ? this.deviceOf(t.uuid)?.title : undefined)
     const names = search(house, query, MOST.names, called).map((f): Found => {
@@ -228,7 +234,7 @@ export class Atlas {
       known(id)
       const ways = this.ways({ kind: kind === 'room' ? 'room' : 'thing', id })
       const t = this.byId.get(id)
-      return { ...f, sub: [f.sub, t && device(t)].filter(Boolean).join(', '), path: ways[view] ?? f.path, other: view === 'config' ? ways.control : ways.config }
+      return { ...f, sub: some(fits(f.title, f.sub) ? undefined : t?.kind, f.sub, t && device(t)), path: ways[view] ?? f.path, other: view === 'config' ? ways.control : ways.config }
     })
     const pages = first(this.map.pages.filter((p) => fits(p.title)))
       .slice(0, MOST.pages)
@@ -253,7 +259,7 @@ export class Atlas {
         const ways = this.ways({ kind: 'thing', id: t.uuid })
         seen.push(t)
         const path = (view === 'logic' || view === 'source' ? ways[view] : undefined) ?? ways.config!
-        return { title: t.title, sub: [t.room, device(t), this.page(t)].filter(Boolean).join(', ') || base(t.file ?? ''), path, kind: 'other' }
+        return { title: t.title, sub: some(t.kind, t.room, device(t), this.page(t)) || base(t.file ?? ''), path, kind: 'other' }
       })
     const shown = (file: string, line: number) => seen.some((t) => t.file === file && t.lines?.some(([a, b]) => line >= a && line <= b))
     const lines =

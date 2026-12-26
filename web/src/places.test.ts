@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { above, findPlaces, MENU, nameOf, partOf, sectionOf } from './places'
+import { about, above, findPlaces, MENU, nameOf, partOf, sectionOf } from './places'
 
 const p = (path: string) => path.split('/').filter(Boolean)
 const up = (path: string, about = {}) => above(p(path), about).map((s) => s.title)
@@ -63,4 +63,10 @@ test('a place that has this name is told from one that has such a word', () => {
   const by = new Map(findPlaces('user').map((f) => [f.place.title, f.named]))
   expect(by.get('Users')).toBe(true)
   expect(new Map(findPlaces('password').map((f) => [f.place.title, f.named])).get('Users')).toBe(false)
+})
+
+test('what somebody wants to do is not part of a name', () => {
+  expect(about('all lights off')).toBe('all lights')
+  expect(about('lights')).toBeUndefined()
+  expect(about('off')).toBeUndefined()
 })

@@ -250,6 +250,14 @@ async fn messages_show_what_can_be_done_about_them() {
     assert_eq!(v["over"], 3);
     let m = now.iter().find(|m| m["uuid"] == DEVICE1).unwrap();
     assert_eq!(m["name"], "Device 1");
+    assert_eq!(
+        m["about"],
+        json!([
+            "1f000000-0003-0000-ffff000000000000",
+            "1f000000-0004-0000-ffff000000000000",
+            "1f000000-0005-0000-ffff000000000000"
+        ])
+    );
     assert_eq!(m["confirm"], 1005);
     let past = &v["past"][0];
     assert_eq!(past["actions"], json!([]), "nothing is left to do");

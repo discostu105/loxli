@@ -1,5 +1,5 @@
 import { useAtlas } from './atlas'
-import type { MouseEvent, ReactNode } from 'react'
+import type { MouseEvent, ReactNode, Ref } from 'react'
 import { color, isOn, kindOf, state, closed, type Control, type House, type Kind } from './model'
 import { go } from './router'
 
@@ -64,14 +64,14 @@ export const Mark = () => (
 /** Not a click that opens the link elsewhere. */
 export const plainClick = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button)
 
-export function Link(p: { to: string; className?: string; title?: string; current?: boolean; replace?: boolean; children: ReactNode }) {
+export function Link(p: { to: string; className?: string; title?: string; current?: boolean; replace?: boolean; ref?: Ref<HTMLAnchorElement>; children: ReactNode }) {
   const click = (e: MouseEvent) => {
     if (!plainClick(e)) return
     e.preventDefault()
     go(p.to, p.replace)
   }
   return (
-    <a href={p.to} className={p.className} title={p.title} aria-current={p.current ? 'page' : undefined} onClick={click}>
+    <a ref={p.ref} href={p.to} className={p.className} title={p.title} aria-current={p.current ? 'page' : undefined} onClick={click}>
       {p.children}
     </a>
   )

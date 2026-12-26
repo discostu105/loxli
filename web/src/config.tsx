@@ -82,8 +82,7 @@ const SHELVES: [Shelf, string][] = [
 export function ConfigBlocks({ house, again }: { house: House; again: string }) {
   const { data, error } = useLoad<{ blocks: Block[] }>('blocks', again)
   const atlas = useAtlas()
-  // a link may ask for a room
-  const [query, setQuery] = useState(() => decodeURIComponent(location.hash.slice(1)))
+  const [query, setQuery] = useState('')
   const [shelf, setShelf] = useState<Shelf>((stored('shelf') as Shelf) ?? 'app')
   const controls = useMemo(() => new Map(house.controls.map((c) => [c.uuid, c])), [house.controls])
   const pick = (s: Shelf) => {
@@ -204,13 +203,13 @@ export function BlockConfig({ house, uuid, draft, busy, fresh }: { house: House;
       </div>
       {c?.type === 'LightControllerV2' && <Moods light={c} online={house.online && !house.restarting} draft={draft} busy={busy} />}
       {c?.type === 'Jalousie' && <Day uuid={uuid} draft={draft} busy={busy} edit={edit} />}
+      {data.type === 'Place' && <InRoom room={data.title} house={house} again={`${draft} ${busy}`} />}
       <Settings data={data} busy={busy}>
         {wires.data ? <Connections data={data} wires={wires.data} draft={draft} busy={busy} /> : wires.error && <Wait error={wires.error} />}
       </Settings>
       <div className="cols">
         {why.data?.wiring && <SwitchedBy why={why.data} uuid={uuid} house={house} edit={edit} />}
         {device?.uuid === uuid && <Parts of={uuid} parts={device.parts} />}
-        {data.type === 'Place' && <InRoom room={data.title} again={`${draft} ${busy}`} />}
         {wires.data && <Adds data={data} wires={wires.data} />}
         <ChangedHere uuid={uuid} again={`${draft} ${busy}`} />
       </div>
@@ -220,19 +219,32 @@ export function BlockConfig({ house, uuid, draft, busy, fresh }: { house: House;
   )
 }
 
-/** What is in a room, to change it. */
-function InRoom({ room, again }: { room: string; again: string }) {
+/** So many things of a room are listed on its page. */
+const IN_ROOM = 12
+
+/** What is in a room, to change it. What the app shows comes first. */
+function InRoom({ room, house, again }: { room: string; house: House; again: string }) {
   const { data } = useLoad<{ blocks: Block[] }>('blocks', again)
+  const [all, setAll] = useState(false)
   const atlas = useAtlas()
   const own = (data?.blocks ?? []).filter((b) => b.room === room && b.group !== 'place' && [undefined, b.uuid].includes(atlas?.deviceOf(b.uuid)?.uuid))
   if (!own.length) return null
-  const list = (['logic', 'hardware'] as const).map((g) => own.filter((b) => b.group === g).sort((a, b) => byName(a, b))).flat()
+  const app = new Set(house.controls.map((c) => c.uuid))
+  const rank = (b: Block) => (app.has(b.uuid) ? 0 : b.group === 'logic' ? 1 : 2)
+  const list = own.sort((a, b) => rank(a) - rank(b) || byName(a, b))
   return (
     <Section title="In this room">
       <div className="card">
-        {list.map((b) => (
-          <Row key={b.uuid} to={`/config/${b.uuid}`} lead={<Icon name={b.group === 'logic' ? 'logic' : 'device'} />} title={b.name || b.kind} sub={b.kind} end={b.changed && <Mark />} />
-        ))}
+        {(all || list.length <= IN_ROOM + 1 ? list : list.slice(0, IN_ROOM)).map((b) => {
+          const c = house.controls.find((c) => c.uuid === b.uuid)
+          const icon = c ? kindOf(c) : b.group === 'logic' ? 'logic' : 'device'
+          return <Row key={b.uuid} to={`/config/${b.uuid}`} lead={<Icon name={icon} />} title={b.name || b.kind} sub={b.kind} end={b.changed && <Mark />} />
+        })}
+        {!all && list.length > IN_ROOM + 1 && (
+          <button className="more" onClick={() => setAll(true)}>
+            {list.length - IN_ROOM} more
+          </button>
+        )}
       </div>
     </Section>
   )

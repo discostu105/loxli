@@ -429,3 +429,13 @@ fn every_setting_of_every_kind() {
         work.len()
     );
 }
+
+#[tokio::test]
+async fn a_setting_says_what_loxone_config_calls_it() {
+    let h = start().await;
+    let v = view(&h, super::tests::LIGHT).await;
+    let stays = (v["settings"].as_array().unwrap().iter())
+        .find(|s| s["key"] == "MotionExtend")
+        .unwrap();
+    assert_eq!(stays["loxone"], "Moet");
+}

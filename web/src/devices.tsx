@@ -17,7 +17,7 @@ const PROBLEM: Record<Device['status'], string> = {
 
 /** What to look at first when a device does not answer. */
 export function advice(type: string): string {
-  if (/Air/.test(type)) return 'Check its battery or its power first. If those are fine, it may be too far from the next Air device.'
+  if (/Air|AIR/.test(type)) return 'Check its battery or its power first. If those are fine, it may be too far from the next Air device.'
   if (/Tree/.test(type)) return 'Check its power and its Tree cable. If more devices of the same branch are missing, look at the cable of the branch.'
   if (/Extension/.test(type)) return 'Check its power and the cable that links it to the Miniserver.'
   return 'Check its power and its network connection.'

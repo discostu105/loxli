@@ -8,3 +8,11 @@
   you looked at last.
 - **`loxli web serve`** keeps Home still while it loads. The first three things worth a look are there, the others after
   a tap. Messages of the Miniserver are one line each and open with a tap.
+- **`loxli web serve`** finds blocks by the German names, those of Loxone Config and everyday words, such as *Treppenlicht*.
+  Settings show their short name from Loxone Config.
+- **`loxli web serve`** marks keys and automations that are not saved yet, like blocks before.
+- **`loxli web serve`** asks before it undoes a save or discards all changes.
+- **`loxli web serve`** chooses nothing for you in a new automation: before, a blind started with *open*. What you say
+  for one blind counts for the others.
+- **`loxli web serve`** says when a setting has no effect because another one counts first, and when an input is
+  connected already.

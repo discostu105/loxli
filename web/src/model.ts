@@ -276,7 +276,8 @@ export function temperature(h: House, room: string): string | undefined {
   const c =
     cs.find((c) => kindOf(c) === 'climate') ??
     cs.find((c) => c.type === 'InfoOnlyAnalog' && c.format?.includes('°'))
-  return (c && state(c, h.values)) || undefined
+  // each sensor writes its unit in its own way
+  return (c && state(c, h.values).replace(/\s*°\s*C?$/, '°')) || undefined
 }
 
 export interface Alert {

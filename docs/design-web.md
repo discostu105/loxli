@@ -66,6 +66,13 @@ Finding the way:
 - **The search finds places, not only things.** It knows what a page is for, the words of Loxone Config, and German
   words: *Sicherung* finds the backups. In Config it opens the settings of a thing, elsewhere the thing itself, and
   offers the other. Empty, it lists what was looked at last in this browser.
+- **The words of the user.** `web/src/loxone.ts` has the German names, those of Loxone Config and everyday words for
+  each kind of block. The search, the list of blocks and *New block* find a kind by any of them, and settings show
+  their short name from Loxone Config.
+- **What is not saved shows where it is.** A setting, a block, a key and an automation have the same small pen until
+  the save.
+- **Nothing is chosen for somebody.** A new automation has no command until somebody picks one: a blind that opens in
+  the evening because *open* stood first in a list is worse than one more tap.
 - **Nothing moves under a finger.** What loads late on Home keeps its place from the start.
 
 Desktop keys follow `loxli tui` where a browser allows it: the number keys go to the sections, `Ctrl K` finds

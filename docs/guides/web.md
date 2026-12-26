@@ -69,10 +69,11 @@ follow.
 - **The path** at the top says where a page is, such as *Rooms › Kitchen*. Tap a part to go there.
 - **The search** at the bottom finds rooms, controls, devices, blocks, pages and lines of source. It also finds what
   you want to do: type *backup*, *add user* or *new automation*. The words of Loxone Config and German ones work too, such
-  as *periphery* or *Sicherung*. In Config a thing opens with its settings, elsewhere as it is now. The button in its
-  row opens the other one. Before you type, the search lists what you looked at last.
+  as *periphery* or *Sicherung*. A block is also found by what kind it is: *Treppenlicht* or *staircase light*. In
+  Config a thing opens with its settings, elsewhere as it is now. The button in its row opens the other one. Before
+  you type, the search lists what you looked at last.
 
-What you changed and have not saved has a dot. **Changes** links to its block and its lines.
+What you changed and have not saved has a small pen, in lists and on the switches. **Changes** links to its block and its lines.
 
 ## Switching the house
 
@@ -166,12 +167,14 @@ opens a tile by the number the source has for it, and `/switches#<uuid of the pa
 
 **Blocks** lists everything that has settings: what the app shows, logic blocks, devices with their inputs and
 outputs, operating modes, rooms and categories. Type to filter by name, room or kind. The inputs and outputs of a
-device show when you search for them, and on the page of the device.
+device show when you search for them, and on the page of the device. The page of a room lists what is in it.
 
 The page of a block says what it does and has its settings in groups:
 
 - **Settings**: what this kind of block has, such as run times, limits and temperatures. Those you rarely need are
-  under *More settings*. Tap one to change it. Each says what it means, its unit, and its default.
+  under *More settings*. Tap one to change it. Each says what it means, its unit, its default, and the short name that
+  Loxone Config has for it. When another setting makes yours useless, such as a light that goes off earlier anyway, it
+  says so.
 - **Name and room**: its name, room and category. A device takes its inputs and outputs along to another room, except
   those that are in a room of their own.
 - **In the app**: whether the app shows it, its icon, and who sees it (below).
@@ -190,7 +193,7 @@ loxli compiles every change and refuses it when anything else would change too.
 **Who sees it** gives users and groups the right to a block, everywhere, only at home, only away from home, or never.
 
 - One right is enough: on the block, its room or its category, for a user or for a group they are in.
-- *Never* is stronger than all of them.
+- *Never* is stronger than all of them. The page lists these people under *Not*.
 - Without any right, the app does not show the block. The groups with full access see everything.
 - A room and a category have the same, for all that is in them.
 
@@ -205,6 +208,7 @@ at the other end of each connection.
   picked already.
 - The cross takes a connection off.
 - An input that has a value says so. A connection replaces the value.
+- An input that something is connected to already says so too. The new connection joins the old one.
 
 A connection without a cross is written in a template, calculated in the source, or drawn in Loxone Config. The line
 below it says which. Change it there.
@@ -264,7 +268,9 @@ no sunrise and sunset.
 - Operating modes: which one is on, and on which days the calendar switches one on. *Plan days for a mode* adds days,
   such as a vacation. The mode in the first line of Home leads here.
 
-A rule can control lights, blinds and switches that the app shows. The first rule of a house must come from the app.
+A rule can control lights, blinds and switches that the app shows. Type a room to add all its lights or blinds at once.
+What you say for the first blind counts for the others, until you change one. The first rule of a house must come from
+the app.
 
 ## What a change does over a day
 
@@ -406,7 +412,7 @@ in them what it hides from the language model. Recordings are never sent there.
 ## What was saved
 
 **Changes** lists the saves by day, each with what it changed. Tap a save to read it in full. *Source* shows its files
-before and after, and **Undo this save** takes it back.
+before and after, and **Undo this save** takes it back. This is a save too: the program restarts, so loxli asks first.
 
 - The page of a control lists the saves that changed it, under *What changed here*. That covers its moods and settings,
   and the keys and automations that switch it.
@@ -512,6 +518,9 @@ needs the rights Device management and Expert mode.
 **Replace it**, on the page of a device, puts a new device in the place of a broken one. Name, room and connections
 stay. The old one no longer works with this Miniserver. When the new one is another kind of device, loxli says so and
 asks first.
+
+When a device does not answer, its page says what to check first, such as the battery or the cable, and since when
+the Miniserver reports it.
 
 When a device does not show up:
 
