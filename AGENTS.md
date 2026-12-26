@@ -43,7 +43,7 @@ Do not push until all four pass.
 
 Every push to main that passes CI is released by `.github/workflows/auto-release.yml`. It bumps the version, writes
 the changelog entries into CHANGELOG.md, commits and tags `Release vX.Y.Z`. Then `release.yml` builds the binaries,
-the Docker image and the Homebrew formula.
+the Docker image, the Homebrew formula and the public demo (`deploy/demo/README.md`).
 
 **Never edit CHANGELOG.md in a PR.** CI fails a PR that writes under `[Unreleased]`. Instead:
 
