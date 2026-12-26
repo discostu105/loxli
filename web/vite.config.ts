@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 // The build is committed and compiled into loxli (src/web/mod.rs), so the file
 // names are fixed.
@@ -26,6 +26,8 @@ export default defineConfig({
       },
     },
   },
+  // the tests read the sheets, too
+  test: { css: true },
   // `npm run dev` next to a running `loxli web serve`
   server: { proxy: { '/api': 'http://127.0.0.1:8480' } },
 })

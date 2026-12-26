@@ -29,7 +29,7 @@ export function Curve({ points, period, format, small }: { points: Point[]; peri
         {ticks(period).map((t) => (
           <line key={t.label} x1={t.x * W} x2={t.x * W} y1={TOP} y2={H} className="tk" vectorEffect="non-scaling-stroke" />
         ))}
-        <polyline points={line} className="ln" vectorEffect="non-scaling-stroke" />
+        <polyline points={line} className="trc" vectorEffect="non-scaling-stroke" />
         {at && <line x1={at.x * W} x2={at.x * W} y1={TOP} y2={H} className="at" vectorEffect="non-scaling-stroke" />}
       </svg>
       <div className="crx m" aria-hidden>

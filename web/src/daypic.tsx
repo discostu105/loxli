@@ -155,7 +155,7 @@ function Picture(p: { moves: Move[]; day: string; sun?: { rise: number; set: num
         const pin = (
           <div
             key={i}
-            className={`pin ${p.can && m.edit ? 'can' : ''} ${m.sun ? 'bysun' : ''} ${held ? 'held' : ''}`}
+            className={`clk ${p.can && m.edit ? 'can' : ''} ${m.sun ? 'bysun' : ''} ${held ? 'held' : ''}`}
             style={{ left: held ? Math.max(0, Math.min(width - LABEL, x - LABEL / 2)) : spots[i].left, top }}
             onPointerDown={(e) => take(i, e)}
             onPointerMove={(e) => move(i, e)}

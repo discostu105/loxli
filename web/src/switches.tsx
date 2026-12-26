@@ -90,13 +90,13 @@ function Tiles({ panel, flex, busy, open }: Drawn & { flex: Flex }) {
           return (
             <button
               key={t.index}
-              className={used ? 'tl on' : 'tl'}
+              className={used ? 'spot on' : 'spot'}
               style={{ left: pc(t.x), top: pc(t.y), width: pc(t.w), height: pc(t.h) }}
               disabled={busy}
               aria-label={spoken(p)}
               onClick={() => open(p)}
             >
-              <span className="no">{i + 1}</span>
+              <span className="nob">{i + 1}</span>
             </button>
           )
         })}
@@ -146,7 +146,7 @@ export function Panels({ panels, all, busy, view }: { panels: Panel[]; all: Swit
             {rows.map((x) => (
               <button key={x.key?.uuid ?? x.tile!.index} className="row ky" disabled={busy} onClick={() => pick(x)}>
                 {x.tile && (
-                  <span className="no" aria-hidden="true">
+                  <span className="nob" aria-hidden="true">
                     {tiles.indexOf(x) + 1}
                   </span>
                 )}

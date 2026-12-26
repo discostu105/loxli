@@ -327,7 +327,7 @@ function Rail(p: { house?: House; menu: MenuItem[]; section?: SectionId; part: s
 /** The menu at the bottom of a phone. */
 function Tabs({ menu, section, unsaved }: { menu: MenuItem[]; section?: SectionId; unsaved: number }) {
   return (
-    <nav className="tabs" aria-label="Main">
+    <nav className="navbar" aria-label="Main">
       {menu.map((m) => (
         <Link key={m.id} to={m.to} className={`${m.id === section ? 'on' : ''} ${m.id === 'config' ? 'cfg' : ''}`} current={m.id === section}>
           <Icon name={m.icon} />
@@ -608,7 +608,8 @@ function App() {
               saved && <ChangesViews source={sub === 'source'} at={`/save/${id}`} />
             )}
             <span className="sp" />
-            {section === 'config' && <span className="mode">You edit the draft, not the house</span>}
+            {/* an old save is not the draft */}
+            {section === 'config' && !saved && <span className="mode">You edit the draft, not the house</span>}
             <span className="only-small">
               <button className="ib" aria-label="Switch between light and dark" onClick={flip}>
                 <Icon name="theme" />

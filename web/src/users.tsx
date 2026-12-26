@@ -220,7 +220,7 @@ function Fill({ open, text, ready, c, go: done, close, children }: { open: boole
   if (!open) return <Asked c={c} />
   return (
     <form
-      className="mk1 fill"
+      className="mk1 frm"
       onSubmit={(e) => {
         e.preventDefault()
         if (ready && !c.busy && !c.ask) done()

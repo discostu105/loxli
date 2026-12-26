@@ -530,11 +530,11 @@ function Ends({ title, list, here }: { title: string; list: { key: string; block
           </>
         )
         return to ? (
-          <Link key={i} to={to} className="en">
+          <Link key={i} to={to} className="wrr">
             {body}
           </Link>
         ) : (
-          <div key={i} className="en">
+          <div key={i} className="wrr">
             {body}
           </div>
         )

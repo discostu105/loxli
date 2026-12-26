@@ -261,7 +261,7 @@ export function Home({ house, fresh, ask }: Page & { ask?: (text: string) => voi
         <Section title="Pinned">
           <div className="pins">
             {pinned.map((c) => (
-              <div key={c.uuid} className="card pin">
+              <div key={c.uuid} className="card fav">
                 <Link to={`/control/${c.uuid}`}>
                   <b>{c.name}</b>
                   <span className="m">{name.get(c.room ?? '')}</span>
