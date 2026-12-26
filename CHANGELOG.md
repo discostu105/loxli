@@ -10,6 +10,47 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.120.0] — 2026-12-26 — finding your way in the web UI
+
+The menu shows the pages of each section, the path says where you are, and the search knows what you want to do, in
+Loxone's words and in German. New automations choose nothing for you, and what is not saved is marked where it is.
+
+### Added
+- **`loxli web serve`** lists its keyboard shortcuts when you press `?`.
+- **`loxli web serve`** adds all lights or blinds of a room to an automation at once.
+- **`loxli web serve`** says what to check when a device does not answer, and since when it does not.
+- **`loxli web serve`** lists what is in a room on the room's page in Config.
+
+### Changed
+- **`loxli web serve`** is easier to find your way in. On a wide screen the pages of System and Config are in the
+  menu, below their section. On a phone Energy is in the menu too. The bar at the top shows the pages above the one you
+  are on, and its name once you scroll.
+- **`loxli web serve`** calls two pages by what they show: *House* is now *Rooms*, and *Logic* is now *Pages*. Links to them
+  still work.
+- **`loxli web serve`** finds more in the search: pages and what you want to do, such as *backup* or *add user*, in the words
+  of Loxone Config and in German too. In Config a thing opens with its settings. Before you type, the search lists what
+  you looked at last.
+- **`loxli web serve`** keeps Home still while it loads. The first three things worth a look are there, the others after
+  a tap. Messages of the Miniserver are one line each and open with a tap.
+- **`loxli web serve`** finds blocks by the German names, those of Loxone Config and everyday words, such as *Treppenlicht*.
+  Settings show their short name from Loxone Config.
+- **`loxli web serve`** marks keys and automations that are not saved yet, like blocks before.
+- **`loxli web serve`** asks before it undoes a save or discards all changes.
+- **`loxli web serve`** chooses nothing for you in a new automation: before, a blind started with *open*. What you say
+  for one blind counts for the others.
+- **`loxli web serve`** says when a setting has no effect because another one counts first, and when an input is
+  connected already.
+
+### Fixed
+- **`loxli web serve`** uses the whole window to draw a page of Loxone Config, not only the upper part. A page that is too
+  large for the screen opens where most of its blocks are.
+- **`loxli web serve`** counts changes in the menu as Changes lists them: a block with two new settings is one.
+- **`loxli web serve`** explains the event you tapped in Activity, not the last one.
+- **`loxli messages`** shows line breaks of the Miniserver's messages as such, no longer as `<br>`.
+- **`loxli web serve`** shows Undo, Redo and the menu of the source editor side by side again. They lay on top of
+  each other, over the word *Saved*. On a wide screen the open files have their tabs back.
+- **`loxli web serve`** shows the names of a block's inputs and outputs in full on the pages of Loxone Config.
+
 ## [0.119.0] — 2026-12-26 — users in the browser; messages, backups and firmware in the browser
 
 The web UI now manages the users of your house: who gets in and when, with which groups, passwords, NFC tags and codes.
