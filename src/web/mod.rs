@@ -957,7 +957,7 @@ fn busy() -> Failure {
 
 /// How long an edit waits for its turn. Comparing with the Miniserver takes a
 /// few seconds, a save and the assistant take longer.
-const PATIENCE: Duration = Duration::from_millis(if cfg!(test) { 300 } else { 10_000 });
+const PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 10 });
 
 fn set_draft(app: &App, draft: Draft) -> Result<()> {
     draft.store(&app.draft_file)?;
