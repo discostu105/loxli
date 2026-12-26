@@ -97,11 +97,36 @@ test('the search finds names, pages, blocks and source, each once', () => {
   ])
   expect(find('lamp', 'logic')[0][1]).toBe('/logic/p1#lamp')
   expect(find('one')).toEqual([['logic', '/logic/p1'], ['code', '/source/a/hall.loxl#L1']])
-  expect(find('key')).toContainEqual(['other', '/logic/p2#ref'])
+  // not in the app: its settings
+  expect(find('key')).toContainEqual(['other', '/config/key'])
+  expect(find('key', 'logic')).toContainEqual(['other', '/logic/p2#ref'])
   expect(find(' ')).toEqual([])
+})
+
+test('in Config, the search opens the settings, and offers the thing itself', () => {
+  const house = { rooms: [{ uuid: 'r1', name: 'Hall' }], controls: [lamp], values: {} } as never
+  const first = (view?: 'config') => a.find(house, [], 'lamp', view)[0]
+  expect(first()).toMatchObject({ path: '/control/lamp', other: '/config/lamp' })
+  expect(first('config')).toMatchObject({ path: '/config/lamp', other: '/control/lamp' })
+})
+
+test('the search puts what starts with the word first', () => {
+  const thing = (uuid: string, title: string) => ({ uuid, title, room: 'Hall', page: 'p1', file: 'a/hall.loxl', lines: [[1, 1]] as [number, number][] })
+  const b = new Atlas({ things: [thing('1', 'Not a fan'), thing('2', 'Fan of the hall'), thing('3', 'Fan')], refs: {}, pages: map.pages }, { rooms: [], controls: [] })
+  expect(b.find({ rooms: [], controls: [], values: {} } as never, [], 'fan').map((f) => f.title)).toEqual(['Fan', 'Fan of the hall', 'Not a fan'])
 })
 
 test('unsaved changes show on the thing and its room', () => {
   const b = new Atlas({ ...map, things: map.things.map((t) => (t.uuid === 'gate' ? { ...t, status: 'changed' as const } : t)) }, { rooms: [{ uuid: 'r1', name: 'Hall' }], controls: [lamp] })
   expect([b.changed('gate'), b.changed('lamp'), b.changedIn('r1'), b.changedIn('r2')]).toEqual([true, false, true, false])
+})
+
+test('a whole name comes first, and Loxone\'s word for a thing finds it', () => {
+  const things = ['Relay 1 hall light', 'Relay 1 hall'].map((title, i) => ({ uuid: `r${i}`, title, type: i ? 'StairwayLS' : 'Relay', status: i ? ('new' as const) : undefined }))
+  const b = new Atlas({ things, refs: {}, pages: [] }, { rooms: [], controls: [] })
+  const none = { rooms: [], cats: [], controls: [], values: {}, online: true, name: null }
+  const find = (q: string) => b.find(none, [], q, 'config').map((f) => f.path)
+  expect(find('relay 1 hall')).toEqual(['/config/r1', '/config/r0'])
+  expect(find('Treppenlicht')).toEqual(['/config/r1'])
+  expect([b.isNew('r1'), b.isNew('r0')]).toEqual([true, false])
 })

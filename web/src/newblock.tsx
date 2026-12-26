@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { load, useLoad } from './api'
 import { asked, kindsFor, missing, pageOf, type Form, type Kind, type Kinds, type Need } from './connection'
+import { typing } from './dialog'
 import { go, useHash } from './router'
 import { Icon, Link, Row, Section, Wait } from './ui'
 
@@ -26,7 +27,7 @@ function Pick({ kinds }: { kinds: Kind[] }) {
         <p className="m">What should it do? You name it and connect it next.</p>
       </div>
       <div className="lgf">
-        <input id="flt" className="field" value={query} placeholder="Search, such as light, timer or mail" aria-label="Search the kinds of blocks" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} />
+        <input id="flt" className="field" autoFocus={typing()} value={query} placeholder="Search, such as light, timer or mail" aria-label="Search the kinds of blocks" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} />
       </div>
       {query.trim() ? (
         found.length ? (
@@ -37,7 +38,7 @@ function Pick({ kinds }: { kinds: Kind[] }) {
             <Link to="/devices/new" className="lk">
               Devices
             </Link>
-            . An Extension cannot be created here.
+            . An Extension can only be added in Loxone Config.
           </p>
         )
       ) : (

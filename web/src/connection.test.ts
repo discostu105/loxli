@@ -29,10 +29,13 @@ test('blocks of the same room come first', () => {
 const kind = (more: Partial<Kind> = {}): Kind => ({ type: 'And', name: 'And', help: '', group: 'Logic', page: true, placed: true, needs: [], ...more })
 const form = (more: Partial<Form> = {}): Form => ({ name: 'New', on: '', room: '', category: '', page: 'Bad', fresh: false, values: {}, ...more })
 
-test('a kind is found by its name first, then by what it does', () => {
+test('a kind is found by its name first, then by what others call it, then by what it does', () => {
   const all = [kind({ type: 'A', name: 'Alarm', help: 'Sends a mail' }), kind({ type: 'B', name: 'Mail' }), kind({ type: 'Mailer', name: 'Other' })]
-  expect(kindsFor(all, 'mail').map((k) => k.type)).toEqual(['B', 'A', 'Mailer'])
+  expect(kindsFor(all, 'mail').map((k) => k.type)).toEqual(['B', 'Mailer', 'A'])
   expect(kindsFor(all, 'mail sends').map((k) => k.type)).toEqual(['A'])
+  const loxone = [kind({ type: 'StairwayLS', name: 'Stairwell light' }), kind({ type: 'OffDelay', name: 'Switch-off delay' }), kind({ type: 'Memory', name: 'Flag' })]
+  const first = (query: string) => kindsFor(loxone, query)[0]?.type
+  expect([first('Treppenlicht'), first('staircase'), first('Ausschaltverzögerung'), first('merker')]).toEqual(['StairwayLS', 'StairwayLS', 'OffDelay', 'Memory'])
 })
 
 test('the page follows the room', () => {

@@ -2,11 +2,11 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { load, send, useLoad } from './api'
 import { Dialog } from './dialog'
 import { sourcePath, type Lines } from './files'
-import { choose, commandText, differ, flexOf, full, inUse, partLines, partName, parts, pick, POINTS, reach, spoken, upper, wanted } from './keys'
+import { address, choose, commandText, differ, flexOf, full, inUse, partLines, partName, parts, pick, POINTS, reach, spoken, upper, wanted } from './keys'
 import type { Chosen, Flex, Key, Panel, Part, Switches, Target, Tile } from './keys'
 import { FindKey } from './pressed'
 import { go, useHash } from './router'
-import { Icon, Link, Section, Wait } from './ui'
+import { Icon, Link, Mark, Section, Wait } from './ui'
 
 interface Props {
   draft: number
@@ -90,13 +90,13 @@ function Tiles({ panel, flex, busy, open }: Drawn & { flex: Flex }) {
           return (
             <button
               key={t.index}
-              className={used ? 'tl on' : 'tl'}
+              className={used ? 'spot on' : 'spot'}
               style={{ left: pc(t.x), top: pc(t.y), width: pc(t.w), height: pc(t.h) }}
               disabled={busy}
               aria-label={spoken(p)}
               onClick={() => open(p)}
             >
-              <span className="no">{i + 1}</span>
+              <span className="nob">{i + 1}</span>
             </button>
           )
         })}
@@ -135,7 +135,10 @@ export function Panels({ panels, all, busy, view }: { panels: Panel[]; all: Swit
           <div className="card" key={p.id} id={p.id}>
             <div className="pn">
               <Icon name="switch" />
-              <b>{p.name}</b>
+              <b>
+                {p.name}
+                {parts(p).some((x) => all.changed?.includes(address(x).slice(1))) && <Mark />}
+              </b>
             </div>
             {flex && <Tiles {...drawn} flex={flex} />}
             {p.face?.kind === 'touch' && <Touch {...drawn} />}
@@ -143,12 +146,15 @@ export function Panels({ panels, all, busy, view }: { panels: Panel[]; all: Swit
             {rows.map((x) => (
               <button key={x.key?.uuid ?? x.tile!.index} className="row ky" disabled={busy} onClick={() => pick(x)}>
                 {x.tile && (
-                  <span className="no" aria-hidden="true">
+                  <span className="nob" aria-hidden="true">
                     {tiles.indexOf(x) + 1}
                   </span>
                 )}
                 <div>
-                  <b>{partName(x)}</b>
+                  <b>
+                    {partName(x)}
+                    {all.changed?.includes(address(x).slice(1)) && <Mark />}
+                  </b>
                   <Does part={x} />
                 </div>
                 {!view && <Icon name="pen" />}

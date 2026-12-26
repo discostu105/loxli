@@ -1,0 +1,4 @@
+- **`loxli web serve`** lists its keyboard shortcuts when you press `?`.
+- **`loxli web serve`** adds all lights or blinds of a room to an automation at once.
+- **`loxli web serve`** says what to check when a device does not answer, and since when it does not.
+- **`loxli web serve`** lists what is in a room on the room's page in Config.

@@ -165,7 +165,7 @@ function Ide({ project, files }: Files) {
                 }}
               />
               {file && (
-                <button className={only ? 'tg on' : 'tg'} aria-pressed={only} onClick={() => setOnly(!only)}>
+                <button className={only ? 'onl on' : 'onl'} aria-pressed={only} onClick={() => setOnly(!only)}>
                   This file
                 </button>
               )}

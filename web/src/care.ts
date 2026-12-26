@@ -9,6 +9,8 @@ export interface Message {
   name: string
   title: string
   text: string
+  /** The UUIDs of what it is about */
+  about: string[]
   place: string | null
   time: string | null
   times: number

@@ -1,5 +1,6 @@
 // What a block is connected to, and what a new one needs.
 
+import { calledAlso } from './loxone'
 import { fold } from './model'
 
 /** Something at the other end of a connection. */
@@ -119,11 +120,12 @@ export interface Kinds {
   modes: { uuid: string; name: string }[]
 }
 
-/** Kinds with all the words in their name or what they do. Names count more. */
+/** Kinds with all the words in what they are called or do. Names count more. */
 export function kindsFor(all: Kind[], query: string): Kind[] {
   const words = fold(query).split(/\s+/).filter(Boolean)
-  const named = (k: Kind) => words.every((w) => fold(k.name).includes(w))
-  return all.filter((k) => words.every((w) => fold(`${k.name} ${k.help} ${k.type}`).includes(w))).sort((a, b) => Number(named(b)) - Number(named(a)))
+  const has = (text: string) => words.every((w) => fold(text).includes(w))
+  const rank = (k: Kind) => (has(k.name) ? 0 : has(`${k.name} ${calledAlso(k.type)}`) ? 1 : 2)
+  return all.filter((k) => has(`${k.name} ${calledAlso(k.type)} ${k.help} ${k.type}`)).sort((a, b) => rank(a) - rank(b))
 }
 
 /** The page where most of a room is. */

@@ -51,7 +51,7 @@ fn upstream(root: &Path) -> bool {
 /// Ask the git server, if there is one, what is new.
 pub fn fetch(root: &Path) -> Result<()> {
     if upstream(root) {
-        git(root, &["fetch", "--quiet"]).context("Cannot ask the git server for changes")?;
+        git(root, &["fetch", "--quiet"]).context("The git server that keeps the project does not answer. You can go on, but changes from another computer may be missing here. Git says")?;
     }
     Ok(())
 }

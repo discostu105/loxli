@@ -558,3 +558,17 @@ export function faults(p: Plan): string[] {
   if (p.squeezed) out.push(`${p.squeezed} pieces of wires are on others`)
   return out
 }
+
+/** The middle of the part of a page, `w` by `h` cells, with the most blocks in it. */
+export function densest(nodes: { x: number; y: number; w: number; h: number }[], w: number, h: number): Point | undefined {
+  let best: { n: number; at: Point } | undefined
+  for (const a of nodes) {
+    // with this block in the upper left corner, and nothing cut off
+    const inside = nodes.filter((b) => b.x >= a.x - 1 && b.y >= a.y - 1 && b.x + b.w <= a.x - 1 + w && b.y + b.h <= a.y - 1 + h)
+    if (inside.length <= (best?.n ?? 0)) continue
+    const [x, y] = [Math.min(...inside.map((b) => b.x)), Math.min(...inside.map((b) => b.y))]
+    const [r, d] = [Math.max(...inside.map((b) => b.x + b.w)), Math.max(...inside.map((b) => b.y + b.h))]
+    best = { n: inside.length, at: [(x + r) / 2, (y + d) / 2] }
+  }
+  return best?.at
+}

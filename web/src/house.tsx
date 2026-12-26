@@ -28,7 +28,7 @@ export function HousePage({ house }: { house: House }) {
   return (
     <>
       <div>
-        <h1>House</h1>
+        <h1>Rooms</h1>
         <p className="m">{shown.length === house.controls.length ? `${shown.length} controls` : `${shown.length} of ${house.controls.length} controls`}</p>
       </div>
       <div className="lgf">

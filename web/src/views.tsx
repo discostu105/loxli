@@ -10,7 +10,7 @@ export function Views({ ways, view }: { ways?: Ways; view: View }) {
   const tabs: [View, string, string | undefined][] = [
     // a page and a file have only their room
     ['control', ways?.config ? 'Settings' : 'Room', ways?.config ?? ways?.control],
-    ['logic', 'Logic', ways?.logic],
+    ['logic', 'Page', ways?.logic],
     ['source', 'Source', ways?.source],
   ]
   return (
@@ -62,7 +62,7 @@ export function Places({ of }: { of?: string | null }) {
     <span className="pls">
       {ways.logic && (
         <Link to={ways.logic} className="lk">
-          Logic
+          Page
         </Link>
       )}
       {ways.source && (

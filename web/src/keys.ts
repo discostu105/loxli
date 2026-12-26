@@ -99,6 +99,8 @@ export interface Switches {
   panels: Panel[]
   targets: Target[]
   commands: Command[]
+  /** The parts that the draft changes, as `address` says it */
+  changed?: string[]
 }
 
 /** A name, with its room unless that says nothing new. */

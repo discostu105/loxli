@@ -172,7 +172,7 @@ export function Operate({ c, house }: { c: Control; house: House }) {
             </button>
           ))}
         </div>
-        {p !== undefined && <Level label="Closed" value={Math.round(p * 100)} away={away} send={(n) => act(c, 'position', n)} />}
+        {p !== undefined && <Level label="How far closed" value={Math.round(p * 100)} away={away} send={(n) => act(c, 'position', n)} />}
       </div>
     )
   }

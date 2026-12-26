@@ -7,7 +7,7 @@ import { kindOf, type Activity, type End, type House } from './model'
 import type { IconName } from './ui'
 
 export const causeIcon = (a: Activity): IconName =>
-  a.triggerType === 'user' ? 'user' : a.triggerType === 'logic' || a.triggerType === 'rule' || a.triggerType === 'automaticRule' ? 'activity' : 'tap'
+  a.triggerType === 'user' ? 'user' : a.triggerType === 'logic' || a.triggerType === 'rule' || a.triggerType === 'automaticRule' ? 'activity' : a.triggerType === 'device' ? 'device' : 'tap'
 
 export interface KeyAt {
   panel: Panel

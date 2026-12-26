@@ -751,8 +751,18 @@ async fn activity(State(app): S, Query(q): Query<ActivityQuery>) -> Json<Value> 
     };
     let finder = app.hub.house().finder.clone();
     let journal = app.hub.journal.lock().unwrap();
-    let mut all = journal.latest(controls.as_ref(), q.limit.unwrap_or(300).min(5000));
-    all.retain(|r| Some(&r.control) != finder.as_ref());
+    let latest = journal.latest(controls.as_ref(), q.limit.unwrap_or(300).min(5000));
+    let mut all: Vec<journal::Record> = (latest.into_iter())
+        .filter(|r| Some(&r.control) != finder.as_ref())
+        .cloned()
+        .collect();
+    // its login has a name that says nothing to the others in the house
+    let me = &app.hub.cfg.user;
+    for r in &mut all {
+        if r.entry.trigger_type == "user" && &r.entry.trigger == me {
+            r.entry.trigger = format!("{me} (loxli)");
+        }
+    }
     Json(json!(all))
 }
 
@@ -1160,7 +1170,10 @@ async fn delete_finder(State(app): S) -> Api {
 
 async fn get_switches(State(app): S) -> Api {
     let names = names(&app);
-    looked(&app, move |doc, source| switches::view(doc, source, &names)).await
+    looked(&app, move |doc, source| {
+        switches::drafted(doc, source, &names)
+    })
+    .await
 }
 
 async fn get_settings(State(app): S, Path(uuid): Path<String>) -> Api {

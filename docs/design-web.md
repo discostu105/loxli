@@ -31,11 +31,11 @@ The navigation has two groups. A person always knows which one they are in.
 | Group | Section | What it holds |
 |:------|:--------|:--------------|
 | See and switch | **Home** | What needs attention, pinned controls, the rooms, energy now, what just happened |
-| | **House** | Every control, by room, category or type, with its live value. A room and a control open from here |
+| | **Rooms** | Every control, by room, category or type, with its live value. A room and a control open from here |
 | | **Activity** | What switched and what caused it |
 | | **Energy** | Where the power comes from and where it goes, now and over time |
-| | **System** | The Miniserver with its messages, firmware and backups, whom it keeps out, its devices (also adding and replacing one), its users, bus and network, the log |
-| Change the program | **Config** | Wall switches, automations, moods, every block with its settings and connections, logic, source, the draft and the saves |
+| | **System** | *Miniserver*: its messages, firmware and backups, whom it keeps out, bus and network, the log. *Devices*, also adding and replacing one. *Users* |
+| Change the program | **Config** | *Overview*, *Wall switches*, *Automations*, *Blocks* with their settings and connections, *Pages* of Loxone Config, *Source*, *Changes* with the draft and the saves |
 
 The rules that keep the two apart:
 
@@ -52,11 +52,31 @@ The rules that keep the two apart:
   Both lead into Config.
 
 A control has three views: **Now** (its state, and the means to switch it), **History** (its values and events) and
-**Why** (what caused the last change, what else can switch it, what it switches). On the phone the five sections
-without Energy are the tab bar. Energy opens from Home.
+**Why** (what caused the last change, what else can switch it, what it switches).
+
+Finding the way:
+
+- **One list of places.** `web/src/places.ts` has every page of the menu with its name, its icon and what it is for.
+  The menu, the path at the top, Config's overview and the search all read it, so a page has one name.
+- **The menu shows where you are.** On a wide screen, the pages of System and Config stand below their section while
+  it is open. On a phone all six sections are the tab bar. System shows its pages as tabs, and Config lists them on
+  its overview, because seven tabs do not fit.
+- **The path shows what is above a page**, such as *Rooms › Kitchen*. On a phone it is only the page above. When the
+  heading scrolls out of sight, the bar shows it. A page of the menu has no Back on a phone if nothing is above it.
+- **The search finds places, not only things.** It knows what a page is for, the words of Loxone Config, and German
+  words: *Sicherung* finds the backups. In Config it opens the settings of a thing, elsewhere the thing itself, and
+  offers the other. Empty, it lists what was looked at last in this browser.
+- **The words of the user.** `web/src/loxone.ts` has the German names, those of Loxone Config and everyday words for
+  each kind of block. The search, the list of blocks and *New block* find a kind by any of them, and settings show
+  their short name from Loxone Config.
+- **What is not saved shows where it is.** A setting, a block, a key and an automation have the same small pen until
+  the save.
+- **Nothing is chosen for somebody.** A new automation has no command until somebody picks one: a blind that opens in
+  the evening because *open* stood first in a list is worse than one more tap.
+- **Nothing moves under a finger.** What loads late on Home keeps its place from the start.
 
 Desktop keys follow `loxli tui` where a browser allows it: the number keys go to the sections, `Ctrl K` finds
-something, `/` filters.
+something, `/` filters, `?` lists them all.
 
 ## Principles
 
@@ -131,7 +151,7 @@ In this order. When a step is done, remove it here and describe it in the [guide
 change them here.
 
 1. **Do from the search.** `on kitchen` switches, as the palette of the terminal UI does. Mark several controls on
-   House and switch them at once.
+   Rooms and switch them at once.
 2. **The day as a picture.** One lane per room: when its lights were on, its blinds closed, somebody there. The same
    picture shows the recorded past, the simulated rest of the day, and a draft against what is. Dragging over it shows
    the house at that time. This needs recorded values, not only activity.

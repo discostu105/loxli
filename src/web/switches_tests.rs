@@ -297,3 +297,12 @@ fn every_key_of_a_project() {
     }
     println!("{ok} edits done, {bad} refused");
 }
+
+#[tokio::test]
+async fn a_key_that_does_something_else_is_marked() {
+    let h = start().await;
+    assert!(h.get("switches").await["changed"].is_null());
+    let (status, e) = h.give(KEY1, &[act(LIGHT, "NextMood")]).await;
+    assert_eq!(status, 200, "{e}");
+    assert_eq!(h.get("switches").await["changed"], json!([KEY1]));
+}

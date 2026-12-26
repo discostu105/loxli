@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { alerts, cause, color, cssColor, fmt, isOn, mood, search, state, type Control, type House } from './model'
+import { alerts, cause, color, cssColor, fmt, isOn, mood, search, state, temperature, type Control, type House } from './model'
 
 const part = (type: string, states: string[], more: Partial<Control> = {}): Control => ({
   uuid: type,
@@ -76,4 +76,9 @@ test('search ignores accents and finds by room', () => {
 test('stale air is worth a look', () => {
   expect(alerts(house).map((a) => a.title)).toEqual(['Stale air: 1800ppm CO2'])
   expect(alerts({ ...house, values: { value: 800 } })).toEqual([])
+})
+
+test('the temperature of a room is written in one way', () => {
+  const at = (format: string) => temperature({ ...house, controls: [{ uuid: 't', name: 'T', type: 'InfoOnlyAnalog', room: 'r', states: { value: 'v' }, format }], values: { v: 6.2 } } as unknown as House, 'r')
+  expect([at('%.1f°C'), at('%.1f °C'), at('<v.1>°')]).toEqual(['6.2°', '6.2°', '6.2°'])
 })

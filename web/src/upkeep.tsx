@@ -15,7 +15,9 @@ interface Inbox {
   over: number
 }
 
+/** A message: one line, and all of it after a tap. */
 function MessageCard({ m, changed }: { m: Message; changed: () => void }) {
+  const [open, setOpen] = useState(false)
   const c = useChange(`messages/${m.uuid}`, changed, changed)
   const more = m.actions.filter((a) => a.id !== m.confirm)
   const where = [m.place, m.time && stamp(m.time), m.times > 1 && `${m.times} times`].filter(Boolean).join(' · ')
@@ -23,11 +25,16 @@ function MessageCard({ m, changed }: { m: Message; changed: () => void }) {
     <div className={`msg ${m.state === 'open' ? (m.severity >= 3 ? 'bad' : 'new') : ''}`}>
       <Icon name={m.state === 'open' ? 'look' : 'check'} />
       <div>
-        <b>{[m.name, m.title].filter(Boolean).join(': ')}</b>
-        {m.text && <p>{m.text}</p>}
-        <span className="m s">{where}</span>
-        {m.state === 'confirmed' && <span className="m s">Confirmed. It goes when the cause is gone.</span>}
-        {(m.actions.length > 0 || m.help) && (
+        <button className="msgh" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span>
+            <b>{[m.name, m.title].filter(Boolean).join(': ')}</b>
+            <span className="m s">{where}</span>
+          </span>
+          <Icon name="down" />
+        </button>
+        {open && m.text && <p>{m.text}</p>}
+        {open && m.state === 'confirmed' && <span className="m s">Confirmed. It goes when the cause is gone.</span>}
+        {open && (m.actions.length > 0 || m.help) && (
           <div className="acts btns">
             {m.confirm !== null && (
               <button className="btn sm pri" disabled={c.busy} onClick={() => c.run({ action: m.confirm })}>
@@ -52,23 +59,31 @@ function MessageCard({ m, changed }: { m: Message; changed: () => void }) {
   )
 }
 
+const SHOW_MESSAGES = 4
+
 /** What the Miniserver wants somebody to see. */
 export function Messages() {
+  const [all, setAll] = useState(false)
   const tick = useTick(60_000)
   const [changes, setChanges] = useState(0)
   const { data, error } = useLoad<Inbox | null>('messages', `${tick}/${changes}`)
   if (!data && !error) return null
   return (
-    <Section title="Messages">
+    <Section title="Messages" id="messages">
       {!data && <Wait error={error} />}
       {data && (
         <>
           {data.now.some((m) => m.confirm !== null) && <p className="m">Confirm says that you have seen a message. It changes nothing in the house.</p>}
           <div className="card">
             {data.now.length === 0 && <Row lead={<Icon name="check" />} title="No messages" sub="The Miniserver reports nothing that needs you" />}
-            {data.now.map((m) => (
+            {(all ? data.now : data.now.slice(0, SHOW_MESSAGES)).map((m) => (
               <MessageCard key={m.uuid} m={m} changed={() => setChanges((n) => n + 1)} />
             ))}
+            {data.now.length > SHOW_MESSAGES && (
+              <button className="more" aria-expanded={all} onClick={() => setAll(!all)}>
+                {all ? 'Fewer' : `All ${data.now.length} messages`}
+              </button>
+            )}
           </div>
           {data.over > 0 && (
             <details className="fold">
@@ -103,7 +118,7 @@ export function Blocked() {
   const c = useChange('firewall', again, again, 'Done.')
   if (!data && !error) return null
   return (
-    <Section title="Blocked logins">
+    <Section title="Blocked logins" id="blocked">
       <p className="m">After wrong passwords the Miniserver keeps an address or a user name out for a while.</p>
       {!data && <Wait error={error} />}
       {data && (
@@ -283,7 +298,7 @@ export function Backups({ care }: { care: Care }) {
       .finally(() => setChanges((n) => n + 1))
   }
   return (
-    <Section title="Backups">
+    <Section title="Backups" id="backups">
       <p className="m">A copy of the files on the Miniserver: the program, users, statistics and logs. The house keeps working meanwhile, only saving waits.</p>
       {!data && <Wait error={error} />}
       {data && (

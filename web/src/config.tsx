@@ -1,45 +1,24 @@
 import { useMemo, useState } from 'react'
 import { useLoad } from './api'
 import { useAtlas } from './atlas'
-import { count, type Draft, type Saving } from './changes'
+import { count, things, type Draft, type Saving } from './changes'
 import type { Wires } from './connection'
 import { Adds, Connections, Delete } from './connections'
 import { Day } from './daypic'
 import { ChangedHere } from './history'
+import { calledAlso } from './loxone'
 import { byName, fold, kindOf, type House, type Why } from './model'
 import { Moods } from './moods'
 import { open as unsettled, type Outside } from './outside'
 import type { BlockView } from './setting'
 import { Settings } from './settings'
+import { MENU } from './places'
 import { stored } from './stored'
 import { Program } from './system'
 import { Icon, Link, Mark, Row, Section, Wait, type IconName } from './ui'
 import { SwitchedBy, useWays } from './why'
 
 // Config: the one section that changes the Miniserver's program.
-
-const PARTS: [string, string, IconName, string][] = [
-  ['/switches', 'Wall switches', 'switch', 'What each key does'],
-  ['/automations', 'Automations', 'clock', 'What the house does by itself'],
-  ['/config/controls', 'Blocks', 'gear', 'Every light, blind, sensor, device and room: change, connect, create'],
-  ['/logic', 'Logic', 'logic', 'The pages of Loxone Config'],
-  ['/source', 'Source', 'code', 'The program as Lox Logic'],
-  ['/changes', 'Changes', 'check', 'Your draft, the saves, and undo'],
-]
-
-/** The parts of Config, above each of their pages. */
-export function ConfigTabs({ at, unsaved }: { at: string; unsaved: number }) {
-  return (
-    <nav className="ctabs" aria-label="Config">
-      {[['/config', 'Overview'], ...PARTS].map(([to, title]) => (
-        <Link key={to} to={to} current={to === at} className={to === at ? 'on' : ''}>
-          {title}
-          {to === '/changes' && unsaved > 0 && <em>{unsaved}</em>}
-        </Link>
-      ))}
-    </nav>
-  )
-}
 
 export function ConfigHome({ draft, outside, saving }: { draft?: Draft; outside?: Outside; saving?: Saving }) {
   const n = count(draft) + (outside?.kept.length ?? 0)
@@ -51,7 +30,7 @@ export function ConfigHome({ draft, outside, saving }: { draft?: Draft; outside?
       </div>
       <div className={n ? 'card pad cdr open' : 'card pad cdr'}>
         <div>
-          <b>{saving?.running ? saving.step : n ? (n === 1 ? '1 change is not saved' : `${n} changes are not saved`) : 'Nothing is unsaved'}</b>
+          <b>{saving?.running ? saving.step : n ? `${things(n)} changed, not saved` : 'Nothing is unsaved'}</b>
           <p className="m">
             {n
               ? 'The house still runs the program as it was saved last.'
@@ -66,7 +45,7 @@ export function ConfigHome({ draft, outside, saving }: { draft?: Draft; outside?
         )}
       </div>
       <div className="card">
-        {PARTS.map(([to, title, icon, sub]) => (
+        {MENU.find((m) => m.id === 'config')!.parts!.slice(1).map(({ to, title, icon, sub }) => (
           <Row key={to} to={to} lead={<Icon name={icon} />} title={title} sub={sub} />
         ))}
       </div>
@@ -94,7 +73,7 @@ type Shelf = 'app' | Group
 
 const SHELVES: [Shelf, string][] = [
   ['app', 'In the app'],
-  ['logic', 'Logic'],
+  ['logic', 'Logic blocks'],
   ['hardware', 'Devices, inputs, modes'],
   ['place', 'Rooms and categories'],
 ]
@@ -112,7 +91,7 @@ export function ConfigBlocks({ house, again }: { house: House; again: string }) 
   }
   const on = (b: Block): Shelf => (controls.has(b.uuid) ? 'app' : b.group)
   const words = fold(query).split(/\s+/).filter(Boolean)
-  const found = (data?.blocks ?? []).filter((b) => words.every((w) => fold(`${b.name} ${b.kind} ${b.room ?? ''} ${b.device ?? ''}`).includes(w)))
+  const found = (data?.blocks ?? []).filter((b) => words.every((w) => fold(`${b.name} ${b.kind} ${b.room ?? ''} ${b.device ?? ''} ${calledAlso(b.type)}`).includes(w)))
   // a device has so many inputs and outputs that they only show when somebody looks for them
   const part = (b: Block) => !words.length && atlas !== undefined && ![undefined, b.uuid].includes(atlas.deviceOf(b.uuid)?.uuid)
   const here = found.filter((b) => on(b) === shelf && !part(b)).sort((a, b) => byName(a, b) || a.kind.localeCompare(b.kind))
@@ -125,16 +104,20 @@ export function ConfigBlocks({ house, again }: { house: House; again: string }) 
   }
   return (
     <>
-      <div>
-        <h1>Blocks</h1>
-        <p className="m">Everything in the program: its settings, what it is connected to, and who sees it in the app. To switch something, open it in House.</p>
+      <div className="chd2">
+        <div>
+          <h1>Blocks</h1>
+          <p className="m">What the program is made of: settings, connections, and who sees it in the app.</p>
+        </div>
+        <div className="acts">
+          <Link to="/config/new" className="btn sm">
+            <Icon name="plus" />
+            New block
+          </Link>
+        </div>
       </div>
       <div className="lgf">
         <input id="flt" className="field" value={query} placeholder="Filter by name, room or kind" aria-label="Filter the blocks" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} />
-        <Link to="/config/new" className="btn">
-          <Icon name="plus" />
-          New block
-        </Link>
       </div>
       <div className="chips" role="group" aria-label="Which blocks">
         {SHELVES.map(([s, title]) => (
@@ -220,6 +203,7 @@ export function BlockConfig({ house, uuid, draft, busy, fresh }: { house: House;
       </div>
       {c?.type === 'LightControllerV2' && <Moods light={c} online={house.online && !house.restarting} draft={draft} busy={busy} />}
       {c?.type === 'Jalousie' && <Day uuid={uuid} draft={draft} busy={busy} edit={edit} />}
+      {data.type === 'Place' && <InRoom room={data.title} house={house} again={`${draft} ${busy}`} />}
       <Settings data={data} busy={busy}>
         {wires.data ? <Connections data={data} wires={wires.data} draft={draft} busy={busy} /> : wires.error && <Wait error={wires.error} />}
       </Settings>
@@ -232,6 +216,37 @@ export function BlockConfig({ house, uuid, draft, busy, fresh }: { house: House;
       {wires.data && <Delete data={data} wires={wires.data} busy={busy} />}
       {edit.dialog}
     </>
+  )
+}
+
+/** So many things of a room are listed on its page. */
+const IN_ROOM = 12
+
+/** What is in a room, to change it. What the app shows comes first. */
+function InRoom({ room, house, again }: { room: string; house: House; again: string }) {
+  const { data } = useLoad<{ blocks: Block[] }>('blocks', again)
+  const [all, setAll] = useState(false)
+  const atlas = useAtlas()
+  const own = (data?.blocks ?? []).filter((b) => b.room === room && b.group !== 'place' && [undefined, b.uuid].includes(atlas?.deviceOf(b.uuid)?.uuid))
+  if (!own.length) return null
+  const app = new Set(house.controls.map((c) => c.uuid))
+  const rank = (b: Block) => (app.has(b.uuid) ? 0 : b.group === 'logic' ? 1 : 2)
+  const list = own.sort((a, b) => rank(a) - rank(b) || byName(a, b))
+  return (
+    <Section title="In this room">
+      <div className="card">
+        {(all || list.length <= IN_ROOM + 1 ? list : list.slice(0, IN_ROOM)).map((b) => {
+          const c = house.controls.find((c) => c.uuid === b.uuid)
+          const icon = c ? kindOf(c) : b.group === 'logic' ? 'logic' : 'device'
+          return <Row key={b.uuid} to={`/config/${b.uuid}`} lead={<Icon name={icon} />} title={b.name || b.kind} sub={b.kind} end={b.changed && <Mark />} />
+        })}
+        {!all && list.length > IN_ROOM + 1 && (
+          <button className="more" onClick={() => setAll(true)}>
+            {list.length - IN_ROOM} more
+          </button>
+        )}
+      </div>
+    </Section>
   )
 }
 

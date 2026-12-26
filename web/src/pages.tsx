@@ -1,5 +1,5 @@
 import { useAtlas } from './atlas'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { canSwitch, Operate, Quick } from './act'
 import { useLoad } from './api'
 import { togglePin, usePins } from './pins'
@@ -22,6 +22,7 @@ import {
   type Control,
   type Device,
   type House,
+  type Kind,
   type Why,
 } from './model'
 import { RoomDevices } from './devices'
@@ -33,6 +34,7 @@ import { Because, Effects, SwitchedBy, Unreachable, useWays } from './why'
 import { SaveEvent, useSaves } from './history'
 import { timeline, type Happened } from './saves'
 import { causeIcon } from './causes'
+import { stored } from './stored'
 import { RoomSwitches } from './switches'
 import { clock, day, when } from './time'
 import { BlindTile, ControlRow, Icon, Lamp, Link, Row, Section, Wait, Window, Mark } from './ui'
@@ -61,7 +63,7 @@ function Events({ list, house, named }: { list: (Activity | Happened)[]; house: 
           <Row
             key={`${a.control} ${a.ts} ${a.what} ${a.trigger}`}
             className="ev"
-            to={named && c ? `/control/${c.uuid}` : undefined}
+            to={c ? `/control/${c.uuid}#why-${a.ts}` : undefined}
             lead={<Icon name={causeIcon(a)} />}
             title={named ? (c?.name ?? 'Removed control') : what}
             sub={named ? `${what}. ${cause(a)}` : cause(a)}
@@ -75,6 +77,9 @@ function Events({ list, house, named }: { list: (Activity | Happened)[]; house: 
 
 /** As many events as the server sends at once. */
 const EVENTS = 300
+
+// outside of the page: it scrolls once, when the room is chosen
+const inView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', inline: 'center' })
 
 export function ActivityPage({ house, fresh, draft, busy, room }: Page & { room?: string }) {
   const { data: events, error } = useLoad<Activity[]>(`activity?limit=${EVENTS}${room ? `&room=${encodeURIComponent(room)}` : ''}`, fresh)
@@ -96,7 +101,7 @@ export function ActivityPage({ house, fresh, draft, busy, room }: Page & { room?
         {rooms(house)
           .filter((r) => withHistory.has(r.uuid))
           .map((r) => (
-            <Link key={r.uuid} to={`/activity/${r.uuid}`} className={`chip ${r.uuid === room ? 'on' : ''}`}>
+            <Link key={r.uuid} ref={r.uuid === room ? inView : undefined} to={`/activity/${r.uuid}`} className={`chip ${r.uuid === room ? 'on' : ''}`}>
               {r.name}
             </Link>
           ))}
@@ -141,20 +146,20 @@ interface Attention {
   program: string | null
 }
 
-function looks(a: Attention | undefined): { title: string; sub?: string }[] {
+function looks(a: Attention | undefined): { to: string; title: string; sub?: string }[] {
   if (!a) return []
   const list = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '')
-  const out: { title: string; sub?: string }[] = []
+  const out: { to: string; title: string; sub?: string }[] = []
   const open = a.messages ?? []
-  if (open.length) out.push({ title: open.length === 1 ? 'The Miniserver has a message' : `The Miniserver has ${open.length} messages`, sub: list(open) })
-  if (a.program) out.push({ title: `The program does not run: ${a.program}` })
-  for (const g of a.errorGroups) out.push({ title: g.count === 1 ? 'An error in the log since yesterday' : `The same error ${g.count} times since yesterday`, sub: g.text })
-  if (a.batteries.length) out.push({ title: a.batteries.length === 1 ? '1 battery is low' : `${a.batteries.length} batteries are low`, sub: list(a.batteries) })
-  if (a.weak.length) out.push({ title: a.weak.length === 1 ? '1 device has a weak radio signal' : `${a.weak.length} devices have a weak radio signal`, sub: list(a.weak) })
-  if (a.cpu) out.push({ title: `The Miniserver is busy: CPU ${Math.round(a.cpu)}%` })
-  if (a.heap) out.push({ title: `The Miniserver's memory is ${Math.round(a.heap)}% full` })
-  if (a.sdError) out.push({ title: 'The SD card reports errors' })
-  if (a.clock) out.push({ title: `The Miniserver's clock is ${Math.abs(Math.round(a.clock))} s ${a.clock > 0 ? 'ahead' : 'behind'}` })
+  if (open.length) out.push({ to: '/system#messages', title: open.length === 1 ? 'The Miniserver has a message' : `The Miniserver has ${open.length} messages`, sub: list(open) })
+  if (a.program) out.push({ to: '/system#firmware', title: `The program does not run: ${a.program}` })
+  for (const g of a.errorGroups) out.push({ to: '/system#log', title: g.count === 1 ? 'An error in the log since yesterday' : `The same error ${g.count} times since yesterday`, sub: g.text })
+  if (a.batteries.length) out.push({ to: '/system', title: a.batteries.length === 1 ? '1 battery is low' : `${a.batteries.length} batteries are low`, sub: list(a.batteries) })
+  if (a.weak.length) out.push({ to: '/system', title: a.weak.length === 1 ? '1 device has a weak radio signal' : `${a.weak.length} devices have a weak radio signal`, sub: list(a.weak) })
+  if (a.cpu) out.push({ to: '/system#firmware', title: `The Miniserver is busy: CPU ${Math.round(a.cpu)}%` })
+  if (a.heap) out.push({ to: '/system#firmware', title: `The Miniserver's memory is ${Math.round(a.heap)}% full` })
+  if (a.sdError) out.push({ to: '/system#firmware', title: 'The SD card reports errors' })
+  if (a.clock) out.push({ to: '/system#firmware', title: `The Miniserver's clock is ${Math.abs(Math.round(a.clock))} s ${a.clock > 0 ? 'ahead' : 'behind'}` })
   return out
 }
 
@@ -170,12 +175,54 @@ function examples(house: House): string[] {
   ].filter((x): x is string => !!x)
 }
 
+const SHOW_LOOK = 3
+
+/** What needs somebody. It keeps the room of the last time until all answers are there,
+ * so that nothing moves under a finger. */
+function Look({ house }: { house: House }) {
+  const [all, setAll] = useState(false)
+  const devices = useLoad<Device[]>('devices')
+  const attention = useLoad<Attention>('attention', useTick(120_000))
+  const lint = useLint()
+  const bad = devices.data?.filter((d) => d.status !== 'ok') ?? []
+  const wrong = lint.data?.filter((f) => f.severity === 'warn') ?? []
+  const some = (names: string[]) => names.slice(0, 3).join(', ')
+  const name = (room?: string) => house.rooms.find((r) => r.uuid === room)?.name
+  const list: { to: string; title: string; sub?: string }[] = [
+    ...alerts(house).map((a) => ({ to: `/control/${a.control}`, title: a.title, sub: name(a.room) })),
+    ...(bad.length ? [{ to: '/devices', title: bad.length === 1 ? '1 device has a problem' : `${bad.length} devices have problems`, sub: some(bad.map((d) => d.name)) }] : []),
+    ...looks(attention.data),
+    ...(wrong.length ? [{ to: '/config', title: wrong.length === 1 ? '1 thing in the program looks wrong' : `${wrong.length} things in the program look wrong`, sub: some(wrong.map((f) => f.title)) }] : []),
+  ]
+  const ready = [devices, attention, lint].every((l) => l.data !== undefined || l.error)
+  const rows = Math.min(list.length, SHOW_LOOK + 1)
+  useEffect(() => {
+    if (ready) stored('look', String(rows))
+  }, [ready, rows])
+  const kept = ready ? 0 : Math.max(1, Number(stored('look') ?? 1)) - rows
+  return (
+    <Section title="Worth a look">
+      <div className="card look">
+        {(all ? list : list.slice(0, SHOW_LOOK)).map((l) => (
+          <Row key={l.title + l.sub} to={l.to} lead={<Icon name="look" />} title={l.title} sub={l.sub} />
+        ))}
+        {list.length > SHOW_LOOK && (
+          <button className="more" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? 'Fewer' : `${list.length - SHOW_LOOK} more`}
+          </button>
+        )}
+        {kept > 0 && (
+          <p className="m keep" style={{ '--n': kept } as React.CSSProperties}>
+            Checking the devices and the Miniserver…
+          </p>
+        )}
+        {ready && !list.length && <Row className="fine" lead={<Icon name="check" />} title="Everything is fine" sub="The devices, the Miniserver and the program" />}
+      </div>
+    </Section>
+  )
+}
+
 export function Home({ house, fresh, ask }: Page & { ask?: (text: string) => void }) {
-  const devices = useLoad<Device[]>('devices').data?.filter((d) => d.status !== 'ok')
-  const tick = useTick(120_000)
-  const system = looks(useLoad<Attention>('attention', tick).data)
-  const wrong = useLint().data?.filter((f) => f.severity === 'warn') ?? []
-  const found = alerts(house)
   const atlas = useAtlas()
   const name = new Map(house.rooms.map((r) => [r.uuid, r.name]))
   const day = today(house)
@@ -186,9 +233,11 @@ export function Home({ house, fresh, ask }: Page & { ask?: (text: string) => voi
   return (
     <>
       <div>
-        <h1>{house.name || 'Home'}</h1>
+        {/* the name every Miniserver has at first says nothing */}
+        <h1>{!house.name || house.name === 'Loxone Miniserver' ? 'Home' : house.name}</h1>
         {day.mode && (
           <p className="m">
+            Operating mode{' '}
             <Link to="/automations#modes" className="lk2" title="When which operating mode is on">
               {day.mode}
             </Link>
@@ -196,46 +245,7 @@ export function Home({ house, fresh, ask }: Page & { ask?: (text: string) => voi
           </p>
         )}
       </div>
-      {found.length + (devices?.length ?? 0) + system.length + wrong.length > 0 && (
-        <Section title="Worth a look">
-          <div className="card look">
-            {found.map((a) => (
-              <Row
-                key={a.control}
-                to={`/control/${a.control}`}
-                lead={<Icon name="look" />}
-                title={a.title}
-                sub={name.get(a.room ?? '')}
-              />
-            ))}
-            {!!devices?.length && (
-              <Row
-                to="/devices"
-                lead={<Icon name="look" />}
-                title={devices.length === 1 ? '1 device has a problem' : `${devices.length} devices have problems`}
-                sub={devices
-                  .slice(0, 3)
-                  .map((d) => d.name)
-                  .join(', ')}
-              />
-            )}
-            {system.map((l) => (
-              <Row key={l.title + l.sub} to="/system" lead={<Icon name="look" />} title={l.title} sub={l.sub} />
-            ))}
-            {wrong.length > 0 && (
-              <Row
-                to="/config"
-                lead={<Icon name="look" />}
-                title={wrong.length === 1 ? '1 thing in the program looks wrong' : `${wrong.length} things in the program look wrong`}
-                sub={wrong
-                  .slice(0, 3)
-                  .map((f) => f.title)
-                  .join(', ')}
-              />
-            )}
-          </div>
-        </Section>
-      )}
+      <Look house={house} />
       {ask && (
         <Section title="Ask">
           <div className="chips asks">
@@ -251,7 +261,7 @@ export function Home({ house, fresh, ask }: Page & { ask?: (text: string) => voi
         <Section title="Pinned">
           <div className="pins">
             {pinned.map((c) => (
-              <div key={c.uuid} className="card pin">
+              <div key={c.uuid} className="card fav">
                 <Link to={`/control/${c.uuid}`}>
                   <b>{c.name}</b>
                   <span className="m">{name.get(c.room ?? '')}</span>
@@ -373,20 +383,25 @@ export function RoomPage({ house, fresh, draft, busy, room }: Page & { room: str
 
 type Lens = 'now' | 'history' | 'why'
 
+const WORDS: Partial<Record<Kind, string>> = { light: 'Light', blind: 'Blind', climate: 'Climate', sensor: 'Sensor', switch: 'Switch', energy: 'Energy' }
+
 /** A control, to see and to switch: now, its history, and why. Changing it is in Config. */
 export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: string }) {
   const c = house.controls.find((c) => c.uuid === uuid)
-  const activity = useLoad<Activity[]>(c?.history ? `activity?limit=20&control=${encodeURIComponent(uuid)}` : null, fresh)
+  const hash = useHash()
+  // an older event may be asked about
+  const asked = Number(/^#why-(\d+)$/.exec(hash)?.[1])
+  const activity = useLoad<Activity[]>(c?.history ? `activity?limit=${asked ? 1000 : 20}&control=${encodeURIComponent(uuid)}` : null, fresh)
   const changed = useAtlas()?.changed(uuid)
   const why = useLoad<Why>(c ? `why/${uuid}` : null, fresh)
   const edit = useWays(draft, busy, `/config/${uuid}`)
   const pinned = usePins().includes(uuid)
-  const hash = useHash()
   if (!c) return <p className="m">This control does not exist.</p>
-  const lens: Lens = hash === '#history' ? 'history' : hash === '#why' ? 'why' : 'now'
+  const lens: Lens = hash === '#history' ? 'history' : hash.startsWith('#why') ? 'why' : 'now'
   const room = house.rooms.find((r) => r.uuid === c.room)
   const kind = kindOf(c)
   const last = activity.data?.[0]
+  const event = (asked && activity.data?.find((a) => a.ts === asked)) || last
   const since = (kind === 'light' || kind === 'switch') && isOn(c, house.values) && activity.data ? onSince(activity.data) : undefined
   const tab = (l: Lens, title: string) =>
     l === lens ? (
@@ -403,11 +418,15 @@ export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: 
       <div className="chd2">
         <div>
           <h1>{c.name}</h1>
-          {room && (
-            <Link to={`/room/${room.uuid}`} className="m sub">
-              {room.name}
-            </Link>
-          )}
+          <p className="m sub">
+            {WORDS[kind]}
+            {WORDS[kind] && room && ' · '}
+            {room && (
+              <Link to={`/room/${room.uuid}`} className="lk2">
+                {room.name}
+              </Link>
+            )}
+          </p>
           {changed && (
             <Link to={`/config/${uuid}`} className="uns">
               <Mark />
@@ -462,8 +481,15 @@ export function ControlPage({ house, fresh, draft, busy, uuid }: Page & { uuid: 
         <>
           {c.history && (
             <Section title="Why?">
-              {last ? (
-                <Because a={last} why={why.data} uuid={uuid} settings={c.type === 'LightControllerV2' || c.type === 'Jalousie'} edit={edit} />
+              {event ? (
+                <>
+                  <Because a={event} why={why.data} uuid={uuid} settings={c.type === 'LightControllerV2' || c.type === 'Jalousie'} edit={edit} />
+                  {event !== last && (
+                    <Link to={`/control/${uuid}#why`} className="lk" replace>
+                      Show the last event
+                    </Link>
+                  )}
+                </>
               ) : activity.data ? (
                 <p className="m">Nothing has happened since loxli started recording.</p>
               ) : (

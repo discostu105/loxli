@@ -220,7 +220,7 @@ function Fill({ open, text, ready, c, go: done, close, children }: { open: boole
   if (!open) return <Asked c={c} />
   return (
     <form
-      className="mk1 fill"
+      className="mk1 frm"
       onSubmit={(e) => {
         e.preventDefault()
         if (ready && !c.busy && !c.ask) done()
@@ -373,7 +373,7 @@ function Groups(part: Part) {
   if (!p.groups.length) return null
   return (
     <Section title="Groups">
-      <p className="m s">A group decides what its members see and use.</p>
+      <p className="m s">A group decides what its members see and use. A change here counts right away.</p>
       <div className="card grps">
         {p.groups.map((g) => (
           <GroupBox

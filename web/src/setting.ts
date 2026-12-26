@@ -8,6 +8,8 @@ export interface Setting {
   /** Its name in the source */
   key: string
   name: string
+  /** What Loxone Config calls it */
+  loxone?: string
   help?: string
   section: 'main' | 'place' | 'app' | 'record'
   kind: 'number' | 'switch' | 'choice' | 'text' | 'clock' | 'stars' | 'icon'
@@ -128,3 +130,11 @@ export function fits(s: Setting, v: Content | undefined): v is Content {
 
 /** What somebody typed, as a number. */
 export const typed = (text: string) => (text.trim() === '' ? NaN : Number(text.trim().replace(',', '.')))
+
+/** What another setting does to this one. `value`: what it would be set to. */
+export function noteOf(s: Setting, all: Setting[], value: Content | null | undefined = s.value): string | undefined {
+  const off = all.find((x) => x.key === 'ManualTimeout')
+  // a light has both, and the shorter one counts
+  if (s.key !== 'MotionExtend' || !off || typeof value !== 'number' || typeof off.value !== 'number') return
+  if (off.value > 0 && value > off.value) return `The light goes off after ${shown(off)} anyway: “${off.name}” is shorter.`
+}

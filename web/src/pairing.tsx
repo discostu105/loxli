@@ -384,6 +384,7 @@ function Pair({ s, job, f }: { s: Search1; job: Job; f: Found }) {
         {form.switchboard.trim() && takes('row') && number('row', 'Row in the switchboard')}
         {form.switchboard.trim() && takes('column') && number('column', 'Position in the row')}
         {text('description', 'Description', 'A note for yourself. It may stay empty.')}
+        <p className="m">The Miniserver pairs it right away, not when you save.</p>
         <Problem text={s.error} />
         <div className="acts">
           <button className="btn pri" disabled={busy || !form.name.trim()}>
@@ -461,7 +462,7 @@ function Swap({ s, job, f, old }: { s: Search1; job: Job; f: Found; old: Old }) 
       <Flash job={job} f={f} />
       <p>
         This device takes the place of {old.title}
-        {old.serial && ` (${old.serial})`}. The old one no longer works with this Miniserver.
+        {old.serial && ` (${old.serial})`}. The old one no longer works with this Miniserver. This happens right away, not when you save.
       </p>
       {f.against && (
         <div className="note">

@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { useLoad } from './api'
 import './logic.css'
 import { state, type Block, type Control, type House, type Wiring } from './model'
-import { inner, pathOf, plan, thumbnail, type LogicPage, type Node, type PageSummary, type Plan, type Point } from './plan'
+import { densest, inner, pathOf, plan, thumbnail, type LogicPage, type Node, type PageSummary, type Plan, type Point } from './plan'
 import { go, useHash } from './router'
 import { Icon, Link, Wait } from './ui'
 
@@ -19,7 +19,7 @@ export function LogicPages({ again }: { again: unknown }) {
   return (
     <>
       <div>
-        <h1>Logic</h1>
+        <h1>Pages</h1>
         <p className="m sub">The pages of Loxone Config</p>
       </div>
       <Pages again={again} />
@@ -92,7 +92,7 @@ export function LogicPageView({ house, uuid, again, draft }: { house: House; uui
   return (
     <div className="lg">
       <header className="lgh">
-        <h1 className="vh">{data?.title ?? 'Logic'}</h1>
+        <h1 className="vh">{data?.title ?? 'Page'}</h1>
         <label className="lgt">
           <b>{data?.title ?? pages?.[i]?.title ?? ''}</b>
           <Icon name="down" />
@@ -275,7 +275,14 @@ function Canvas({ plan: p, house, picked, pick }: { plan: Plan; house: House; pi
     if (ready.current || !box.current) return
     ready.current = true
     fit(box.current.clientWidth < 700 ? 0.5 : 0.35)
-  }, [fit])
+    // too large to see all of it: where the most is
+    const { k } = view.current
+    const [w, h] = [box.current.clientWidth, box.current.clientHeight]
+    if (p.w * CELL * k <= w && p.h * CELL * k <= h) return
+    const real = p.nodes.filter((n) => n.kind === 'small' || n.kind === 'large')
+    const c = densest(real.length ? real : p.nodes, w / k / CELL, h / k / CELL)
+    if (c) show({ k, x: w / 2 - (c[0] - p.x) * CELL * k, y: h / 2 - (c[1] - p.y) * CELL * k })
+  }, [fit, show, view, p])
   // what was picked elsewhere comes into view
   useEffect(() => {
     const n = p.nodes.find((n) => keyOf(n) === picked)
@@ -523,11 +530,11 @@ function Ends({ title, list, here }: { title: string; list: { key: string; block
           </>
         )
         return to ? (
-          <Link key={i} to={to} className="en">
+          <Link key={i} to={to} className="wrr">
             {body}
           </Link>
         ) : (
-          <div key={i} className="en">
+          <div key={i} className="wrr">
             {body}
           </div>
         )

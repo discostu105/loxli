@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { fits, range, shown, timeUnit, typed, type Setting } from './setting'
+import { fits, noteOf, range, shown, timeUnit, typed, type Setting } from './setting'
 
 const s = (more: Partial<Setting>): Setting => ({ key: 'X', name: 'X', section: 'main', kind: 'number', unit: '', value: 0, shared: 1, ...more })
 
@@ -38,4 +38,15 @@ test('what a setting takes', () => {
   expect([fits(n, 5), fits(n, 11), fits(n, NaN), fits(n, undefined), fits(n, true)]).toEqual([true, false, false, false, true])
   const t = s({ kind: 'text', length: 3 })
   expect([fits(t, 'abc'), fits(t, 'abcd'), fits(t, ' '), fits({ ...t, empty: true }, '')]).toEqual([true, false, false, true])
+})
+
+test('a shorter time that counts first is named', () => {
+  const stays = s({ key: 'MotionExtend', name: 'Stays on after motion', unit: 's', value: 1 })
+  const off = (value: number) => s({ key: 'ManualTimeout', name: 'Switches off by itself after', unit: 's', value })
+  expect(noteOf(stays, [stays, off(120)], 600)).toBe('The light goes off after 2 min anyway: “Switches off by itself after” is shorter.')
+  expect(noteOf(stays, [stays, off(120)])).toBeUndefined()
+  // 0: it never does
+  expect(noteOf(stays, [stays, off(0)], 600)).toBeUndefined()
+  expect(noteOf(stays, [stays], 600)).toBeUndefined()
+  expect(noteOf(off(120), [stays, off(120)], 600)).toBeUndefined()
 })

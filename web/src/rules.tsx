@@ -1,6 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { send, useLoad } from './api'
+import { useAtlas } from './atlas'
 import {
+  addAll,
+  choose,
+  chosen,
+  together,
   DAYS,
   dayName,
   dayText,
@@ -26,7 +31,7 @@ import { Dialog } from './dialog'
 import { full, pick, upper } from './keys'
 import { go, useHash } from './router'
 import { SettingEditor } from './settings'
-import { Icon, Row, Section, Wait } from './ui'
+import { Icon, Mark, Row, Section, Wait } from './ui'
 
 interface Props {
   draft: number
@@ -59,12 +64,14 @@ export function AutomationsPage({ draft, busy, mode }: Props) {
   const [schedule, setSchedule] = useState<Schedule>()
   const [pulse, setPulse] = useState<Automations['pulses'][0]>()
   const [failed, setFailed] = useState('')
+  const atlas = useAtlas()
   // a link may ask for one
   const wanted = useHash().slice(1)
   useEffect(() => {
     if (!data || !wanted) return
     const r = data.rules.find((r) => r.uuid === wanted)
     if (r?.id && !r.unclear && !busy) setRule(r)
+    if (wanted === 'new' && data.editable && !busy) setRule(NEW)
     if (data.editable && !busy) setPulse(data.pulses.find((p) => p.uuid === wanted))
     go('/automations', true)
   }, [data, wanted, busy])
@@ -89,9 +96,19 @@ export function AutomationsPage({ draft, busy, mode }: Props) {
     )
   return (
     <>
-      <div>
-        <h1>Automations</h1>
-        <p className="m">What the house does by itself.</p>
+      <div className="chd2">
+        <div>
+          <h1>Automations</h1>
+          <p className="m">What the house does by itself.</p>
+        </div>
+        {data?.editable && (
+          <div className="acts">
+            <button className="btn sm" disabled={busy} onClick={() => setRule(NEW)}>
+              <Icon name="plus" />
+              New automation
+            </button>
+          </div>
+        )}
       </div>
       {!data && <Wait error={error} />}
       {failed && (
@@ -99,20 +116,16 @@ export function AutomationsPage({ draft, busy, mode }: Props) {
           {failed}
         </p>
       )}
-      {data?.editable && (
-        <div>
-          <button className="btn" disabled={busy} onClick={() => setRule(NEW)}>
-            New automation
-          </button>
-        </div>
-      )}
       {own.length > 0 && (
         <div className="card">
           {own.map((r) => (
             <div className={r.active ? 'au' : 'au off'} key={r.id}>
               <button className="row ky" disabled={busy || !!r.unclear} onClick={() => setRule(r)}>
                 <div>
-                  <b>{r.title}</b>
+                  <b>
+                    {r.title}
+                    {r.uuid && atlas?.changed(r.uuid) && <Mark />}
+                  </b>
                   {words(r)}
                 </div>
               </button>
@@ -226,7 +239,11 @@ const Time = ({ at, set, label }: { at: number; set: (m: number) => void; label:
 
 const Choice = ({ value, set, of, label }: { value: string; set: (v: string) => void; of: [string, string][]; label: string }) => (
   <select className="field" aria-label={label} value={value} onChange={(e) => set(e.target.value)}>
-    {!of.some(([v]) => v === value) && <option value={value}>{value}</option>}
+    {!of.some(([v]) => v === value) && (
+      <option value={value} disabled={!value}>
+        {value || 'Pick what it does …'}
+      </option>
+    )}
     {of.map(([v, t]) => (
       <option key={v} value={v}>
         {t}
@@ -340,8 +357,15 @@ function RuleEditor({ a, rule, close }: { a: Automations; rule: Rule; close: () 
   }
   const kinds: Cond['kind'][] = ['time', 'sun', 'weekday', 'weather', 'daylight', ...(a.modes.length ? (['mode'] as const) : []), ...(asks ? (['switch'] as const) : [])]
   const setGroup = (n: number, g: Cond[]) => setGroups(g.length || groups.length === 1 ? groups.with(n, g) : groups.toSpliced(n, 1))
-  const addTarget = (t: RuleTarget) => {
-    if (t.commands[0]) setThen([...then, { kind: 'control', target: t.uuid, command: t.commands[0].id }])
+  // the row that was just added, to show it
+  const added = useRef<HTMLDivElement>(null)
+  const [newest, setNewest] = useState<number>()
+  useEffect(() => {
+    if (!adding) added.current?.scrollIntoView({ block: 'center' })
+  }, [adding, newest])
+  const addTargets = (list: RuleTarget[]) => {
+    setThen(addAll(then, list, a.targets))
+    setNewest(then.length)
     setAdding(false)
     setQuery('')
   }
@@ -350,7 +374,7 @@ function RuleEditor({ a, rule, close }: { a: Automations; rule: Rule; close: () 
       case 'control': {
         const t = a.targets.find((t) => t.uuid === d.target)
         return t ? (
-          <Choice label={`What ${t.name} does`} value={d.command} set={(command) => set({ ...d, command })} of={t.commands.map((x) => [x.id, upper(x.does)])} />
+          <Choice label={`What ${t.name} does`} value={d.command} set={(command) => setThen(choose(then, then.indexOf(d), command, a.targets))} of={t.commands.map((x) => [x.id, upper(x.does)])} />
         ) : (
           <p className="m">{doText(d, a)}</p>
         )
@@ -384,10 +408,20 @@ function RuleEditor({ a, rule, close }: { a: Automations; rule: Rule; close: () 
   if (adding)
     return (
       <Dialog key="pick" title="What should it control?" close={() => setAdding(false)}>
-        <input className="field" value={query} placeholder="Find a light or blind" aria-label="Find a light or blind" onChange={(e) => setQuery(e.target.value)} />
+        <input className="field" value={query} placeholder="Find a light, a blind or a room" aria-label="Find a light, a blind or a room" onChange={(e) => setQuery(e.target.value)} />
         <div className="card">
+          {together(a.targets, query).map((g) => (
+            <button type="button" className="row" key={g.name} onClick={() => addTargets(g.targets)}>
+              <Icon name={g.kind} />
+              <div>
+                <b>{g.name}</b>
+                <span className="m">{g.targets.map((t) => t.name).join(', ')}</span>
+              </div>
+              <Icon name="plus" />
+            </button>
+          ))}
           {pick(a.targets, query, null).map((t) => (
-            <button type="button" className="row" key={t.uuid} onClick={() => addTarget(t)}>
+            <button type="button" className="row" key={t.uuid} onClick={() => addTargets([t])}>
               <Icon name={t.kind === 'central' ? 'room' : t.kind} />
               <div>
                 <b>{t.name}</b>
@@ -403,7 +437,7 @@ function RuleEditor({ a, rule, close }: { a: Automations; rule: Rule; close: () 
     <Dialog
       title={rule.id ? rule.title : 'New automation'}
       close={close}
-      ready={sure || (!!title.trim() && then.length > 0 && groups.every((g) => g.length))}
+      ready={sure || (!!title.trim() && then.length > 0 && chosen(then) && groups.every((g) => g.length))}
       done={() => (sure ? send('DELETE', path) : send(rule.id ? 'PUT' : 'POST', path, body))}
       doneText={sure ? 'Yes, delete' : undefined}
       extra={
@@ -460,7 +494,7 @@ function RuleEditor({ a, rule, close }: { a: Automations; rule: Rule; close: () 
           {then.map((d, i) => {
             const t = d.kind === 'control' ? a.targets.find((t) => t.uuid === d.target) : undefined
             return (
-              <div className="ctl" key={i}>
+              <div className="ctl" key={i} ref={i === newest ? added : undefined}>
                 <div className="lh">
                   <b>{t ? full(t) : LABEL[d.kind]}</b>
                   <Remove what={doText(d, a)} go={() => setThen(then.toSpliced(i, 1))} />

@@ -24,6 +24,10 @@ pub struct Map {
 #[derive(Debug, Serialize)]
 struct Thing {
     uuid: String,
+    #[serde(rename = "type")]
+    typ: String,
+    /// The same in plain words
+    kind: String,
     title: String,
     /// The room's name
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -112,6 +116,8 @@ pub fn build(
             };
             Some(Thing {
                 uuid: b.uuid.clone(),
+                typ: b.typ.clone(),
+                kind: super::setting_words::kind_name(&b.typ),
                 title: b.title.clone(),
                 room: b.room.clone(),
                 page,
@@ -219,6 +225,7 @@ mod tests {
         assert_eq!(thing("n").page.as_deref(), Some("p1"));
         assert_eq!(thing("n").status, Some(Status::Changed));
         assert_eq!(thing("s").status, None);
+        assert_eq!(thing("n").typ, "Not");
         assert_eq!(thing("n").lines, [(5, 5), (3, 4)]);
         assert_eq!(thing("s").by.as_deref(), Some("r"));
         assert_eq!(m.refs["r"], "s");

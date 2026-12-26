@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './ui'
 
+/** Somebody has a keyboard: a phone would cover half of the page with one. */
+export const typing = () => matchMedia('(hover: hover) and (pointer: fine)').matches
+
 /** A dialog that edits something. `done` fails with what to tell the person. */
 export function Dialog(p: {
   title: string
@@ -19,7 +22,10 @@ export function Dialog(p: {
   useEffect(() => {
     if (ref.current?.open) return
     ref.current?.showModal()
-    ref.current?.focus()
+    const first = typing() && ref.current?.querySelector<HTMLInputElement>('.db :is(input:not([type=checkbox], [type=radio]), textarea):not(:disabled)')
+    if (!first) return ref.current?.focus()
+    first.focus()
+    if (first.type !== 'time') first.select()
   }, [])
   const submit = async () => {
     if (!p.done || busy || p.ready === false) return
@@ -61,7 +67,7 @@ export function Dialog(p: {
           {p.extra}
           <span className="sp" />
           <button type="button" className="btn" onClick={p.close}>
-            Cancel
+            {p.done ? 'Cancel' : 'Close'}
           </button>
           {p.done && (
             <button className="btn pri" disabled={busy || p.ready === false}>

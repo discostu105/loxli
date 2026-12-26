@@ -24,6 +24,36 @@ pub struct View {
     pub targets: Vec<Target>,
     /// What a tile of a panel with a display can be told to do
     pub commands: Vec<Command>,
+    /// The keys (their UUIDs) and the tiles without a key (`<panel>/<number>`)
+    /// that do something else in the draft than in the house
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub changed: Vec<String>,
+}
+
+impl View {
+    /// What each key and tile does, by its address.
+    fn does(&self) -> HashMap<String, Vec<String>> {
+        let mut all: HashMap<String, Vec<String>> = HashMap::new();
+        for p in &self.panels {
+            for k in &p.keys {
+                let acts = (k.acts.iter()).map(|a| format!("{} {}", a.target, a.action));
+                let logic = (k.logic.iter()).map(|o| format!("{} {}", o.uuid, o.to.join(" ")));
+                (all.entry(k.uuid.clone()).or_default()).extend(acts.chain(logic));
+            }
+            let Some(Face::Flex(flex)) = &p.face else {
+                continue;
+            };
+            for t in &flex.tiles {
+                let key = p.keys.iter().find(|k| k.tile == Some(t.index));
+                let at = key.map_or_else(|| format!("{}/{}", p.id, t.index), |k| k.uuid.clone());
+                let does = (t.functions.iter())
+                    .map(|f| format!("{} {:?} {}", f.slot, f.command, f.to.join(" ")));
+                all.entry(at).or_default().extend(does);
+            }
+        }
+        all.values_mut().for_each(|v| v.sort());
+        all
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -586,7 +616,26 @@ pub fn view(
         panels,
         targets,
         commands: tiles::commands(doc),
+        changed: Vec::new(),
     })
+}
+
+/// The switches of the draft, with what it changes.
+pub fn drafted(
+    doc: &LoxoneDoc,
+    source: Option<(&Workspace, &Compiled)>,
+    names: &HashMap<String, String>,
+) -> Result<View> {
+    let mut now = view(doc, source, names)?;
+    if let Some((_, c)) = source.filter(|(_, c)| c.base.to_bytes() != doc.to_bytes()) {
+        let was = view(&c.base, None, names)?.does();
+        now.changed = (now.does().into_iter())
+            .filter(|(at, does)| was.get(at) != Some(does))
+            .map(|(at, _)| at)
+            .collect();
+        now.changed.sort();
+    }
+    Ok(now)
 }
 
 /// Give a key exactly these things to do, in the source.
