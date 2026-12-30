@@ -62,7 +62,7 @@ reqwest_otlp = { package = "reqwest", version = "0.13", default-features = false
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 # Backup deps
-quick-xml = "0.42"
+quick-xml = "0.43"
 crc32fast = "1"
 # `loxli backup`; loxone-config uses the same version for the program ZIPs
 zip = { version = "9", default-features = false, features = ["deflate"] }
