@@ -10,6 +10,12 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.121.1] — 2026-12-30
+
+### Fixed
+- **`loxli web` and `loxli logic`** show an automatic rule as on whenever the Miniserver runs it. Some rules that ran
+  were shown as off, and `inactive` in the source did not switch them off
+
 ## [0.121.0] — 2026-12-26 — replace an Intercom or a 1-Wire sensor; groups of users
 
 A new Intercom or 1-Wire sensor takes the place of a broken one, by its number. Name, room and connections stay.
