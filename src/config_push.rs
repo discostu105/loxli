@@ -715,7 +715,8 @@ pub(crate) fn push_saying(
         if !c.stale.is_empty() {
             say(&format!(
                 "Note: {} does not carry these changes to controls of the app:{}\n\
-                 The app shows them as before until Loxone Config saves the project.",
+                 The app shows them as before until Loxone Config saves the project, or a push \
+                 gives them the room or category they need.",
                 app_catalogue::MEMBER,
                 list(&c.stale)
             ));

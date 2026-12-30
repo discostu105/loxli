@@ -532,13 +532,35 @@ impl Turn {
         Ok(c)
     }
 
+    /// What this turn adds or changes that the app will not list, and why.
+    fn unplaced(&self) -> Vec<String> {
+        let Ok((before, after)) = self.compile() else {
+            return Vec::new();
+        };
+        loxone_config::catalogue::unplaced(&before.doc, &after.doc)
+            .into_iter()
+            .map(|c| format!("{}: {}", c.name, c.what))
+            .collect()
+    }
+
     /// After a change: the compiler's word.
     fn compiled(&self) -> String {
         match self.changes() {
-            Ok(c) => format!(
-                "It compiles. Your changes so far:\n{}",
-                self.safe(&words(&c).join("\n"))
-            ),
+            Ok(c) => {
+                let mut out = format!(
+                    "It compiles. Your changes so far:\n{}",
+                    self.safe(&words(&c).join("\n"))
+                );
+                let unplaced = self.unplaced();
+                if !unplaced.is_empty() {
+                    let _ = write!(
+                        out,
+                        "\n\nThe Loxone app will not show these. Give them what they need, in the source (`<block>.room = …`, `<block>.category = …`):\n{}",
+                        self.safe(&unplaced.join("\n"))
+                    );
+                }
+                out
+            }
             Err(e) => format!(
                 "It does not compile yet. Fix it, or `start_over`:\n{}",
                 self.safe(&format!("{e:#}"))
