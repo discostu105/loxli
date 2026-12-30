@@ -197,7 +197,7 @@ fn join(path: &str, key: &str) -> String {
 /// thing, whatever their raw spelling.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rule {
-    /// `active` and `activeIfValid` both set: the rule runs.
+    /// `active` alone decides: such a rule runs without `activeIfValid`, too.
     pub active: bool,
     pub groups: Vec<Vec<Event>>,
     pub actions: Vec<Action>,
@@ -361,15 +361,16 @@ pub fn interpret(rule: &Value) -> Result<Rule, String> {
             show(rule.get("operator"))
         ));
     }
-    // The engine runs a rule only when both flags are set: the app sets
-    // both on activation, and rules with `active` alone never ran (house
-    // config, live, 2026-10-30 — docs/loxone-format.md).
+    // `activeIfValid` has to be there but does not decide: the Miniserver
+    // runs a rule with `active` alone (live, 2026-12-30 —
+    // docs/loxone-format.md).
     let flag = |k: &str| {
         rule.get(k)
             .and_then(Value::as_bool)
             .ok_or(format!("no boolean `{k}`"))
     };
-    let active = flag("active")? && flag("activeIfValid")?;
+    let active = flag("active")?;
+    flag("activeIfValid")?;
     let groups = rule
         .get("eventGroups")
         .and_then(Value::as_array)

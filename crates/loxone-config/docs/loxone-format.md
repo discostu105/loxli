@@ -770,12 +770,13 @@ configs (V172–V175).
   and any action of the capability table ([D57](decisions/0057-automatic-designer-rules.md), [D73](decisions/0073-rule-conditions.md), [D76](decisions/0076-weather-date-message-rules.md)). A named one
   creates a rule the config lacks ([D60](decisions/0060-creating-rules.md), below). `removed <slug>` deletes
   a rule the lock pins ([D67](decisions/0067-deleting-rules.md)).
-- **Activation is two flags** (live, 2026-10-30): the engine runs a
-  rule only with `"active": true` *and* `"activeIfValid": true`. Rules
-  with `active` alone (the house's for three months, and compiled
-  ones) never ran; the app's activation set both and the rule ran at
-  its time. The app saves an edited rule as a custom change, not into
-  the program: `/sys/custom/<rule-uuid>.LoxCC`, a one-element LoxCC
+- **`active` decides whether a rule runs.** A rule with `"active": true`,
+  `"activeIfValid": false` and `STA="1"` ran at its time every day (live,
+  rule log 2026-12-14 to 2026-12-30, by then firmware 17.3.12.11; one rule). On 17.2.8.28 rules with
+  `active` alone never ran (live, 2026-10-30); whether the firmware makes
+  the difference is not known. The app's activation sets both flags, and
+  so does Lox Logic. The app saves an edited rule as a custom change, not
+  into the program: `/sys/custom/<rule-uuid>.LoxCC`, a one-element LoxCC
   (`<C Type="AutopilotRule" V="178" …>` with a `<TPC UL="" GL="…"/>`
   child) — the raw CRLF inside the JSON comes from this writer. Runs
   are logged to `/log/<AutoPilot-container-uuid>.txt` and the

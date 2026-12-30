@@ -28,9 +28,10 @@ A `rule <slug>` declaration (on an `AutopilotRule` extern) owns what the rule do
     sentinel stays a sentinel);
   - only new ones are built;
   - the text is written compact, in the app's key order.
-- **Active means two flags.** The engine runs a rule only when `active` and `activeIfValid` are both true.
-  `active`/`inactive` writes both, and a rule reads as active only with both. `STA="1"` follows: set right
-  after `APC=` when active, removed when inactive.
+- **`active` decides, two flags are written.** A rule reads as active when `active` is true, whatever
+  `activeIfValid` says, because the Miniserver runs such a rule (seen 2026-12-30; before, a rule read as active
+  only with both). A change to `active` or `inactive` writes both flags, as the app does. `STA="1"` follows: set
+  right after `APC=` when active, removed when inactive.
 - **The rule block stays the app's.** Its name, `ref=` and position are not the declaration's. A declaration
   on an extern addresses an existing rule. Removing it releases the rule unchanged, with no lock state, like
   the claims of [D41](0041-touch-pure-flex-tiles.md) and [D53](0053-daytimer-schedules.md).
