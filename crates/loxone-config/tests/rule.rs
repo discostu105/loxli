@@ -265,9 +265,9 @@ fn a_changed_rule_writes_only_what_the_source_states() {
 }
 
 #[test]
-fn active_alone_is_not_active() {
-    // `active` without `activeIfValid` never ran (live): the rule reads
-    // as inactive, and stating that writes nothing.
+fn active_alone_is_active() {
+    // `active` without `activeIfValid` runs (live, firmware 17.3.12.11):
+    // the rule reads as active, and stating that writes nothing.
     let half = rule_on_apc().replace(
         "&quot;activeIfValid&quot;:true",
         "&quot;activeIfValid&quot;:false",
@@ -276,15 +276,18 @@ fn active_alone_is_not_active() {
     let (m, _) = decompile(&parse(&base), &DecompileOptions::default()).unwrap();
     assert!(
         m.to_text()
-            .contains("rule pumpe_ein \"Pumpe Ein\"\n\tinactive\n"),
+            .contains("rule pumpe_ein \"Pumpe Ein\"\n\tactive\n"),
         "{}",
         m.to_text()
     );
+    assert_eq!(compile_rules(&base, AS_READ).unwrap(), base);
+    // Deactivating it clears `active` and `STA`.
     let inactive = AS_READ.replacen("\tactive\n", "\tinactive\n", 1);
-    assert_eq!(compile_rules(&base, &inactive).unwrap(), base);
-    // Activating it sets both flags.
-    let out = compile_rules(&base, AS_READ).unwrap();
-    assert!(tag_of(&out, RULE_ON).contains(&rule_on_apc()));
+    let out = compile_rules(&base, &inactive).unwrap();
+    let on = tag_of(&out, RULE_ON);
+    let want = half.replace("&quot;active&quot;:true", "&quot;active&quot;:false");
+    assert!(on.contains(&format!("APC=\"{want}\">")), "{on}");
+    assert!(!on.contains("STA="), "{on}");
 }
 
 #[test]
