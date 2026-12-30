@@ -11,10 +11,12 @@ use serde::Serialize;
 use super::moods;
 use super::source;
 use super::workspace::{Draft, Edit, Workspace};
+use crate::app_catalogue::StaleEntry;
 use crate::config_push::{APP_CHANGES_FILE, Miniserver, PushOptions, push_saying};
 use crate::custom_changes::CustomFiles;
 pub use crate::project_git::{commit, git, publish};
 use crate::push_users::{LockedOut, UserChangesPending};
+use loxone_config::catalogue;
 
 /// Marks the commits of the web UI.
 const TRAILER: &str = "Lox-Web: save";
@@ -84,7 +86,8 @@ pub fn save(
     check_clean(&root)?;
     // a mistake shows before anything is written
     say("Checking the change");
-    let lock = ws.lock_to_save(&*ws.compile()?)?;
+    let compiled = ws.compile()?;
+    let lock = ws.lock_to_save(&compiled)?;
 
     let uploaded = std::cell::Cell::new(false);
     let warned = std::cell::RefCell::new(None);
@@ -113,24 +116,27 @@ pub fn save(
             }
         })
     });
-    if let Err(e) = pushed {
-        write(&ws, draft, |e| &e.before).context("Cannot put the source back")?;
-        return Err(if uploaded.get() {
-            e.context("The upload had started, so the Miniserver may already run the change")
-        } else {
-            // its own words are about the command line
-            match e.downcast_ref::<UserChangesPending>() {
-                Some(u) => anyhow!(
-                    "A save would delete changes to these users: {}. Check again and take them over. A new user needs a password first.",
-                    u.names().join(", ")
-                ),
-                None => match e.downcast::<LockedOut>() {
-                    Ok(locked) => super::groups::locked_out(locked),
-                    Err(e) => e,
-                },
-            }
-        });
-    }
+    let report = match pushed {
+        Ok(report) => report,
+        Err(e) => {
+            write(&ws, draft, |e| &e.before).context("Cannot put the source back")?;
+            return Err(if uploaded.get() {
+                e.context("The upload had started, so the Miniserver may already run the change")
+            } else {
+                // its own words are about the command line
+                match e.downcast_ref::<UserChangesPending>() {
+                    Some(u) => anyhow!(
+                        "A save would delete changes to these users: {}. Check again and take them over. A new user needs a password first.",
+                        u.names().join(", ")
+                    ),
+                    None => match e.downcast::<LockedOut>() {
+                        Ok(locked) => super::groups::locked_out(locked),
+                        Err(e) => e,
+                    },
+                }
+            });
+        }
+    };
 
     // The Miniserver runs the change: from here on nothing may undo it.
     say("Recording the change");
@@ -144,7 +150,31 @@ pub fn save(
         .err()
         .map(|e| format!("{e:#}"))
         .or(warned.into_inner());
+    let unplaced = catalogue::unplaced(&compiled.base, &compiled.doc);
+    let warning = [not_in_app(&report.app_catalogue_stale, &unplaced), warning]
+        .into_iter()
+        .flatten()
+        .reduce(|a, b| format!("{a} {b}"));
     Ok(Saved { commit, warning })
+}
+
+/// Which controls the app still lacks after a save, and why. One without a room
+/// or category is only named when the save is about it (`unplaced`).
+fn not_in_app(stale: &[StaleEntry], unplaced: &[catalogue::Change]) -> Option<String> {
+    let lines: Vec<String> = (stale.iter())
+        .filter_map(|e| {
+            if e.change.starts_with("not added: ") {
+                return Some(format!(
+                    "The app does not show “{}” until Loxone Config saves the project.",
+                    e.app_name
+                ));
+            }
+            let needs = e.change.strip_prefix("not in the app: it needs ")?;
+            (unplaced.iter().any(|c| c.uuid == e.uuid))
+                .then(|| format!("The app does not show “{}”: it needs {needs}.", e.app_name))
+        })
+        .collect();
+    (!lines.is_empty()).then(|| lines.join(" "))
 }
 
 /// A push's progress, in words for everyone.

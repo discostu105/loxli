@@ -699,8 +699,8 @@ urlaub = Memory("Urlaub", Visu: on, In: schalter.Q)
 - On an extern they are claims like its other settings: `temp.Rating = 5`, `temp.Visu = off`. The value
   from before comes back when the statement leaves the source. An object Loxone Config never gave app
   settings refuses them: save the project there once.
-- A new block that is shown and has a room and a category is in the app after `loxli config push`. The push names
-  the ones that are not: an object with an icon or a display text the push does not know, or a block in a project saved
+- A new block that is shown and has a room and a category is in the app after `loxli config push`. Without one of
+  them it is not, and every push says so. The push also names other blocks the app does not get: an object with an icon or a display text the push does not know, or a block in a project saved
   before Loxone Config 17.3. Those appear when the project is saved in Loxone Config once.
 - `loxli logic icons [<text>]` lists the names `Icon:` takes: the icons Loxone Config installs. Its icon dialog shows
   the pictures without the names. `Icon: "none"` removes the icon. A picture of your own stays with Loxone Config:

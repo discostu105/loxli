@@ -82,6 +82,45 @@ pub fn update(
     Ok(out)
 }
 
+/// Why the app does not list a shown control of a known type: it has no room
+/// or no category.
+fn missing_place(el: &Element) -> Option<&'static str> {
+    let ty = el.attr("Type")?;
+    if !KNOWN.contains(&ty) || ty == "VirtualIn" {
+        return None;
+    }
+    let v = view(el);
+    match (v.room.is_some(), v.cat.is_some()) {
+        (true, true) => None,
+        (true, false) => Some("not in the app: it needs a category"),
+        (false, true) => Some("not in the app: it needs a room"),
+        (false, false) => Some("not in the app: it needs a room and a category"),
+    }
+}
+
+/// The controls `now` adds or changes that the app will not list, because they
+/// have no room or no category. Known without a catalogue, so before a push.
+pub fn unplaced(was: &LoxoneDoc, now: &LoxoneDoc) -> Vec<Change> {
+    let (was, now) = (Objects::of(was), Objects::of(now));
+    (now.shown_in_order.iter())
+        .filter_map(|(uuid, el)| {
+            let what = missing_place(el)?;
+            if let Some(old) = was.shown(uuid) {
+                // Loxone Config lists meters and wallboxes without them.
+                let ty = el.attr("Type").unwrap_or("");
+                if old == *el || ty.starts_with("Meter") || ty.starts_with("Wallbox") {
+                    return None;
+                }
+            }
+            Some(Change {
+                uuid: uuid.clone(),
+                name: view(el).name,
+                what: what.to_string(),
+            })
+        })
+        .collect()
+}
+
 /// What another entry of the catalogue keeps from being deleted.
 const REFERRED: &str = "other entries refer to it";
 
@@ -484,14 +523,9 @@ fn update_once(
             what: what.to_string(),
         };
         if !eligible(&now, el) {
-            // A new control of a known type: say why the app lacks it.
-            let v = view(el);
-            if was.shown(uuid).is_none()
-                && KNOWN.contains(&ty)
-                && ty != "VirtualIn"
-                && (v.room.is_none() || v.cat.is_none())
-            {
-                left.push(change("not in the app: it needs a room and a category"));
+            // Said on every update, until the app has it.
+            if let Some(why) = missing_place(el) {
+                left.push(change(why));
             }
             continue;
         }
@@ -3477,6 +3511,23 @@ mod tests {
             whats(&u).1,
             ["not in the app: it needs a room and a category"]
         );
+        assert_eq!(unplaced(&live, &no_room), u.left);
+
+        // A room alone is not enough, and the next push still says so.
+        let no_cat = doc(
+            "Licht",
+            ROOM,
+            &button(NEW, &format!(r#"<IoData Visu="true" Pr="{ROOM}"/>"#)),
+        );
+        for before in [&no_room, &no_cat] {
+            let u = update(&catalogue(""), before, &no_cat, NOW).unwrap();
+            assert_eq!(whats(&u).1, ["not in the app: it needs a category"]);
+        }
+        assert_eq!(unplaced(&no_room, &no_cat).len(), 1);
+        assert!(unplaced(&no_cat, &no_cat).is_empty(), "not this change's");
+        assert!(unplaced(&no_cat, &with_room).is_empty());
+        let u = update(&catalogue(""), &no_cat, &with_room, NOW).unwrap();
+        assert_eq!(whats(&u), (vec!["added to the app"], vec![]));
 
         // A block type Lox Logic does not write an entry for is named: here
         // for its texts.

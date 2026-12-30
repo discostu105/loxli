@@ -38,6 +38,7 @@ To change how the house behaves:
 3. For brightness, colors and names of a light's moods use `moods`; for wall switches `keys` and `key`; for the shading of blinds and the motion settings of lights `settings`; for things that happen by themselves at a time or in some weather `rules` and `rule`. For everything else, or when one of them refuses, use `edit`.
 4. All of them compile at once and report errors. Fix them, or take everything back with `start_over`. Changes that do not compile are thrown away when you finish.
 5. When you are done, `check` says what the draft changes in the house. Look whether that is what they asked for, and nothing else.
+6. A new block is in the Loxone app only with a room and a category. Set both. Blocks from Loxone Config have theirs without a line in the source, so do not conclude from the source that a block needs none.
 
 Change as little as possible. Keep comments and style. Never invent block types, ports or language: `guide` has the language by topic and every block type.
 

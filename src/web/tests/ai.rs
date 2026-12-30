@@ -1750,3 +1750,56 @@ async fn says_what_a_save_changed() {
         assert!(r.contains("Licht Wohnzimmer: mood \"Buch\""), "{r}");
     }
 }
+
+#[tokio::test]
+async fn it_hears_before_the_save_what_the_app_will_not_show() {
+    let edit = |new: &str| {
+        Say::Call(
+            "edit",
+            json!({"file": "licht.loxl", "old": "licht.moods = abend", "new": new}),
+        )
+    };
+    let a = with(
+        SOURCE,
+        LIMITS,
+        steps(vec![
+            edit("licht.moods = abend\nsteg = LightController2(\"Steg\")"),
+            edit("licht.moods = abend\nsteg.room = \"Wohnzimmer\""),
+            Say::Call("check", json!({})),
+            text("Done."),
+        ]),
+    )
+    .await;
+    let (_, end) = a.run("a light for the footbridge").await;
+    assert_eq!(end["status"], "done", "{end}");
+    let both = "Steg: not in the app: it needs a room and a category";
+    assert!(a.result(1).contains(both), "{}", a.result(1));
+    for n in [2, 3] {
+        let said = a.result(n);
+        assert!(
+            said.contains("Steg: not in the app: it needs a category"),
+            "{said}"
+        );
+    }
+
+    // the owner reads it after the save, too
+    {
+        use std::io::Write;
+        let mut zip = a.h.ms.zip.lock().unwrap();
+        let mut w = zip::ZipWriter::new_append(std::io::Cursor::new(zip.clone())).unwrap();
+        w.start_file("LoxAPP3.json", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        w.write_all(
+            br#"{"lastModified":"2026-12-01 10:00:00","controls":{},"rooms":{},"cats":{}}"#,
+        )
+        .unwrap();
+        *zip = w.finish().unwrap().into_inner();
+    }
+    let s = a.h.save().await;
+    assert_eq!(s["error"], Value::Null, "{s}");
+    let warning = s["warning"].as_str().unwrap_or("");
+    assert!(
+        warning.contains("The app does not show “Steg”: it needs a category."),
+        "{s}"
+    );
+}
