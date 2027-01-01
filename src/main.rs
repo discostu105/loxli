@@ -28,6 +28,7 @@ mod firewall;
 mod firmware;
 mod gitops;
 mod hardware;
+mod hardware_tree;
 #[cfg(any(feature = "tui", feature = "web"))]
 mod health;
 mod inventory;
@@ -42,6 +43,7 @@ mod otel;
 mod pairing;
 mod project_git;
 mod push_users;
+mod reach;
 mod run_context;
 mod scene;
 mod snapshot;

@@ -735,7 +735,6 @@ impl Logic {
     }
 
     /// Every connection as (block, port key, block, port key), refs folded.
-    #[cfg(feature = "web")]
     pub fn connections(&self) -> BTreeSet<[String; 4]> {
         self.folded_wires()
             .iter()

@@ -936,6 +936,29 @@ loxli health -o json                    # JSON output
 Shows battery levels, signal strength, online/offline status, and bus errors for Tree and Air devices, and the
 number of open [system messages](#system-messages-loxli-messages).
 
+### All the hardware: `loxli hw tree`
+
+```bash
+loxli hw tree                           # what is connected to what, as in Loxone Config
+loxli hw tree --by room                 # the devices of each room (or --by function)
+loxli hw tree --io                      # with every input and output, and what uses it
+loxli hw tree --kind relay --unused     # free relays
+loxli hw tree kitchen touch             # what matches all these words
+loxli hw tree --problems                # offline, missing and replaced devices
+loxli hw tree -o csv > hardware.csv     # one line per input or output
+loxli hw tree -o json                   # {config, by, tree, totals}
+```
+
+Reads the program file (same sources as `loxli config`: `--at`, `--file`, `--download`) and asks the Miniserver which
+devices work. Without an answer, or for the program of another Miniserver, the tree is there too, without the status.
+
+- `--kind` takes `relay`, `light`, `input`, `key` and more; `loxli hw tree --help` lists them. Repeat it for several.
+- *Unused* means that no block is wired to the input or output and the app does not show it. Something can still be
+  connected to its terminals.
+- `--older-firmware` finds devices with an older firmware than others of the same model and hardware generation.
+- `--all` adds what devices tell about themselves, such as their online status and temperature.
+- A device whose inputs and outputs belong to several rooms or functions is in each of these groups.
+
 ### Hardware against the program: `loxli hw status`
 
 ```bash
@@ -1060,7 +1083,7 @@ downloads the config unless `cached=true`), `switch`, `blind`, `light`, `thermos
 has input and output schemas; every action tool accepts `dry_run`.
 
 Read-only tools for hardware and config as code: `hw_status` (see [`loxli hw status`](#hardware-against-the-program-loxli-hw-status)),
-`logic_check`, `logic_types`, `logic_coverage`, `logic_decompile`, `logic_diff`, `logic_drift`, `logic_lint`,
+`list_hardware` (see [`loxli hw tree`](#all-the-hardware-loxli-hw-tree)), `logic_check`, `logic_types`, `logic_coverage`, `logic_decompile`, `logic_diff`, `logic_drift`, `logic_lint`,
 `logic_compile`, `logic_test`, `config_sync` and `config_push_dry_run`. They take a `project` directory (default: the
 server's working directory) and run the matching `loxli logic` or `loxli config` command. Each result carries that command
 line, its exit code and its output. `logic_compile` writes into a scratch directory and leaves the project and its

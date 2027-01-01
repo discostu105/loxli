@@ -100,6 +100,7 @@ loxli energy --top 5                         # the meters drawing the most power
 loxli health --problems                      # low batteries, weak signal, offline devices
 loxli firewall                               # who the Miniserver slows down or blocks
 loxli messages                               # open system messages: device offline, update ready, …
+loxli hw tree --kind relay --unused          # free relays; without options all the hardware as a tree
 loxli hw status --problems                   # devices missing, offline, replaced or not in the program
 loxli hw search air                          # find Air devices in learn mode (pairs nothing)
 loxli hw pair B0123456 --name "Touch hall"   # pair a new device

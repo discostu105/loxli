@@ -42,6 +42,7 @@ pub const TOOL_CATEGORIES: &[(&str, &str)] = &[
     ("remove_nfc_tag", "access"),
     ("set_access_code", "access"),
     ("send_command", "raw"),
+    ("list_hardware", "config"),
     ("get_wiring", "config"),
     ("logic_check", "config"),
     ("logic_types", "config"),

@@ -679,6 +679,23 @@ pub fn cmd_health(ctx: &RunContext, device_type: Option<String>, problems: bool)
 
 #[derive(Subcommand)]
 pub(crate) enum HwCmd {
+    /// All the hardware as a tree: interfaces, devices, inputs and outputs
+    ///
+    /// Shows how every device is connected, its room, its problems and what
+    /// its inputs and outputs are wired to. --by groups the same devices by
+    /// room or by function. --io, words, --kind and --unused show the inputs
+    /// and outputs too.
+    ///
+    /// Examples:
+    ///   loxli hw tree
+    ///   loxli hw tree --by function --kind relay
+    ///   loxli hw tree --unused --kind relay
+    ///   loxli hw tree kitchen --by room
+    ///
+    /// JSON fields: `config`, `by`, `tree` (nested in `children`) and
+    /// `totals`. CSV has one row per input or output.
+    #[command(verbatim_doc_comment)]
+    Tree(crate::commands::hw_tree::TreeArgs),
     /// Compare the devices the Miniserver reports with the program file
     ///
     /// Reads `/data/status` (Tree, Air, extensions, network and 1-Wire
@@ -827,6 +844,7 @@ pub fn cmd_hw(ctx: &RunContext, action: HwCmd) -> Result<()> {
                 );
             }
         }
+        HwCmd::Tree(args) => crate::commands::hw_tree::cmd_tree(ctx, args)?,
         HwCmd::Ls { tech } => crate::commands::hw::cmd_ls(ctx, tech)?,
         HwCmd::Search { target, seconds } => {
             crate::commands::hw::cmd_search(ctx, &target, seconds)?

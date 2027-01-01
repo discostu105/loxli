@@ -2115,6 +2115,28 @@ bad = Licht(titel: \"Bad\")
     assert_eq!(names, ["Viel Licht", "Nacht"]);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn shows_the_hardware_in_three_ways() {
+    let h = build("127.0.0.1:0", Duration::ZERO, true).await;
+    // this Miniserver has no FTP
+    let cfg = Config {
+        data_dir: h._dir.path().to_path_buf(),
+        ..Default::default()
+    };
+    let cache = crate::snapshot::cache_path(&cfg);
+    std::fs::create_dir_all(cache.parent().unwrap()).unwrap();
+    std::fs::write(&cache, h.program()).unwrap();
+    for by in ["connection", "room", "function"] {
+        let v = h.get(&format!("hardware?by={by}")).await;
+        assert!(v["no_status"].is_null(), "{v}");
+        assert!(!v["tree"].as_array().unwrap().is_empty(), "{by}");
+        assert_eq!(v["functions"]["relay"], "Relays");
+    }
+    let v = h.get("hardware").await;
+    assert_eq!(v["tree"][0]["type"], "Miniserver");
+    assert_eq!(h.status("hardware?by=color").await, 400);
+}
+
 /// A house to try the pages with, without a Miniserver:
 /// `cargo test web::tests::demo -- --ignored`, then http://127.0.0.1:8490
 ///

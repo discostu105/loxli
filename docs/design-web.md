@@ -34,7 +34,7 @@ The navigation has two groups. A person always knows which one they are in.
 | | **Rooms** | Every control, by room, category or type, with its live value. A room and a control open from here |
 | | **Activity** | What switched and what caused it |
 | | **Energy** | Where the power comes from and where it goes, now and over time |
-| | **System** | *Miniserver*: its messages, firmware and backups, whom it keeps out, bus and network, the log. *Devices*, also adding and replacing one. *Users* |
+| | **System** | *Miniserver*: its messages, firmware and backups, whom it keeps out, bus and network, the log. *Devices*, by connection, room or function or as a table, also adding and replacing one. *Users* |
 | Change the program | **Config** | *Overview*, *Wall switches*, *Automations*, *Blocks* with their settings and connections, *Pages* of Loxone Config, *Source*, *Changes* with the draft and the saves |
 
 The rules that keep the two apart:
@@ -125,6 +125,8 @@ something, `/` filters, `?` lists them all.
 - **Blocks** (`wiring.rs`, `create.rs`): connects, creates and deletes blocks by changing the source. A change that does
   anything else to the program is refused. What can be created comes from `loxone_config::kinds`, its words from
   `kind_words.rs`.
+- **Hardware** (`hardware_tree.rs`): the tree of `loxli hw tree`, by connection, room or function. The page filters it and
+  makes the table and the CSV from it.
 - **Devices** (`pairing.rs`): one search or pairing at a time, in the background. The page asks how far it is. A search
   that no page asks about ends, and so does one during a save. The rules for pairing are those of `loxli hw`.
 - **Users** (`users.rs`): the rules, and what would lock somebody out, are those of `loxli user`. Passwords and codes go to

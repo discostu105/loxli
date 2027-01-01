@@ -1,0 +1,5 @@
+- **`loxli hw tree`** shows all the hardware of the house: what is connected to what, or by room or function
+  - Every input and output with what uses it; `--kind relay --unused` finds free relays
+  - Filters for problems and older firmware, and `-o csv` for a spreadsheet
+- **`loxli web serve`** shows the devices by connection, room or function, or as a table to sort and save as CSV
+- **`loxli mcp`** has a `list_hardware` tool, so an assistant can answer "which relays are free?"

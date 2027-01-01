@@ -2489,6 +2489,16 @@ async fn hw_status_compares_the_bus_with_the_program() {
         .collect();
     assert_eq!(statuses, ["not-in-program", "offline"]);
     assert_eq!(out["counts"]["ok"], 2);
+
+    let (out, err) = call(&client, "list_hardware", json!({ "problems": true })).await;
+    assert!(!err, "{}", out);
+    assert_eq!(out["total"], 2);
+    assert_eq!(out["rows"][0]["device"], "Touch");
+    assert_eq!(out["rows"][0]["status"], "offline");
+    assert_eq!(out["rows"][0]["through"], "Tree");
+    let (out, err) = call(&client, "list_hardware", json!({ "kinds": ["relay"] })).await;
+    assert!(!err, "{}", out);
+    assert_eq!(out["total"], 0);
 }
 
 // ── Profiles ──────────────────────────────────────────────────────────────────
