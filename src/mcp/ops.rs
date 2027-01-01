@@ -1005,11 +1005,18 @@ pub fn list_hardware(
     if let Some(p) = &lox.profile {
         let rooms = p.denied_rooms();
         rows.retain(|r| {
-            let room = r.room.as_deref().unwrap_or_default().to_lowercase();
-            let access = r.function == Some(hardware_tree::Function::Access);
-            let mut uuids = (r.uuid.iter()).chain(r.uses.iter().map(|u| &u.uuid));
+            // the device as well: a row names it
+            let access =
+                [r.function, r.owner.function].contains(&Some(hardware_tree::Function::Access));
+            let in_denied_room = [&r.room, &r.owner.room].into_iter().flatten().any(|room| {
+                let room = room.to_lowercase();
+                rooms.iter().any(|d| room.contains(d))
+            });
+            let mut uuids = (r.uuid.iter())
+                .chain(&r.owner.uuid)
+                .chain(r.uses.iter().map(|u| &u.uuid));
             !(access && p.denies_access())
-                && !rooms.iter().any(|d| room.contains(d))
+                && !in_denied_room
                 && uuids.all(|u| lox.check_uuid(u).is_ok())
         });
     }

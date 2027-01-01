@@ -818,6 +818,14 @@ pub fn without_system(nodes: Vec<Node>) -> Vec<Node> {
 
 // ── Rows ──────────────────────────────────────────────────────────────────────
 
+/// The device of a row, where its input or output can say something else.
+#[derive(Debug, Clone, Default)]
+pub struct Owner {
+    pub uuid: Option<String>,
+    pub function: Option<Function>,
+    pub room: Option<String>,
+}
+
 /// A device, or an input or output, as a line of a table.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct Row {
@@ -849,6 +857,8 @@ pub struct Row {
     pub uses: Vec<BlockRef>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uuid: Option<String>,
+    #[serde(skip)]
+    pub owner: Owner,
 }
 
 /// The tree as a table: one row per input or output, and one for each device
@@ -859,6 +869,11 @@ pub fn rows(tree: Vec<Node>) -> Vec<Row> {
     let mut out = Vec::new();
     for d in devices {
         let row = Row {
+            owner: Owner {
+                uuid: d.uuid.clone(),
+                function: d.function,
+                room: d.room.clone(),
+            },
             device: d.title,
             model: d.kind.unwrap_or_default(),
             through: d.through,
