@@ -930,11 +930,9 @@ pub struct HwReport {
     pub counts: std::collections::BTreeMap<String, usize>,
 }
 
-/// `/data/status` against the hardware of the program file (repo, cache, or
-/// an FTP download). Read-only.
-pub fn hw_status(lox: &mut Lox, download: bool, problems: bool) -> Result<HwReport> {
-    use crate::hardware::{self, HwStatus};
-    let snap = if download {
+/// The program file: repo, cache, or an FTP download.
+fn program_file(lox: &Lox, download: bool) -> Result<crate::snapshot::Snapshot> {
+    if download {
         crate::snapshot::download(&lox.cfg, None)
     } else {
         crate::snapshot::current(&lox.cfg)
@@ -947,7 +945,14 @@ pub fn hw_status(lox: &mut Lox, download: bool, problems: bool) -> Result<HwRepo
                 e
             ),
         )
-    })?;
+    })
+}
+
+/// `/data/status` against the hardware of the program file (repo, cache, or
+/// an FTP download). Read-only.
+pub fn hw_status(lox: &mut Lox, download: bool, problems: bool) -> Result<HwReport> {
+    use crate::hardware::{self, HwStatus};
+    let snap = program_file(lox, download)?;
     let doc = loxone_config::LoxoneDoc::parse(&snap.bytes)
         .with_context(|| format!("cannot read the program file {}", snap.label))?;
     let live = hardware::read_live(&lox.client)?;
@@ -966,6 +971,64 @@ pub fn hw_status(lox: &mut Lox, download: bool, problems: bool) -> Result<HwRepo
     })
 }
 
+/// Inputs and outputs of the house's hardware.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct HardwareList {
+    /// The program file it comes from
+    pub config: String,
+    pub rows: Vec<crate::hardware_tree::Row>,
+    /// How many match; `rows` has the first 200
+    pub total: usize,
+}
+
+/// The hardware of the program file as rows, with the live status. Leaves out
+/// what belongs to a room or control the profile denies.
+pub fn list_hardware(
+    lox: &mut Lox,
+    download: bool,
+    filter: &crate::hardware_tree::Filter,
+) -> Result<HardwareList> {
+    use crate::hardware_tree;
+    const MOST: usize = 200;
+    let snap = program_file(lox, download)?;
+    let doc = loxone_config::LoxoneDoc::parse(&snap.bytes)
+        .with_context(|| format!("cannot read the program file {}", snap.label))?;
+    let live = crate::hardware::read_live(&lox.client)?;
+    let controls = lox.client.get_structure()?["controls"].as_object();
+    let names = (controls.into_iter().flatten())
+        .filter_map(|(u, c)| Some((u.clone(), c["name"].as_str()?.to_string())))
+        // what a denied control uses is not free
+        .chain(lox.denied.iter().map(|c| (c.uuid.clone(), c.name.clone())))
+        .collect();
+    let tree = hardware_tree::tree(&doc, Some(&live), &names)?;
+    let mut rows = hardware_tree::rows(filter.apply(hardware_tree::without_system(tree)));
+    if let Some(p) = &lox.profile {
+        let rooms = p.denied_rooms();
+        rows.retain(|r| {
+            // the device as well: a row names it
+            let access =
+                [r.function, r.owner.function].contains(&Some(hardware_tree::Function::Access));
+            let in_denied_room = [&r.room, &r.owner.room].into_iter().flatten().any(|room| {
+                let room = room.to_lowercase();
+                rooms.iter().any(|d| room.contains(d))
+            });
+            let mut uuids = (r.uuid.iter())
+                .chain(&r.owner.uuid)
+                .chain(r.uses.iter().map(|u| &u.uuid));
+            !(access && p.denies_access())
+                && !in_denied_room
+                && uuids.all(|u| lox.check_uuid(u).is_ok())
+        });
+    }
+    let total = rows.len();
+    rows.truncate(MOST);
+    Ok(HardwareList {
+        config: snap.label,
+        rows,
+        total,
+    })
+}
+
 /// What is wired to a control or logic block: inputs, outputs, parameters,
 /// or the whole path up to the sensors / down to the actuators. Read-only:
 /// it reads the `.Loxone` config (repo, cache, or an FTP download).
@@ -978,20 +1041,7 @@ pub fn get_wiring(
     all_params: bool,
     download: bool,
 ) -> Result<Wiring> {
-    let snap = if download {
-        crate::snapshot::download(&lox.cfg, None)
-    } else {
-        crate::snapshot::current(&lox.cfg)
-    }
-    .map_err(|e| {
-        tool_error(
-            "config_unavailable",
-            format!(
-                "{:#} — pass download=true to fetch the config from the Miniserver (read-only FTP)",
-                e
-            ),
-        )
-    })?;
+    let snap = program_file(lox, download)?;
     let l = crate::logic::Logic::parse(&snap.bytes)?;
     // app names, aliases and 'Name [Room]' first, then the config's own titles
     let ctrl = resolve(lox, name, room)

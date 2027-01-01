@@ -156,7 +156,7 @@ function DeviceHealth({ devices }: { devices: SysDevice[] }) {
         {bad.map((d, i) => (
           <Row key={i} className="dv off" lead={<Icon name="device" />} title={d.name} sub={[trouble(d), d.kind, d.place].filter(Boolean).join(', ')} />
         ))}
-        <Row to="/devices" lead={<Icon name="list" />} title="All devices" sub="Against the program: missing and replaced ones" />
+        <Row to="/devices" lead={<Icon name="list" />} title="All devices" sub="How they are connected, by room and by function" />
       </div>
     </Section>
   )

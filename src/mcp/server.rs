@@ -304,6 +304,25 @@ pub struct HwQuery {
 }
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
+pub struct HardwareQuery {
+    /// Words that all have to match a name, room, model, serial or function
+    #[serde(default)]
+    pub search: Option<String>,
+    /// Only inputs and outputs of these kinds
+    #[serde(default)]
+    pub kinds: Vec<crate::hardware_tree::Function>,
+    /// Only inputs and outputs that nothing is wired to
+    #[serde(default)]
+    pub unused: bool,
+    /// Only devices that are offline, missing or replaced
+    #[serde(default)]
+    pub problems: bool,
+    /// Download the current config from the Miniserver first (read-only FTP, a few seconds)
+    #[serde(default)]
+    pub download: bool,
+}
+
+#[derive(Debug, Default, Deserialize, JsonSchema)]
 pub struct MessagesQuery {
     /// Also the confirmed messages and the past ones
     #[serde(default)]
@@ -1310,6 +1329,28 @@ impl LoxMcp {
     async fn hw_status(&self, Parameters(q): Parameters<HwQuery>) -> ToolResponse {
         respond(
             self.blocking(move |lox| ops::hw_status(lox, q.download, q.problems))
+                .await,
+        )
+    }
+
+    #[tool(
+        title = "List hardware",
+        description = "The hardware of the house, one row per input or output: device, model, what it is connected to, room, status, and whether it is unused. Answers questions like 'which relays are free'. Narrow it with search, kinds, unused or problems; at most 200 rows. Read-only.",
+        output_schema = schema_for_output::<ops::HardwareList>(),
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn list_hardware(&self, Parameters(q): Parameters<HardwareQuery>) -> ToolResponse {
+        let filter = crate::hardware_tree::Filter {
+            words: (q.search.iter())
+                .flat_map(|s| s.split_whitespace().map(str::to_string))
+                .collect(),
+            functions: q.kinds,
+            problems: q.problems,
+            unused: q.unused,
+            older_firmware: false,
+        };
+        respond(
+            self.blocking(move |lox| ops::list_hardware(lox, q.download, &filter))
                 .await,
         )
     }

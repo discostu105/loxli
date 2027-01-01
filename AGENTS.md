@@ -133,6 +133,8 @@ language: "lxir" became Lox Logic, `.lxir` became `.loxl`). It came from github.
 | `src/firewall.rs` | Whom the Miniserver's firewall keeps out, and letting them in again (CLI, web UI) |
 | `src/firmware.rs` | Is there a new firmware, and following the Miniserver while it installs one (CLI, web UI) |
 | `src/hardware.rs` | Hardware for `loxli hw status` and MCP `hw_status`: `/data/status` against the program file's serials |
+| `src/hardware_tree.rs` | All the hardware as a tree, by connection, room or function, with its inputs and outputs (`loxli hw tree`, web UI, MCP `list_hardware`) |
+| `src/reach.rs` | What an input or output is wired to, through the blocks between (hardware tree, web UI) |
 | `src/livelearn.rs` | The Miniserver's device search: paired devices, search, identify |
 | `src/pairing.rs` | Pairing and replacing a device (CLI, web UI): one search, one write, checked in the device list. Air is untested |
 | `src/energy.rs` | Energy flow for `loxli energy`, MCP `get_energy_flow` and the TUI: EFM node roles, `/all` parsing, meter ranking |

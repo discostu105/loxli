@@ -2446,18 +2446,20 @@ async fn logic_tools_need_a_project() {
     assert_eq!(out["error"], "invalid_arguments");
 }
 
+/// One for all tests: loxli shares a status per address for some seconds, and
+/// the mock servers use an address again.
+const HW_STATUS: &str = "<Status><Miniserver Name=\"MS\" MAC=\"504F94000001\" Offline=\"false\">\
+             <TreeBranch Name=\"Tree\" Serial=\"B0000001\">\
+             <TreeDevice Name=\"Touch\" Serial=\"B0000002\" Online=\"false\"/>\
+             <TreeDevice Name=\"Extra\" Serial=\"B0000009\" Online=\"true\"/>\
+             </TreeBranch></Miniserver></Status>";
+
 #[tokio::test(flavor = "multi_thread")]
 async fn hw_status_compares_the_bus_with_the_program() {
     let ms = miniserver().await;
     ms.mock_async(|when, then| {
         when.method(GET).path("/data/status");
-        then.status(200).body(
-            "<Status><Miniserver Name=\"MS\" MAC=\"504F94000001\" Offline=\"false\">\
-             <TreeBranch Name=\"Tree\" Serial=\"B0000001\">\
-             <TreeDevice Name=\"Touch\" Serial=\"B0000002\" Online=\"false\"/>\
-             <TreeDevice Name=\"Extra\" Serial=\"B0000009\" Online=\"true\"/>\
-             </TreeBranch></Miniserver></Status>",
-        );
+        then.status(200).body(HW_STATUS);
     })
     .await;
     let dir = tempfile::tempdir().unwrap();
@@ -2489,6 +2491,16 @@ async fn hw_status_compares_the_bus_with_the_program() {
         .collect();
     assert_eq!(statuses, ["not-in-program", "offline"]);
     assert_eq!(out["counts"]["ok"], 2);
+
+    let (out, err) = call(&client, "list_hardware", json!({ "problems": true })).await;
+    assert!(!err, "{}", out);
+    assert_eq!(out["total"], 2);
+    assert_eq!(out["rows"][0]["device"], "Touch");
+    assert_eq!(out["rows"][0]["status"], "offline");
+    assert_eq!(out["rows"][0]["through"], "Tree");
+    let (out, err) = call(&client, "list_hardware", json!({ "kinds": ["relay"] })).await;
+    assert!(!err, "{}", out);
+    assert_eq!(out["total"], 0);
 }
 
 // ── Profiles ──────────────────────────────────────────────────────────────────
@@ -3036,4 +3048,87 @@ async fn messages_about_denied_rooms_and_controls_stay_hidden() {
         assert_eq!(out["error"], "message_not_found");
     }
     assert!(actions.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_hides_the_hardware_of_what_it_denies() {
+    let ms = miniserver().await;
+    ms.mock_async(|when, then| {
+        when.method(GET).path("/data/status");
+        then.status(200).body(HW_STATUS);
+    })
+    .await;
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path().join("cache");
+    std::fs::create_dir_all(&cache).unwrap();
+    let program = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?>
+<ControlList Version="1">
+<C Type="Document" V="175" U="doc" Title="T">
+<C Type="Place" V="175" U="p1" Title="Wohnzimmer"/>
+<C Type="Place" V="175" U="p2" Title="Küche"/>
+<C Type="LoxLIVE" V="175" U="ms" Title="MS" Serial="504F94000001">
+<C Type="ActorCaption" V="175" U="g1" Title="Outputs">
+<C Type="Actor" V="175" U="q1" IName="Q1" Title="Relay door"><Co K="I" U="q1i"><In Input="doorq"/></Co></C>
+<C Type="Actor" V="175" U="q2" IName="Q2" Title="Relay free"><Co K="I" U="q2i"/></C>
+<C Type="Actor" V="175" U="q3" IName="Q3" Title="Relay kitchen"><Co K="I" U="q3i"/><IoData Pr="p2"/></C>
+<C Type="Actor" V="175" U="{OPENER}" IName="Q4" Title="Relay opener"><Co K="I" U="q4i"/></C>
+</C>
+<C Type="LoxTree" V="175" U="tree" Title="Tree" Serial="B0000001">
+<C Type="TreeDevice" V="175" U="touch" Title="Code Touch" SubType="32796" Serial="B0000002">
+<C Type="VoltageOut" V="175" U="v1" IName="AQ1" Title="Touch output"><Co K="I" U="v1i"/></C>
+</C>
+<C Type="TreeDevice" V="175" U="panel" Title="Panel" SubType="32799" Serial="B0000003"><IoData Pr="p2"/>
+<C Type="VoltageOut" V="175" U="v2" IName="AQ1" Title="Panel output"><Co K="I" U="v2i"/><IoData Pr="p1"/></C>
+</C>
+</C>
+<C Type="Program" V="175" U="prog" Title="Program"><C Type="Page" V="175" U="page" Title="Page">
+<C Type="DoorLock" V="175" U="{DOOR}" Title="Haustür"><Co K="Q" U="doorq"/></C>
+</C></C>
+</C>
+</C>
+</ControlList>
+"#
+    );
+    std::fs::write(cache.join("config.Loxone"), program).unwrap();
+    let list = async |options: ServerOptions, args: Value| {
+        let client = connect(
+            LoxMcp::with_config(options, config(&ms, Some(dir.path()))),
+            TestClient::new(Lifecycle::Modern, UserAnswer::CannotAsk),
+        )
+        .await;
+        let (out, err) = call(&client, "list_hardware", args).await;
+        assert!(!err, "{}", out);
+        let rows = out["rows"].as_array().unwrap();
+        assert_eq!(out["total"], rows.len());
+        let name = |r: &Value| {
+            r["port"]
+                .as_str()
+                .or(r["device"].as_str())
+                .map(String::from)
+        };
+        rows.iter().filter_map(name).collect::<Vec<_>>()
+    };
+    // the outputs of the two devices have another function or room
+    let hidden = [
+        "Relay door",
+        "Relay kitchen",
+        "Relay opener",
+        "Touch output",
+        "Panel output",
+    ];
+    let all = list(ServerOptions::default(), json!({})).await;
+    for name in hidden {
+        assert!(all.contains(&name.to_string()), "{all:?}");
+    }
+    let defined = "guest:\n  controls:\n    deny_rooms: [küche]\n    deny_access: true\n";
+    let guest = || with_profile("guest", defined, false);
+    let seen = list(guest(), json!({})).await;
+    for name in hidden {
+        assert!(!seen.contains(&name.to_string()), "{seen:?}");
+    }
+    assert_eq!(
+        list(guest(), json!({ "unused": true })).await,
+        ["Relay free"]
+    );
 }

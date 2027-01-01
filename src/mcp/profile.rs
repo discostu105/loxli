@@ -42,6 +42,7 @@ pub const TOOL_CATEGORIES: &[(&str, &str)] = &[
     ("remove_nfc_tag", "access"),
     ("set_access_code", "access"),
     ("send_command", "raw"),
+    ("list_hardware", "config"),
     ("get_wiring", "config"),
     ("logic_check", "config"),
     ("logic_types", "config"),
@@ -162,6 +163,11 @@ impl Profile {
     pub fn restricts_controls(&self) -> bool {
         let c = &self.controls;
         c.deny_access || !c.deny_types.is_empty() || !c.deny_rooms.is_empty() || !c.deny.is_empty()
+    }
+
+    /// Does it deny doors, gates and the like?
+    pub fn denies_access(&self) -> bool {
+        self.controls.deny_access
     }
 
     /// The denied rooms, lowercase: `list_rooms` leaves them out.

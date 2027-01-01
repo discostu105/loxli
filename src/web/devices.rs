@@ -1,7 +1,7 @@
 //! The devices: what each one switches and reports, and which of them a
 //! control hangs on.
 
-use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -19,8 +19,8 @@ use crate::hardware;
 use crate::livelearn;
 use crate::logic::{BlockRef, Logic};
 
-pub type Wires = BTreeSet<[String; 4]>;
-type Names = HashMap<String, String>;
+use crate::reach::{Names, PASSES, reach};
+pub use crate::reach::{Wires, wires};
 
 /// A device of the program.
 #[derive(Debug, Clone, Serialize)]
@@ -147,20 +147,6 @@ pub fn view(doc: &LoxoneDoc, names: &Names, uuid: &str) -> Result<Option<View>> 
 
 // ── Following wires ───────────────────────────────────────────────────────────
 
-/// Blocks that only make a button of a switch.
-const PASSES: &str = "Switch2Button";
-const FAR: usize = 6;
-
-/// All connections but those for the display of a panel.
-pub fn wires(logic: &Logic) -> Wires {
-    let mut all = logic.connections();
-    all.retain(|[_, out, to, input]| {
-        let panel = logic.blocks.get(to).is_some_and(|b| b.typ == "ApiActor");
-        !panel && out != "OutputAPI" && input != "OutputAPI"
-    });
-    all
-}
-
 /// The key behind a block that only passes it on.
 pub fn key_of<'a>(logic: &Logic, wires: &'a Wires, uuid: &'a str) -> &'a str {
     if logic.blocks.get(uuid).is_none_or(|b| b.typ != PASSES) {
@@ -171,35 +157,6 @@ pub fn key_of<'a>(logic: &Logic, wires: &'a Wires, uuid: &'a str) -> &'a str {
         (Some(one), None) => one,
         _ => uuid,
     }
-}
-
-/// Where wires from a block lead: through logic, up to what is in the app or
-/// in a device, or where they end.
-fn reach(logic: &Logic, wires: &Wires, names: &Names, uuid: &str, up: bool) -> Vec<String> {
-    let (here, there) = if up { (2, 0) } else { (0, 2) };
-    let mut out = Vec::new();
-    let mut seen = BTreeSet::from([uuid]);
-    let mut todo = VecDeque::from([(uuid, 0)]);
-    while let Some((at, far)) = todo.pop_front() {
-        for next in wires.iter().filter(|w| w[here] == at).map(|w| &w[there]) {
-            if !seen.insert(next) {
-                continue;
-            }
-            let Some(b) = logic.blocks.get(next) else {
-                continue;
-            };
-            let ends = names.contains_key(next)
-                || b.device.is_some()
-                || far + 1 >= FAR
-                || !wires.iter().any(|w| w[here] == *next);
-            if ends {
-                out.push(next.clone());
-            } else {
-                todo.push_back((next, far + 1));
-            }
-        }
-    }
-    out
 }
 
 /// What is connected to one input or output of a control.

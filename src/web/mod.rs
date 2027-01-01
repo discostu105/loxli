@@ -315,6 +315,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/activity", get(activity))
         .route("/why/{*uuid}", get(why))
         .route("/devices", get(devices))
+        .route("/hardware", get(hardware))
         .route("/devices/{uuid}", get(get_device))
         .route("/devices/{uuid}/flash", post(devices::flash))
         .route(
@@ -811,6 +812,34 @@ async fn devices(State(app): S) -> Api {
         })
         .await?;
     Ok(Json(json!(devices)))
+}
+
+#[derive(Deserialize)]
+struct HardwareQuery {
+    #[serde(default)]
+    by: crate::hardware_tree::By,
+}
+
+/// All the hardware as a tree. Without an answer of the Miniserver it is
+/// there too, without the status.
+async fn hardware(State(app): S, Query(q): Query<HardwareQuery>) -> Api {
+    use crate::hardware_tree;
+    let program = app.hub.program().await?;
+    let names = names(&app);
+    let live = app.hub.with_client(crate::hardware::read_live).await;
+    let asked = live.as_ref().err().map(|e| format!("{e:#}"));
+    let tree = blocking(move || {
+        let doc = LoxoneDoc::parse(&program.bytes)?;
+        let tree = hardware_tree::tree(&doc, live.ok().as_deref(), &names)?;
+        let tree = hardware_tree::without_system(tree);
+        Ok(hardware_tree::grouped(tree, q.by))
+    })
+    .await?;
+    Ok(Json(json!({
+        "tree": tree,
+        "functions": hardware_tree::Function::labels(),
+        "no_status": asked,
+    })))
 }
 
 async fn get_device(State(app): S, Path(uuid): Path<String>) -> Api {

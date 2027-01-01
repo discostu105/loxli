@@ -8,6 +8,7 @@ pub mod ctx;
 pub mod energy;
 pub mod firewall;
 pub mod hw;
+pub mod hw_tree;
 pub mod inspect;
 pub mod messages;
 pub mod schema;
