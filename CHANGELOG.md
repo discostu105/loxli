@@ -10,6 +10,17 @@ when it is released.
 
 ## [Unreleased]
 
+## [0.122.0] — 2027-01-01 — all the hardware at a glance
+
+See every device, relay and input of the house in one place, how it is connected, what uses it and what is still free.
+
+### Added
+- **`loxli hw tree`** shows all the hardware of the house: what is connected to what, or by room or function
+  - Every input and output with what uses it; `--kind relay --unused` finds free relays
+  - Filters for problems and older firmware, and `-o csv` for a spreadsheet
+- **`loxli web serve`** shows the devices by connection, room or function, or as a table to sort and save as CSV
+- **`loxli mcp`** has a `list_hardware` tool, so an assistant can answer "which relays are free?"
+
 ## [0.121.2] — 2026-12-30
 
 ### Fixed
