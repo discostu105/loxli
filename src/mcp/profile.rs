@@ -165,6 +165,11 @@ impl Profile {
         c.deny_access || !c.deny_types.is_empty() || !c.deny_rooms.is_empty() || !c.deny.is_empty()
     }
 
+    /// Does it deny doors, gates and the like?
+    pub fn denies_access(&self) -> bool {
+        self.controls.deny_access
+    }
+
     /// The denied rooms, lowercase: `list_rooms` leaves them out.
     pub fn denied_rooms(&self) -> Vec<String> {
         self.controls

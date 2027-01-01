@@ -981,7 +981,8 @@ pub struct HardwareList {
     pub total: usize,
 }
 
-/// The hardware of the program file as rows, with the live status.
+/// The hardware of the program file as rows, with the live status. Leaves out
+/// what belongs to a room or control the profile denies.
 pub fn list_hardware(
     lox: &mut Lox,
     download: bool,
@@ -996,9 +997,22 @@ pub fn list_hardware(
     let controls = lox.client.get_structure()?["controls"].as_object();
     let names = (controls.into_iter().flatten())
         .filter_map(|(u, c)| Some((u.clone(), c["name"].as_str()?.to_string())))
+        // what a denied control uses is not free
+        .chain(lox.denied.iter().map(|c| (c.uuid.clone(), c.name.clone())))
         .collect();
     let tree = hardware_tree::tree(&doc, Some(&live), &names)?;
     let mut rows = hardware_tree::rows(filter.apply(hardware_tree::without_system(tree)));
+    if let Some(p) = &lox.profile {
+        let rooms = p.denied_rooms();
+        rows.retain(|r| {
+            let room = r.room.as_deref().unwrap_or_default().to_lowercase();
+            let access = r.function == Some(hardware_tree::Function::Access);
+            let mut uuids = (r.uuid.iter()).chain(r.uses.iter().map(|u| &u.uuid));
+            !(access && p.denies_access())
+                && !rooms.iter().any(|d| room.contains(d))
+                && uuids.all(|u| lox.check_uuid(u).is_ok())
+        });
+    }
     let total = rows.len();
     rows.truncate(MOST);
     Ok(HardwareList {

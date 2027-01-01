@@ -74,7 +74,7 @@ a generated **`outputSchema`**, a title, and annotations (`readOnlyHint`, `destr
 | `access_log` | `code_touch`, `limit?` | the NFC Code Touch's access log (`/log/<uuid>.txt`), newest entries, decoded |
 | `access_check` | `user`, `code_touch?`, `cached?` | per Code Touch: verdict (granted, no-access-right, no-credential, user-disabled, unknown-full-access), the rights found, warnings where the program file and the live state disagree. Downloads the config via FTP (read-only) unless `cached` |
 | `hw_status` | `download?`, `problems?` | `/data/status` against the program file's hardware, as `loxli hw status` |
-| `list_hardware` | `search?`, `kinds?`, `unused?`, `problems?`, `download?` | One row per input or output, as `loxli hw tree`: device, model, what it is connected to, room, status, unused. At most 200 rows, with the total |
+| `list_hardware` | `search?`, `kinds?`, `unused?`, `problems?`, `download?` | One row per input or output, as `loxli hw tree`: device, model, what it is connected to, room, status, unused. At most 200 rows, with the total. Leaves out what belongs to a room or control the profile denies |
 | `logic_check` | `project?` | `loxli logic check --json` |
 | `logic_types` | `type?`, `search?` | `loxli logic types`: the block catalogue, or one type |
 | `logic_coverage` | `project?` | `loxli logic coverage --json` |

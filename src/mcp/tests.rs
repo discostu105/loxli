@@ -3047,3 +3047,73 @@ async fn messages_about_denied_rooms_and_controls_stay_hidden() {
     }
     assert!(actions.lock().unwrap().is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_hides_the_hardware_of_what_it_denies() {
+    let ms = miniserver().await;
+    ms.mock_async(|when, then| {
+        when.method(GET).path("/data/status");
+        then.status(200)
+            .body("<Status><Miniserver Name=\"MS\" MAC=\"504F94000001\"/></Status>");
+    })
+    .await;
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path().join("cache");
+    std::fs::create_dir_all(&cache).unwrap();
+    let program = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?>
+<ControlList Version="1">
+<C Type="Document" V="175" U="doc" Title="T">
+<C Type="Place" V="175" U="p2" Title="Küche"/>
+<C Type="LoxLIVE" V="175" U="ms" Title="MS" Serial="504F94000001">
+<C Type="ActorCaption" V="175" U="g1" Title="Outputs">
+<C Type="Actor" V="175" U="q1" IName="Q1" Title="Relay door"><Co K="I" U="q1i"><In Input="doorq"/></Co></C>
+<C Type="Actor" V="175" U="q2" IName="Q2" Title="Relay free"><Co K="I" U="q2i"/></C>
+<C Type="Actor" V="175" U="q3" IName="Q3" Title="Relay kitchen"><Co K="I" U="q3i"/><IoData Pr="p2"/></C>
+<C Type="Actor" V="175" U="{OPENER}" IName="Q4" Title="Relay opener"><Co K="I" U="q4i"/></C>
+</C>
+<C Type="LoxTree" V="175" U="tree" Title="Tree" Serial="B0000001">
+<C Type="TreeDevice" V="175" U="touch" Title="Code Touch" SubType="32796" Serial="B0000002"/>
+</C>
+<C Type="Program" V="175" U="prog" Title="Program"><C Type="Page" V="175" U="page" Title="Page">
+<C Type="DoorLock" V="175" U="{DOOR}" Title="Haustür"><Co K="Q" U="doorq"/></C>
+</C></C>
+</C>
+</C>
+</ControlList>
+"#
+    );
+    std::fs::write(cache.join("config.Loxone"), program).unwrap();
+    let list = async |options: ServerOptions, args: Value| {
+        let client = connect(
+            LoxMcp::with_config(options, config(&ms, Some(dir.path()))),
+            TestClient::new(Lifecycle::Modern, UserAnswer::CannotAsk),
+        )
+        .await;
+        let (out, err) = call(&client, "list_hardware", args).await;
+        assert!(!err, "{}", out);
+        let rows = out["rows"].as_array().unwrap();
+        assert_eq!(out["total"], rows.len());
+        let name = |r: &Value| {
+            r["port"]
+                .as_str()
+                .or(r["device"].as_str())
+                .map(String::from)
+        };
+        rows.iter().filter_map(name).collect::<Vec<_>>()
+    };
+    let all = list(ServerOptions::default(), json!({})).await;
+    for name in ["Relay door", "Relay kitchen", "Relay opener", "Code Touch"] {
+        assert!(all.contains(&name.to_string()), "{all:?}");
+    }
+    let defined = "guest:\n  controls:\n    deny_rooms: [küche]\n    deny_access: true\n";
+    let guest = || with_profile("guest", defined, false);
+    let seen = list(guest(), json!({})).await;
+    for name in ["Relay door", "Relay kitchen", "Relay opener", "Code Touch"] {
+        assert!(!seen.contains(&name.to_string()), "{seen:?}");
+    }
+    assert_eq!(
+        list(guest(), json!({ "unused": true })).await,
+        ["Relay free"]
+    );
+}
