@@ -44,7 +44,7 @@ base64 = "0.23"
 chrono = { version = "0.4", features = ["clock"] }
 uuid = { version = "1", features = ["v4"] }
 # hidden prompt for `loxli user code set`
-rpassword = "7"
+rpassword = "8"
 
 # MCP server (`loxli mcp`)
 rmcp = { version = "3.5", default-features = false, features = ["server", "macros", "transport-io", "elicitation"] }
